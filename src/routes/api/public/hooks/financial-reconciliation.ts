@@ -34,7 +34,13 @@ export const Route = createFileRoute("/api/public/hooks/financial-reconciliation
           ? await supabaseAdmin.rpc("founder_daily_reconcile" as any).then((r: any) => (r.error ? { ran: false, error: true } : r.data), () => ({ ran: false, error: true }))
           : { ran: false };
         if ((founders as any)?.error) console.error("[financial-reconciliation] founder program pass failed");
-        return new Response(JSON.stringify({ ok: true, summary: row, credits, founders: { ran: (founders as any)?.ran === true } }), {
+        // Owner notice when a state nears the registration threshold the Owner recorded. Reads only; a failure never fails the reconciliation.
+        let taxThresholds: unknown = { error: true };
+        try {
+          const { sendTaxNexusAlerts } = await import("@/lib/tax/taxRegisterSync.server");
+          taxThresholds = await sendTaxNexusAlerts(supabaseAdmin);
+        } catch (e) { console.error("[financial-reconciliation] tax threshold check failed", e); }
+        return new Response(JSON.stringify({ ok: true, summary: row, credits, founders: { ran: (founders as any)?.ran === true }, taxThresholds }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });

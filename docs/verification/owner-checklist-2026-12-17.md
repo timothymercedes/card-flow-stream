@@ -88,3 +88,10 @@ No screen yet for personal agreements or the fraud review.
 | 17 | Website and phone apps | iPhone confirmation (B3), Android build (B4) | Owner |
 
 With B3 + B4, A1 + B7 and B5: 14 of 18. With B1 as well: 15 of 18.
+
+## Dec 18 2026, 17:25 UTC — tax configuration
+- [x] $9.50 withdrawal recorded as not sent by the Owner; verified closed, no balance created
+- [ ] Publish (Tax Center tools, onboarding prefill)
+- [ ] pullbidlive.com/admin/tax -> State tax register -> "Record it as registered" (New York, from Stripe's list)
+- [ ] Same page -> "Not reviewed" -> select the states the tax adviser confirmed -> "Change selected" -> status and reason (and thresholds) in one step
+- [ ] One New York checkout with the real local rate

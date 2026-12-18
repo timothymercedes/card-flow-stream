@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getOwnerTaxRegister, setOwnerTaxRegister } from "@/lib/taxRegister.functions";
+import { bulkSetOwnerTaxRegister, getOwnerTaxRegister, recordStripeTaxRegistrations, setOwnerTaxRegister } from "@/lib/taxRegister.functions";
+import { bulkChangeProblem, type BulkRegisterChange } from "@/lib/tax/taxRegisterReview";
 import { TAX_NEXUS_ALERT_LABEL, TAX_REGISTER_STATUSES, TAX_REGISTER_STATUS_LABEL, type TaxRegisterStatus } from "@/lib/tax/taxRegister";
 
 type Loaded = Extract<Awaited<ReturnType<typeof getOwnerTaxRegister>>, { ok: true }>;
@@ -25,12 +26,24 @@ export function TaxRegisterPanel() {
   const load = useServerFn(getOwnerTaxRegister);
   const q = useQuery({ queryKey: ["owner-tax-register"], retry: false, queryFn: () => load() });
   const [editing, setEditing] = useState<Row | null>(null);
-  const [filter, setFilter] = useState<"all" | "attention">("all");
+  const [filter, setFilter] = useState<"all" | "attention" | "unknown">("all");
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [bulk, setBulk] = useState(false);
+  const client = useQueryClient();
+  const record = useServerFn(recordStripeTaxRegistrations);
+  const sync = useMutation({
+    mutationFn: async () => { const r = await record(); if (!r.ok) throw new Error(r.message); return r.saved; },
+    onSuccess: async (saved) => { await client.invalidateQueries({ queryKey: ["owner-tax-register"] }); toast.success(`Recorded as registered: ${saved.join(", ")}`); },
+    onError: async (e) => { await client.invalidateQueries({ queryKey: ["owner-tax-register"] }); toast.error(e instanceof Error ? e.message : "Nothing was changed."); },
+  });
   if (q.isPending) return <Card className="p-4"><p className="text-sm text-muted-foreground">Loading the state register…</p></Card>;
   if (q.isError || !q.data?.ok) return <Card className="p-4" data-testid="tax-register-refused"><h2 className="font-semibold">State tax register</h2><p className="mt-2 text-sm">The state register could not be read. It is available to the Owner only.</p></Card>;
   const d = q.data;
   const attention = d.rows.filter((r) => r.status === "registration_required" || r.alert === "reached" || r.alert === "approaching");
-  const rows = filter === "attention" ? attention : d.rows;
+  const unknown = d.rows.filter((r) => r.status === "unknown");
+  const rows = filter === "attention" ? attention : filter === "unknown" ? unknown : d.rows;
+  const toggle = (code: string) => setPicked((p) => { const n = new Set(p); if (n.has(code)) n.delete(code); else n.add(code); return n; });
+  const allShown = rows.length > 0 && rows.every((r) => picked.has(r.code));
   const count = (s: TaxRegisterStatus) => d.rows.filter((r) => r.status === s).length;
   const blocked = d.decisions.filter((x) => x.action === "block");
   return (
@@ -41,16 +54,30 @@ export function TaxRegisterPanel() {
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
           {TAX_REGISTER_STATUSES.map((s) => <li key={s} className="rounded-md border border-border px-2 py-1"><span className={tone(s)}>{count(s)}</span> {TAX_REGISTER_STATUS_LABEL[s].split(" — ")[0]}</li>)}
         </ul>
+        <div className="mt-3 rounded-md border border-border p-3 text-sm" data-testid="tax-register-stripe">
+          <h3 className="font-medium">Stripe registrations (real account)</h3>
+          {!d.stripe.ok ? <p className="mt-1">Stripe's registrations could not be read from here. The real account is read on the published site only; open this page on pullbidlive.com.</p> : <>
+            <p className="mt-1 text-muted-foreground">{d.stripe.registrations.length === 0 ? "Stripe lists no state registration." : `Stripe lists: ${d.stripe.registrations.map((x) => `${x.state} (${x.status}${x.activeFrom ? `, from ${x.activeFrom}` : ""})`).join(", ")}.`}{d.stripe.matched.length > 0 ? ` Already matching here: ${d.stripe.matched.join(", ")}.` : ""}</p>
+            {d.stripe.toRecord.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-2"><span>Collecting in Stripe but not recorded as registered here: <strong>{d.stripe.toRecord.map((x) => x.code).join(", ")}</strong>.</span>
+              <Button size="sm" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? "Recording…" : `Record ${d.stripe.toRecord.length === 1 ? "it" : "them"} as registered`}</Button></div>}
+            {d.stripe.missingInStripe.length > 0 && <p role="alert" className="mt-2 text-amber-400">Recorded as registered here, but Stripe is not collecting there, so checkout to these states stops: {d.stripe.missingInStripe.join(", ")}.</p>}
+            <p className="mt-2 text-xs text-muted-foreground">The date recorded is the day Stripe began collecting; change it in Edit if the state's permit date differs. A state Stripe does not list is never treated as having no tax obligation.</p>
+          </>}
+        </div>
+        {unknown.length > 0 && <p className="mt-3 rounded-md border border-border px-3 py-2 text-sm">{unknown.length} of {d.rows.length} not reviewed yet: payments shipped there are stopped. Open "Not reviewed", select the states your tax adviser has confirmed, and record them in one step.</p>}
         {attention.length > 0 && <p role="alert" className="mt-3 rounded-md border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-sm">{attention.length} {attention.length === 1 ? "state needs" : "states need"} your attention: {attention.map((r) => r.code).join(", ")}.</p>}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All {d.rows.length}</Button>
           <Button size="sm" variant={filter === "attention" ? "default" : "outline"} onClick={() => setFilter("attention")}>Needs attention ({attention.length})</Button>
+          <Button size="sm" variant={filter === "unknown" ? "default" : "outline"} onClick={() => setFilter("unknown")}>Not reviewed ({unknown.length})</Button>
+          <Button size="sm" variant="secondary" className="ml-auto" disabled={picked.size === 0} onClick={() => setBulk(true)}>Change selected ({picked.size})</Button>
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">State</th><th className="py-1 pr-3">Status</th><th className="py-1 pr-3 text-right">Sales (12 mo)</th><th className="py-1 pr-3 text-right">Payments</th><th className="py-1 pr-3 text-right">Tax collected</th><th className="py-1 pr-3 text-right">Remitted</th><th className="py-1 pr-3">Threshold</th><th className="py-1 pr-3">Next filing</th><th className="py-1" /></tr></thead>
+            <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-2"><input type="checkbox" className="size-4" aria-label="Select all shown" checked={allShown} onChange={() => setPicked(allShown ? new Set() : new Set(rows.map((r) => r.code)))} /></th><th className="py-1 pr-3">State</th><th className="py-1 pr-3">Status</th><th className="py-1 pr-3 text-right">Sales (12 mo)</th><th className="py-1 pr-3 text-right">Payments</th><th className="py-1 pr-3 text-right">Tax collected</th><th className="py-1 pr-3 text-right">Remitted</th><th className="py-1 pr-3">Threshold</th><th className="py-1 pr-3">Next filing</th><th className="py-1" /></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.code} className="border-t border-border align-top">
+                <td className="py-1.5 pr-2"><input type="checkbox" className="size-4" aria-label={`Select ${r.name}`} checked={picked.has(r.code)} onChange={() => toggle(r.code)} /></td>
                 <td className="py-1.5 pr-3 font-medium">{r.code} <span className="font-normal text-muted-foreground">{r.name}</span></td>
                 <td className={`py-1.5 pr-3 ${tone(r.status)}`}>{TAX_REGISTER_STATUS_LABEL[r.status as TaxRegisterStatus] ?? r.status}{r.reason ? <span className="block text-xs text-muted-foreground">{r.reason}</span> : null}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">{usd(r.salesCents)}</td>
@@ -64,7 +91,7 @@ export function TaxRegisterPanel() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Thresholds, statuses and filing dates are the ones you enter with your accountant; none are filled in for you. "Remitted" is the amount you record as paid to the state. Nothing on this page files a return or pays a state.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Thresholds, statuses and filing dates are the ones you enter with your accountant; none are filled in for you. Once a threshold is recorded you are notified when a state reaches your warning level and again when it reaches the threshold. "Remitted" is the amount you record as paid to the state. Nothing on this page files a return or pays a state.</p>
       </Card>
       <Card className="p-4" data-testid="tax-register-decisions">
         <h2 className="font-semibold">Blocked payments and sales without tax</h2>
@@ -80,7 +107,61 @@ export function TaxRegisterPanel() {
           </>)}
       </Card>
       {editing && <EditDialog key={editing.code} row={editing} onClose={() => setEditing(null)} />}
+      {bulk && <BulkDialog codes={d.rows.filter((r) => picked.has(r.code)).map((r) => r.code)} onClose={(done) => { setBulk(false); if (done) setPicked(new Set()); }} />}
     </>
+  );
+}
+
+/** One change for every selected state. Each state is saved through the same Owner-only rule and gets its own history line. */
+function BulkDialog({ codes, onClose }: { codes: string[]; onClose: (done: boolean) => void }) {
+  const save = useServerFn(bulkSetOwnerTaxRegister);
+  const client = useQueryClient();
+  const [status, setStatus] = useState<"" | TaxRegisterStatus>("");
+  const [reason, setReason] = useState("");
+  const [sales, setSales] = useState("");
+  const [payments, setPayments] = useState("");
+  const [warn, setWarn] = useState("");
+  const m = useMutation({
+    mutationFn: async () => {
+      const change: BulkRegisterChange = {};
+      if (status) { change.status = status; change.reason = reason.trim() || null; }
+      const salesN = sales.trim() ? Number(sales) : null, payN = payments.trim() ? Number(payments) : null, warnN = warn.trim() ? Number(warn) : null;
+      if ((salesN != null && !(salesN > 0)) || (payN != null && !(Number.isInteger(payN) && payN > 0)) || (warnN != null && !(Number.isInteger(warnN) && warnN >= 1 && warnN <= 100))) throw new Error("Check the numbers: thresholds must be above zero and the warning between 1 and 100.");
+      if (salesN != null) change.nexusSalesCents = Math.round(salesN * 100);
+      if (payN != null) change.nexusTransactions = payN;
+      if (warnN != null) change.warnAtPct = warnN;
+      const problem = bulkChangeProblem(change, codes.length);
+      if (problem) throw new Error(problem);
+      const r = await save({ data: { codes, change } });
+      await client.invalidateQueries({ queryKey: ["owner-tax-register"] });
+      if (!r.ok) throw new Error(`${r.message} Saved: ${r.saved.length}. Not saved: ${r.failed.join(", ") || "none"}.`);
+      return r.saved.length;
+    },
+    onSuccess: (n) => { toast.success(`${n} ${n === 1 ? "state" : "states"} saved`); onClose(true); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "The change could not be saved."),
+  });
+  const field = "grid gap-1.5";
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(false); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader><DialogTitle>Change {codes.length} {codes.length === 1 ? "state" : "states"}</DialogTitle><DialogDescription>{codes.join(", ")}. Checkout follows the status as soon as you save. Anything you leave empty stays as it is for each state.</DialogDescription></DialogHeader>
+        <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+          <div className={field}><Label htmlFor="tb-status">Status</Label>
+            <select id="tb-status" value={status} onChange={(e) => setStatus(e.target.value as "" | TaxRegisterStatus)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">Leave as it is</option>
+              {TAX_REGISTER_STATUSES.filter((s) => s !== "registered").map((s) => <option key={s} value={s}>{TAX_REGISTER_STATUS_LABEL[s]}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">Registrations are recorded from Stripe's list or one state at a time, because each has its own date.</p></div>
+          {status && status !== "unknown" && <div className={field}><Label htmlFor="tb-reason">Reason (required, at least 10 characters)</Label><Textarea id="tb-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} placeholder="Who confirmed it and when" /></div>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className={field}><Label htmlFor="tb-sales">Sales threshold ($, 12 months)</Label><Input id="tb-sales" inputMode="decimal" value={sales} onChange={(e) => setSales(e.target.value)} placeholder="Leave as it is" /></div>
+            <div className={field}><Label htmlFor="tb-pay">Payments threshold (12 months)</Label><Input id="tb-pay" inputMode="numeric" value={payments} onChange={(e) => setPayments(e.target.value)} placeholder="Leave as it is" /></div>
+            <div className={field}><Label htmlFor="tb-warn">Warn me at (% of threshold)</Label><Input id="tb-warn" inputMode="numeric" value={warn} onChange={(e) => setWarn(e.target.value)} placeholder="Leave as it is" /></div>
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => onClose(false)}>Cancel</Button><Button type="submit" disabled={m.isPending}>{m.isPending ? "Saving…" : `Save ${codes.length}`}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

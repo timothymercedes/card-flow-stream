@@ -1569,3 +1569,4 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Dec 18 14:10 UTC: payout control in force after publish; 7npx on request; seller notices verified. rlav waits on the next publish (corrected "payout on its way" check), then read back. Still open: first unattended hourly run, withdrawal sender (approval), $9.50 (Owner button), Tax Center states (Owner), Smart Disputes check (Owner), job-history table (approval).
 
 - [x] Dec 18 16:20 UTC: all three seller accounts on request; onboarding prefill and readiness sync built (publish pending). Seller payouts partial; 11/18, 67/79.
+- [x] Dec 18 17:25 UTC: $9.50 closure verified; Tax Center Stripe match, bulk change and threshold notices built (publish pending). New York registered in Stripe; register still 56 Not reviewed (Owner step). 11/18, 67/79.

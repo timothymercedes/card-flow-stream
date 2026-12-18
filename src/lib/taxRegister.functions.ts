@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { TAX_REGISTER_STATUSES } from "@/lib/tax/taxRegister";
 import { collapseTaxDecisions } from "@/lib/tax/taxDecisionList";
+import { bulkChangeProblem, bulkPatch, reviewStripeRegistrations } from "@/lib/tax/taxRegisterReview";
 
 /** Owner only (the database refuses everyone else): the state register, 12-month sales against thresholds, recent tax decisions. Reads only. */
 export const getOwnerTaxRegister = createServerFn({ method: "POST" })
@@ -16,8 +17,14 @@ export const getOwnerTaxRegister = createServerFn({ method: "POST" })
     ]);
     if (progress.error || register.error || !register.data?.length) return { ok: false as const };
     const byCode = new Map<string, any>((progress.data ?? []).map((p: any) => [p.code, p]));
+    // Reached only by the Owner: the database refused everyone else above.
+    const { liveStripeRegistrations } = await import("@/lib/tax/taxRegisterSync.server");
+    const stripe = await liveStripeRegistrations();
     return {
       ok: true as const,
+      stripe: stripe.ok
+        ? { ok: true as const, registrations: stripe.regs, ...reviewStripeRegistrations((register.data as any[]).map((r) => ({ code: String(r.code), status: String(r.status), registeredOn: r.registered_on ?? null, stripeRegistrationId: r.stripe_registration_id ?? null })), stripe.regs) }
+        : { ok: false as const },
       decisionsRead: !decisions.error,
       rows: (register.data as any[]).map((r) => {
         const p = byCode.get(r.code);
@@ -66,4 +73,57 @@ export const setOwnerTaxRegister = createServerFn({ method: "POST" })
       : m.includes("tax_state_register_reason") ? "Write a reason of at least 10 characters for this status."
       : m.includes("tax_state_register_registered") ? "Enter the registration date for a registered state."
       : "The change could not be saved. Nothing was changed." };
+  });
+
+const refusal = (m: string) => m.includes("Only the Owner") ? "Only the Owner can change the tax register."
+  : m.includes("tax_state_register_reason") ? "Write a reason of at least 10 characters for this status."
+  : m.includes("tax_state_register_registered") ? "Enter the registration date for a registered state."
+  : "The change could not be saved.";
+
+const bulkInput = z.object({
+  codes: z.array(z.string().regex(/^[A-Za-z]{2}$/)).min(1).max(56),
+  change: z.object({
+    status: z.enum(TAX_REGISTER_STATUSES).optional(), reason: z.string().trim().max(500).nullable().optional(),
+    nexusSalesCents: z.number().int().positive().max(100_000_000_00).nullable().optional(), nexusTransactions: z.number().int().positive().max(10_000_000).nullable().optional(),
+    warnAtPct: z.number().int().min(1).max(100).optional(),
+  }),
+});
+
+/** Owner only: one change for many jurisdictions. Each state goes through the same database rule and gets its own history line. */
+export const bulkSetOwnerTaxRegister = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => bulkInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const codes = [...new Set(data.codes.map((c) => c.toUpperCase()))];
+    const change = Object.fromEntries(Object.entries(data.change).filter(([, v]) => v !== undefined));
+    const problem = bulkChangeProblem(change, codes.length);
+    if (problem) return { ok: false as const, message: problem, saved: [] as string[], failed: [] as string[] };
+    const patch = bulkPatch(change), saved: string[] = [], failed: string[] = [];
+    let message = "";
+    for (const code of codes) {
+      const { error } = await (context.supabase as any).rpc("owner_tax_register_set", { _code: code, _patch: patch });
+      if (error) { failed.push(code); message ||= refusal(String(error.message ?? "")); if (message.startsWith("Only the Owner")) break; } else saved.push(code);
+    }
+    return failed.length ? { ok: false as const, message, saved, failed } : { ok: true as const, saved, failed };
+  });
+
+/** Owner only: records as registered the states the real Stripe account is actively collecting in. Stripe is re-read here; nothing is taken from the browser. */
+export const recordStripeTaxRegistrations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as any;
+    const { data: isOwner, error: roleError } = await db.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+    if (roleError || isOwner !== true) return { ok: false as const, message: "Only the Owner can change the tax register.", saved: [] as string[] };
+    const register = await db.from("tax_state_register").select("code,status,registered_on,stripe_registration_id");
+    const { liveStripeRegistrations } = await import("@/lib/tax/taxRegisterSync.server");
+    const stripe = await liveStripeRegistrations();
+    if (register.error || !register.data?.length || !stripe.ok) return { ok: false as const, message: "Stripe's registrations could not be read. Nothing was changed.", saved: [] as string[] };
+    const review = reviewStripeRegistrations((register.data as any[]).map((r) => ({ code: String(r.code), status: String(r.status), registeredOn: r.registered_on ?? null, stripeRegistrationId: r.stripe_registration_id ?? null })), stripe.regs);
+    const saved: string[] = [];
+    for (const t of review.toRecord) {
+      if (!t.registeredOn) continue;
+      const { error } = await db.rpc("owner_tax_register_set", { _code: t.code, _patch: { status: "registered", registered_on: t.registeredOn, stripe_registration_id: t.stripeRegistrationId, reason: "Recorded from the active tax registration in the real Stripe account." } });
+      if (!error) saved.push(t.code);
+    }
+    return saved.length === review.toRecord.length ? { ok: true as const, saved } : { ok: false as const, message: "Some states could not be recorded.", saved };
   });

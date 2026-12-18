@@ -214,3 +214,16 @@ Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendu
 | Resuming onboarding | One Stripe account per seller, reused on every return | Same (confirmed, unchanged) | In force |
 
 Verification: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 4. Readiness 11 of 18 systems, 67 of 79 checks; seller payouts moved from failed to partial.
+
+## 14. Nationwide tax configuration and $9.50 closure — Dec 18 2026 17:25 UTC
+
+| Item | Rule / status | Previous rule | Status |
+| --- | --- | --- | --- |
+| $9.50 withdrawal (May 22 2026) | Closed by the Owner as not sent; no transfer, no balance created | Open as "processing" with no transfer | Done, verified |
+| State tax register (56 jurisdictions) | Managed in one place: matched to Stripe's registrations in one step; many states changed in one step with a recorded reason; each change kept in permanent history | One state at a time | Built, publish pending |
+| No-obligation status | Needs a confirmed, written reason; never inferred from zero sales or a missing Stripe registration (Owner, Dec 18 2026) | Same rule, now explicit | In force |
+| Registration threshold notices | Owner notified at the warning level and at 100% of each recorded threshold, nightly | Shown on the Tax Center only | Built, publish pending |
+| New York | Registered and active in the real Stripe account; register line still Not reviewed | — | Owner step |
+| Other 55 jurisdictions | Not reviewed; payments shipped there stop | — | Owner and tax adviser |
+
+Documents needing the tax adviser's confirmation: status of each of the 55 jurisdictions, marketplace-facilitator dates, thresholds, product tax codes per department. Confidentiality: Owner only.

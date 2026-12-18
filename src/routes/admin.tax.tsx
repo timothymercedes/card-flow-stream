@@ -49,7 +49,7 @@ function Page() {
     <AppShell>
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <div className="pb-hero grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 p-4 sm:p-5">
-          <div className="min-w-0"><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Tax Center</h1><p className="text-sm text-muted-foreground">Read-only. Sales tax is held for tax authorities. It is never PullBid Live revenue, seller earnings or available company funds.</p></div>
+          <div className="min-w-0"><h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">Tax Center</h1><p className="text-sm text-muted-foreground">Sales tax is held for tax authorities. It is never PullBid Live revenue, seller earnings or available company funds.</p></div>
           <label className="text-sm">Year <select aria-label="Year" className="ml-2 h-9 rounded-md border border-input bg-background px-2" value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {[0, 1, 2].map((n) => { const y = new Date().getUTCFullYear() - n; return <option key={y} value={y}>{y}</option>; })}</select></label>
         </div>
@@ -93,7 +93,7 @@ function Page() {
             <h2 className="font-semibold">Registrations and filing deadlines</h2>
             {!ready ? <p className="mt-2 text-sm text-muted-foreground">Loading…</p> : !ready.live.ok ? <p className="mt-2 text-sm">Stripe's list of tax registrations for the real account could not be read from here.</p> : ready.live.states.length === 0 ? <p className="mt-2 text-sm">No state is registered for tax collection in the real Stripe account. Until a state is registered there, every payment shipped to it is stopped before any charge.</p> :
               <ul className="mt-2 flex flex-wrap gap-2 text-sm">{ready.live.states.map((x) => <li key={x.state} className="rounded-md border border-border px-2 py-1">{x.state} — {x.status}</li>)}</ul>}
-            <p className="mt-3 text-sm text-muted-foreground">Filing deadlines are not shown: each state assigns a filing schedule when PullBid Live registers there, and none is recorded here yet. Nothing on this page files a return or pays a state.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Each state assigns a filing schedule when PullBid Live registers there; record it and the next due date on that state's line in the register above. Nothing on this page files a return or pays a state.</p>
           </Card>
         </>}
         {ready && <Card className="p-4" data-testid="live-test-readiness">

@@ -282,3 +282,41 @@ Smart Disputes automatic responses (Owner to check); a real payment notice of th
 ### E. Readiness
 - Check "Seller earnings rules control what reaches a seller's bank": **failed → partial**. System 11 "Seller payouts and reserves": **failed → partial**.
 - Totals unchanged: **11 of 18 systems (61.1%)**, **67 of 79 checks (84.8%)**. It becomes a pass only after one delivered sale is followed to a confirmed bank payout.
+
+## Addendum 5 — nationwide tax configuration tools and the $9.50 closure (Dec 18 2026, 17:10–17:25 UTC)
+
+### A. $9.50 withdrawal (Owner action, 17:00 UTC) — verified, read only
+| Check | Result |
+| --- | --- |
+| Withdrawal 67caf393 | Closed as not sent ("No provider transfer occurred; original order was fully refunded"), no provider transfer reference |
+| Closure record | One "recorded not sent" entry, money moved: false |
+| Payout ledger entries | None |
+| Withdrawable balance created | None: the account has no delivered or in-progress paid order, so nothing is available or in progress |
+| Store-credit wallet | Unchanged since Jun 3 2026 |
+
+### B. Stripe Tax, read from Stripe at 17:12 UTC (nothing changed)
+| Account | Tax settings | Registrations | Default category |
+| --- | --- | --- | --- |
+| Real | Active, head office New York | New York, state sales tax, active (reference ending tpA9GQ) | General physical goods |
+| Test | Active, head office New York | New York, active | none (checkout sends the physical-goods code itself) |
+
+### C. Test-mode calculations (no charge, no order): $100.00 item + $5.00 shipping
+| Delivery address | Tax | Jurisdictions |
+| --- | --- | --- |
+| Manhattan, NY 10118 | $9.32 (shipping taxed $0.44) | State $4.00, City $4.50, Metropolitan Commuter Transportation District $0.38 |
+| Buffalo, NY 14202 | $9.19 (shipping taxed $0.44) | State $4.00, Erie County $4.75 |
+| San Francisco, CA | $0.00 | "Not collecting" (no registration) — the register decides; today it stops the payment |
+| Austin, TX | $0.00 | "Not collecting" — same |
+| Portland, OR | $0.00 | "Not subject to tax" — still stops until the Owner records Oregon |
+Existing tax tests re-run: 77 of 77 (10 new).
+
+### D. Built (not published)
+- Tax Center, State tax register: Stripe's registrations for the real account are listed and compared with the register; one button records every state Stripe is actively collecting in as Registered (date Stripe began collecting, Stripe's reference). Scheduled or expired registrations are never recorded. A state recorded as Registered that Stripe is not collecting in is flagged.
+- "Not reviewed" view, select all, and one "Change selected" step for status with a written reason, sales threshold, payment-count threshold and warning level. Each state is saved through the existing Owner-only database rule with its own permanent history line. Registrations cannot be recorded in bulk.
+- Nightly check (inside the existing nightly reconciliation, no new scheduled job): the Owner is notified when a state's 12-month paid sales reach the warning level and again at 100% of the threshold recorded for it, once per state and level every 30 days.
+- No database change. No tax status, threshold or registration was recorded or assumed for the Owner. All 56 lines are still Not reviewed.
+
+### E. Not covered
+- The Stripe match and the nightly notice were not exercised on the published site (the real account is read there only); checked in the preview: the register, selection and change window open without errors.
+- Threshold figures are the Owner's and the adviser's; none are preloaded. Threshold progress counts Marketplace, Live and PB Store orders; PB Bazaar has no real orders yet and Local Pickup is taxed at the pickup place.
+- A real New York checkout has not been run.
