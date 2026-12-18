@@ -660,3 +660,9 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 - [x] Smart Welcome and Daily Inspiration on the signed-in Home heading (checked on screen).
 - [ ] PB-001002 Rochester scans: cannot be read from this draft (the order lives in Team Testing); not verified.
 - Correction: acceptance applies 42 pending database changes (0200-0241), not three; the readiness tracker file stands at 61 passed of 79, not 67 or 69.
+
+## Controlled production database release — Dec 18 2026 (Owner approval 04:31 UTC)
+- Complete: 0259 staff separation, 0260 activity status, 0261 full payout share, 0262 risk protection, 0263 Agreement 1.1 pause/restoration. Each individually verified before next.
+- Protected-record counts and fingerprints unchanged; basic security scan clean; no money moved or Stripe setting changed.
+- Evidence and limits: docs/verification/production-release-2026-12-18.md. 11/18 business systems and 67/79 technical checks remain; earlier chat publication increment 12/18, 68/79 unsupported.
+- Pending: physical two-device activity/live proof, positive staff-code unlock/relock, provider/Manual payout changes and $9.50 correction (separate approval), Tax Center NY status and taxed checkout, Bazaar fulfillment test, Android device.

@@ -55,6 +55,14 @@ describe('account deletion never erases a show or a winning bid', () => {
     expect(calls.slice(0, 3)).toEqual(['openShows', 'release', 'deleteUser']);
     expect(calls.slice(3)).toEqual(USER_SCOPED_TABLES.map((t) => `purge:${t}`));
   });
+  it('removes both private activity records after deletion without purging permanent payout protection history', async () => {
+    const { db, calls } = fake();
+    expect(await runAccountDeletion(db, 'u')).toEqual({ success: true });
+    expect(calls).toContain('purge:member_activity_sessions');
+    expect(calls).toContain('purge:member_activity_settings');
+    expect(calls).not.toContain('purge:seller_payout_restrictions');
+    expect(calls).not.toContain('purge:seller_payout_relief_reviews');
+  });
   it('a purge problem after deletion does not report failure', async () => {
     const { db } = fake({ purge: async () => ({ error: { code: '42501' } }) });
     expect(await runAccountDeletion(db, 'u')).toEqual({ success: true });
