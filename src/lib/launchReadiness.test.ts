@@ -32,10 +32,11 @@ describe("launch readiness", () => {
     // Registration is complete on published-site records; Apple stays deferred, so its row is still not passed.
     expect(view.systems?.find((s) => s.n === 4)?.status).toBe("complete");
     expect(view.systems?.find((s) => s.n === 8)?.remaining).toMatch(/CJ/);
-    // Shipping is complete on the physical delivery; payouts stay failed and are never credited by a delivery.
+    // Shipping is complete on the physical delivery. Payouts: every real account is on request (Dec 18 2026), which lifts
+    // the failure but is not a pass until a delivered sale reaches a confirmed bank payout.
     expect(view.systems?.find((s) => s.n === 14)?.status).toBe("complete");
-    expect(view.systems?.find((s) => s.n === 11)?.status).toBe("failed");
-    expect(view.rows.find((r) => r.id === "p4-auto-payouts")?.status).toBe("failed");
+    expect(view.systems?.find((s) => s.n === 11)?.status).toBe("partial");
+    expect(view.rows.find((r) => r.id === "p4-auto-payouts")?.status).toBe("partial");
     expect(view.rows.find((r) => r.id === "p2-social")?.status).toBe("not_tested");
   });
 });

@@ -203,3 +203,14 @@ Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendu
 | Previous rule | A paid payout could be read as "on its way" and block the change | Corrected in code Dec 18 2026 |
 | Withdrawal sender | Off until separately approved | Unchanged |
 Evidence: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 3.
+
+## 13. All seller accounts on request; onboarding prefill — Dec 18 2026 16:20 UTC
+
+| Item | Rule / status | Previous rule | Status |
+| --- | --- | --- | --- |
+| Seller payout schedules | All three real seller accounts (0mnJ, rlav, 7npx) on request; set and checked automatically every hour; no Owner step for existing or future sellers | rlav and 7npx on Stripe's daily automatic schedule | In force on the published site (read from Stripe 16:1x UTC) |
+| Seller readiness records | The hourly check also updates a seller's stored readiness when Stripe changed it without a notice | Updated only by a Stripe notice or when the seller opened Seller Hub | Built and tested; reaches the site at the next publish |
+| Seller onboarding prefill | New sellers choose individual or registered business; PullBid Live fills in name, email, confirmed phone, complete US address and the store page as website for a new account only. Date of birth, tax number, ID, bank account and Stripe's terms are always collected by Stripe | Sellers typed everything, including a website | Built and tested; not published; internal procedure, no signature or renewed acceptance needed |
+| Resuming onboarding | One Stripe account per seller, reused on every return | Same (confirmed, unchanged) | In force |
+
+Verification: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 4. Readiness 11 of 18 systems, 67 of 79 checks; seller payouts moved from failed to partial.

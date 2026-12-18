@@ -20,6 +20,7 @@ import { deliverySelectionSchema } from "./buyerDelivery";
 import { connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectStatus";
 import { connectStripe, currentConnectEnv } from "./connectEnv.server";
 import { sellerRequirementLabels } from "./sellerRequirements";
+import { sellerPrefill, type SellingAs } from "./sellerOnboardingPrefill";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }, previewAllowed = false) {
@@ -62,7 +63,7 @@ export const getCheckoutBrowserKey = createServerFn({ method: "GET" })
  * Previews use Stripe test mode and a separate test table; only the published site uses real accounts.
  */
 /** Shared by both entry points below: create or reuse the seller's own Stripe account and return its onboarding link. */
-async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string }, context: { userId: string; supabase: any }) {
+async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string; sellingAs?: SellingAs }, context: { userId: string; supabase: any }) {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const env = currentConnectEnv();
@@ -85,8 +86,8 @@ async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string
       // Once payout control is released here, a new account pays out only when PullBid Live asks, from its first day.
       const { payoutControlEnforcedHere } = await import("./payoutControl.server");
       const onRequest = await payoutControlEnforcedHere();
-      const account = await stripe.accounts.create({
-        type: "express",
+      const base = {
+        type: "express" as const,
         ...(onRequest ? { settings: { payouts: { schedule: { interval: "manual" as const } } } } : {}),
         ...(email ? { email } : {}),
         capabilities: {
@@ -94,7 +95,24 @@ async function buildOnboardingLink(data: { returnUrl: string; refreshUrl: string
           transfers: { requested: true },
         },
         metadata: { seller_id: userId },
-      }, { idempotencyKey: `connect-account:${env}:${userId}${onRequest ? ":on-request" : ""}` });
+      };
+      const baseKey = `connect-account:${env}:${userId}${onRequest ? ":on-request" : ""}`;
+      // What the member already gave PullBid Live is filled in for them (new account only). If the provider refuses any
+      // of it, the account is created without it and the seller types those details in, exactly as before.
+      const sellingAs: SellingAs = data.sellingAs === "business" ? "business" : "individual";
+      const { data: own } = await supabaseAdmin.from("profiles").select("full_name, username, phone, phone_verified, address_line1, address_city, address_state, address_zip, address_country").eq("id", userId).maybeSingle();
+      const o = (own ?? {}) as Record<string, unknown>;
+      const text = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : null);
+      const prefill = sellerPrefill({ email: email ?? null, fullName: text("full_name"), username: text("username"), phone: text("phone"), phoneVerified: o["phone_verified"] === true,
+        addressLine1: text("address_line1"), addressCity: text("address_city"), addressState: text("address_state"), addressZip: text("address_zip"), addressCountry: text("address_country") }, sellingAs);
+      let account;
+      try {
+        account = await stripe.accounts.create({ ...base, ...prefill }, { idempotencyKey: `${baseKey}:prefill1:${sellingAs}` });
+      } catch (e) {
+        if ((e as { type?: string })?.type !== "StripeInvalidRequestError") throw e;
+        console.error("Seller prefill was refused; creating the account without it", { code: (e as { code?: string })?.code ?? null, param: (e as { param?: string })?.param ?? null });
+        account = await stripe.accounts.create(base, { idempotencyKey: baseKey });
+      }
       const { error: saveError } = await accounts().insert({ seller_id: userId, stripe_account_id: account.id });
       if (saveError) {
         // A second click may have saved it first; anything else is a real failure.
@@ -134,9 +152,9 @@ export type SellerVerificationStart =
  */
 export const startSellerVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { returnUrl: string; refreshUrl: string }) => {
+  .inputValidator((data: { returnUrl: string; refreshUrl: string; sellingAs?: SellingAs }) => {
     if (!data.returnUrl || !data.refreshUrl) throw new Error("Missing URLs");
-    return data;
+    return { returnUrl: String(data.returnUrl), refreshUrl: String(data.refreshUrl), ...(data.sellingAs === "business" || data.sellingAs === "individual" ? { sellingAs: data.sellingAs } : {}) };
   })
   .handler(async ({ data, context }): Promise<SellerVerificationStart> => {
     try {

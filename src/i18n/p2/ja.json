@@ -2902,5 +2902,11 @@
   "Review and accept": "確認して同意",
   "New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.": "更新された販売者規約に同意するまで、この出品への新しい購入・入札・オファーは一時停止されています。",
   "Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.": "出品内容、価格、写真、在庫は変わりません。同意するとすぐに販売が再開されます。",
-  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "この販売者は販売規約を更新中です。この商品の新しい購入・入札・オファーは現在一時停止されています。しばらくしてからもう一度ご確認ください。"
+  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "この販売者は販売規約を更新中です。この商品の新しい購入・入札・オファーは現在一時停止されています。しばらくしてからもう一度ご確認ください。",
+  "How do you sell?": "どのように販売しますか？",
+  "As myself (most sellers)": "個人として（ほとんどの出品者）",
+  "No company or website needed. We fill in your name, email, address and your PullBid Live store page for you.": "会社やウェブサイトは不要です。お名前、メール、住所、PullBid Live のストアページを自動で入力します。",
+  "As a registered business": "登録済みの事業者として",
+  "Choose this only if you have a registered company. Stripe will ask for its details.": "登録済みの会社がある場合のみ選択してください。Stripe が会社情報を確認します。",
+  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "生年月日、納税者番号、必要な場合の身分証、銀行口座など、Stripe だけが確認できる項目は引き続き Stripe が確認します。"
 }

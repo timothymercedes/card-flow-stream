@@ -141,7 +141,7 @@ describe("actual Connect link handlers with fixture provider only", () => {
       state.testProvider = testProvider();
       // The seller already has a real account; a preview must neither read nor reuse it.
       expect(await run(createConnectOnboardingLink, previewUrls)).toMatchObject({ url: "test-link", stripeAccountId: "acct_testnew", environment: "test" });
-      expect(state.testProvider.accounts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "express", metadata: { seller_id: "caller" }, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } }), { idempotencyKey: expect.stringMatching(/^connect-account:test:caller(:on-request)?$/) });
+      expect(state.testProvider.accounts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "express", metadata: { seller_id: "caller" }, capabilities: { card_payments: { requested: true }, transfers: { requested: true } } }), { idempotencyKey: expect.stringMatching(/^connect-account:test:caller(:on-request)?:prefill1:individual$/) });
       expect(state.writes).toEqual(["stripe_test_accounts"]); expect(state.reads).not.toContain("stripe_accounts");
       expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
       expect(state.testProvider.accountLinks.create).toHaveBeenCalledWith(expect.objectContaining({ account: "acct_testnew", type: "account_onboarding", return_url: previewUrls.returnUrl }));

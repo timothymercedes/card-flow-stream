@@ -51,17 +51,20 @@ export async function observeAccountById(deps: ControlDeps, accountId: string, s
   await observeAccount(deps, await deps.provider.accounts.retrieve(accountId), (data as { seller_id?: string } | null)?.seller_id ?? null, source);
 }
 
-export type MonitorResult = { accounts: number; controlled: number; unsafe: number; drift: number; unexpectedPayouts: number; linkedButMissing: number; errors: number; setToOnRequest: number; waitingOnBankPayout: number };
+export type MonitorResult = { accounts: number; controlled: number; unsafe: number; drift: number; unexpectedPayouts: number; linkedButMissing: number; errors: number; setToOnRequest: number; waitingOnBankPayout: number; readinessUpdated: number };
 /**
  * One pass over every seller account at the provider. With `enforce` false (always, until payout control is released
  * here) it only reads. With `enforce` true it also sets each confirmed seller account that the provider still pays
  * automatically to pay out on request, the one change the app may send, and waits when a bank payout is on its way.
  */
 export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 3, enforce = false): Promise<MonitorResult> {
-  const { data: links } = await deps.db.from(linkTable(deps.mode)).select("seller_id,stripe_account_id").limit(5000);
-  const linked = new Map<string, string>(((links ?? []) as Array<{ seller_id: string; stripe_account_id: string }>).map((l) => [l.stripe_account_id, l.seller_id]));
+  type Link = { seller_id: string; stripe_account_id: string; charges_enabled?: boolean | null; payouts_enabled?: boolean | null; details_submitted?: boolean | null };
+  const { data: links } = await deps.db.from(linkTable(deps.mode)).select("seller_id,stripe_account_id,charges_enabled,payouts_enabled,details_submitted").limit(5000);
+  const linkRows = (links ?? []) as Link[];
+  const linked = new Map<string, string>(linkRows.map((l) => [l.stripe_account_id, l.seller_id]));
+  const stored = new Map<string, Link>(linkRows.map((l) => [l.stripe_account_id, l]));
   const seen = new Set<string>();
-  const out: MonitorResult = { accounts: 0, controlled: 0, unsafe: 0, drift: 0, unexpectedPayouts: 0, linkedButMissing: 0, errors: 0, setToOnRequest: 0, waitingOnBankPayout: 0 };
+  const out: MonitorResult = { accounts: 0, controlled: 0, unsafe: 0, drift: 0, unexpectedPayouts: 0, linkedButMissing: 0, errors: 0, setToOnRequest: 0, waitingOnBankPayout: 0, readinessUpdated: 0 };
   const gte = Math.floor(Date.now() / 1000) - lookbackDays * 86400;
   let after: string | undefined;
   for (let page = 0; page < 100; page++) {
@@ -71,6 +74,14 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
       try {
         let r = await observeAccount(deps, account, linked.get(account.id) ?? null, "monitor", true);
         if (r.event === "drift") out.drift++;
+        // A seller whose readiness changed at the provider without a notice reaching PullBid Live is brought up to date here,
+        // so nobody stays "not ready" in Seller Hub until they happen to open the page. Records only; nothing is sent to the provider.
+        const was = stored.get(account.id);
+        const now = account as ControlAccount & { charges_enabled?: boolean | null; details_submitted?: boolean | null };
+        if (was && (was.charges_enabled === true) !== (now.charges_enabled === true) || was && (was.payouts_enabled === true) !== (now.payouts_enabled === true) || was && (was.details_submitted === true) !== (now.details_submitted === true)) {
+          try { const { saveConnectSnapshot } = await import("./connectStatus"); if (await saveConnectSnapshot(deps.db, deps.mode, now as never)) out.readinessUpdated++; }
+          catch (e) { console.error("[payout-control] readiness update failed", (e as Error).message.slice(0, 160)); }
+        }
         let onItsWay = false;
         if (account.payouts_enabled) {
           const payouts = await deps.provider.payouts.list({ limit: 100, created: { gte } }, { stripeAccount: account.id });

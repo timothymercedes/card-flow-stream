@@ -2913,5 +2913,11 @@
   "Review and accept": "Rever e aceitar",
   "New purchases, bids and offers on this listing are paused until you accept the updated Seller Agreement.": "Novas compras, lances e ofertas neste anúncio estão em pausa até você aceitar o Acordo de vendedor atualizado.",
   "Your listing, price, photos and stock are unchanged. It returns to sale as soon as you accept.": "Seu anúncio, preço, fotos e estoque não mudam. Ele volta à venda assim que você aceitar.",
-  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "Este vendedor está atualizando seu acordo de venda. Novas compras, lances e ofertas neste item estão em pausa por enquanto. Volte em breve."
+  "This seller is updating their selling agreement. New purchases, bids and offers on this item are paused for now. Please check back soon.": "Este vendedor está atualizando seu acordo de venda. Novas compras, lances e ofertas neste item estão em pausa por enquanto. Volte em breve.",
+  "How do you sell?": "Como você vende?",
+  "As myself (most sellers)": "Em meu nome (a maioria dos vendedores)",
+  "No company or website needed. We fill in your name, email, address and your PullBid Live store page for you.": "Não precisa de empresa nem de site. Preenchemos por você seu nome, e-mail, endereço e a página da sua loja no PullBid Live.",
+  "As a registered business": "Como empresa registrada",
+  "Choose this only if you have a registered company. Stripe will ask for its details.": "Escolha isto apenas se tiver uma empresa registrada. A Stripe pedirá os dados dela.",
+  "Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.": "A Stripe ainda pede o que só ela pode verificar: sua data de nascimento, número fiscal, documento de identidade se necessário e conta bancária."
 }

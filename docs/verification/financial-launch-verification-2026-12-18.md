@@ -252,3 +252,33 @@ notices) used the same faulty check, so both are corrected together.
 seller's bank" needs all three accounts read back on request; rlav is not. Still open: next publish and rlav read
 back; first unattended hourly run; withdrawal sender (approval); $9.50 (Owner button); Tax Center states (Owner);
 Smart Disputes automatic responses (Owner to check); a real payment notice of the nine new types (none has arrived).
+
+## Addendum 4 — third seller enabled, all accounts on request, easier onboarding (Dec 18 2026, 16:07–16:20 UTC)
+
+### A. Owner report
+- Janesly (@TheOnePieceShop, account ending 7npx) completed Stripe onboarding; all three connected accounts show Enabled in Stripe.
+
+### B. Evidence read (nothing changed at Stripe, no payment or payout)
+| Check | Result |
+| --- | --- |
+| Stripe, read directly at 16:1x UTC | 0mnJ, rlav and 7npx: charges enabled, payouts enabled, details submitted, card payments and transfers active, nothing currently due, past due or eventually due, no disabled reason, payout schedule **manual** on all three |
+| Notice delivery for Janesly | Seven genuine signed `account.updated` notices for 7npx accepted between 15:54:03 and 16:02:19 UTC, each recorded once in `processed_webhook_events` |
+| Automatic synchronization | Her stored seller record was updated at 16:02:19 UTC to charges, payouts and details all true without anyone pressing anything |
+| Seller Hub eligibility | Stored record meets the same readiness rule the Seller Hub uses (`sellerConnectReady`). Not opened on screen as Janesly |
+| rlav | Switched daily → manual automatically by the **unattended** hourly check at 15:12:06 UTC after the Owner's publish (`schedule_set`, then `restored`) |
+| Hourly check, unattended | Ran at 15:12 and 16:12 UTC: three accounts, all controlled, balances $0.00, no drift, no unexpected payout, no error |
+
+### C. Fault found and corrected in code (waits on the next publish)
+- The stored record for 0mnJ (@timmy013120) still reads "not ready" (last updated Dec 16) although Stripe has enabled it: Stripe sent no notice for that account after the seller-account destination was created. The Seller Hub corrects this when that seller opens it; nothing else did.
+- Correction: the hourly check now also brings a seller's stored readiness up to date when it differs from Stripe (records only; nothing is sent to Stripe). 17 of 17 payout control tests pass, one new.
+
+### D. Easier onboarding for individual and casual sellers (built, not published)
+- New sellers choose "As myself (most sellers)" or "As a registered business" before Stripe opens. As an individual, PullBid Live fills in what it already holds: name (only when first and last were given), email, a **confirmed** phone number, a complete US mailing address, and the seller's PullBid Live store page as the website, plus a short description of what is sold. Seen today: Janesly had to type a made-up website ("productdescription.com") because she has none.
+- Never sent: date of birth, tax number, identity document, bank account, acceptance of Stripe's terms, industry code. Stripe still collects and verifies these itself.
+- Only an account that does not exist yet is prefilled; existing accounts are never changed. If Stripe refuses any prefilled detail the account is created without it, as before.
+- Resuming: unchanged and confirmed by reading the code. One stored account per seller is reused; "Continue verification" opens a fresh Stripe link for the same account; a repeated click within Stripe's retry window returns the same account.
+- Seven languages. 4 new tests. Not checked on screen as a new seller, and no new real seller has signed up since, so the prefill has not yet been seen inside Stripe's form (whether Stripe lets an individual switch to a company inside its form is not verified, which is why the choice is offered first).
+
+### E. Readiness
+- Check "Seller earnings rules control what reaches a seller's bank": **failed → partial**. System 11 "Seller payouts and reserves": **failed → partial**.
+- Totals unchanged: **11 of 18 systems (61.1%)**, **67 of 79 checks (84.8%)**. It becomes a pass only after one delivered sale is followed to a confirmed bank payout.

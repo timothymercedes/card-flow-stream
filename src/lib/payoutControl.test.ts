@@ -98,8 +98,8 @@ describe("automatic payouts on request for every seller account", () => {
   const seller = "11111111-1111-4111-8111-111111111111";
   const acct = (id: string, interval: string, extra: Partial<ControlAccount> = {}): ControlAccount =>
     ({ id, type: "express", country: "US", payouts_enabled: true, metadata: { seller_id: seller }, settings: { payouts: { schedule: { interval } } }, ...extra }) as ControlAccount;
-  function world(accounts: ControlAccount[], payouts: Record<string, Array<{ id: string; amount: number; status: string; created: number }>> = {}) {
-    const updates: string[] = [], notes: string[] = [];
+  function world(accounts: ControlAccount[], payouts: Record<string, Array<{ id: string; amount: number; status: string; created: number }>> = {}, storedReady: boolean | null = null) {
+    const updates: string[] = [], notes: string[] = [], saved: Array<{ table: string; patch: Record<string, unknown> }> = [];
     const byId = new Map(accounts.map((a) => [a.id, a]));
     const deps = {
       mode: "test" as const,
@@ -109,7 +109,8 @@ describe("automatic payouts on request for every seller account", () => {
           if (fn === "payout_control_observe") return { data: { status: args?.["_interval"] === "manual" && args?.["_owner_matches"] ? "controlled" : "unsafe", reasons: [], event: null }, error: null };
           return { data: "before_control", error: null };
         },
-        from: () => ({ select: () => ({ limit: async () => ({ data: accounts.filter((a) => a.metadata?.["seller_id"]).map((a) => ({ seller_id: seller, stripe_account_id: a.id })) }),
+        from: (table: string) => ({ update: (patch: Record<string, unknown>) => { saved.push({ table, patch }); return { eq: () => ({ eq: async () => ({ error: null }), error: null }) }; },
+          select: () => ({ limit: async () => ({ data: accounts.filter((a) => a.metadata?.["seller_id"]).map((a) => ({ seller_id: seller, stripe_account_id: a.id, ...(storedReady === null ? { charges_enabled: (a as { charges_enabled?: boolean }).charges_enabled === true, payouts_enabled: a.payouts_enabled === true, details_submitted: (a as { details_submitted?: boolean }).details_submitted === true } : { charges_enabled: storedReady, payouts_enabled: storedReady, details_submitted: storedReady }) })) }),
           eq: (_c: string, id: string) => ({ maybeSingle: async () => ({ data: byId.get(id)?.metadata?.["seller_id"] ? { seller_id: seller } : null }) }) }) }),
       },
       provider: {
@@ -122,9 +123,21 @@ describe("automatic payouts on request for every seller account", () => {
         payouts: { list: async (p: { status?: string }, o: { stripeAccount: string }) => ({ data: (payouts[o.stripeAccount] ?? []).filter((x) => !p.status || p.status === "in_transit" || x.status === p.status) }) },
       },
     };
-    return { deps, updates, notes };
+    return { deps, updates, notes, saved };
   }
 
+  it("brings a seller's stored readiness up to date when the provider enabled them without a notice arriving", async () => {
+    const { runPayoutControlMonitor } = await import("./payoutControl.server");
+    const ready = acct("acct_1Ready", "manual", { charges_enabled: true, details_submitted: true, capabilities: { transfers: "active" } } as never);
+    const stale = world([ready], {}, false);
+    const r = await runPayoutControlMonitor(stale.deps as never, 3, false);
+    expect(r.readinessUpdated).toBe(1);
+    expect(stale.saved.find((x) => x.table === "stripe_test_accounts")?.patch).toMatchObject({ charges_enabled: true, payouts_enabled: true, details_submitted: true });
+    expect(stale.updates).toEqual([]); // records only: nothing is sent to the provider
+    const current = world([ready]);
+    expect((await runPayoutControlMonitor(current.deps as never, 3, false)).readinessUpdated).toBe(0);
+    expect(current.saved).toEqual([]);
+  });
   it("changes nothing at the provider while payout control is not released", async () => {
     const { runPayoutControlMonitor, observeAndCorrectById } = await import("./payoutControl.server");
     const w = world([acct("acct_daily", "daily")]);

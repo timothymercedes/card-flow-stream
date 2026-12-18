@@ -47,6 +47,8 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   const [resumable, setResumable] = useState(false);
   const startVerification = useServerFn(startSellerVerification);
   const [problem, setProblem] = useState<string | null>(null);
+  const [sellingAs, setSellingAs] = useState<"individual" | "business">("individual");
+  const [hasAccount, setHasAccount] = useState(false);
   // Where the application stands at Stripe right now, and in which mode (test verification is never real verification).
   const [progress, setProgress] = useState<{ environment?: "test" | "live"; details_submitted?: boolean; charges_enabled?: boolean; payouts_enabled?: boolean; transfers_active?: boolean; outstanding?: string[]; under_review?: boolean; owner_eligibility?: { eligible: boolean; missing: string[] } | null } | null>(null);
   const sync = useServerFn(syncConnectAccountStatus);
@@ -79,7 +81,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
       }
       setProgress({ ...(sa ?? {}), environment: (sa?.environment ?? mode?.environment) as "test" | "live" | undefined });
       setVerified(sellerConnectReady(sa)); setSubmitted(!!sa?.details_submitted || !!sa?.stripe_account_id);
-      setResumable(!!sa?.stripe_account_id && !sa?.details_submitted);
+      setResumable(!!sa?.stripe_account_id && !sa?.details_submitted); setHasAccount(!!sa?.stripe_account_id);
       setCheckedFor(user.id); setChecking(false);
     })();
     return () => { active = false; };
@@ -101,6 +103,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
         data: {
           returnUrl: `${origin}${path}?connect=return`,
           refreshUrl: `${origin}${path}?connect=refresh`,
+          sellingAs,
         },
       });
       if (res.ok) { window.location.href = res.url; return; }
@@ -162,6 +165,18 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
               ? <><strong className="block text-sm">{tx("Test mode (sandbox)")}</strong>{tx("This address uses Stripe test mode. Verification here uses Stripe's test details, is not real identity verification, and never allows real sales or payouts. Real verification happens on the published site.")}</>
               : <><strong className="block text-sm">{tx("Real Stripe verification")}</strong>{tx("Stripe checks your real identity, business and bank details. PullBid Live never sees your ID document or full bank number, and nobody at PullBid Live can mark this step as passed.")}</>}
           </div>
+          {!hasAccount && (
+            <fieldset data-testid="seller-selling-as" className="rounded-xl border border-border p-3 text-xs">
+              <legend className="px-1 text-sm font-semibold text-foreground">{tx("How do you sell?")}</legend>
+              {([["individual", "As myself (most sellers)", "No company or website needed. We fill in your name, email, address and your PullBid Live store page for you."], ["business", "As a registered business", "Choose this only if you have a registered company. Stripe will ask for its details."]] as const).map(([value, label, note]) => (
+                <label key={value} className="mt-2 grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-2">
+                  <input type="radio" name="selling-as" className="mt-0.5" checked={sellingAs === value} onChange={() => setSellingAs(value)} />
+                  <span><span className="block font-semibold text-foreground">{tx(label)}</span><span className="text-muted-foreground">{tx(note)}</span></span>
+                </label>
+              ))}
+              <p className="mt-2 text-muted-foreground">{tx("Stripe still asks for what only it may check: your date of birth, tax number, ID if needed and bank account.")}</p>
+            </fieldset>
+          )}
           {progress && (submitted || resumable) && (
             <div data-testid="seller-verification-progress" className="rounded-xl border border-border p-3 text-xs">
               <p className="font-semibold text-foreground">{tx(sellerProgressText(progress))}</p>

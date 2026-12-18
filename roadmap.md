@@ -1567,3 +1567,5 @@ The full profile/community corrections and private-calling roadmap remain author
 - [ ] Owner: accept Agreement 1.1 on the seller account (Sales & Wallet -> Review and accept) so its 10 listings return to sale; enter the staff code once in the Owner Portal and confirm it opens
 - [ ] Two-physical-device proof of activity status and live video; payouts on request, the nine real Stripe notices, account rlav to Manual and the $9.50 correction remain separate approvals
 - [ ] Dec 18 14:10 UTC: payout control in force after publish; 7npx on request; seller notices verified. rlav waits on the next publish (corrected "payout on its way" check), then read back. Still open: first unattended hourly run, withdrawal sender (approval), $9.50 (Owner button), Tax Center states (Owner), Smart Disputes check (Owner), job-history table (approval).
+
+- [x] Dec 18 16:20 UTC: all three seller accounts on request; onboarding prefill and readiness sync built (publish pending). Seller payouts partial; 11/18, 67/79.

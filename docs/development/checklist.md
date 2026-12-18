@@ -694,7 +694,9 @@ Dec 11 2026 14:56 UTC — credits: 225.64 remaining, 92.01 used since the 317.65
 - [x] Safety checks for on-request payouts passed (ownership confirmed, $0 balances, no unexpected payouts, Owner's Express settings); 224/224 focused tests; outsiders refused; basic security scan clean.
 - [x] `SELLER_PAYOUT_CONTROL_RELEASED` stored as "true". Not in force until the Owner publishes; no Stripe account changed.
 - [x] After publish (14:01 UTC): payout control in force; 7npx on request; real signed seller notice accepted, bad signatures refused.
-- [ ] rlav still daily: "payout on its way" check corrected in code (16 of 16 tests); needs the Owner's next publish, then read back. First unattended hourly run not yet seen.
+- [x] rlav on request since 15:12 UTC (unattended hourly check after the Owner's publish); unattended runs seen at 15:12 and 16:12. All three real accounts read manual at Stripe; Janesly (7npx) enabled and synchronized by genuine notices.
+- [x] Built, not published: onboarding prefill for new sellers with an individual/registered business choice (4 tests); hourly check updates stored readiness (0mnJ record is stale until the next publish). Seller payouts failed → partial; totals stay 11/18 and 67/79.
+- [ ] Still open: withdrawal sender approval, one delivered sale to a confirmed bank payout, $9.50 correction, Tax Center states, Smart Disputes automatic responses.
 - [ ] Seller-account notice destination and its signing secret (Owner, in Stripe and Project Settings).
 - [ ] Withdrawal sender: off, unscheduled; separate approval. First real withdrawal followed to the bank.
 - [ ] $9.50: Owner presses "Record as not sent" on Withdrawal monitoring.
