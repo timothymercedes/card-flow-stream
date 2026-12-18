@@ -6,17 +6,25 @@ const row = (code: string, status = "unknown", stripeRegistrationId: string | nu
 describe("tax register: Stripe registrations", () => {
   it("proposes only states Stripe is actively collecting in", () => {
     const r = reviewStripeRegistrations([row("NY"), row("CA"), row("TX")], [
-      { state: "NY", status: "active", id: "taxreg_1", activeFrom: "2026-12-18" },
-      { state: "CA", status: "scheduled", id: "taxreg_2", activeFrom: "2027-01-01" },
-      { state: "TX", status: "expired", id: "taxreg_3", activeFrom: "2025-01-01" },
+      { state: "NY", status: "active", id: "taxreg_1", activeFrom: "2026-12-18", type: "state_sales_tax" },
+      { state: "CA", status: "scheduled", id: "taxreg_2", activeFrom: "2027-01-01", type: "state_sales_tax" },
+      { state: "TX", status: "expired", id: "taxreg_3", activeFrom: "2025-01-01", type: "state_sales_tax" },
     ]);
     expect(r.toRecord).toEqual([{ code: "NY", registeredOn: "2026-12-18", stripeRegistrationId: "taxreg_1" }]);
     expect(r.missingInStripe).toEqual([]);
   });
   it("leaves a matching state alone and keeps a date the Owner already recorded", () => {
-    const regs = [{ state: "NY", status: "active", id: "taxreg_1", activeFrom: "2026-12-18" }];
+    const regs = [{ state: "NY", status: "active", id: "taxreg_1", activeFrom: "2026-12-18", type: "state_sales_tax" }];
     expect(reviewStripeRegistrations([row("NY", "registered", "taxreg_1", "2026-12-01")], regs)).toEqual({ toRecord: [], missingInStripe: [], matched: ["NY"] });
     expect(reviewStripeRegistrations([row("NY", "registered", null, "2026-12-01")], regs).toRecord).toEqual([{ code: "NY", registeredOn: "2026-12-01", stripeRegistrationId: "taxreg_1" }]);
+  });
+  it("ignores registrations that are not state sales tax, whatever their order", () => {
+    const r = reviewStripeRegistrations([row("CO"), row("IL")], [
+      { state: "CO", status: "active", id: "taxreg_fee", activeFrom: "2026-01-01", type: "state_retail_delivery_fee" },
+      { state: "IL", status: "active", id: "taxreg_lease", activeFrom: "2026-01-01", type: "local_lease_tax" },
+      { state: "IL", status: "active", id: "taxreg_il", activeFrom: "2026-02-01", type: "state_sales_tax" },
+    ]);
+    expect(r.toRecord).toEqual([{ code: "IL", registeredOn: "2026-02-01", stripeRegistrationId: "taxreg_il" }]);
   });
   it("flags a state recorded as registered that Stripe is not collecting in", () => {
     expect(reviewStripeRegistrations([row("NJ", "registered", "x", "2026-01-01")], []).missingInStripe).toEqual(["NJ"]);

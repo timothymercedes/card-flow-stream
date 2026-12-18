@@ -8,7 +8,7 @@ export async function liveStripeRegistrations(): Promise<{ ok: true; regs: Strip
     return {
       ok: true,
       regs: list.data.filter((r) => r.country === "US").map((r) => ({
-        state: String((r.country_options as { us?: { state?: string } }).us?.state ?? "").toUpperCase(), status: String(r.status), id: String(r.id),
+        state: String((r.country_options as { us?: { state?: string } }).us?.state ?? "").toUpperCase(), status: String(r.status), id: String(r.id), type: String((r.country_options as { us?: { type?: string } }).us?.type ?? ""),
         activeFrom: r.active_from ? new Date(r.active_from * 1000).toISOString().slice(0, 10) : null,
       })),
     };

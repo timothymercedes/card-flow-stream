@@ -5,7 +5,9 @@
  */
 import type { TaxRegisterStatus } from "./taxRegister";
 
-export type StripeRegistration = { state: string; status: string; id: string; activeFrom: string | null };
+/** type is Stripe's own kind of registration; only "state_sales_tax" is a sales-tax registration. */
+export type StripeRegistration = { state: string; status: string; id: string; activeFrom: string | null; type: string };
+export const STATE_SALES_TAX = "state_sales_tax";
 export type RegisterRowLite = { code: string; status: string; registeredOn: string | null; stripeRegistrationId: string | null };
 export type StripeSyncReview = {
   /** Collecting in Stripe, not yet recorded as registered here (or recorded without Stripe's reference). */
@@ -15,10 +17,10 @@ export type StripeSyncReview = {
   matched: string[];
 };
 
-/** Only an active Stripe registration counts; a scheduled or expired one is never recorded as registered. */
+/** Only an active state sales-tax registration counts (never a delivery fee, lease, amusement or communications tax); a scheduled or expired one is never recorded as registered. */
 export function reviewStripeRegistrations(rows: readonly RegisterRowLite[], regs: readonly StripeRegistration[]): StripeSyncReview {
   const active = new Map<string, StripeRegistration>();
-  for (const r of regs) if (r.status === "active" && /^[A-Z]{2}$/.test(r.state) && !active.has(r.state)) active.set(r.state, r);
+  for (const r of regs) if (r.status === "active" && r.type === STATE_SALES_TAX && /^[A-Z]{2}$/.test(r.state) && !active.has(r.state)) active.set(r.state, r);
   const out: StripeSyncReview = { toRecord: [], missingInStripe: [], matched: [] };
   for (const row of rows) {
     const reg = active.get(row.code);
