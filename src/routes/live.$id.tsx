@@ -1,4 +1,7 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
+import { broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
+import { liveEstimatedTotalCents } from "@/lib/liveEstimate";
+import { ActivityDot } from "@/components/ActivityDot";
 import { AuctionHype } from "@/components/AuctionHype";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { MatureRoomGate } from "@/components/MatureRoomGate";
@@ -167,6 +170,9 @@ import { getMyLiveShippingSettings, saveMyLiveShippingSettings } from "@/lib/liv
 import { liveShippingKey, normalizeLiveShipping } from "@/lib/liveShippingSettings";
 import { listPublicUpcomingQueue } from "@/lib/publicUpcomingQueue";
 import { authorizePrivateFlexPlayback } from '@/lib/privateFlexPlayback.functions';
+
+/** localStorage when the browser allows it (private modes can refuse). */
+function safeLocalStore(): Storage | null { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } }
 
 
 export const Route = createFileRoute("/live/$id")({
@@ -1527,8 +1533,33 @@ function LiveDetail() {
   //   - usingObs:        Cloudflare HLS exists, no WHIP → seller broadcasts via OBS, no in-browser cam
   //   - usingCompositor: Cloudflare HLS + WHIP URL → seller broadcasts canvas-composited multi-cam from browser
   //   - else:            legacy in-app camera preview only
-  const usingCompositor = !!isSeller && !!stream?.cf_playback_hls && !!stream?.cf_whip_url;
+  // Companion Mode: the seller's second device (usually the phone) opening a show that another of their devices
+  // is already broadcasting. It never starts a second broadcast; it shows the running show and works as a remote
+  // control for auctions, items and chat. The video service, asked through the server, says whether a broadcast
+  // is connected; a device that started the broadcast remembers it and stays the host after a reload.
+  const browserHost = !!isSeller && !!stream?.cf_playback_hls && !!stream?.cf_whip_url;
+  const [broadcastsHere, setBroadcastsHere] = useState(() => typeof window !== "undefined" && broadcastsFromThisDevice(id, safeLocalStore()));
+  const [broadcastElsewhere, setBroadcastElsewhere] = useState<"unknown" | "yes" | "no">("unknown");
+  const companionState = companionDecision({ browserHost, broadcastsHere, status: stream?.status, elsewhere: broadcastElsewhere });
+  const companionMode = companionState === "companion";
+  useEffect(() => {
+    if (companionState !== "pending") return;
+    let cancelled = false;
+    checkBroadcastReadyFn({ data: { streamId: id } }).then(
+      (answer) => { if (!cancelled) setBroadcastElsewhere(answer.ready === true && "source" in answer && answer.source === "provider" ? "yes" : "no"); },
+      () => { if (!cancelled) setBroadcastElsewhere("no"); },
+    );
+    return () => { cancelled = true; };
+  }, [companionState, id, checkBroadcastReadyFn]);
+  const takeOverBroadcast = () => {
+    if (!window.confirm("Broadcast from this device instead? Stop the broadcast on your other device first, or viewers may see the picture switch back and forth.")) return;
+    rememberBroadcastDevice(id, safeLocalStore());
+    setBroadcastsHere(true);
+  };
+  const usingCompositor = browserHost && companionState === "host";
   const usingObs = !!stream?.cf_playback_hls && !usingCompositor;
+  // A real outside encoder (OBS). A companion device shows the running broadcast the same way but is not one.
+  const externalEncoderShow = usingObs && companionState === "host";
   const flexNeedsCameraSetup =
     stream?.mode === "show_off" && !!isSeller && stream?.status !== "ended" && !usingCompositor;
   const hostStudio = useStudio({
@@ -1536,12 +1567,17 @@ function LiveDetail() {
     autoPublish: !!stream && canAutoPublishBrowser(stream.status, !!isSeller && usingCompositor, !!stream?.cf_whip_url),
     storageKey: id,
   });
+  useEffect(() => {
+    if (!hostStudio.publishing || broadcastsHere) return;
+    rememberBroadcastDevice(id, safeLocalStore());
+    setBroadcastsHere(true);
+  }, [hostStudio.publishing, broadcastsHere, id]);
   const terminateSession = useServerFn(endLiveSession);
   // The host's device tells the server whether its broadcast is reaching viewers. While it is confirmed down the
   // server refuses new bids (existing bids, rounds and orders stand). Viewers never report, so one viewer's own
   // connection problem cannot pause the show.
   const broadcastInput = useRef<BroadcastInput | null>(null);
-  broadcastInput.current = { isHost: !!isSeller, showLive: stream?.status === "live", sellsItems: stream?.mode !== "show_off" && stream?.stream_type !== "show_off", externalEncoder: !!isSeller && usingObs, browserBroadcast: usingCompositor, publishState: hostStudio.publishState, reconnectingForMs: 0 };
+  broadcastInput.current = { isHost: !!isSeller && companionState === "host", showLive: stream?.status === "live", sellsItems: stream?.mode !== "show_off" && stream?.stream_type !== "show_off", externalEncoder: !!isSeller && externalEncoderShow, browserBroadcast: usingCompositor, publishState: hostStudio.publishState, reconnectingForMs: 0 };
   useEffect(() => {
     if (!isSeller) return;
     let last: BroadcastReport | null = null, lastAt = 0, since: number | null = null;
@@ -1562,7 +1598,7 @@ function LiveDetail() {
   const activateObs = useServerFn(activateOwnObsStream);
   const [activatingObs, setActivatingObs] = useState(false);
   // OBS sale shows: the page cannot take item photos or sale clips, so the host must acknowledge that before selling.
-  const obsEvidenceApplies = !!isSeller && stream?.status !== "ended" && obsEvidenceNoticeApplies({ externalEncoder: usingObs, isFlex: stream?.mode === "show_off" });
+  const obsEvidenceApplies = !!isSeller && stream?.status !== "ended" && obsEvidenceNoticeApplies({ externalEncoder: externalEncoderShow, isFlex: stream?.mode === "show_off" });
   const [obsEvidenceAck, setObsEvidenceAckState] = useState(false);
   const [obsGateOpen, setObsGateOpen] = useState(false);
   useEffect(() => {
@@ -4343,15 +4379,15 @@ function LiveDetail() {
                         className="mr-1.5 font-semibold text-live-foreground hover:underline"
                         title="Mod actions"
                       >
-                        @{m.username}
+                        @{m.username} <ActivityDot inline userId={m.user_id} />
                       </button>
                     ) : (
                       <span className="mr-1.5 font-semibold text-live-foreground">
-                        @{m.username}
+                        @{m.username} <ActivityDot inline userId={m.user_id} />
                       </span>
                     )}
                     <EarlyMemberMark userId={m.user_id} className="mr-1.5" />
-                    {gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : <span className="break-words">
+                    {gifIdFromMessage(String(m.content)) ? <GifMessage compact content={String(m.content)} /> : <span className="break-words">
                       {parts.map((p, i) =>
                         p.startsWith("@") ? (
                           <Link
@@ -4676,6 +4712,12 @@ function LiveDetail() {
       {/* Pinned-card overlay removed — the AI Spotlight is the single source of truth for the scanned card. */}
 
       {/* Host broadcast notices: said plainly, never hidden, and they clear by themselves. */}
+      {isSeller && companionMode && !ended && (
+        <div role="status" data-testid="companion-mode" className="absolute left-1/2 top-24 z-[60] w-[min(92vw,30rem)] -translate-x-1/2 rounded-2xl border border-primary/50 bg-black/85 p-3 text-xs text-white shadow-2xl backdrop-blur">
+          <p><strong>Companion Mode.</strong> This show is broadcasting from your other device. Use this device to run auctions, items and chat. No second broadcast is started.</p>
+          <button type="button" onClick={takeOverBroadcast} className="mt-2 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold hover:bg-white/25">Broadcast from this device instead</button>
+        </div>
+      )}
       {isSeller && usingCompositor && !ended && !paused && (hostStudio.publishState === "reconnecting" || hostStudio.lostSourceIds.length > 0 || hostStudio.cameraPaused) && (
         <div role="alert" className="absolute left-1/2 top-24 z-[60] w-[min(92vw,30rem)] -translate-x-1/2 rounded-2xl border border-amber-400/50 bg-black/85 p-3 text-xs text-white shadow-2xl backdrop-blur">
           {hostStudio.publishState === "reconnecting" && <p><strong>Your broadcast lost its connection.</strong> Reconnecting automatically — keep this page open. New bids are paused until your video is back. Earlier bids, orders and chat are safe, and the round timer keeps running.</p>}
@@ -5393,6 +5435,7 @@ function LiveDetail() {
                 if (isSeller) {
                   // If compositor not yet provisioned, set it up first so the
                   // editor panel actually has somewhere to render.
+                  if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
                   if (!usingCompositor) {
                     if (switchingToBrowserCam) return;
                     await enableFlexCameraStudio();
@@ -6469,7 +6512,7 @@ function LiveDetail() {
             </button>
 
             {/* OBS Connect Hub — one-tap profile download + copy */}
-            {usingObs && (
+            {externalEncoderShow && (
               <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-[11px]">
                 <p className="mb-1 flex items-center gap-1.5 font-bold text-primary">
                   <Radio className="h-3.5 w-3.5" /> OBS Connect Hub
@@ -6918,7 +6961,7 @@ function LiveDetail() {
                   : 0;
                 const buyerProcessing = (bundleFee?.buyerProcessingFee ?? Math.round(fallbackProcessing * 100)) / 100;
                 const estTax = (bundleFee?.taxCents ?? 0) / 100;
-                const estTotal = ((bundleFee?.buyerTotal ?? Math.round((bid + ship + buyerProcessing) * 100)) + (bundleFee?.taxCents ?? 0)) / 100;
+                const estTotal = liveEstimatedTotalCents({ bidCents: Math.round(bid * 100), shippingCents: Math.round(ship * 100), fallbackProcessingCents: Math.round(buyerProcessing * 100), preview: bundleFee }) / 100;
                 const bundleActive = bundleFee?.feeSplitMode === "seller_absorbed" || !!bundleFee?.bundleDiscountActive;
                 const showTax = !isSeller && !!bundleFee;
                 const detailParts = [
@@ -8763,7 +8806,7 @@ function LiveDetail() {
                     {modChat.slice(-30).map((m) => (
                       <div key={m.id} className="text-[11px] leading-snug">
                         <span className="font-bold text-primary">@{m.username}:</span>{" "}
-                        <span className="break-words">{gifIdFromMessage(String(m.content)) ? <GifMessage content={String(m.content)} /> : m.content}</span>
+                        <span className="break-words">{gifIdFromMessage(String(m.content)) ? <GifMessage compact content={String(m.content)} /> : m.content}</span>
                       </div>
                     ))}
                   </div>

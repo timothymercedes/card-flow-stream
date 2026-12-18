@@ -1,0 +1,13 @@
+ok  the two replaced steps equal the live database's (hashes)
+ok  a permitted viewer may listen to the member's channel
+ok  a blocked member may not listen
+ok  someone who is not a mutual follower may not listen
+ok  a guessed channel name is refused
+ok  the rule opens no other channel
+ok  the member read works as the browser role
+ok  with the live-update service failing, beats, blocks, unfollows, shows and settings still succeed
+ok  switch-off keeps every record
+ok  switch-off restores the two earlier steps exactly
+ok  switch-off closes every new entry point, trigger and channel rule
+ok  after switch-off the earlier beat, blocks and shows work
+ALL PASS: 56 checks

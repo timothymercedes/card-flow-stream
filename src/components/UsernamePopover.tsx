@@ -120,6 +120,7 @@ export function UsernamePopover({
                 isLive={!!liveId}
                 liveStreamId={liveId}
                 size="md"
+                userId={profile.id}
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1">

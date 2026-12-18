@@ -1,4 +1,5 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
+import { WithActivity } from "@/components/ActivityDot";
 import { StorageImage } from '@/components/StorageMedia';
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -50,9 +51,10 @@ export function SellerBadge({ sellerId, username, avatarUrl, shopName, size = "s
   const avatarSize = size === "md" ? "h-7 w-7" : size === "xs" ? "h-4 w-4" : "h-5 w-5";
   const textSize = size === "md" ? "text-sm" : size === "xs" ? "text-[11px]" : "text-xs";
 
-  const picture = data.picture
+  const face = data.picture
     ? <StorageImage src={data.picture} loading="lazy" className={`${avatarSize} shrink-0 rounded-full object-cover`} alt="" />
     : <span aria-hidden="true" className={`${avatarSize} flex shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground`}>{data.username[0]?.toUpperCase()}</span>;
+  const picture = <WithActivity userId={sellerId}>{face}</WithActivity>;
   const name = <span className={`${textSize} min-w-0 truncate font-semibold text-foreground`}>@{data.username}</span>;
   const badges = (data.verified || data.trusted) && (
     <span className="inline-flex shrink-0 items-center gap-0.5">

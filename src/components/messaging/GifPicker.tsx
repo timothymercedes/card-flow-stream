@@ -52,14 +52,15 @@ export function GifPicker({ onSend, disabled = false }: { onSend: (gifId: string
 }
 
 /** One GIF in a conversation. Members who ask for reduced motion see a still frame and choose to play it. */
-export function GifMessage({ content }: { content: string }) {
+export function GifMessage({ content, compact = false }: { content: string; /** Small in busy chats; a tap enlarges it. */ compact?: boolean }) {
   const id = gifIdFromMessage(content);
   const [play, setPlay] = useState(true);
+  const [large, setLarge] = useState(false);
   useEffect(() => { if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPlay(false); }, []);
   if (!id) return null;
   return (
     <span className="relative block w-fit overflow-hidden rounded-xl" data-testid="gif-message">
-      <img src={play ? gifMoving(id) : gifStill(id)} alt="GIF" loading="lazy" className="block max-h-52 max-w-full" />
+      <img src={play ? gifMoving(id) : gifStill(id)} alt="GIF" loading="lazy" className={`block max-w-full ${compact && !large ? "max-h-20 cursor-zoom-in" : compact ? "max-h-52 cursor-zoom-out" : "max-h-52"}`} {...(compact ? { onClick: () => setLarge((v) => !v), title: large ? tx("Make smaller") : tx("Enlarge") } : {})} />
       {!play && <button type="button" onClick={() => setPlay(true)} className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm font-bold text-white">{tx("Play GIF")}</button>}
       <span className="absolute bottom-1 right-1 rounded bg-black/60 px-1 text-[9px] font-bold uppercase tracking-wide text-white">GIPHY</span>
     </span>

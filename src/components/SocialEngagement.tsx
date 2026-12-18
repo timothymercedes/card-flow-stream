@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ActivityDot } from "@/components/ActivityDot";
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -84,7 +85,7 @@ export function SocialEngagement({ source, postId, allowComments = true, default
   const tree = threadComments(comments);
   const choose = (kind: 'post' | 'comment', targetId: string, reaction: ReactionKey | null) => void run(() => react({ data: { source, postId, kind, targetId, reaction } }));
   const renderComment = (c: SocialComment, depth = 0): React.ReactNode => <div id={`comment-${c.id}`} key={c.id} className={`${depth ? 'ml-3 border-l border-border pl-3' : ''} mt-3 min-w-0 scroll-mt-24`}>
-    <div className="flex flex-wrap items-center gap-2"><Link to="/@{$username}" params={{ username: c.username }} className="text-xs font-semibold text-primary">@{c.username}</Link><time className="text-[10px] text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</time></div>
+    <div className="flex flex-wrap items-center gap-2"><Link to="/@{$username}" params={{ username: c.username }} className="text-xs font-semibold text-primary">@{c.username}</Link><ActivityDot inline userId={c.user_id} /><time className="text-[10px] text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</time></div>
     {gifIdFromMessage(c.content) ? <div className="mt-1"><GifMessage content={c.content} /></div> : <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.content}</p>}
     <div className="mt-1 flex flex-wrap items-center gap-1"><ReactionControl rows={reactions} kind="comment" targetId={c.id} busy={busy} choose={r => choose('comment', c.id, r)} /><Button type="button" size="sm" variant="ghost" disabled={!allowComments || busy} onClick={() => { setReplyTo(c); setEditing(null); setText(''); input.current?.focus(); }}><Reply className="size-3.5" />Reply</Button>{c.user_id === user.id && <>{!gifIdFromMessage(c.content) && <Button variant="ghost" size="icon" className="size-8" aria-label="Edit comment" title="Edit comment" disabled={busy} onClick={() => { setEditing(c.id); setReplyTo(null); setText(c.content); input.current?.focus(); }}><Pencil className="size-3.5" /></Button>}<Button variant="ghost" size="icon" className="size-8" aria-label="Delete comment" title="Delete comment" disabled={busy} onClick={() => { if (confirm('Delete your comment?')) void run(() => change({ data: { source, postId, id: c.id, action: 'delete_comment' } })); }}><Trash2 className="size-3.5" /></Button></>}</div>
     {(tree.replies.get(c.id) ?? []).map(r => renderComment(r, depth < 3 ? depth + 1 : 0))}

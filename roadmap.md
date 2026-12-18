@@ -1,3 +1,20 @@
+# Consolidated final launch integration + activity status — Owner approval Dec 18 2026 00:53 UTC (development and isolated testing only; nothing published, no live database, payment or rate change)
+Record: docs/verification/final-launch-integration-2026-12-18.md
+- [x] 18. Member activity status: database package rehearsed (release-candidates/member-activity), dot on profile pictures, four-choice privacy setting, live updates, public LIVE badge kept separate.
+- [ ] 18. Needs the Owner: approval to apply the activity database change with the next release; two-account test on two physical devices.
+- [x] 2. CJ: scan resumed and qualifying products.
+- [ ] 2. CJ: test checkout through to fulfillment preparation, supplier ordering off.
+- [ ] 3-4. Stripe: payout schedule and notice types re-read; on-request withdrawals reviewed against the saved payout-control package.
+- [x] 5. Tax: New York registration read from Stripe (active).
+- [ ] 5. Waiting on the Owner: record New York as Registered in the Tax Center (or approve me doing it).
+- [x] 6-12. Live: estimated total includes shipping; seller camera names; companion mode (remote control); connecting screen exits; GIF size; camera start retry.
+- [ ] 7, 9. Not built: dedicated phone layout for sellers; Turn On Phone Camera in companion mode.
+- [x] 8. Multi-device sign-in: signing out on one device leaves the others signed in; Sign out of all devices.
+- [ ] 14. Staff separation: release step unchanged; the Admin without a personal code is @MeekM.
+- [x] 15. Android internal build instructions and tester checklist.
+- [ ] 3. Owner answer Dec 18 01:18 UTC: every seller may withdraw 100% after delivery + 4 hours (the 10/30/70/95% release steps end). Find where the percentages apply; database part needs approval.
+- [x] 16-17. Consolidated report, tracker out of 18 and out of 79.
+
 # Launch focus — Owner priority Dec 17 2026 18:12 UTC (no new scope; nothing published, no live change)
 Records: docs/verification/launch-focus-2026-12-17.md, docs/verification/owner-checklist-2026-12-17.md
 - [x] Tracker: 11/18 systems (Registration added on published-site sign-in records), 67/79 checks unchanged.

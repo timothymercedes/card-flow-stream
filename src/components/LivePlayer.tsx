@@ -173,6 +173,15 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
     };
   }, [hlsUrl, hlsOnly, attempt]);
 
+  // Nobody is left on a spinner: after 12 seconds of connecting, Reconnect and Return to Live Shows appear.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (status !== 'connecting' || preview) return;
+    const timer = setTimeout(() => setSlow(true), 12_000);
+    return () => clearTimeout(timer);
+  }, [status, attempt, preview]);
+
   const wording: Record<Exclude<LivePlaybackStatus, 'live'>, { title: string; note: string }> = {
     connecting: { title: 'Connecting to the show', note: 'This usually takes a few seconds.' },
     reconnecting: { title: 'Reconnecting', note: 'The picture dropped. Your place in the show, your bids and the chat are safe.' },
@@ -190,7 +199,11 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
           {status === 'offline' ? <WifiOff className="h-8 w-8" /> : status === 'waiting' ? <Radio className="h-8 w-8" /> : <Loader2 className="h-8 w-8 animate-spin" />}
           <p className="font-semibold">{wording[status].title}</p>
           <p className="max-w-sm text-sm text-muted-foreground">{wording[status].note}</p>
-          {(status === 'waiting' || status === 'offline' || status === 'reconnecting') && <Button onClick={() => setAttempt((value) => value + 1)}><RefreshCw className="h-4 w-4" /> Retry now</Button>}
+          {(status === 'waiting' || status === 'offline' || status === 'reconnecting' || slow) && <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button onClick={() => { setSlow(false); setAttempt((value) => value + 1); }}><RefreshCw className="h-4 w-4" /> {status === 'connecting' ? 'Reconnect to Live' : 'Retry now'}</Button>
+            <Button asChild variant="outline"><a href="/live">Return to Live Shows</a></Button>
+          </div>}
+          {slow && status === 'connecting' && <p className="max-w-sm text-xs text-muted-foreground">This is taking longer than usual. It keeps trying by itself; you can also reconnect or go back.</p>}
         </div>)}
   </div>;
 });

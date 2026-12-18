@@ -15,6 +15,7 @@ const panel = "pb-panel p-6 text-center text-sm text-muted-foreground";
 export function SessionsSection({ lastSignIn }: { lastSignIn: string | null }) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [device, setDevice] = useState("");
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -30,6 +31,15 @@ export function SessionsSection({ lastSignIn }: { lastSignIn: string | null }) {
     setConfirm(false);
     if (error) { toast.error(tx("Other devices could not be signed out. Please try again.")); return; }
     toast.success(tx("Every other device was signed out. This device stays signed in."));
+  }
+
+  async function signOutEverywhere() {
+    setBusy(true);
+    try { await (supabase.rpc as any)("activity_sign_out"); } catch { /* optional */ }
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    setBusy(false);
+    setConfirmAll(false);
+    if (error) toast.error(tx("Your devices could not be signed out. Please try again."));
   }
 
   return (
@@ -52,6 +62,16 @@ export function SessionsSection({ lastSignIn }: { lastSignIn: string | null }) {
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirm(false)}>{tx("Cancel")}</Button>
           </div>
         ) : <Button className="mt-3" size="sm" variant="outline" onClick={() => setConfirm(true)}>{tx("Sign out of other devices")}</Button>}
+      </section>
+      <section className="pb-panel p-4">
+        <h2 className="text-sm font-bold">{tx("Sign out of all devices")}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">{tx("Ends your sign-in everywhere, including this device. Signing out the usual way only signs out the device you are using.")}</p>
+        {confirmAll ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" variant="destructive" disabled={busy} onClick={() => void signOutEverywhere()}><LogOut className="mr-1.5 size-4" aria-hidden="true" />{busy ? tx("Signing out…") : tx("Yes, sign out all devices")}</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirmAll(false)}>{tx("Cancel")}</Button>
+          </div>
+        ) : <Button className="mt-3" size="sm" variant="outline" onClick={() => setConfirmAll(true)}>{tx("Sign out of all devices")}</Button>}
       </section>
     </div>
   );

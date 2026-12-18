@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { WithActivity } from '@/components/ActivityDot';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { FOLLOW_LIST_PAGE_SIZE, loadProfileFollowList, type FollowListKind } from '@/lib/profileFollowLists';
@@ -59,7 +60,7 @@ function FollowCounts({ userId, viewerId, followers, following, layout }: {
           <ul className="divide-y divide-border">
             {people.map(person => <li key={person.id}>
               {person.username ? <Link to="/@{$username}" params={{ username: person.username }} onClick={() => setKind(null)} className="flex min-h-16 items-center gap-3 rounded-md px-2 py-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-                <Avatar className="size-11"><AvatarImage src={person.avatar_url || undefined} alt={`@${person.username}`} className="object-contain" /><AvatarFallback>{person.username.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+                <WithActivity userId={person.id}><Avatar className="size-11"><AvatarImage src={person.avatar_url || undefined} alt={`@${person.username}`} className="object-contain" /><AvatarFallback>{person.username.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar></WithActivity>
                 <span className="min-w-0 break-all text-sm font-semibold">@{person.username}</span>
               </Link> : <p className="px-2 py-3 text-sm text-muted-foreground">Profile unavailable</p>}
             </li>)}

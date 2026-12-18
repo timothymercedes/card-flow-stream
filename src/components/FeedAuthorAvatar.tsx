@@ -28,5 +28,5 @@ export function FeedAuthorAvatar({ userId, username, sizeClass = 'h-9 w-9' }: { 
     },
   });
   const picture = query.data;
-  return picture?.mediaId ? <AuthorizedProfileAvatar key={`${user?.id ?? 'guest'}:${picture.mediaId}`} mediaId={picture.mediaId} viewerId={user?.id} username={username} fallback={picture.fallback} sizeClass={sizeClass} /> : <AvatarLightbox key={`${userId}:${picture?.fallback ?? ''}`} src={picture?.fallback} username={username} sizeClass={sizeClass} />;
+  return picture?.mediaId ? <AuthorizedProfileAvatar key={`${user?.id ?? 'guest'}:${picture.mediaId}`} mediaId={picture.mediaId} viewerId={user?.id} username={username} fallback={picture.fallback} sizeClass={sizeClass} userId={userId} /> : <AvatarLightbox key={`${userId}:${picture?.fallback ?? ''}`} src={picture?.fallback} username={username} sizeClass={sizeClass} userId={userId} />;
 }

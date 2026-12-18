@@ -192,7 +192,7 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
   return (
     <Card id={`post-${post.id}`} className="p-3">
       <div className="flex items-start gap-2">
-        <AvatarLightbox src={post.author_avatar} username={post.author_username} sizeClass="h-8 w-8" />
+        <AvatarLightbox src={post.author_avatar} username={post.author_username} sizeClass="h-8 w-8" userId={post.user_id} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <AuthorLink username={post.author_username} className="text-sm font-semibold" />

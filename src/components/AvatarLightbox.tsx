@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from '@/components/ui/button';
+import { ActivityDot } from "@/components/ActivityDot";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 /**
@@ -13,12 +14,15 @@ export function AvatarLightbox({
   sizeClass = "h-8 w-8",
   textClass = "text-xs",
   className = "",
+  userId,
 }: {
   src?: string | null;
   username?: string | null;
   sizeClass?: string;
   textClass?: string;
   className?: string;
+  /** When given, the member's activity indicator sits at the bottom-right of the picture. */
+  userId?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -35,16 +39,17 @@ export function AvatarLightbox({
       )}
     </span>
   );
-  if (!showImage) return <span aria-label={name ? `@${name}` : undefined}>{face}</span>;
+  const dot = userId ? <ActivityDot userId={userId} /> : null;
+  if (!showImage) return <span className={userId ? "relative inline-flex shrink-0" : undefined} aria-label={name ? `@${name}` : undefined}>{face}{dot}</span>;
   return (
     <>
       <Button variant="ghost"
         type="button"
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}
         aria-label={name ? `Enlarge @${name}'s profile picture` : "Enlarge profile picture"}
-        className="h-auto shrink-0 rounded-full p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className={`h-auto shrink-0 rounded-full p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${userId ? "relative overflow-visible" : ""}`}
       >
-        {face}
+        {face}{dot}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[min(92vw,640px)] max-w-[92vw] border-0 bg-transparent p-0 shadow-none [&>button]:bg-background/80 [&>button]:p-1.5 [&>button]:opacity-100">

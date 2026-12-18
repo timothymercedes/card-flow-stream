@@ -20,7 +20,7 @@ import { groupDb } from "@/hooks/useGroupChat";
 import { answerGroupInvite, loadGroupPictures, splitInbox } from "@/lib/groupChat";
 import { chatMatches, chatPreview, countLabel, groupListName, listTime, mergeChats } from "@/lib/unifiedInbox";
 import { fetchMutualFollowIds } from "@/lib/inbox";
-import { usePresence } from "@/hooks/useConversationSignals";
+import { ActivityDot } from "@/components/ActivityDot";
 import { isMissingSchema, NOT_READY_MSG } from "@/lib/messaging";
 
 export const Route = createFileRoute("/messages/")({
@@ -94,7 +94,6 @@ function Messages() {
   const [find, setFind] = useState({ q: "", person: "", from: "", to: "", type: "all" });
   const [found, setFound] = useState<any[] | null>(null);
   const [finding, setFinding] = useState(false);
-  const presence = usePresence(threads.map((t) => t.uid));
 
   // Members who follow each other go straight to the conversation; nobody has to accept anything.
   async function openIfMutual(otherId: string) {
@@ -308,7 +307,7 @@ function Messages() {
                         <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-sm font-bold text-primary">
                           {t.profile?.avatar_url ? <StorageImage src={t.profile.avatar_url} alt="" className="h-full w-full object-cover" /> : (t.profile?.username?.[0] || "U").toUpperCase()}
                         </span>
-                        {presence[t.uid]?.online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-card" aria-label="Online" />}
+                        <ActivityDot userId={t.uid} />
                       </div>
                       {body(`@${t.profile?.username || "user"}`, "")}
                     </Link>

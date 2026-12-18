@@ -121,7 +121,7 @@ export function LegalGate() {
             {saving ? "Saving…" : "I Agree & Continue"}
           </button>
           <button
-            onClick={async () => { await supabase.auth.signOut(); }}
+            onClick={async () => { await supabase.auth.signOut({ scope: "local" }); }}
             className="w-full rounded-xl border border-border py-2 text-xs text-muted-foreground hover:bg-muted"
           >
             Sign out

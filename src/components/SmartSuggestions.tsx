@@ -1,4 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
+import { WithActivity } from "@/components/ActivityDot";
 import { Link } from "@tanstack/react-router";
 import { Clock, LayoutGrid, Radio, Search, Store, Tag, X } from "lucide-react";
 import { userSuggestionTarget } from "@/lib/userSearch";
@@ -86,7 +87,7 @@ export function SmartSuggestions({ scope, term, open, onPick, onDone }: { scope:
       {s.people.slice(0, 4).map((u) => {
         const target = userSuggestionTarget(u);
         const body = (<>
-          <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted text-center text-xs font-bold leading-8">{u.avatar_url ? <StorageImage src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : u.username[0]?.toUpperCase()}</span>
+          <WithActivity userId={u.id}><span className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-muted text-center text-xs font-bold leading-8">{u.avatar_url ? <StorageImage src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : u.username[0]?.toUpperCase()}</span></WithActivity>
           <span className="min-w-0"><span className="block truncate text-sm font-semibold">{target.kind === "store" ? u.shop_name : (u.full_name || `@${u.username}`)}</span><span className="block truncate text-xs text-muted-foreground">@{u.username}</span></span>
           {target.kind === "store" ? <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold text-primary"><Store className="h-3 w-3" />{tx("Store")}</span> : <span />}
         </>);

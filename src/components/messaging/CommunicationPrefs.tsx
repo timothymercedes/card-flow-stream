@@ -10,6 +10,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSmsAvailability } from "@/lib/commNotify.functions";
 import { NOTIFY_EVENTS, eventChannelOn, isMissingSchema, type NotifyChannel, type NotifyEvent } from "@/lib/messaging";
 import { messageSoundOn } from "@/lib/messageRules";
+import { isActivityVisibility, isMissingActivityStep, type ActivityVisibility } from "@/lib/memberActivity";
+import { refreshMemberActivity } from "@/lib/memberActivityStore";
+import { tx } from "@/lib/phase2Text";
 
 const CHANNELS: { key: NotifyChannel; label: string }[] = [{ key: "push", label: "Push" }, { key: "email", label: "Email" }, { key: "sms", label: "Text" }];
 
@@ -21,6 +24,9 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
   const [smsAvailable, setSmsAvailable] = useState(false);
   const [phone, setPhone] = useState<{ number: string | null; verified: boolean }>({ number: null, verified: false });
   const [privacy, setPrivacy] = useState({ read_receipts: true, show_presence: true });
+  // null = the four-choice setting is not available yet (database change not applied): the earlier switch is shown.
+  const [activity, setActivity] = useState<{ value: ActivityVisibility; chosen: boolean } | null>(null);
+  const [savingActivity, setSavingActivity] = useState(false);
   const checkSms = useServerFn(getSmsAvailability);
 
   useEffect(() => {
@@ -39,6 +45,9 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
       ]);
       if (cancelled) return;
       if (p.data) setPrivacy({ read_receipts: p.data.read_receipts !== false, show_presence: p.data.show_presence !== false });
+      const mine = await db.rpc("my_activity_visibility");
+      if (cancelled) return;
+      if (!mine.error && isActivityVisibility(mine.data?.value)) setActivity({ value: mine.data.value, chosen: !!mine.data.chosen });
       setPhone({ number: me.data?.phone ?? null, verified: !!me.data?.phone_verified });
       setSmsAvailable(!!avail.available);
     })();
@@ -74,6 +83,22 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
     const { error } = await db.from("user_messaging_prefs").upsert({ user_id: userId, ...next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) { setPrivacy(before); toast.error(error.message); }
   }
+
+  async function chooseActivity(value: ActivityVisibility) {
+    if (!activity || savingActivity || value === activity.value) return;
+    const before = activity; setActivity({ value, chosen: true }); setSavingActivity(true);
+    const { error } = await db.rpc("set_activity_visibility", { _value: value });
+    setSavingActivity(false);
+    if (error) { setActivity(before); toast.error(isMissingActivityStep(error) ? tx("This setting is not available yet.") : tx("Your choice could not be saved. Please try again.")); return; }
+    setPrivacy((p) => ({ ...p, show_presence: value !== "nobody" }));
+    refreshMemberActivity(userId);
+  }
+  const activityChoices: { value: ActivityVisibility; label: string; help: string }[] = [
+    { value: "everyone", label: tx("Everyone"), help: tx("Any signed-in member can see when you are active.") },
+    { value: "followers", label: tx("Approved Followers"), help: tx("Only members who follow you can see when you are active.") },
+    { value: "mutual", label: tx("Mutual Followers"), help: tx("Only members you follow who also follow you can see when you are active.") },
+    { value: "nobody", label: tx("Nobody"), help: tx("No activity indicator is shown on your picture. You are not shown as offline.") },
+  ];
 
   if (ready === null) return null;
   if (!ready) return (
@@ -142,7 +167,7 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
         {([
           ["read_receipts", "Read receipts", "When off, people can't see when you read their messages, and you can't see when they read yours."],
           ["show_presence", "Show when I'm online", "When off, nobody sees your online or last-active status, and you don't see theirs."],
-        ] as const).map(([key, label, help]) => (
+        ] as const).filter(([key]) => key !== "show_presence" || !activity).map(([key, label, help]) => (
           <button key={key} onClick={() => togglePrivacy(key)} role="switch" aria-checked={privacy[key]} className="flex w-full items-start justify-between gap-3 p-3 text-left">
             <span className="flex-1"><span className="block text-sm">{label}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{help}</span></span>
             <span className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition ${privacy[key] ? "bg-primary" : "bg-muted-foreground/30"}`}>
@@ -151,6 +176,22 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
           </button>
         ))}
       </div>
+
+      {activity && (
+        <div className="rounded-xl bg-card p-2" role="radiogroup" aria-label={tx("Activity Status")} data-testid="activity-status-setting">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{tx("Activity Status")}</p>
+          <p className="px-3 pb-2 text-[11px] text-muted-foreground">{tx("Who can see the small dot on your picture: green when you are active, yellow when you were active recently, gray when you are offline. A public live show always shows as LIVE.")}</p>
+          <div className="divide-y divide-border">
+            {activityChoices.map((c) => (
+              <button key={c.value} type="button" role="radio" aria-checked={activity.value === c.value} disabled={savingActivity} onClick={() => void chooseActivity(c.value)} className="flex w-full items-start gap-3 p-3 text-left disabled:opacity-60">
+                <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border ${activity.value === c.value ? "border-primary" : "border-muted-foreground/40"}`} aria-hidden="true">{activity.value === c.value && <span className="size-2 rounded-full bg-primary" />}</span>
+                <span className="min-w-0 flex-1"><span className="block text-sm">{c.label}</span><span className="mt-0.5 block text-[11px] text-muted-foreground">{c.help}</span></span>
+              </button>
+            ))}
+          </div>
+          {!activity.chosen && <p className="px-3 pb-2 pt-1 text-[11px] text-muted-foreground">{tx("You have not chosen yet. This is the starting choice for your kind of profile.")}</p>}
+        </div>
+      )}
     </>
   );
 }

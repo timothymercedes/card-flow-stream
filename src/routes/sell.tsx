@@ -1,4 +1,5 @@
 import { sellerConnectReady } from "@/lib/connectStatus";
+import { rememberBroadcastDevice, sellerCameraName } from "@/lib/liveCompanion";
 import { getMyConnectStatus } from "@/lib/stripe-connect.functions";
 import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
@@ -353,42 +354,46 @@ function Sell() {
     }
     const cameraHandoffStreams: StudioCameraHandoff[] = [];
     if (!isScheduled && useCompositor && selectedCameraIds.length > 0) {
-      try {
-        for (const deviceId of selectedCameraIds.slice(0, 3)) {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              deviceId: { exact: deviceId },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-            audio:
-              cameraHandoffStreams.length === 0
-                ? { echoCancellation: true, noiseSuppression: true }
-                : false,
-          });
-          const videoTrack = stream.getVideoTracks()[0];
-          const settings = videoTrack?.getSettings();
-          const device = (await navigator.mediaDevices.enumerateDevices()).find(
-            (d) => d.kind === "videoinput" && d.deviceId === (settings?.deviceId ?? deviceId),
-          );
-          cameraHandoffStreams.push({
-            stream,
-            label:
-              videoTrack?.label || device?.label || `Camera ${cameraHandoffStreams.length + 1}`,
-            deviceId: settings?.deviceId ?? deviceId,
-            groupId: device?.groupId,
-          });
+      // Each chosen camera gets a second try (cameras often report "busy" while they warm up), and one camera
+      // that still cannot start is left out instead of stopping a show whose other cameras work.
+      let permissionBlocked = false;
+      let leftOut = 0;
+      for (const deviceId of selectedCameraIds.slice(0, 3)) {
+        let stream: MediaStream | null = null;
+        for (let attempt = 0; attempt < 2 && !stream && !permissionBlocked; attempt++) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+              audio: cameraHandoffStreams.length === 0 ? { echoCancellation: true, noiseSuppression: true } : false,
+            });
+          } catch (error: unknown) {
+            const name = (error as DOMException)?.name;
+            if (name === "NotAllowedError" || name === "SecurityError") permissionBlocked = true;
+            else if (attempt === 0) await new Promise((r) => setTimeout(r, 700));
+          }
         }
-      } catch (error: unknown) {
+        if (permissionBlocked) break;
+        if (!stream) { leftOut += 1; continue; }
+        const videoTrack = stream.getVideoTracks()[0];
+        const settings = videoTrack?.getSettings();
+        const device = (await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[])).find(
+          (d) => d.kind === "videoinput" && d.deviceId === (settings?.deviceId ?? deviceId),
+        );
+        cameraHandoffStreams.push({
+          stream,
+          label: sellerCameraName(videoTrack?.label || device?.label, cameraHandoffStreams.length + 1),
+          deviceId: settings?.deviceId ?? deviceId,
+          ...(device?.groupId ? { groupId: device.groupId } : {}),
+        });
+      }
+      if (permissionBlocked || cameraHandoffStreams.length === 0) {
         releaseStudioCameraStreams(cameraHandoffStreams);
-        const cameraError = error as DOMException;
-        const message =
-          cameraError?.name === "NotAllowedError"
-            ? "Camera permission was blocked. Allow camera access, then start live again."
-            : "One of those cameras could not start. Uncheck it or close any app using it, then start live again.";
-        toast.error(message);
+        toast.error(permissionBlocked
+          ? "Camera permission was blocked. Allow camera access, then start live again."
+          : "None of the chosen cameras could start. Close any other app using them, then start live again.");
         return;
       }
+      if (leftOut > 0) toast.message(leftOut === 1 ? "One camera could not start and was left out. You can add it again from the camera panel during the show." : `${leftOut} cameras could not start and were left out. You can add them again from the camera panel during the show.`);
     }
     // Block if host already has an open (live or paused) stream
     const { data: openStream, error: openStreamError } = await supabase
@@ -560,6 +565,8 @@ function Sell() {
       return;
     }
     // Follower notifications wait for confirmed ingest on the host page.
+    // This device starts the broadcast, so it is the host from the first moment (never a companion of itself).
+    if (useCompositor && !isScheduled) { try { rememberBroadcastDevice(data.id, window.localStorage); } catch { /* the show page asks the video service instead */ } }
     nav({ to: "/live/$id", params: { id: data.id } });
   }
 
@@ -1170,7 +1177,7 @@ function LiveWizard(p: LiveWizardProps) {
                           />
                           <Camera className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1 truncate font-semibold">
-                            {device.label || `Camera ${i + 1}`}
+                            {sellerCameraName(device.label, i + 1)}
                           </span>
                           {checked && (
                             <span className="text-[9px] font-bold text-primary">{tx("Queued")}</span>

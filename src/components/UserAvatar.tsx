@@ -15,6 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { User } from "lucide-react";
 import { usePersonalProfileLinks } from "@/hooks/usePersonalProfileLinks";
 import { AvatarLightbox } from "@/components/AvatarLightbox";
+import { ActivityDot } from "@/components/ActivityDot";
 
 type Size = "xs" | "sm" | "md" | "lg";
 
@@ -29,6 +30,7 @@ export function UserAvatar({
   className = "",
   noLink = false,
   ariaLabel,
+  userId,
 }: {
   username?: string | null;
   avatarUrl?: string | null;
@@ -38,6 +40,8 @@ export function UserAvatar({
   className?: string;
   noLink?: boolean;
   ariaLabel?: string;
+  /** When given, the member's activity indicator is drawn (the LIVE ring and pill stay as they are). */
+  userId?: string | null;
 }) {
   const personalLinks = usePersonalProfileLinks();
   const px = SIZE_PX[size];
@@ -70,6 +74,7 @@ export function UserAvatar({
           LIVE
         </span>
       )}
+      {!isLive && userId && <ActivityDot userId={userId} />}
     </div>
   );
 
@@ -91,7 +96,7 @@ export function UserAvatar({
   // A real picture enlarges on click; the username (shown beside it) opens the profile.
   if (avatarUrl) {
     const dims = { xs: "h-6 w-6", sm: "h-8 w-8", md: "h-10 w-10", lg: "h-14 w-14" }[size];
-    return <AvatarLightbox src={avatarUrl} username={username} sizeClass={dims} className={className} />;
+    return <AvatarLightbox src={avatarUrl} username={username} sizeClass={dims} className={className} userId={userId} />;
   }
 
   // Social avatar → personal profile; commercial surfaces use SellerBadge.

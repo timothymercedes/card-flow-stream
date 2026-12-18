@@ -1,4 +1,5 @@
 import { recordMediaReference } from '@/lib/storageMedia';
+import { ActivityDot, WithActivity } from "@/components/ActivityDot";
 import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { recordViewed } from "@/hooks/useActivityHistory";
@@ -382,7 +383,7 @@ function StoreContent() {
             <div className="col-span-2 min-w-0 sm:flex-1">
               <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:items-start sm:justify-between">
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <div className="min-w-0"><h1 className="break-words text-2xl font-bold sm:text-3xl">{seller.shop_name || `${seller.username}’s Shop`}</h1><Link to="/@{$username}" params={{ username: seller.username }} className="text-sm text-muted-foreground hover:text-primary">Seller @{seller.username}</Link></div>
+                  <div className="min-w-0"><h1 className="break-words text-2xl font-bold sm:text-3xl">{seller.shop_name || `${seller.username}’s Shop`}</h1><Link to="/@{$username}" params={{ username: seller.username }} className="text-sm text-muted-foreground hover:text-primary">Seller @{seller.username} <ActivityDot inline userId={seller.id} /></Link></div>
                   {sellerCompleted >= 100 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary"><BadgeCheck className="h-3 w-3" /> Verified Seller</span>
                   )}
@@ -558,9 +559,9 @@ function StoreContent() {
               <div className="space-y-2">
                 {(listOpen === "followers" ? followersList : followingList)?.map((u: any) => (
                   <Link key={u.id} to="/@{$username}" params={{ username: u.username }} onClick={() => setListOpen(null)} className="flex items-center gap-2 rounded-lg bg-muted p-2 hover:bg-muted/70">
-                    <div className="h-8 w-8 overflow-hidden rounded-full bg-card">
+                    <WithActivity userId={u.id}><div className="h-8 w-8 overflow-hidden rounded-full bg-card">
                       {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-full w-full object-cover" alt="" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold">{u.username[0]?.toUpperCase()}</div>}
-                    </div>
+                    </div></WithActivity>
                     <span className="text-xs font-semibold">@{u.username}</span>
                   </Link>
                 ))}

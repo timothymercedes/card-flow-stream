@@ -158,7 +158,7 @@ export function BetaGate({ children }: { children: ReactNode }) {
             type="button"
             onClick={async () => {
               const { supabase } = await import("@/integrations/supabase/client");
-              await supabase.auth.signOut();
+              await supabase.auth.signOut({ scope: "local" });
               window.location.href = "/";
             }}
             className="w-full text-center text-xs text-muted-foreground hover:text-foreground"

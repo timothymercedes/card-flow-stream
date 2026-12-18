@@ -1,4 +1,5 @@
 import { groupSharedListing } from "@/lib/groupSharedLink";
+import { ActivityDot } from "@/components/ActivityDot";
 import { MessagePostCard } from "@/components/PostShare";
 import { ContextCard } from "@/components/messaging/ContextCard";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -457,7 +458,7 @@ function GroupChat() {
                   return (
                     <li key={m.user_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2">
                       <span className="min-w-0">
-                        <Link to="/@{$username}" params={{ username: name }} className="block truncate text-sm font-semibold hover:text-gold">@{name}{self ? ` (${tx("you")})` : ""}</Link>
+                        <Link to="/@{$username}" params={{ username: name }} className="block truncate text-sm font-semibold hover:text-gold">@{name}{self ? ` (${tx("you")})` : ""} <ActivityDot inline userId={m.user_id} /></Link>
                         <span className="text-[11px] text-muted-foreground">{m.status === "invited" ? tx("Invited") : tx(ROLE_LABEL[m.role])}</span>
                       </span>
                       <span className="flex flex-wrap justify-end gap-1">

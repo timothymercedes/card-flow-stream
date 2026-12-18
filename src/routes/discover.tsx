@@ -1,4 +1,5 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
+import { WithActivity } from "@/components/ActivityDot";
 import { StorageImage } from '@/components/StorageMedia';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -243,9 +244,9 @@ function UserRow({ u, onOpen, subtitle }: { u: UserRow; onOpen: (username: strin
   return (
     <li className="flex items-center gap-3 pb-panel p-2.5 ring-1 ring-border">
       <button onClick={() => onOpen(u.username)} className="flex flex-1 items-center gap-3 text-left">
-        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
+        <WithActivity userId={u.id}><div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
           {u.avatar_url ? <StorageImage loading="lazy" decoding="async" src={u.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">{u.username.slice(0,1).toUpperCase()}</div>}
-        </div>
+        </div></WithActivity>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-bold">@{u.username}</p>

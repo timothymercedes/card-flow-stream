@@ -24,7 +24,8 @@ import { MessageAttachment, VoiceRecorder, uploadMessageFile } from "@/component
 import { ContextCard, parseContext } from "@/components/messaging/ContextCard";
 import { MessagePostCard } from "@/components/PostShare";
 import { parseSharedPostLink } from "@/lib/postShare";
-import { useConversationSignals, usePresence } from "@/hooks/useConversationSignals";
+import { useConversationSignals } from "@/hooks/useConversationSignals";
+import { useMemberActivity } from "@/hooks/useMemberActivity";
 import { notifyDirectMessageFn, notifyReactionFn } from "@/lib/commNotify.functions";
 import {
   ATTACHMENT_ACCEPT, CONVERSATION_THEMES, NOT_READY_MSG, attachmentKindOf, attachmentProblem,
@@ -90,7 +91,9 @@ function ChatThread() {
   const notifyDm = useServerFn(notifyDirectMessageFn);
   const notifyReact = useServerFn(notifyReactionFn);
   const { signal, send: sendSignal } = useConversationSignals(user?.id, userId, !blockedByMe);
-  const presence = usePresence(useMemo(() => [userId], [userId]))[userId];
+  // The same shared activity record every profile picture uses; hidden members give no status line at all.
+  const activity = useMemberActivity(userId);
+  const presence = activity.state === "none" ? undefined : { online: activity.state === "active" || activity.state === "live", last_active_at: activity.lastSeen };
   const theme = themeFor(settings.theme);
   const db = supabase as any;
   const pair = user ? `and(sender_id.eq.${user.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user.id})` : "";

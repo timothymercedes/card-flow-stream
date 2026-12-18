@@ -1,4 +1,5 @@
 import { wireProfileChanged } from "@/lib/profileChanged";
+import { setActivityViewer } from "@/lib/memberActivityStore";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { TUTORIAL_DEMO_USER, useTutorialMode } from "@/lib/tutorialMode";
@@ -62,12 +63,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { sub.subscription.unsubscribe(); unwire(); };
   }, []);
 
+  useEffect(() => { setActivityViewer(user?.id ?? null); }, [user?.id]);
   const tutorial = useTutorialMode();
   const effectiveUser = (tutorial && !user) ? ({ id: TUTORIAL_DEMO_USER.id, email: TUTORIAL_DEMO_USER.email } as unknown as User) : user;
   const effectiveProfile = (tutorial && !profile) ? (TUTORIAL_DEMO_USER as unknown as Profile) : profile;
 
   return (
-    <AuthContext.Provider value={{ user: effectiveUser, session, profile: effectiveProfile, loading, signOut: async () => { await supabase.auth.signOut(); } }}>
+    <AuthContext.Provider value={{ user: effectiveUser, session, profile: effectiveProfile, loading, signOut: async () => {
+      // This device only: other phones and computers stay signed in. The activity record is told first, so the
+      // member goes offline at once unless another device is still active.
+      try { await (supabase.rpc as any)("activity_sign_out"); } catch { /* not applied yet, or offline: sign out anyway */ }
+      await supabase.auth.signOut({ scope: "local" });
+    } }}>
       {children}
     </AuthContext.Provider>
   );

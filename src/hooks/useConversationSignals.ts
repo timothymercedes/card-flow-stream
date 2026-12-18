@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { recentRead } from "@/lib/recentRead";
+import { BEAT_EVERY_MS, shouldReportActivity } from "@/lib/memberActivity";
+import { liveSession, liveVideoElement } from "@/lib/liveSession";
 
 export type ConversationSignal = "idle" | "typing" | "recording";
 
@@ -36,37 +38,43 @@ export function useConversationSignals(meId: string | undefined, otherId: string
   return { signal, send };
 }
 
-export type PresenceInfo = { online: boolean; last_active_at: string | null };
-
-/** Online / last-active for people the caller already talks to. The database hides anyone who turned status off or is blocked. */
-export function usePresence(ids: string[]) {
-  const [map, setMap] = useState<Record<string, PresenceInfo>>({});
-  const key = [...ids].sort().join(",");
-  useEffect(() => {
-    if (!key) { setMap({}); return; }
-    let cancelled = false;
-    const load = async () => {
-      const { data, error } = await (supabase.rpc as any)("dm_presence", { _ids: key.split(",") });
-      if (cancelled || error) return;
-      setMap(Object.fromEntries((data ?? []).map((r: any) => [r.user_id, { online: !!r.online, last_active_at: r.last_active_at }])));
-    };
-    void load();
-    const t = setInterval(load, 60_000);
-    return () => { cancelled = true; clearInterval(t); };
-  }, [key]);
-  return map;
+/** Whether a live show is really playing on this page (the show page or the floating player). */
+function watchingLive(): boolean {
+  const video = liveVideoElement.current;
+  return !!liveSession.get().session && !!video && !video.paused && !video.ended && video.readyState > 2;
 }
 
-/** Records that the signed-in member is active, at most every two minutes while the tab is visible. */
+/**
+ * Reports that the signed-in member is active on this device, about once a minute, and only while the page is on
+ * screen and in use (or a live show is playing on it). Staying signed in is not activity: an untouched page stops
+ * reporting after five minutes, and the first tap afterwards reports again at once.
+ */
 export function usePresenceHeartbeat(userId: string | undefined) {
   useEffect(() => {
     if (!userId || typeof document === "undefined") return;
     let stopped = false;
-    // Every page starts this heartbeat again; one beat a minute per member is enough to show them as active.
-    const beat = () => { if (!stopped && document.visibilityState === "visible") void recentRead(`presence-beat:${userId}`, 60_000, () => (supabase.rpc as any)("touch_presence") as PromiseLike<{ error: unknown }>).then(({ error }: any) => { if (error) stopped = true; }); };
+    let lastInteractionAt = Date.now();
+    let lastBeatAt = 0;
+    const beat = () => {
+      const now = Date.now();
+      if (stopped || !shouldReportActivity({ visible: document.visibilityState === "visible", lastInteractionAt, watchingLive: watchingLive(), now })) return;
+      lastBeatAt = now;
+      void recentRead(`presence-beat:${userId}`, 50_000, () => (supabase.rpc as any)("touch_presence") as PromiseLike<{ error: unknown }>).then(({ error }: any) => { if (error) stopped = true; });
+    };
+    const used = () => {
+      const idle = Date.now() - lastBeatAt > BEAT_EVERY_MS;
+      lastInteractionAt = Date.now();
+      if (idle) beat(); // coming back after a pause shows at once
+    };
     beat();
-    const t = setInterval(beat, 120_000);
-    document.addEventListener("visibilitychange", beat);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", beat); };
+    const t = setInterval(beat, BEAT_EVERY_MS);
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, used, { passive: true, capture: true });
+    document.addEventListener("visibilitychange", used);
+    return () => {
+      clearInterval(t);
+      for (const e of events) window.removeEventListener(e, used, { capture: true });
+      document.removeEventListener("visibilitychange", used);
+    };
   }, [userId]);
 }

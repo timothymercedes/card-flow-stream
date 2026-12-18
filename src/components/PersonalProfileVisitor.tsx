@@ -34,6 +34,7 @@ import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile }
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
 import { ProfileReposts } from './PostShare';
 import { AvatarLightbox } from '@/components/AvatarLightbox';
+import { ActivityDot } from '@/components/ActivityDot';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
 import { profilePhotos } from '@/lib/personalPhotoPrivacy';
 import { StoryRail } from './StoryRail';
@@ -135,7 +136,7 @@ function VisitorProfile({ username, staffPortal = false, onStaffSession }: { use
     {extras?.profile_id && <WallpaperBackdrop design={first.wallpaper ?? null} ownerId={extras.profile_id} scope="personal" />}
     <section className="personal-masthead">
       <div className="personal-identity">
-        <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <AvatarLightbox src={extras.avatar_url} username={identity.username} sizeClass="h-full w-full" className="rounded-[inherit]" /> : <span>{identity.display_name.slice(0, 1)}</span>}</div>
+        <div className="personal-portrait">{avatar ? <VisitorMedia id={avatar.id} kind="image" viewer={viewer} /> : extras?.avatar_url ? <AvatarLightbox src={extras.avatar_url} username={identity.username} sizeClass="h-full w-full" className="rounded-[inherit]" /> : <span>{identity.display_name.slice(0, 1)}</span>}<div className="pointer-events-none absolute bottom-0 right-0 size-12"><ActivityDot userId={extras?.profile_id} /></div></div>
         <div className="personal-name"><h1>{identity.display_name}<em>.</em></h1><p>@{identity.username}</p><ProfileBadges userId={extras?.profile_id} className="mt-2" /></div>
         <p className="personal-bio">{identity.bio}</p><ProfileSocialLinks links={identity.social_links} className="mt-2" />
         {extras && <div className="personal-stories"><StoryRail userId={extras.profile_id} /><StoryHighlights userId={extras.profile_id} /></div>}
