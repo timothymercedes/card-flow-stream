@@ -227,3 +227,17 @@ Verification: docs/verification/financial-launch-verification-2026-12-18.md, Add
 | Other 55 jurisdictions | Not reviewed; payments shipped there stop | — | Owner and tax adviser |
 
 Documents needing the tax adviser's confirmation: status of each of the 55 jurisdictions, marketplace-facilitator dates, thresholds, product tax codes per department. Confidentiality: Owner only.
+
+## 15. Controlled live testing and jurisdiction-specific tax thresholds — Dec 18 2026 18:05 UTC (Owner-approved 17:53 UTC)
+
+| Item | Rule / status | Previous rule | Status |
+| --- | --- | --- | --- |
+| Registration thresholds | Each jurisdiction carries its own verified threshold (AL, MS $250,000; CA, TX $500,000; others $100,000, 17 of them also at 200 sales; CT needs both). Never one blanket figure (Owner, Dec 18 2026) | No thresholds recorded | Recorded live for 47 jurisdictions; status still Not reviewed, checkout blocked |
+| No state sales tax | DE, MT, NH, OR | Not reviewed | Recorded live |
+| Territories | PR has its own sales tax and threshold ($100,000 or 200 sales). GU, VI, AS, MP are never treated as tax-free; they stay blocked until a tax adviser resolves them | Proposed as "no sales tax" (withdrawn) | Blocked |
+| No-obligation status for the 47 | Only after the Owner confirms the company has no office, staff or stock there | Same | Waiting on the Owner's answer |
+| Withdrawal sender | Setting "testers": pays only accounts on the Owner's production-test list while the Owner's testing switch is on; every other withdrawal untouched. "true" (all sellers) remains a separate approval | Off | Setting stored; job 40 every 15 minutes; effective at the next publish |
+| Public seller sales | Closed (no release setting stored) | Same | Verified |
+| Production testing switch | Owner only, with staff code, in the Production Testing Center; $25 goods, $50 checkout, $100 per tester per day, $300 overall; testers: Owner, @timmy013120, @TheOnePieceShop, @MeekM | Same | Off; the Owner switches it on for the test |
+
+Source for thresholds: Sales Tax Institute economic nexus state guide, read Dec 18 2026. These are remote-seller thresholds; marketplace-facilitator dates and any difference per state still need the tax adviser. Verification: docs/verification/financial-launch-verification-2026-12-18.md, Addendum 6. Readiness 11 of 18 systems, 68 of 79 checks.

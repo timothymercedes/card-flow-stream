@@ -9,11 +9,23 @@ import { isProductionBackend } from "./paymentMode";
 
 export const WITHDRAWAL_SENDER_SETTING = "LIVE_WITHDRAWAL_SENDER_RELEASED";
 
-/** Real bank payouts need the Owner's setting; test payouts need test mode on records that are not the app's. Unknown mode refuses. */
+export type WithdrawalSenderScope = "all" | "testers" | "off";
+/**
+ * Who the sender may pay. Real bank payouts need the Owner's setting: exactly "true" pays every seller, exactly
+ * "testers" pays only the Owner's designated production-test accounts while production testing is switched on.
+ * Test payouts need test mode on records that are not the app's. Anything else, or an unknown mode, is off.
+ */
+export function withdrawalSenderScope(input: { released: string | undefined; mode: "test" | "live" | null; backendUrl: string | undefined }): WithdrawalSenderScope {
+  if (input.mode === "live") return input.released === "true" ? "all" : input.released === "testers" ? "testers" : "off";
+  if (input.mode === "test") return !!input.backendUrl && !isProductionBackend(input.backendUrl) ? "all" : "off";
+  return "off";
+}
 export function withdrawalSenderOpen(input: { released: string | undefined; mode: "test" | "live" | null; backendUrl: string | undefined }): boolean {
-  if (input.mode === "live") return input.released === "true";
-  if (input.mode === "test") return !!input.backendUrl && !isProductionBackend(input.backendUrl);
-  return false;
+  return withdrawalSenderScope(input) !== "off";
+}
+/** In tester-only sending, a withdrawal is paid only for a seller on the designated list; an empty or missing list pays nobody. */
+export function sellerMaySendNow(onlySellers: ReadonlySet<string> | null | undefined, sellerId: string): boolean {
+  return onlySellers == null || onlySellers.has(sellerId);
 }
 
 /** Members may ask for a withdrawal on the published site (recorded as before) or on isolated test records; never on a preview of the app's records. */

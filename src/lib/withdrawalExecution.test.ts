@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { chooseDestination, classifyProviderError, providerBalanceDecision, withdrawalLabel, withdrawalRequestsOpen, withdrawalSenderOpen } from "./withdrawalExecution";
+import { chooseDestination, classifyProviderError, providerBalanceDecision, withdrawalLabel, sellerMaySendNow, withdrawalRequestsOpen, withdrawalSenderOpen, withdrawalSenderScope } from "./withdrawalExecution";
 
 const PROD = "https://yklpitgmqyclscnsswte.supabase.co";
 const acct = (over: Record<string, unknown> = {}) => ({
@@ -12,6 +12,22 @@ describe("withdrawal sender switch", () => {
   it("sends real bank payouts only with the Owner's setting exactly true", () => {
     expect(withdrawalSenderOpen({ mode: "live", released: "true", backendUrl: PROD })).toBe(true);
     for (const r of [undefined, "", "TRUE", "1", "yes", " true"]) expect(withdrawalSenderOpen({ mode: "live", released: r, backendUrl: PROD })).toBe(false);
+  });
+  it("tester-only sending pays designated test accounts and nobody else", () => {
+    expect(withdrawalSenderScope({ mode: "live", released: "testers", backendUrl: PROD })).toBe("testers");
+    expect(withdrawalSenderScope({ mode: "live", released: "true", backendUrl: PROD })).toBe("all");
+    for (const r of [undefined, "", "Testers", "tester", "true,testers"]) expect(withdrawalSenderScope({ mode: "live", released: r, backendUrl: PROD })).toBe("off");
+    const list = new Set(["tester-seller"]);
+    expect(sellerMaySendNow(list, "tester-seller")).toBe(true);
+    expect(sellerMaySendNow(list, "another-seller")).toBe(false);
+    expect(sellerMaySendNow(new Set(), "tester-seller")).toBe(false);
+    expect(sellerMaySendNow(null, "another-seller")).toBe(true);
+  });
+  it("a withdrawal outside the test list is left untouched before any read or provider call", async () => {
+    const { sendWithdrawal } = await import("./withdrawalSender.server");
+    const never = () => { throw new Error("must not be reached"); };
+    const deps = { db: { rpc: never, from: never }, provider: { accounts: { retrieve: never }, balance: { retrieve: never }, payouts: { create: never, retrieve: never, list: never } }, mode: "live" as const, worker: "test", onlySellers: new Set(["tester-seller"]) };
+    expect(await sendWithdrawal("w1", "another-seller", deps as never)).toEqual({ id: "w1", outcome: "waiting", reason: "sender_limited_to_test_accounts" });
   });
   it("sends test payouts only on records that are not the app's, and never when the mode is unknown", () => {
     expect(withdrawalSenderOpen({ mode: "test", released: undefined, backendUrl: "http://127.0.0.1:8001" })).toBe(true);

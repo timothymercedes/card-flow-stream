@@ -19,7 +19,7 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   "financial-reconciliation": 1440,
   "stripe-reconciliation": 1440,
   "daily-buyer-digest": 1440,
-  "withdrawal-sender": 1440,
+  "withdrawal-sender": 15,
   "payout-control-monitor": 360,
 };
 

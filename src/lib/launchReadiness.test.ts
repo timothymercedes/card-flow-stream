@@ -22,11 +22,11 @@ describe("launch readiness", () => {
     expect(launchVerdict([row("ready"), row("ready", { evidence: "" })]).ready).toBe(false);
   });
   it("is ready only when every row is approved for production with evidence", () => expect(launchVerdict([row("ready"), row("ready")]).ready).toBe(true));
-  it("keeps the reconciled totals of Dec 17: 67 of 79 checks and 11 of 18 systems", () => {
+  it("keeps the reconciled totals (Dec 18: the closed $9.50 record counts): 68 of 79 checks and 11 of 18 systems", () => {
     const view = launchReadinessView();
     const counts = readinessCounts(view.rows.map((r) => ({ ...r, status: honestStatus(r) })));
     expect(view.rows).toHaveLength(79);
-    expect(counts.passed).toBe(67);
+    expect(counts.passed).toBe(68);
     expect(view.systems).toHaveLength(18);
     expect(systemsComplete(view.systems ?? [])).toBe(11);
     // Registration is complete on published-site records; Apple stays deferred, so its row is still not passed.

@@ -10,7 +10,7 @@
  * An unclear provider answer decides nothing: the next attempt first looks for the payout on the seller's account,
  * then repeats the request with the same retry key.
  */
-import { chooseDestination, classifyProviderError, isRequestId, providerBalanceDecision, withdrawalSenderOpen, WITHDRAWAL_SENDER_SETTING, type ProviderAccount } from "./withdrawalExecution";
+import { chooseDestination, classifyProviderError, isRequestId, providerBalanceDecision, sellerMaySendNow, withdrawalSenderScope, WITHDRAWAL_SENDER_SETTING, type ProviderAccount } from "./withdrawalExecution";
 
 export type ProviderPayout = { id: string; amount: number; currency: string; status: string; livemode: boolean; created?: number; metadata?: Record<string, string> | null; failure_code?: string | null; failure_message?: string | null };
 type ReqOpts = { stripeAccount: string; idempotencyKey?: string };
@@ -30,7 +30,8 @@ export interface WithdrawalDb {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   from(table: string): any;
 }
-export type SenderDeps = { db: WithdrawalDb; provider: WithdrawalProvider; mode: "test" | "live"; worker: string };
+/** onlySellers is set during tester-only sending: no other seller's withdrawal is claimed, noted or sent. */
+export type SenderDeps = { db: WithdrawalDb; provider: WithdrawalProvider; mode: "test" | "live"; worker: string; onlySellers?: ReadonlySet<string> | null };
 export type SendOutcome = { id: string; outcome: string; reason?: string };
 
 async function call<T = Record<string, unknown>>(db: WithdrawalDb, fn: string, args: Record<string, unknown>): Promise<T> {
@@ -64,6 +65,8 @@ async function findExisting(deps: SenderDeps, id: string, account: string, start
 }
 
 export async function sendWithdrawal(id: string, sellerId: string, deps: SenderDeps): Promise<SendOutcome> {
+  // Tester-only sending: another seller's withdrawal is left exactly as it is, before any read or provider call.
+  if (!sellerMaySendNow(deps.onlySellers, sellerId)) return { id, outcome: "waiting", reason: "sender_limited_to_test_accounts" };
   const table = deps.mode === "live" ? "stripe_accounts" : "stripe_test_accounts";
   const { data: link } = await deps.db.from(table).select("stripe_account_id").eq("seller_id", sellerId).maybeSingle();
   const accountId = (link as { stripe_account_id?: string } | null)?.stripe_account_id;
@@ -162,9 +165,20 @@ export async function senderHere(worker: string): Promise<SenderDeps | null> {
   const { currentPaymentMode, getStripe } = await import("./paymentClients.server");
   let mode: "test" | "live" | null;
   try { mode = currentPaymentMode(); } catch { mode = null; }
-  if (!mode || !withdrawalSenderOpen({ mode, backendUrl: process.env["SUPABASE_URL"], released: process.env[WITHDRAWAL_SENDER_SETTING] })) return null;
+  const scope = mode ? withdrawalSenderScope({ mode, backendUrl: process.env["SUPABASE_URL"], released: process.env[WITHDRAWAL_SENDER_SETTING] }) : "off";
+  if (!mode || scope === "off") return null;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return { db: supabaseAdmin as unknown as WithdrawalDb, provider: getStripe() as unknown as WithdrawalProvider, mode, worker };
+  let onlySellers: ReadonlySet<string> | null = null;
+  if (scope === "testers") {
+    // Only while the Owner's production testing switch is on, and only for the accounts on the Owner's list.
+    const { productionTestingEnabled } = await import("./productionTesting.server");
+    if (!(await productionTestingEnabled())) return null;
+    const { loadControlledTestAccountList } = await import("./liveTestAccounts.server");
+    const ids = (await loadControlledTestAccountList()).split(",").filter(Boolean);
+    if (ids.length === 0) return null;
+    onlySellers = new Set(ids);
+  }
+  return { db: supabaseAdmin as unknown as WithdrawalDb, provider: getStripe() as unknown as WithdrawalProvider, mode, worker, onlySellers };
 }
 
 /** Records-only reconciliation; raises one alert a day while anything is out of line. */

@@ -320,3 +320,21 @@ Existing tax tests re-run: 77 of 77 (10 new).
 - The Stripe match and the nightly notice were not exercised on the published site (the real account is read there only); checked in the preview: the register, selection and change window open without errors.
 - Threshold figures are the Owner's and the adviser's; none are preloaded. Threshold progress counts Marketplace, Live and PB Store orders; PB Bazaar has no real orders yet and Local Pickup is taxed at the pickup place.
 - A real New York checkout has not been run.
+
+## Addendum 6 — controlled live testing and tax thresholds (Dec 18 2026, 17:53–18:10 UTC, Owner-approved)
+
+### A. Tax register (live, read back 18:00 UTC)
+- registered: NY (1). no_sales_tax: DE, MT, NH, OR (4). Not reviewed and blocked: 51, of which 47 now carry their own threshold and 4 territories (GU, VI, AS, MP) carry none.
+- Thresholds, from the Sales Tax Institute economic nexus guide read the same day: $250,000 AL, MS; $500,000 CA, TX; $100,000 or 200 sales AR, DC, GA, HI, MD, MI, MN, NE, NV, NJ, OH, PR, RI, VT, VA, WV; $100,000 and 200 sales CT; $100,000 AK (local, through the Alaska commission), AZ, CO, FL, ID, IL, IN, IA, KS, KY, LA, ME, MA, MO, NM, NC, ND, OK, PA, SC, SD, TN, UT, WA, WI, WY.
+- 51 permanent history lines written; each reason says it was recorded by the assistant on the Owner's approval.
+- Not done: no jurisdiction was marked "no obligation". That needs the Owner's confirmation of where the company has an office, staff or stock. Marketplace-facilitator rules were not separately verified.
+
+### B. Controlled payments and withdrawals
+- Public sales: no LIVE_SELLER_SALES_RELEASED setting exists (secret list read), so real payments stay closed to the public.
+- Production testing switch: off; 0 test payments recorded; limits $25 / $50 / $100 / $300; four testers, all Owner or Admin.
+- Withdrawal sender: setting stored as "testers"; code change limits sending to the test list while the switch is on, checked before any read or provider call. Tests: 33 passed (withdrawal rules, job monitor, test-account rules). Effective at the next publish.
+- Job 40 "withdrawal-sender-controlled", every 15 minutes (96 runs a day). Until the publish the sender answers "off" and only reconciles records.
+- Nothing charged, nothing paid out, no Stripe setting changed.
+
+### C. Not checked
+A real purchase, label, delivery, the four-hour release, a real withdrawal and the two-device live show: these are the Owner's steps.
