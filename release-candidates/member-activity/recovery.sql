@@ -3,6 +3,8 @@
 DROP TRIGGER IF EXISTS zz_member_live_now_ring ON public.live_streams;
 DROP TRIGGER IF EXISTS zz_member_activity_block ON public.user_blocks;
 DROP TRIGGER IF EXISTS zz_member_activity_unfollow ON public.follows;
+DROP TRIGGER IF EXISTS zz_member_activity_profile ON public.personal_social_identities;
+DROP TRIGGER IF EXISTS zz_member_activity_deactivated ON public.account_deactivations;
 DROP POLICY IF EXISTS "Members hear only activity they may see" ON realtime.messages;
 REVOKE ALL ON FUNCTION public.activity_sign_out(), public.member_activity(uuid[]), public.my_activity_visibility(),
   public.set_activity_visibility(text), public.member_activity_topic_allowed(text), public.member_live_now(uuid[]) FROM PUBLIC, anon, authenticated;

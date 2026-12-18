@@ -66,6 +66,16 @@ BEGIN
  -- Unfollow.
  k := t.topic(2); DELETE FROM follows WHERE follower_id = t.m(3) AND followee_id = t.m(2);
  PERFORM t.ok('unfollow ends access and gives a new channel', NOT t.sees(3,2) AND t.topic(2) <> k);
+ -- A profile turned private, or a deactivated account, ends earlier permissions too (member 7 never chose a setting).
+ PERFORM t.be(7); PERFORM touch_presence(); k := t.topic(7);
+ PERFORM t.ok('public profile without a choice is visible to a stranger', t.sees(3,7));
+ INSERT INTO personal_social_identities VALUES (t.m(7), 'followers');
+ PERFORM t.ok('profile turned private: the stranger loses access and the channel is replaced', NOT t.sees(3,7) AND t.topic(7) <> k);
+ k := t.topic(7); UPDATE personal_social_identities SET audience = 'public' WHERE user_id = t.m(7);
+ PERFORM t.ok('profile made public again: visible, on a new channel', t.sees(3,7) AND t.topic(7) <> k);
+ k := t.topic(7); INSERT INTO account_deactivations VALUES (t.m(7));
+ PERFORM t.ok('deactivation: no row and the channel is replaced', NOT t.sees(3,7) AND t.topic(7) <> k);
+ DELETE FROM account_deactivations WHERE user_id = t.m(7);
  -- Public LIVE badge, separate from the activity setting.
  n := t.rings('changed');
  INSERT INTO live_streams(id, seller_id, status) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', t.m(1), 'scheduled');

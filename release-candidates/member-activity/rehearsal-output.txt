@@ -10,4 +10,4 @@ ok  switch-off keeps every record
 ok  switch-off restores the two earlier steps exactly
 ok  switch-off closes every new entry point, trigger and channel rule
 ok  after switch-off the earlier beat, blocks and shows work
-ALL PASS: 56 checks
+ALL PASS: 60 checks

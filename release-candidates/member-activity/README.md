@@ -9,13 +9,14 @@ What it adds
 - Replaces `touch_presence` and `dm_presence` with the same names and answers, so the released app keeps working.
 - `member_activity`, `my_activity_visibility`, `set_activity_visibility`, `activity_sign_out`, `member_live_now`.
 - One read rule on the live-update service: a member hears a channel only while they may see its owner's activity.
-- Three triggers that can never block their action: a block, an unfollow, a public show starting or ending.
+- Five triggers that can never block their action: a block, an unfollow, a profile's audience change, a
+  deactivation, a public show starting or ending.
 
 Rules: green under 150 seconds since a device last reported, yellow until 15 minutes, gray after. Hidden members
 have no row (no indicator, never "offline"). Without a choice: Everyone for a public profile, followers for a
 private one; an earlier "Show when I'm online" switched off stays Nobody. The LIVE badge ignores the setting.
 
-Rehearsal: `bash run.sh` on a throwaway local database, 56 checks (rehearsal-output.txt). It compares the two
+Rehearsal: `bash run.sh` on a throwaway local database, 60 checks (rehearsal-output.txt). It compares the two
 replaced steps with hashes read from the live database (live-hashes.txt).
 
 Apply order: apply.sql, then regenerate types, then release. With the release also add both tables to the account

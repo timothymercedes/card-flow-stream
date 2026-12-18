@@ -50,13 +50,6 @@ export function shownActivity(live: boolean, entry: { beatAt: string | null } | 
   return activityState(entry.beatAt, now);
 }
 
-export const ACTIVITY_LABEL: Record<Exclude<ActivityState, "none">, string> = {
-  live: "Live now",
-  active: "Active now",
-  recent: "Recently active",
-  offline: "Offline",
-};
-
 export function isActivityVisibility(value: unknown): value is ActivityVisibility {
   return value === "everyone" || value === "followers" || value === "mutual" || value === "nobody";
 }

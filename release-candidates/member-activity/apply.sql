@@ -163,13 +163,16 @@ $$;
 CREATE POLICY "Members hear only activity they may see" ON realtime.messages FOR SELECT TO authenticated
   USING (realtime.topic() LIKE 'activity:%' AND (SELECT public.member_activity_topic_allowed(realtime.topic())));
 
--- A block or an unfollow can end someone's permission: both members get new channel names. Never blocks the action.
+-- A block, an unfollow, a profile turned private or a deactivation can end someone's permission: the members get
+-- new channel names. Never blocks the action.
 CREATE FUNCTION public.member_activity_relation_changed() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 BEGIN
   BEGIN
     IF TG_TABLE_NAME = 'user_blocks' THEN
       PERFORM public.member_activity_rotate(NEW.blocker_id); PERFORM public.member_activity_rotate(NEW.blocked_id);
+    ELSIF TG_TABLE_NAME IN ('personal_social_identities', 'account_deactivations') THEN
+      PERFORM public.member_activity_rotate(NEW.user_id);
     ELSE
       PERFORM public.member_activity_rotate(OLD.followee_id); PERFORM public.member_activity_rotate(OLD.follower_id);
     END IF;
@@ -179,6 +182,9 @@ BEGIN
 END $$;
 CREATE TRIGGER zz_member_activity_block AFTER INSERT ON public.user_blocks FOR EACH ROW EXECUTE FUNCTION public.member_activity_relation_changed();
 CREATE TRIGGER zz_member_activity_unfollow AFTER DELETE ON public.follows FOR EACH ROW EXECUTE FUNCTION public.member_activity_relation_changed();
+-- A profile turned private (the default audience narrows) or a deactivated account also ends earlier permissions.
+CREATE TRIGGER zz_member_activity_profile AFTER INSERT OR UPDATE OF audience ON public.personal_social_identities FOR EACH ROW EXECUTE FUNCTION public.member_activity_relation_changed();
+CREATE TRIGGER zz_member_activity_deactivated AFTER INSERT ON public.account_deactivations FOR EACH ROW EXECUTE FUNCTION public.member_activity_relation_changed();
 
 -- Public LIVE badge, separate from the activity setting: who is broadcasting a public show right now.
 CREATE FUNCTION public.member_live_now(_ids uuid[]) RETURNS TABLE (host_id uuid, show_id uuid)

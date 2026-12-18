@@ -1,5 +1,5 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
-import { broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
+import { broadcastElsewhereFrom, broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
 import { liveEstimatedTotalCents } from "@/lib/liveEstimate";
 import { ActivityDot } from "@/components/ActivityDot";
 import { AuctionHype } from "@/components/AuctionHype";
@@ -1546,8 +1546,11 @@ function LiveDetail() {
     if (companionState !== "pending") return;
     let cancelled = false;
     checkBroadcastReadyFn({ data: { streamId: id } }).then(
-      (answer) => { if (!cancelled) setBroadcastElsewhere(answer.ready === true && "source" in answer && answer.source === "provider" ? "yes" : "no"); },
-      () => { if (!cancelled) setBroadcastElsewhere("no"); },
+      // Only a clear "nothing is connected" (or a show with nothing to ask) lets this device broadcast. When the
+      // video service gives no answer, the device stays a companion: a second broadcast is never started on a
+      // guess, and "Broadcast from this device instead" remains the way to recover.
+      (answer) => { if (!cancelled) setBroadcastElsewhere(broadcastElsewhereFrom(answer)); },
+      () => { if (!cancelled) setBroadcastElsewhere("yes"); },
     );
     return () => { cancelled = true; };
   }, [companionState, id, checkBroadcastReadyFn]);

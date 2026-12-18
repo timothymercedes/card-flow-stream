@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice, sellerCameraName } from "./liveCompanion";
+import { broadcastElsewhereFrom, broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice, sellerCameraName } from "./liveCompanion";
 
 describe("Companion Mode", () => {
   const base = { browserHost: true, broadcastsHere: false, status: "live", elsewhere: "unknown" as const };
@@ -17,6 +17,16 @@ describe("Companion Mode", () => {
     expect(broadcastsFromThisDevice("a", store)).toBe(true);
     expect(broadcastsFromThisDevice("b", store)).toBe(false);
     expect(broadcastsFromThisDevice("a", null)).toBe(false);
+  });
+});
+
+describe("the video service's answer", () => {
+  it("a connected broadcast means another device is broadcasting", () => expect(broadcastElsewhereFrom({ ready: true, source: "provider" })).toBe("yes"));
+  it("nothing connected lets this device broadcast", () => expect(broadcastElsewhereFrom({ ready: false, reason: "not_connected" })).toBe("no"));
+  it("no answer never starts a second broadcast", () => expect(broadcastElsewhereFrom({ ready: null, reason: "provider_unavailable" })).toBe("yes"));
+  it("a show with nothing to ask behaves as before", () => {
+    expect(broadcastElsewhereFrom({ ready: true, source: "no_provider" })).toBe("no");
+    expect(broadcastElsewhereFrom({ ready: false, reason: "not_live" })).toBe("no");
   });
 });
 

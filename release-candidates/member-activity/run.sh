@@ -34,6 +34,7 @@ $P >/dev/null <<'SQL'
 SELECT t.be(3); SELECT touch_presence(); SELECT t.age(3, interval '2 minutes'); SELECT touch_presence();
 INSERT INTO user_blocks(blocker_id, blocked_id) VALUES (t.m(3), t.m(7));
 INSERT INTO follows VALUES (t.m(7), t.m(3)); DELETE FROM follows WHERE follower_id = t.m(7);
+UPDATE personal_social_identities SET audience = 'only_me' WHERE user_id = t.m(7); INSERT INTO account_deactivations VALUES (t.m(5));
 INSERT INTO live_streams(seller_id, status) VALUES (t.m(3), 'live'); UPDATE live_streams SET status = 'ended' WHERE seller_id = t.m(3);
 SELECT t.be(3); SELECT set_activity_visibility('followers'); SELECT activity_sign_out();
 SQL

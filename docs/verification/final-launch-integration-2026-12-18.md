@@ -8,7 +8,7 @@ supplier change. Totals unchanged: **11 of 18 systems, 67 of 79 checks**.
 | Item | Result | Kind |
 |---|---|---|
 | Full automated suite | 3,681 passed, 0 failed, 9 skipped | automated |
-| Activity status database rehearsal (release-candidates/member-activity) | 56 of 56 | tested in isolation |
+| Activity status database rehearsal (release-candidates/member-activity) | 60 of 60 | tested in isolation |
 | Activity store (one batched request, live updates, sign-out, hidden members, viewer change, fallback) | 6 tests | automated |
 | Activity rules, Companion Mode rules, estimated total | 7 + 10 + 4 tests | automated |
 | Dot and setting on real pages at 1280 and 390 wide, Owner account, stand-in status answers | pass, no page errors | verified in preview (not real status data) |
