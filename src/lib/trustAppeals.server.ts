@@ -99,7 +99,7 @@ export async function myRestrictions(userId: string) {
   // The 30 days of protection after an approved appeal; absent tables mean there is none to show.
   const [pr, rv] = await Promise.all([
     db.from("seller_payout_restrictions").select("id,relief_until,ended_at").eq("seller_id", userId).not("relief_until", "is", null).order("ended_at", { ascending: false }).limit(20),
-    db.from("seller_payout_relief_reviews").select("restriction_id").eq("seller_id", userId).limit(50),
+    db.from("seller_payout_relief_reviews").select("restriction_id,incident_kind,incident_at,note,created_at").eq("seller_id", userId).order("created_at", { ascending: false }).limit(50),
   ]);
   const protection = activeProtection((pr.data ?? []) as { id: string; relief_until: string | null; ended_at: string | null }[], ((rv.data ?? []) as { restriction_id: string }[]).map((x) => x.restriction_id), Date.now());
   const items = [
@@ -109,7 +109,10 @@ export async function myRestrictions(userId: string) {
     ...(l.data ?? []).map((x: any) => ({ kind: "listing_block", ref: x.id, label: "Listing not approved", detail: x.listings?.title ?? "", since: x.created_at })),
     ...((p.data ?? []) as PayoutReduction[]).map((x) => ({ kind: "payout_reduction", ref: x.id, ...reductionNotice(x), since: x.started_at })),
   ] as { kind: string; ref: string; label: string; detail: string; since: string }[];
-  return { protectedUntil: protection?.until ?? null, items, appeals: (a.data ?? []) as { id: string; restriction_kind: string; restriction_ref: string | null; message: string; status: string; decision_note: string | null; created_at: string; decided_at: string | null }[] };
+  // The latest documented review that ended a protection early, so the seller can see what they may appeal against.
+  const lastReview = ((rv.data ?? []) as { incident_kind: string; incident_at: string; note: string; created_at: string }[])[0];
+  const protectionReview = lastReview && !protection ? { kind: lastReview.incident_kind, incidentAt: lastReview.incident_at, note: lastReview.note, recordedAt: lastReview.created_at } : null;
+  return { protectedUntil: protection?.until ?? null, protectionReview, items, appeals: (a.data ?? []) as { id: string; restriction_kind: string; restriction_ref: string | null; message: string; status: string; decision_note: string | null; created_at: string; decided_at: string | null }[] };
 }
 
 export async function appealsQueue(adminId: string): Promise<AppealItem[]> {

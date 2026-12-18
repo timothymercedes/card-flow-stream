@@ -41,7 +41,7 @@ Sellers on automatic provider payouts are unaffected by this rule until payouts 
 - Records cannot be edited or deleted by anyone, the server included.
 - Switch off with `restrictions-recovery.sql`: restores the earlier standing step exactly and keeps every record. Run it before `rollback.sql` when undoing the whole package.
 
-Rehearsal: `bash run.sh` — 103 checks (35 for part 1, 68 for part 2 and the combined undo).
+Rehearsal: `bash run.sh` — 105 checks (35 for part 1, 70 for part 2 and the combined undo).
 
 ## 30-day protection after an approved appeal (Owner approval, Dec 18 2026 03:53 UTC)
 - Approved: 30 days in which the appealed reduction is not applied again.

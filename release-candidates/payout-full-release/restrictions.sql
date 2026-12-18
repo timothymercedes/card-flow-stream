@@ -309,6 +309,9 @@ BEGIN
   IF _r.seller_id = _staff THEN RAISE EXCEPTION 'A different staff member must review your appeal' USING ERRCODE = '42501'; END IF;
   -- The appealed record may have been replaced by a different level since the appeal was filed: lift the one in force.
   IF _r.ended_at IS NOT NULL THEN
+    -- Only a change of level continues the appealed reduction. One that ended by itself or by an earlier approval is over:
+    -- a later, separate reduction was never appealed and is not lifted.
+    IF _r.end_reason IS DISTINCT FROM 'level_changed' THEN RETURN; END IF;
     SELECT * INTO _r FROM public.seller_payout_restrictions WHERE seller_id = _seller AND ended_at IS NULL FOR UPDATE;
     IF _r.id IS NULL THEN RETURN; END IF;
   END IF;

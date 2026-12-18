@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { RELIEF_INCIDENT_KINDS } from "@/lib/payoutRestriction";
 import { getMyRestrictionsFn } from "@/lib/trustSafety.functions";
 
 export const Route = createFileRoute("/appeals")({
@@ -24,7 +25,7 @@ function AppealsPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const refresh = () => { load().then(setData, () => setData({ protectedUntil: null, items: [], appeals: [] })); };
+  const refresh = () => { load().then(setData, () => setData({ protectedUntil: null, protectionReview: null, items: [], appeals: [] })); };
   useEffect(() => { if (user) refresh(); }, [user]);
 
   const pendingFor = (kind: string, ref: string | null) => data?.appeals.some((a) => a.status === "pending" && a.restriction_kind === kind && (a.restriction_ref ?? null) === ref);
@@ -56,6 +57,13 @@ function AppealsPage() {
             <div data-testid="payout-protection" className="pb-panel p-3 ring-1 ring-border">
               <p className="text-sm font-semibold">Payout share protected at 100% until {new Date(data.protectedUntil).toLocaleDateString()}</p>
               <p className="text-xs text-muted-foreground">Your appeal was approved, so the earlier reduction is not applied again during these 30 days. Staff may end this early only after a documented review of a serious new incident. You would be told the reason and could appeal.</p>
+            </div>
+          )}
+          {data?.protectionReview && (
+            <div data-testid="payout-protection-review" className="pb-panel p-3 ring-1 ring-border">
+              <p className="text-sm font-semibold">Your 30-day payout protection ended early on {new Date(data.protectionReview.recordedAt).toLocaleDateString()}</p>
+              <p className="text-xs text-muted-foreground">Staff recorded a documented review of a new incident: {RELIEF_INCIDENT_KINDS.find((k) => k.id === data.protectionReview!.kind)?.label ?? "Serious incident"}, dated {new Date(data.protectionReview.incidentAt).toLocaleDateString()}. {data.protectionReview.note}</p>
+              <p className="text-[11px] text-muted-foreground">Your current record now decides your payout share. If it is reduced, the reduction is listed here and you can appeal it.</p>
             </div>
           )}
           {data?.items.map((it) => (

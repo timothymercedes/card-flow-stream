@@ -37,7 +37,7 @@ How to read it
 |---|---|---|---|---|---|---|
 | Seller payout eligibility | Dec 18 2026 | 10 / 30 / 70 / 95% by completed deliveries, 5% reserved | 100% for every seller 4 hours after carrier-confirmed delivery | Prepared (database change rehearsed; not applied) | Sellers | Goes live together with Seller Agreement 1.1. Legal (recommended) |
 | Temporary payout reductions | Dec 18 2026 03:23 | Reductions with no record, notice or appeal | 10% or 30% only on documented grounds; orders outside the seller's control not counted; notice; appeal; automatic return to 100%; permanent records; Owner oversight | Prepared | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
-| Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | Prepared (103 rehearsal checks for the payout package) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
+| Protection after a successful payout appeal | **Dec 18 2026 03:53** | Proposed, not approved | **30 days** in which the reduction is not applied again. Staff may end it early only by a documented review of a serious new incident that happened after the approval (Owner or Admin, personal staff code, never their own account); seller notified; can appeal; permanent record | Prepared (105 rehearsal checks for the payout package) | Sellers (own record), Staff, Owner | Stated in Agreement 1.1 |
 | Payouts on request (no automatic bank payouts) | Dec 17 2026 | Stripe pays sellers out daily | Every seller account set to on-request; monitoring | Not in effect. One live seller account is still on daily automatic | Owner, Staff | Your approval to switch |
 | Marketplace and Live fees | Dec 7 and Dec 17 2026 | Flat buyer checkout fee; payment counter on Live processing | No buyer platform fee; Live processing has no payment counter; commission 5% / 8% weekly | In effect | Public | "Buyer Platform Fee" wording waits on compliance review. Legal |
 | Seller-paid card processing | Owner decision | Buyer pays processing | Marketplace and Vault sellers absorb processing | Not in effect (off until legal and Stripe compliance are confirmed) | Owner | **Legal** |
@@ -111,7 +111,7 @@ How to read it
 |---|---|---|---|
 | Staff portal separation | Dec 17 2026 | Prepared | 31 checks |
 | Member activity status | Dec 18 2026 | Prepared; needs two real devices | 60 checks |
-| 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | Prepared | 103 checks |
+| 100% payouts with payout protection and the 30-day appeal protection | Dec 18 2026 | Prepared | 105 checks |
 | Seller Agreement 1.1 with the pause on existing listings | Dec 18 2026 | Prepared | 33 checks |
 | Nine real Stripe notice types | Dec 17 2026 | Added to the test destination only | — |
 | Payouts on request for every seller | Dec 17 2026 | Built, switched off | — |

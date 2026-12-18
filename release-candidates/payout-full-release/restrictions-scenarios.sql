@@ -144,3 +144,12 @@ SELECT t.ok((SELECT count(*) FROM public.seller_payout_relief_reviews) = 1, 'the
 SELECT t.ok(t.refused($$INSERT INTO public.seller_payout_relief_reviews(restriction_id, seller_id, incident_kind, incident_at, note, recorded_by) VALUES (gen_random_uuid(), auth.uid(), 'dispute', now(), 'written from a browser, not allowed', auth.uid())$$, 'permission denied'), 'a browser cannot write a review record');
 RESET ROLE; RESET test.uid; RESET test.role;
 SELECT t.ok(t.refused($$DELETE FROM public.seller_payout_relief_reviews$$, 'permanent') AND t.refused($$UPDATE public.seller_payout_relief_reviews SET note = 'rewritten afterwards by someone else'$$, 'permanent'), 'no one, the server included, can edit or delete a review record');
+
+-- An appeal against a reduction that ended by itself does not lift a later, separate reduction.
+SELECT t.recent(13, 20); SELECT t.mark(13, 4, 'late'); SELECT t.pct(13);
+CREATE TEMP TABLE r13 AS SELECT id FROM public.seller_payout_restrictions WHERE seller_id = t.s(13) AND ended_at IS NULL;
+UPDATE public.orders SET is_late_shipment = false WHERE seller_id = t.s(13); SELECT t.pct(13);
+SELECT t.ok((SELECT end_reason = 'resolved' FROM public.seller_payout_restrictions WHERE id = (SELECT id FROM r13)), 'a reduction ends by itself while its appeal is still waiting');
+SELECT t.mark(13, 4, 'refund'); SELECT t.pct(13);
+SELECT public.lift_payout_restriction((SELECT id FROM r13), t.s(13), t.s(90), 'Old appeal approved late');
+SELECT t.ok((SELECT instant_release_pct FROM public.seller_trust WHERE user_id = t.s(13)) = 10 AND (SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(13) AND ended_at IS NULL) = 1 AND (SELECT count(*) FROM public.seller_payout_restrictions WHERE seller_id = t.s(13) AND relief_until IS NOT NULL) = 0, 'approving that old appeal does not lift the later, separate reduction and starts no protection');

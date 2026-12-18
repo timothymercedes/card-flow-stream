@@ -560,7 +560,7 @@ function ListingDetailPage() {
               {!isSeller && hasBuyNowPrice && !closed && (
                 buyNowOpen ? (pickupOnly ? null :
                   <Button onClick={buyNow} variant="secondary" className="w-full">Buy Now for ${methodState.buyPrice.toFixed(2)}</Button>
-                ) : !closed && (
+                ) : !closed && !salesPaused && (
                   <p className="rounded-lg bg-muted/40 p-2 text-[11px] text-muted-foreground">Buy Now ended when bidding started.</p>
                 )
               )}
