@@ -2869,5 +2869,10 @@
   "Who can see the small dot on your picture: green when you are active, yellow when you were active recently, gray when you are offline. A public live show always shows as LIVE.": "写真の小さな点を見られる相手：アクティブなときは緑、最近アクティブだったときは黄、オフラインのときはグレーです。公開ライブ配信中は常にLIVEと表示されます。",
   "You have not chosen yet. This is the starting choice for your kind of profile.": "まだ選択していません。これはあなたのプロフィールの種類に応じた初期設定です。",
   "Make smaller": "小さくする",
-  "Enlarge": "拡大する"
+  "Enlarge": "拡大する",
+  "Whole order after delivery": "配達後に注文の全額",
+  "The whole order becomes available {{hours}} hours after the carrier confirms delivery.": "配送業者が配達を確認してから{{hours}}時間後に、注文の全額が利用可能になります。",
+  "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "配送業者が配達を確認してから{{hours}}時間後に、各注文の{{percent}}%が利用可能になります。アカウントの審査中は割合が下がります。",
+  "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "その確認から{{hours}}時間後に、注文の全額が利用可能になります。いつでも出金を申請できます。",
+  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "その確認から{{hours}}時間後に、アカウントの審査中は注文の{{percent}}%が利用可能になります。"
 }

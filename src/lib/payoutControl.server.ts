@@ -51,13 +51,17 @@ export async function observeAccountById(deps: ControlDeps, accountId: string, s
   await observeAccount(deps, await deps.provider.accounts.retrieve(accountId), (data as { seller_id?: string } | null)?.seller_id ?? null, source);
 }
 
-export type MonitorResult = { accounts: number; controlled: number; unsafe: number; drift: number; unexpectedPayouts: number; linkedButMissing: number; errors: number };
-/** One pass over every seller account at the provider. Reads only; the provider is never changed here. */
-export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 3): Promise<MonitorResult> {
+export type MonitorResult = { accounts: number; controlled: number; unsafe: number; drift: number; unexpectedPayouts: number; linkedButMissing: number; errors: number; setToOnRequest: number; waitingOnBankPayout: number };
+/**
+ * One pass over every seller account at the provider. With `enforce` false (always, until payout control is released
+ * here) it only reads. With `enforce` true it also sets each confirmed seller account that the provider still pays
+ * automatically to pay out on request, the one change the app may send, and waits when a bank payout is on its way.
+ */
+export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 3, enforce = false): Promise<MonitorResult> {
   const { data: links } = await deps.db.from(linkTable(deps.mode)).select("seller_id,stripe_account_id").limit(5000);
   const linked = new Map<string, string>(((links ?? []) as Array<{ seller_id: string; stripe_account_id: string }>).map((l) => [l.stripe_account_id, l.seller_id]));
   const seen = new Set<string>();
-  const out: MonitorResult = { accounts: 0, controlled: 0, unsafe: 0, drift: 0, unexpectedPayouts: 0, linkedButMissing: 0, errors: 0 };
+  const out: MonitorResult = { accounts: 0, controlled: 0, unsafe: 0, drift: 0, unexpectedPayouts: 0, linkedButMissing: 0, errors: 0, setToOnRequest: 0, waitingOnBankPayout: 0 };
   const gte = Math.floor(Date.now() / 1000) - lookbackDays * 86400;
   let after: string | undefined;
   for (let page = 0; page < 100; page++) {
@@ -65,11 +69,12 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
     for (const account of res.data) {
       seen.add(account.id); out.accounts++;
       try {
-        const r = await observeAccount(deps, account, linked.get(account.id) ?? null, "monitor", true);
-        if (r.status === "controlled") out.controlled++; else out.unsafe++;
+        let r = await observeAccount(deps, account, linked.get(account.id) ?? null, "monitor", true);
         if (r.event === "drift") out.drift++;
+        let onItsWay = false;
         if (account.payouts_enabled) {
           const payouts = await deps.provider.payouts.list({ limit: 100, created: { gte } }, { stripeAccount: account.id });
+          onItsWay = payouts.data.some((p) => p.status === "pending" || p.status === "in_transit");
           for (const p of payouts.data) {
             const verdict = await call<string>(deps.db, "payout_control_seen_payout", {
               _environment: deps.mode, _account: account.id, _payout_id: p.id, _amount_cents: p.amount, _automatic: p.automatic === true, _method: p.method ?? null,
@@ -78,6 +83,11 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
             if (verdict === "unexpected") out.unexpectedPayouts++;
           }
         }
+        if (enforce && needsOnRequest(account, linked.get(account.id) ?? null)) {
+          if (onItsWay) out.waitingOnBankPayout++;
+          else { r = await applyManualSchedule(deps, account.id, true).then((x) => ({ ...x, event: null })); out.setToOnRequest++; }
+        }
+        if (r.status === "controlled") out.controlled++; else out.unsafe++;
       } catch (e) { out.errors++; console.error("[payout-control] account check failed", (e as Error).message.slice(0, 160)); }
     }
     const last = res.data[res.data.length - 1];
@@ -86,6 +96,21 @@ export async function runPayoutControlMonitor(deps: ControlDeps, lookbackDays = 
   }
   for (const id of linked.keys()) if (!seen.has(id)) out.linkedButMissing++;
   return out;
+}
+
+/** True for a confirmed seller account PullBid Live may control that the provider still pays automatically. */
+export function needsOnRequest(account: ControlAccount, linkedSellerId: string | null): boolean {
+  const a = assessPayoutControl(account, linkedSellerId);
+  return a.platformCanSetSchedule && a.ownerMatches && a.interval !== "manual";
+}
+
+/** After a provider notice: record the account, and once payout control is released put it back on request if it drifted. */
+export async function observeAndCorrectById(deps: ControlDeps, accountId: string, source: string, enforce: boolean): Promise<void> {
+  const { data } = await deps.db.from(linkTable(deps.mode)).select("seller_id").eq("stripe_account_id", accountId).maybeSingle();
+  const seller = (data as { seller_id?: string } | null)?.seller_id ?? null;
+  const account = await deps.provider.accounts.retrieve(accountId);
+  await observeAccount(deps, account, seller, source);
+  if (enforce && needsOnRequest(account, seller)) await applyManualSchedule(deps, accountId, true);
 }
 
 /** Sets one account to pay out on request. Refused unless payout control is released here; never used on a seller with a full provider dashboard. */

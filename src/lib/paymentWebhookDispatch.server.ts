@@ -3,7 +3,6 @@
  * test address (the Owner's account in test mode), so both follow the same steps and neither can skip one.
  */
 import type Stripe from "stripe";
-import { paymentState } from "./paymentConfirmation";
 import type { StripeEnv } from "./paymentClients.server";
 
 export async function dispatchPaymentEvent(event: Stripe.Event, environment: StripeEnv): Promise<Response> {
@@ -32,21 +31,26 @@ export async function dispatchPaymentEvent(event: Stripe.Event, environment: Str
     const { teamTestBackend } = await import("./teamTestEnvironment");
     if (!teamTestBackend(process.env)) return Response.json({ received: true, test: true });
   }
-  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    const session = event.data.object;
-    if (paymentState(session.payment_status) === "pending") return Response.json({ received: true, pending: true });
-    const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-    if (intentId) {
-      try {
-        const { createStripeClient } = await import("./paymentClients.server");
-        const intent = await createStripeClient(environment).paymentIntents.retrieve(intentId);
-        if (intent.livemode !== (environment === "live")) return Response.json({ received: true, ignored: "environment mismatch" });
-        if (intent.status !== "succeeded") return Response.json({ received: true, pending: true });
+  // Checkout notices (paid at once, delayed payment succeeded, delayed payment failed): the payment itself is read
+  // back and decides; see checkoutNoticeStep.
+  if (event.type.startsWith("checkout.session.")) {
+    try {
+      const { checkoutNoticeStep } = await import("./paymentNotices");
+      const { createStripeClient } = await import("./paymentClients.server");
+      const decided = await checkoutNoticeStep(event.type, event.data.object as never, environment === "live",
+        (id) => createStripeClient(environment).paymentIntents.retrieve(id) as never);
+      if (decided.step === "pending") return Response.json({ received: true, pending: true });
+      if (decided.step === "mismatch") return Response.json({ received: true, ignored: "environment mismatch" });
+      if (decided.step === "settle" || decided.step === "fail") {
         const { processStripeEvent } = await import("./stripeWebhook.server");
-        return processStripeEvent({ ...event, type: "payment_intent.succeeded", data: { object: intent } } as Stripe.Event);
-      } catch { return new Response("Payment reconciliation failed", { status: 500 }); }
-    }
+        const { paymentNoticeKey } = await import("./paymentNotices");
+        const type = decided.step === "settle" ? "payment_intent.succeeded" : "payment_intent.payment_failed";
+        return processStripeEvent({ ...event, id: paymentNoticeKey(type, decided.intent) ?? event.id, type, data: { object: decided.intent } } as unknown as Stripe.Event);
+      }
+    } catch { return new Response("Payment reconciliation failed", { status: 500 }); }
   }
   const { processStripeEvent } = await import("./stripeWebhook.server");
-  return processStripeEvent(event);
+  const { paymentNoticeKey } = await import("./paymentNotices");
+  const key = paymentNoticeKey(event.type, event.data.object as never);
+  return processStripeEvent(key ? ({ ...event, id: key } as Stripe.Event) : event);
 }

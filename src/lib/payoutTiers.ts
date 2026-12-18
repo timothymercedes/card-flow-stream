@@ -1,5 +1,6 @@
-// Seller payout eligibility schedule (owner-approved Nov 30, 2026).
-// Must match public.payout_tier_pct() in the database.
+// Seller payout eligibility schedule (owner-approved Nov 30, 2026): the steps the database applies until the
+// Owner's Dec 18 2026 rule (100% for every seller, 4 hours after delivery) is applied there. The database's
+// payout_tier_pct() is the authority; screens ask the server which rule is running (releaseRule below).
 export const PAYOUT_TIERS = [
   { key: "new", min: 0, pct: 10, label: "Starter" },
   { key: "bronze", min: 50, pct: 30, label: "Bronze" },
@@ -28,9 +29,19 @@ export function payoutTierFor(deliveries: number) {
 
 /** Withdrawable share of one order's seller earnings, in cents. */
 export function releasedShareCents(payoutCents: number, pct: number): number {
-  return Math.floor((Math.max(0, payoutCents) * Math.min(95, Math.max(0, pct))) / 100);
+  return Math.floor((Math.max(0, payoutCents) * Math.min(100, Math.max(0, pct))) / 100);
 }
 
 export function releaseAt(carrierDeliveredAt: Date): Date {
   return new Date(carrierDeliveredAt.getTime() + DELIVERY_RELEASE_HOURS * 3_600_000);
+}
+
+/**
+ * Which explanation a seller sees. `fullRelease` is the server's answer that the database gives every seller 100%.
+ * "full": the whole order 4 hours after delivery. "reduced": the 100% rule is running but this account's share is
+ * lowered (review or staff adjustment). "tiers": the earlier 10/30/70/95% steps are still what the database applies.
+ */
+export function releaseRule(fullRelease: boolean, releasePct: number): "full" | "reduced" | "tiers" {
+  if (!fullRelease) return "tiers";
+  return releasePct >= 100 ? "full" : "reduced";
 }

@@ -153,7 +153,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
               // Live events only reach this point; the live table and the seller's profile status move together.
               await saveConnectSnapshot(supabaseAdmin as any, "live", event.data.object as any);
               // Payout control: record what the provider reports now, so a schedule that drifts raises an alert at once.
-              try { const pc = await import("./payoutControl.server"); const deps = await pc.controlHere(); if (deps?.mode === "live") await pc.observeAccountById(deps, (event.data.object as any).id, "notice"); }
+              try { const pc = await import("./payoutControl.server"); const deps = await pc.controlHere(); if (deps?.mode === "live") await pc.observeAndCorrectById(deps, (event.data.object as any).id, "notice", await pc.payoutControlEnforcedHere()); }
               catch (e) { console.error("payout control observation failed", (e as Error).message); }
               break;
             }

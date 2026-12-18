@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payoutTierFor, releasedShareCents, releaseAt } from "@/lib/payoutTiers";
+import { payoutTierFor, releasedShareCents, releaseAt, releaseRule } from "@/lib/payoutTiers";
 
 describe("seller payout tiers", () => {
   it("new sellers start at 10% with no delivery minimum", () => {
@@ -31,5 +31,17 @@ describe("seller payout tiers", () => {
   it("funds release four hours after carrier-confirmed delivery", () => {
     const d = new Date("2026-11-30T10:00:00Z");
     expect(releaseAt(d).toISOString()).toBe("2026-11-30T14:00:00.000Z");
+  });
+});
+
+describe("100% release rule (Owner, Dec 18 2026)", () => {
+  it("gives the whole order once the database runs the 100% rule", () => {
+    expect(releasedShareCents(891, 100)).toBe(891);
+    expect(releaseRule(true, 100)).toBe("full");
+  });
+  it("explains a lowered share as a review, and keeps the earlier steps while the database still applies them", () => {
+    expect(releaseRule(true, 10)).toBe("reduced");
+    expect(releaseRule(false, 10)).toBe("tiers");
+    expect(releaseRule(false, 95)).toBe("tiers");
   });
 });

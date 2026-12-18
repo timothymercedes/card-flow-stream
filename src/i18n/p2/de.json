@@ -2839,5 +2839,10 @@
   "Who can see the small dot on your picture: green when you are active, yellow when you were active recently, gray when you are offline. A public live show always shows as LIVE.": "Wer den kleinen Punkt auf Ihrem Bild sehen kann: grün, wenn Sie aktiv sind, gelb, wenn Sie kürzlich aktiv waren, grau, wenn Sie offline sind. Eine öffentliche Live-Show wird immer als LIVE angezeigt.",
   "You have not chosen yet. This is the starting choice for your kind of profile.": "Sie haben noch nicht gewählt. Dies ist die Ausgangseinstellung für Ihre Art von Profil.",
   "Make smaller": "Verkleinern",
-  "Enlarge": "Vergrößern"
+  "Enlarge": "Vergrößern",
+  "Whole order after delivery": "Ganze Bestellung nach Zustellung",
+  "The whole order becomes available {{hours}} hours after the carrier confirms delivery.": "Die ganze Bestellung wird {{hours}} Stunden nach der Zustellbestätigung des Versanddienstes verfügbar.",
+  "{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.": "{{percent}} % jeder Bestellung werden {{hours}} Stunden nach der Zustellbestätigung verfügbar. Dein Anteil ist reduziert, solange dein Konto geprüft wird.",
+  "{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.": "{{hours}} Stunden nach dieser Bestätigung wird die ganze Bestellung verfügbar. Du kannst jederzeit eine Auszahlung anfordern.",
+  "{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.": "{{hours}} Stunden nach dieser Bestätigung werden {{percent}} % der Bestellung verfügbar, solange dein Konto geprüft wird."
 }

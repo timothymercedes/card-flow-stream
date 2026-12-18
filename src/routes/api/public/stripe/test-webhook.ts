@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/public/stripe/test-webhook")({
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { saveConnectSnapshot } = await import("@/lib/connectStatus");
       const saved = await saveConnectSnapshot(supabaseAdmin as never, "test", account as never);
-      try { const pc = await import("@/lib/payoutControl.server"); const deps = await pc.controlHere(); if (deps?.mode === "test") await pc.observeAccountById(deps, accountId, "notice"); }
+      try { const pc = await import("@/lib/payoutControl.server"); const deps = await pc.controlHere(); if (deps?.mode === "test") await pc.observeAndCorrectById(deps, accountId, "notice", await pc.payoutControlEnforcedHere()); }
       catch (e) { console.error("payout control observation failed", (e as Error).message); }
       return Response.json({ received: true, synced: saved !== null });
     } catch (e) {

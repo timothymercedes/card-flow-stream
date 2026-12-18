@@ -24,6 +24,17 @@ export function staffPortalEntry(status: StaffCodeStatus | null): "personal" | "
   if (!status) return "unavailable";
   return status.installed ? "personal" : "authenticator";
 }
+/**
+ * What the staff area shows for one account. A staff member who has no personal code yet keeps their role and
+ * their portal tab and is shown the code setup screen; the staff area itself opens only once the code is unlocked.
+ */
+export function staffGateScreen(status: StaffCodeStatus | null): "open" | "create_code" | "enter_code" | "not_staff" | "closed" {
+  if (!status) return "closed";
+  if (!status.installed) return "open";
+  if (!status.is_staff) return "not_staff";
+  if (status.unlocked === true) return "open";
+  return status.has_code ? "enter_code" : "create_code";
+}
 export type StaffCodeResult = { ok: true } | { ok: false; reason: "wrong" | "locked" | "no_code" | "invalid" | "reverify" | "owner_approval" | "pending" | "unavailable"; message?: string; locked_until?: string | null; tries_before_lock?: number };
 
 export function staffCodeFailureText(r: Extract<StaffCodeResult, { ok: false }>, now = Date.now()): string {

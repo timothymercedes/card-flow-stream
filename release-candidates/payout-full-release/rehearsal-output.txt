@@ -1,0 +1,36 @@
+ok  the six payout steps equal the live database's (hashes)
+ok  today: a new seller is limited to 10%
+ok  today: an $8.91 delivered sale gives a new seller $0.89
+ok  today: 60 deliveries give 30%
+ok  today: a seller without a record gets 10%
+ok  a new seller's stored share became 100%, nothing left pending by tier
+ok  the same $8.91 delivered sale is now fully available
+ok  nothing of that sale stays pending
+ok  a seller with 60 deliveries moved from 30% to 100%
+ok  all 60 delivered sales are fully available
+ok  a seller without a record yet gets 100%
+ok  the share no longer depends on the number of deliveries
+ok  a sale delivered 1 hour ago is not available yet
+ok  its countdown shows the whole $20.00 becoming available
+ok  once 4 hours have passed the whole $20.00 is available
+ok  a sale the carrier has not delivered stays pending in full
+ok  a disputed sale is on hold, not available
+ok  a sale held for review stays on hold
+ok  a refunded sale earns nothing
+ok  the $0.89 already withdrawn under the old rule is not offered twice
+ok  a seller with many late shipments keeps the protective 10%
+ok  a frozen seller can withdraw nothing
+ok  the freeze itself was not lifted by the change
+ok  a staff adjustment to 50% still applies
+ok  recomputing created no new flag on these sellers
+ok  after the next delivery the share is still 100%
+ok  a member cannot reset a seller's standing
+ok  an Admin without the personal code unlocked cannot reset it
+ok  an Admin reset returns the seller to the full share and records it
+ok  applying the change a second time changes nothing
+ok  permissions on the replaced steps are unchanged (replaced in place)
+ok  undo keeps every order and what was already withdrawn
+ok  undo restores the earlier steps exactly (hashes)
+ok  after undo a seller with 60 deliveries is back at 30%
+ok  after undo a new seller is offered 10% of the sale not yet withdrawn ($0.89) and nothing is taken back
+ALL PASS: 35 checks

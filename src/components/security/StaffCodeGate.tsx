@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getStaffCodeStatus, recoverStaffCode, requestStaffCodeReset, setStaffCode, verifyStaffCode } from "@/lib/staffCode.functions";
-import { lockWait, staffCodeFailureText, staffCodeProblem, STAFF_CODE_LENGTH, type StaffCodeResult } from "@/lib/staffCode";
+import { lockWait, staffCodeFailureText, staffCodeProblem, staffGateScreen, STAFF_CODE_LENGTH, type StaffCodeResult } from "@/lib/staffCode";
 
 /** Counts down a temporary lockout and reports when it has ended. */
 function useLockout(until: string | null | undefined) {
@@ -33,13 +33,14 @@ export function StaffCodeGate({ children, onUnlockedChange }: { children: ReactN
   const s = status.data;
   const wait = useLockout(lockedUntil ?? (s?.installed ? s.locked_until : null));
   const clear = () => { setCode(""); setConfirm(""); setTotp(""); };
-  const unlocked = !!s && (!s.installed || (s.is_staff && s.unlocked === true));
+  const screen = staffGateScreen(s ?? null);
+  const unlocked = screen === "open";
   useEffect(() => { onUnlockedChange?.(unlocked); }, [onUnlockedChange, unlocked]);
 
   if (status.isPending) return <p role="status" className="p-6 text-sm text-muted-foreground">Checking staff access…</p>;
   if (status.isError || !s) return <div role="alert" className="mx-auto max-w-sm space-y-3 p-6 text-center"><p className="text-sm">Staff access could not be checked, so the staff area stays closed.</p><Button variant="outline" onClick={() => void status.refetch()}>Try again</Button></div>;
   if (unlocked) return <>{children}</>;
-  if (!s.is_staff) return <p role="alert" className="p-8 text-center text-sm text-muted-foreground">Staff access required.</p>;
+  if (screen === "not_staff" || !s.installed) return <p role="alert" className="p-8 text-center text-sm text-muted-foreground">Staff access required.</p>;
 
   const finish = async (res: StaffCodeResult) => {
     clear();
@@ -52,7 +53,7 @@ export function StaffCodeGate({ children, onUnlockedChange }: { children: ReactN
     setBusy(true); setError(null);
     try { await finish(await work()); } catch { clear(); setError("The check could not be completed. Nothing was unlocked. Please try again."); } finally { setBusy(false); }
   };
-  const creating = !s.has_code || mode === "forgot-new";
+  const creating = screen === "create_code" || mode === "forgot-new";
   const isOwner = s.role === "owner";
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, STAFF_CODE_LENGTH);
   const requestReset = async () => {

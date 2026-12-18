@@ -93,3 +93,70 @@ describe("withdrawal monitoring", () => {
     expect(read("./withdrawalMonitor.functions.ts").match(/isOwner\(context\.userId\)/g)?.length).toBe(4);
   });
 });
+
+describe("automatic payouts on request for every seller account", () => {
+  const seller = "11111111-1111-4111-8111-111111111111";
+  const acct = (id: string, interval: string, extra: Partial<ControlAccount> = {}): ControlAccount =>
+    ({ id, type: "express", country: "US", payouts_enabled: true, metadata: { seller_id: seller }, settings: { payouts: { schedule: { interval } } }, ...extra }) as ControlAccount;
+  function world(accounts: ControlAccount[], payouts: Record<string, Array<{ id: string; amount: number; status: string; created: number }>> = {}) {
+    const updates: string[] = [], notes: string[] = [];
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const deps = {
+      mode: "test" as const,
+      db: {
+        rpc: async (fn: string, args?: Record<string, unknown>) => {
+          if (fn === "payout_control_note") notes.push(String(args?.["_account"]));
+          if (fn === "payout_control_observe") return { data: { status: args?.["_interval"] === "manual" && args?.["_owner_matches"] ? "controlled" : "unsafe", reasons: [], event: null }, error: null };
+          return { data: "before_control", error: null };
+        },
+        from: () => ({ select: () => ({ limit: async () => ({ data: accounts.filter((a) => a.metadata?.["seller_id"]).map((a) => ({ seller_id: seller, stripe_account_id: a.id })) }),
+          eq: (_c: string, id: string) => ({ maybeSingle: async () => ({ data: byId.get(id)?.metadata?.["seller_id"] ? { seller_id: seller } : null }) }) }) }),
+      },
+      provider: {
+        accounts: {
+          list: async () => ({ data: [...byId.values()], has_more: false }),
+          retrieve: async (id: string) => byId.get(id)!,
+          update: async (id: string) => { updates.push(id); const next = { ...byId.get(id)!, settings: { payouts: { schedule: { interval: "manual" } } } } as ControlAccount; byId.set(id, next); return next; },
+        },
+        balance: { retrieve: async () => ({ available: [], pending: [] }) },
+        payouts: { list: async (_p: unknown, o: { stripeAccount: string }) => ({ data: payouts[o.stripeAccount] ?? [] }) },
+      },
+    };
+    return { deps, updates, notes };
+  }
+
+  it("changes nothing at the provider while payout control is not released", async () => {
+    const { runPayoutControlMonitor, observeAndCorrectById } = await import("./payoutControl.server");
+    const w = world([acct("acct_daily", "daily")]);
+    const r = await runPayoutControlMonitor(w.deps as never, 3, false);
+    await observeAndCorrectById(w.deps as never, "acct_daily", "notice", false);
+    expect(w.updates).toEqual([]);
+    expect(r).toMatchObject({ accounts: 1, unsafe: 1, setToOnRequest: 0 });
+  });
+
+  it("once released, sets every confirmed automatic account to on request and leaves the others alone", async () => {
+    const { runPayoutControlMonitor } = await import("./payoutControl.server");
+    const w = world([acct("acct_daily", "daily"), acct("acct_weekly", "weekly"), acct("acct_manual", "manual"),
+      acct("acct_unlinked", "daily", { metadata: {} }), acct("acct_full", "daily", { type: "standard" })]);
+    const r = await runPayoutControlMonitor(w.deps as never, 3, true);
+    expect(w.updates).toEqual(["acct_daily", "acct_weekly"]);
+    expect(w.notes).toEqual(["acct_daily", "acct_weekly"]);
+    expect(r).toMatchObject({ accounts: 5, setToOnRequest: 2, controlled: 3, unsafe: 2, errors: 0 });
+  });
+
+  it("waits while a bank payout is already on its way", async () => {
+    const { runPayoutControlMonitor } = await import("./payoutControl.server");
+    const w = world([acct("acct_daily", "daily")], { acct_daily: [{ id: "po_1", amount: 180, status: "in_transit", created: 1 }] });
+    const r = await runPayoutControlMonitor(w.deps as never, 3, true);
+    expect(w.updates).toEqual([]);
+    expect(r).toMatchObject({ waitingOnBankPayout: 1, setToOnRequest: 0 });
+  });
+
+  it("puts an account back on request when a provider notice shows it drifted, and does not repeat the change", async () => {
+    const { observeAndCorrectById } = await import("./payoutControl.server");
+    const w = world([acct("acct_daily", "daily")]);
+    await observeAndCorrectById(w.deps as never, "acct_daily", "notice", true);
+    await observeAndCorrectById(w.deps as never, "acct_daily", "notice", true);
+    expect(w.updates).toEqual(["acct_daily"]);
+  });
+});

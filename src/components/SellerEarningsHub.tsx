@@ -177,7 +177,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials" }: { order
   const [serverPayable, setServerPayable] = useState<{
     available_cents: number; pending_cents: number; locked_cents: number;
     in_flight_cents: number; owed_cents: number; payable_cents: number;
-    instant_pct: number; tier: TrustTier; frozen: boolean; requests_enabled: boolean;
+    instant_pct: number; full_release?: boolean; tier: TrustTier; frozen: boolean; requests_enabled: boolean;
     total_earnings_cents: number; on_hold_cents: number; completed_deliveries: number;
     countdowns: { order_id: string; title: string | null; release_at: string; amount_cents: number }[];
     holds: { order_id: string; title: string | null; reason: string; amount_cents: number }[];
@@ -389,6 +389,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials" }: { order
           tier={serverPayable.tier}
           deliveries={trust?.completed_deliveries ?? 0}
           instantPct={serverPayable.instant_pct}
+          fullRelease={serverPayable.full_release === true}
           frozen={serverPayable.frozen}
           manualOverride={trust?.manual_override_pct != null}
         />
@@ -416,6 +417,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials" }: { order
           availableCents={serverPayable.available_cents}
           onHoldCents={serverPayable.on_hold_cents}
           releasePct={serverPayable.instant_pct}
+          fullRelease={serverPayable.full_release === true}
           deliveries={serverPayable.completed_deliveries}
           countdowns={serverPayable.countdowns}
           holds={serverPayable.holds}

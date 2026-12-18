@@ -198,6 +198,8 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
       ? 0
       : Math.max(0, available_cents - locked_cents - in_flight_cents - owed_cents);
 
+    // Which release rule the database is running: 100 for a seller with no deliveries means every seller gets the whole order.
+    const { data: baseShare } = await supabaseAdmin.rpc("payout_tier_pct" as any, { _deliveries: 0 });
     const { currentPaymentMode } = await import("./paymentClients.server");
     const { withdrawalRequestsOpen } = await import("./withdrawalExecution");
     let mode: "test" | "live" | null;
@@ -215,6 +217,7 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
       owed_cents,
       payable_cents,
       instant_pct,
+      full_release: Number(baseShare) === 100,
       completed_deliveries: Number((trust as any)?.completed_deliveries ?? 0),
       countdowns: ((b.countdowns ?? []) as any[]).map((c) => ({
         order_id: String(c.order_id),

@@ -1,7 +1,7 @@
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useState } from "react";
 import { Clock, Lock, Wallet, Hourglass, TrendingUp } from "lucide-react";
-import { payoutTierFor, DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
+import { payoutTierFor, releaseRule, DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
 import { holdInfo } from "@/lib/payoutHolds";
 
 type Countdown = { order_id: string; title: string | null; release_at: string; amount_cents: number };
@@ -32,6 +32,8 @@ export function PayoutStatusPanel(props: {
   availableCents: number;
   onHoldCents: number;
   releasePct: number;
+  /** The database gives every seller the whole order after delivery (the server's answer, never assumed). */
+  fullRelease?: boolean;
   deliveries: number;
   countdowns: Countdown[];
   holds: Hold[];
@@ -40,6 +42,7 @@ export function PayoutStatusPanel(props: {
   useTxLanguage();
   const now = useNow(props.countdowns.length > 0);
   const tier = payoutTierFor(props.deliveries);
+  const rule = releaseRule(props.fullRelease === true, props.releasePct);
   const anyDone = props.countdowns.some((c) => new Date(c.release_at).getTime() <= now);
   const { onCountdownDone } = props;
   useEffect(() => { if (anyDone) onCountdownDone?.(); }, [anyDone, onCountdownDone]);
@@ -54,10 +57,14 @@ export function PayoutStatusPanel(props: {
       </div>
 
       <p className="mt-3 text-[11px] text-muted-foreground">
+        {rule === "full" ? tx("The whole order becomes available {{hours}} hours after the carrier confirms delivery.", { hours: DELIVERY_RELEASE_HOURS })
+          : rule === "reduced" ? tx("{{percent}}% of each order becomes available {{hours}} hours after the carrier confirms delivery. Your share is reduced while your account is under review.", { percent: props.releasePct, hours: DELIVERY_RELEASE_HOURS })
+          : <>
         {tx("{{tier}} tier · {{percent}}% of each order unlocks {{hours}} hours after the carrier confirms delivery.", { tier: tx(tier.label), percent: props.releasePct, hours: DELIVERY_RELEASE_HOURS })}
         {tier.next
           ? ` ${tx("{{count}} more completed deliveries to reach {{tier}} ({{percent}}%).", { count: tier.remainingToNext, tier: tx(tier.next.label), percent: tier.next.pct })}`
           : ` ${tx("You're at the top tier.")}`}
+          </>}
       </p>
 
       {props.countdowns.length > 0 && (
@@ -107,8 +114,12 @@ export function PayoutStatusPanel(props: {
         <summary className="cursor-pointer font-semibold text-foreground">{tx("How earnings are released")}</summary>
         <ol className="mt-2 list-decimal space-y-1 pl-4">
           <li>{tx("Earnings from a sale are pending until the carrier confirms delivery.")}</li>
+          {rule === "tiers" ? <>
           <li>{tx("{{hours}} hours after that confirmation, {{percent}}% of the order becomes available at your current tier.", { hours: DELIVERY_RELEASE_HOURS, percent: props.releasePct })}</li>
           <li>{tx("The rest stays pending and becomes available as your completed deliveries grow: 10% at the start, 30% from 50 deliveries, 70% from 75 and 95% from 100.")}</li>
+          </> : rule === "full"
+            ? <li>{tx("{{hours}} hours after that confirmation, the whole order becomes available. You can request a payout at any time.", { hours: DELIVERY_RELEASE_HOURS })}</li>
+            : <li>{tx("{{hours}} hours after that confirmation, {{percent}}% of the order becomes available while your account is under review.", { hours: DELIVERY_RELEASE_HOURS, percent: props.releasePct })}</li>}
           <li>{tx("An order with a dispute, a delivery problem or a review stays on hold until that is resolved. A refunded order earns nothing.")}</li>
         </ol>
       </details>

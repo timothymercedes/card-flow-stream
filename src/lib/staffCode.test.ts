@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lockWait, staffCodeFailureText, staffCodeLockMinutes, staffCodeProblem, staffPortalEntry, STAFF_CODE_LOCK_LADDER } from "./staffCode";
+import { lockWait, staffCodeFailureText, staffCodeLockMinutes, staffCodeProblem, staffGateScreen, staffPortalEntry, STAFF_CODE_LOCK_LADDER } from "./staffCode";
 import { assertStaffCodeUnlocked, callStaffCode, ownerStaffCodeCall, readStaffCodeStatus } from "./staffCode.server";
 
 const db = (data: unknown, error: { code?: string; message?: string } | null = null) => ({ rpc: async () => ({ data, error }) });
@@ -58,3 +58,19 @@ describe("personal staff codes", () => {
   expect(staffCodeFailureText({ ok: false, reason: "unavailable", message: "Sign in again to continue." })).toBe("Sign out, then sign in again with your Team Testing email or username and password. Nothing was unlocked.");
   expect(staffCodeFailureText({ ok: false, reason: "unavailable", message: "Untrusted provider error" })).toBe("The check could not be completed. Nothing was unlocked. Please try again.");
  });
+
+describe("a staff member without a personal code", () => {
+  it("keeps the staff role and is shown the code setup screen, never the staff area", () => {
+    const admin = { installed: true as const, is_staff: true, role: "admin", has_code: false, unlocked: false };
+    expect(staffGateScreen(admin)).toBe("create_code");
+    expect(staffPortalEntry(admin)).toBe("personal");
+  });
+  it("is asked for the code once it exists and enters only when it is unlocked", () => {
+    expect(staffGateScreen({ installed: true, is_staff: true, role: "admin", has_code: true, unlocked: false })).toBe("enter_code");
+    expect(staffGateScreen({ installed: true, is_staff: true, role: "admin", has_code: true, unlocked: true })).toBe("open");
+  });
+  it("never opens for a member without a staff role or when the check gave no answer", () => {
+    expect(staffGateScreen({ installed: true, is_staff: false })).toBe("not_staff");
+    expect(staffGateScreen(null)).toBe("closed");
+  });
+});

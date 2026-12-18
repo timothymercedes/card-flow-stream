@@ -16,12 +16,15 @@ export function TrustTierCard({
   instantPct,
   frozen,
   manualOverride,
+  fullRelease = false,
 }: {
   tier: TrustTier;
   deliveries: number;
   instantPct: number;
   frozen?: boolean;
   manualOverride?: boolean;
+  /** The database gives every seller the whole order after delivery; the steps by deliveries no longer apply. */
+  fullRelease?: boolean;
 }) {
   useTxLanguage();
   const cur = [...TIERS].reverse().find((t) => deliveries >= t.min) ?? TIERS[0];
@@ -55,7 +58,9 @@ export function TrustTierCard({
         <div className="mt-3">
           <div className="flex items-center justify-between text-[11px] text-muted-foreground">
             <span>{tx("{{count}} delivered", { count: deliveries })}</span>
-            {next ? (
+            {fullRelease ? (
+              <span>{tx("Whole order after delivery")}</span>
+            ) : next ? (
               <span className="inline-flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
                 {tx("{{count}} to {{tier}} ({{percent}}%)", { count: next.min - deliveries, tier: tx(next.label), percent: next.pct })}
@@ -64,9 +69,9 @@ export function TrustTierCard({
               <span>{tx("Top tier reached")}</span>
             )}
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+          {!fullRelease && <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
-          </div>
+          </div>}
         </div>
       )}
 

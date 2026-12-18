@@ -1,3 +1,15 @@
+# Coordinated release preparation — Owner request Dec 18 2026 03:05 UTC (nothing published; no live payment, payout or database change)
+Record: docs/verification/coordinated-release-2026-12-18.md
+- [x] @MeekM: keeps the Admin role and portal tab without a personal code; opening the portal shows the code setup screen; he can set it any time, no Owner step, no release needed for that (codes are live since Dec 10). Rule now tested.
+- [x] 100% seller payout rule: prepared and rehearsed (release-candidates/payout-full-release, 35 checks); payout screens follow whichever rule the database runs.
+- [ ] 100% rule: waiting on the Owner's approval to apply it with the release. Open question asked: keep the reduced share for accounts with high refund/late rates (kept for now).
+- [x] Automatic payouts on request: once payout control is released, new accounts start on request, the monitor sets every confirmed automatic account to on request (waits while a bank payout is on its way) and a provider notice puts a drifted account back. Off until SELLER_PAYOUT_CONTROL_RELEASED is "true".
+- [ ] Payouts on request: needs the Owner's approval to release (changes real seller accounts, incl. rlav, still daily automatic at 03:16 UTC) and the monitor schedule.
+- [x] Nine Stripe notice types: each has a step; delayed-payment failure now fails the order; two notices for one payment are handled once. Added to the TEST destination (03:15 UTC).
+- [ ] Nine notice types on the REAL destination: one step after approval and publication (publish first, so the once-only rule is live before the extra notices arrive).
+- [x] $9.50 withdrawal of May 22: provider re-read Dec 18 03:16 UTC — no payout and no transfer of $9.50, balance $0.00. Correction step ("Record as not sent") is in the Owner withdrawals screen.
+- [ ] $9.50: the Owner presses "Record as not sent" on the published site after the release (it reads the provider again before changing the record).
+
 # Consolidated final launch integration + activity status — Owner approval Dec 18 2026 00:53 UTC (development and isolated testing only; nothing published, no live database, payment or rate change)
 Record: docs/verification/final-launch-integration-2026-12-18.md
 - [x] 18. Member activity status: database package rehearsed (release-candidates/member-activity), dot on profile pictures, four-choice privacy setting, live updates, public LIVE badge kept separate.
