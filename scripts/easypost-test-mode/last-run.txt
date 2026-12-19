@@ -6,7 +6,7 @@ PASS  the buyer's address was verified with the carrier
 PASS  the rate is bound to its own order and carries signature confirmation
 PASS  a dearer label is refused
 PASS  a rate quoted for another order is refused
-PASS  the label is bought with insurance for the full value  [total $12.86 (postage $11.36 + insurance), tracking 9402100208192109460206]
+PASS  the label is bought with insurance for the full value  [total $12.86 (postage $11.36 + insurance), tracking 9402100208192109460237]
 PASS  asking again returns the same label and buys nothing new
 PASS  a bought shipment can no longer be bound for purchase
 PASS  an unused package label refund is accepted and waits for confirmation  [QUEUED]
@@ -34,9 +34,12 @@ PASS  the buyer's other envelope order is offered for the same envelope
 PASS  one postage is bought for both orders, one ledger line, neither order shipped  [$1.07 for a 1.4 oz envelope]
 PASS  the second order of the bundle cannot get postage of its own
 PASS  a checkout estimate comes from a real rate and buys nothing  [USPS Ground Advantage $7.05]
+PASS  faster delivery choices come from real rates and buy nothing  [USPS Priority Mail $14.33, USPS Ground Advantage $7.21, USPS Priority Mail Express $49.98, FedEx Express Saver $22.22, FedEx Ground $17.01, FedEx 2 Day $24.80, FedEx First Overnight $189.30, FedEx Priority Overnight $51.50, FedEx 2 Day Am $41.92, FedEx Smart Post $8.26, FedEx Standard Overnight $45.62]
+PASS  a buyer's chosen service is found again when the label is printed
+PASS  a Live win under the stiff envelope is charged enough for its stiff postage  [buyer $1.29, postage $1.27]
 PASS  a trade asks EasyPost first
-PASS  a trade package gets real tracked rates  [USPS Priority Mail Express $49.98, USPS Priority Mail $14.33, USPS Ground Advantage $7.05]
+PASS  a trade package gets real tracked rates  [USPS Priority Mail $14.33, USPS Ground Advantage $7.05, USPS Priority Mail Express $49.98]
 PASS  the rate is bound to this side of this trade only
-PASS  the trade label is bought with tracking  [tracking 9400100208192110791766]
+PASS  the trade label is bought with tracking  [tracking 9400100208192110791780]
 PASS  pressing the same option again returns the same label and buys nothing new
-ALL 40 CHECKS PASSED (EasyPost test mode, 2026-12-19T13:21:09.007Z)
+ALL 43 CHECKS PASSED (EasyPost test mode, 2026-12-19T13:43:31.370Z)

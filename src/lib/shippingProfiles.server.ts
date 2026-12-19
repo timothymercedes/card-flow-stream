@@ -1,6 +1,6 @@
 // Server-only reads and writes of a seller's saved shipping profiles.
-// The table is added only after the Owner approves the database change (release-candidates/smart-shipping);
-// until then every read answers "not installed" and nothing is saved.
+// The table was added with the Owner-approved Smart Shipping release (0265). A backend without it answers
+// "not installed" and nothing is saved.
 import { normalizeAssignments, normalizeProfiles, PROFILE_LIMIT, type ProfileAssignments, type ShippingProfile } from "./smartShipping";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

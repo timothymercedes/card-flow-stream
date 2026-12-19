@@ -2297,9 +2297,9 @@ function LiveDetail() {
   // The shipping the buyer will really be charged for the item on screen (the card rule for raw cards, the show's
   // own shipping for everything else), so the figures below add up to the charge.
   const [buyerCountry, setBuyerCountry] = useState<string>("US");
-  const shownShipCents = liveShippingCents({ domestic: !buyerCountry || buyerCountry.toUpperCase() === "US", showCents: Math.round(Number(stream?.shipping_price || 0) * 100), category: stream?.category, title: stream?.current_item, bidCents: Math.round(Number(stream?.current_bid || 0) * 100) });
+  const shownShipCents = liveShippingCents({ method: (stream as any)?.shipping_method, domestic: !buyerCountry || buyerCountry.toUpperCase() === "US", showCents: Math.round(Number(stream?.shipping_price || 0) * 100), category: stream?.category, title: stream?.current_item, bidCents: Math.round(Number(stream?.current_bid || 0) * 100) });
   // What the seller's shipping badge shows: the same figure the buyer is charged for the item on screen.
-  const sellerShipUsd = liveShippingCents({ showCents: Math.round(Number(editShipPrice || 0) * 100), category: stream?.category, title: stream?.current_item, bidCents: Math.round(Number(stream?.current_bid || 0) * 100) }) / 100;
+  const sellerShipUsd = liveShippingCents({ method: editShipMethod, showCents: Math.round(Number(editShipPrice || 0) * 100), category: stream?.category, title: stream?.current_item, bidCents: Math.round(Number(stream?.current_bid || 0) * 100) }) / 100;
   useEffect(() => {
     if (!id || isSeller) return;
     let cancelled = false;

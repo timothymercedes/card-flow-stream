@@ -108,9 +108,11 @@ export function letterDecision(e: EnvelopeFacts): LetterDecision {
  * envelope turned out stiff without the listing saying so, or when the seller offered free shipping; anything else is
  * left for review. Nothing is deducted by this rule: it only names the party for the record.
  */
-export function envelopeShortfall(input: { postageCents: number; buyerShippingCents: number; nonmachinable: boolean; declaredStiff: boolean }): { cents: number; owedBy: "seller" | "review"; reason: string } | null {
+export function envelopeShortfall(input: { postageCents: number; buyerShippingCents: number; nonmachinable: boolean; declaredStiff: boolean; /** What the seller's own promotion or threshold took off the buyer's shipping. */ sellerFundedCents?: number }): { cents: number; owedBy: "seller" | "review"; reason: string } | null {
   const cents = Math.round(input.postageCents) - Math.max(0, Math.round(input.buyerShippingCents));
   if (!(cents > 0)) return null;
+  // A discount the seller chose is the seller's: the part of the difference it explains is never PullBid Live's.
+  if ((input.sellerFundedCents ?? 0) >= cents) return { cents, owedBy: "seller", reason: "The seller's own shipping discount lowered what the buyer paid, so the seller pays the difference." };
   if (input.buyerShippingCents <= 0) return { cents, owedBy: "seller", reason: "The seller offered free shipping and pays the postage." };
   if (input.nonmachinable && !input.declaredStiff) return { cents, owedBy: "seller", reason: "The envelope was stiff but the listing did not say so, so the buyer was charged ordinary letter postage." };
   return { cents, owedBy: "review", reason: "Postage cost more than the buyer's shipping payment." };

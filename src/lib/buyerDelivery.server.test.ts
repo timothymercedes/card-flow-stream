@@ -12,6 +12,7 @@ function fixture(input: {amount?:number;free?:boolean;country?:string;channel?:s
 }
 beforeEach(()=>{
  vi.stubEnv("SHIPPO_API_KEY","shippo_test_isolated_not_a_real_key");
+ vi.stubEnv("EASYPOST_TEST_API_KEY","");vi.stubEnv("EASYPOST_API_KEY","");
  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({rates:[
   {object_id:"ground-rate",currency:"USD",amount:"4.75",provider:"USPS",estimated_days:5,servicelevel:{name:"Ground Advantage"}},
   {object_id:"priority-rate",currency:"USD",amount:"8.25",provider:"USPS",estimated_days:2,servicelevel:{name:"Priority Mail"}},
@@ -20,6 +21,36 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 describe("signed server delivery flow",()=>{
+ it("asks the primary provider first and offers its services without asking the backup",async()=>{
+  vi.stubEnv("EASYPOST_TEST_API_KEY","EZTK_isolated_not_a_real_key");
+  const calls:string[]=[];
+  vi.stubGlobal("fetch",vi.fn(async(url:unknown)=>{calls.push(String(url));return Response.json({id:"shp_1",rates:[
+   {id:"rate_first",carrier:"USPS",service:"First",rate:"1.65",delivery_days:3},
+   {id:"rate_ground",carrier:"USPS",service:"GroundAdvantage",rate:"4.75",delivery_days:5},
+   {id:"rate_priority",carrier:"USPS",service:"Priority",rate:"8.25",delivery_days:2}]});}));
+  const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
+  expect(calls.length).toBe(1);expect(calls[0]).toContain("easypost.com");
+  expect(q.options.find(o=>o.id==="standard")?.buyerCents).toBe(80);
+  // Letter postage is never offered as a tracked delivery choice.
+  expect(q.options.some(o=>o.postageCents===165 || /first/i.test(o.service ?? ""))).toBe(false);
+  const fast=q.options.find(o=>o.days===2);
+  expect(fast?.carrier).toBe("USPS");expect(fast?.service).toBe("Priority Mail");expect(fast?.buyerCents).toBe(825);
+ });
+ it("never offers a buyer test rates from the backup while the primary provider is live",async()=>{
+  vi.stubEnv("EASYPOST_API_KEY","EZAK_isolated_not_a_real_key");vi.stubEnv("EASYPOST_LIVE_RELEASED","true");
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response("{}",{status:503})));
+  const f=fixture();await expect(quoteBuyerDelivery(f.db,buyerId,[orderId],{live:true})).rejects.toThrow("temporarily unavailable");
+  expect(vi.mocked(fetch).mock.calls.some(c=>String(c[0]).includes("goshippo"))).toBe(false);
+ });
+ it("asks the backup when the primary provider cannot answer",async()=>{
+  vi.stubEnv("EASYPOST_TEST_API_KEY","EZTK_isolated_not_a_real_key");
+  const calls:string[]=[];
+  vi.stubGlobal("fetch",vi.fn(async(url:unknown)=>{calls.push(String(url));if(String(url).includes("easypost"))return new Response("{}",{status:503});
+   return Response.json({rates:[{object_id:"ground-rate",currency:"USD",amount:"4.75",provider:"USPS",estimated_days:5,servicelevel:{name:"Ground Advantage"}}]});}));
+  const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
+  expect(calls.some(u=>u.includes("goshippo"))).toBe(true);
+  expect(q.options.find(o=>o.id==="ground-rate")?.buyerCents).toBe(475);
+ });
  it("quotes 80-cent standard cards and actual tracked and 2-day prices",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
   expect(q.options.find(o=>o.id==="standard")?.buyerCents).toBe(80);

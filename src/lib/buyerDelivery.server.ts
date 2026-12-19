@@ -10,7 +10,8 @@ type Db = any;
 const cents = (value: unknown) => Math.round(Number(value || 0) * 100);
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function key() {
-  const value = carrierKey(process.env);
+  // Signs the quote only; either provider's stored key keeps it private to this server.
+  const value = carrierKey(process.env) ?? process.env["EASYPOST_API_KEY"] ?? process.env["EASYPOST_TEST_API_KEY"];
   if (!value) throw new Error("Carrier delivery choices are unavailable");
   return value;
 }
@@ -70,26 +71,41 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
   // Tracking requires a real mailer, not an envelope parcel sent to a package carrier.
   const parcel = c.base.packaging === "envelope" ? {weightOz:Math.round((1.5+c.base.cardCount*0.4)*10)/10,lengthIn:7,widthIn:5,heightIn:1} : c.base.parcel;
   const protection = packageProtection(c.base.valueCents);
-  const response = await fetch("https://api.goshippo.com/shipments/",{method:"POST",headers:{Authorization:`ShippoToken ${key()}`,"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({
-    address_from:minimalQuoteOrigin(c.seller,c.sellerCountry),
-    address_to:{name:c.first.ship_name,street1:c.first.ship_address,city:c.first.ship_city,state:c.first.ship_state,zip:c.first.ship_zip,country:c.buyerCountry},
-    parcels:[{length:String(parcel.lengthIn),width:String(parcel.widthIn),height:String(parcel.heightIn),distance_unit:"in",weight:String(parcel.weightOz),mass_unit:"oz"}],
-    extra:shippoExtra(protection,"Marketplace order"),async:false,
-  })});
-  if (!response.ok) throw new Error("Carrier delivery choices are temporarily unavailable");
-  const shipment: any = await response.json();
-  const rates = (shipment.rates || []).filter((r: any)=>r.currency==="USD" && Number(r.amount)>0 && r.object_id && !/letter|envelope|media mail|library mail/i.test(r.servicelevel?.name || ""))
-    .sort((a: any,b: any)=>Number(a.amount)-Number(b.amount)).slice(0,50);
+  // The primary provider answers first; the backup is asked only when it cannot. Nothing is bought here.
+  type Rate = { id: string; amountCents: number; days: number | null; carrier: string; service: string };
+  let rates: Rate[] = [];
+  try {
+    const { deliveryServicesEasyPost } = await import("./shippingProviders.server");
+    const origin = minimalQuoteOrigin(c.seller,c.sellerCountry);
+    const first = await deliveryServicesEasyPost(db,{from:{name:"Seller",street1:origin.street1,city:origin.city,state:origin.state,zip:origin.zip,country:origin.country},
+      to:{name:String(c.first.ship_name || "Buyer"),street1:c.first.ship_address,city:c.first.ship_city,state:String(c.first.ship_state || ""),zip:c.first.ship_zip,country:c.buyerCountry},parcel,signature:protection.signature});
+    if (first) rates = first.map((r)=>({id:r.objectId,amountCents:cents(r.amount),days:Number.isInteger(r.days) && (r.days as number)>0 ? r.days : null,carrier:r.provider,service:r.service}));
+  } catch (e) { console.error("[easypost] delivery choices failed", e instanceof Error ? e.message : e); }
+  if (!rates.length) {
+    // The backup must itself be usable: a test key never quotes for a buyer while the other provider is live.
+    const { usableProviders } = await import("./shippingProviders.server");
+    if (!carrierKey(process.env) || !usableProviders().shippo) throw new Error("Carrier delivery choices are temporarily unavailable");
+    const response = await fetch("https://api.goshippo.com/shipments/",{method:"POST",headers:{Authorization:`ShippoToken ${carrierKey(process.env)}`,"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({
+      address_from:minimalQuoteOrigin(c.seller,c.sellerCountry),
+      address_to:{name:c.first.ship_name,street1:c.first.ship_address,city:c.first.ship_city,state:c.first.ship_state,zip:c.first.ship_zip,country:c.buyerCountry},
+      parcels:[{length:String(parcel.lengthIn),width:String(parcel.widthIn),height:String(parcel.heightIn),distance_unit:"in",weight:String(parcel.weightOz),mass_unit:"oz"}],
+      extra:shippoExtra(protection,"Marketplace order"),async:false,
+    })});
+    if (!response.ok) throw new Error("Carrier delivery choices are temporarily unavailable");
+    const shipment: any = await response.json();
+    rates = (shipment.rates || []).filter((r: any)=>r.currency==="USD" && Number(r.amount)>0 && r.object_id)
+      .map((r: any)=>({id:String(r.object_id),amountCents:cents(r.amount),days:Number.isInteger(r.estimated_days) && r.estimated_days>0 ? r.estimated_days : null,carrier:String(r.provider || "Carrier"),service:String(r.servicelevel?.name || "Tracked")}));
+  }
+  // Letter and media services are never a tracked delivery choice.
+  rates = rates.filter((r)=>r.amountCents>0 && !/letter|envelope|media mail|library mail|^first[- ]class mail$/i.test(r.service)).sort((a,b)=>a.amountCents-b.amountCents).slice(0,50);
   const cheapest = rates[0];
   if (!cheapest) throw new Error("No carrier delivery services are available for this address");
-  const baseline = c.base.packaging === "envelope" && !c.international ? c.base : quoteShipping(c.lines,{carrierCents:cents(cheapest.amount),forceTracked:c.international});
+  const baseline = c.base.packaging === "envelope" && !c.international ? c.base : quoteShipping(c.lines,{carrierCents:cheapest.amountCents,forceTracked:c.international});
   const standardCents = opts.live ? c.orders.reduce((sum: number,o: any)=>sum+cents(o.shipping_amount),0) : baseline.buyerCents;
   const options: DeliveryOption[] = [{id:"standard",label:baseline.packaging==="envelope" && !c.international ? "Seller’s standard · top-loader envelope" : "Seller’s standard · tracked delivery",buyerCents:standardCents,postageCents:baseline.postageCents,days:null,tracked:baseline.tracked || c.international,carrier:null,service:null}];
   for (const rate of rates) {
-    const rateCents = cents(rate.amount);
-    if (rateCents < baseline.postageCents) continue;
-    const days = Number.isInteger(rate.estimated_days) && rate.estimated_days>0 ? rate.estimated_days : null;
-    options.push({id:rate.object_id,label:carrierDeliveryLabel(days),buyerCents:upgradedBuyerShippingCents(standardCents,baseline.postageCents,rateCents),postageCents:rateCents,days,tracked:true,carrier:String(rate.provider || "Carrier"),service:String(rate.servicelevel?.name || "Tracked")});
+    if (rate.amountCents < baseline.postageCents) continue;
+    options.push({id:rate.id,label:carrierDeliveryLabel(rate.days),buyerCents:upgradedBuyerShippingCents(standardCents,baseline.postageCents,rate.amountCents),postageCents:rate.amountCents,days:rate.days,tracked:true,carrier:rate.carrier,service:rate.service});
   }
   // On a real payment a faster service must be a real upgrade: the same price as standard is not offered twice.
   const offered = opts.live ? options.filter((o)=>o.id==="standard" || o.buyerCents>standardCents) : options;

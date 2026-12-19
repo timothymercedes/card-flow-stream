@@ -3,7 +3,7 @@
 import { carrierKey } from "./teamTestEnvironment";
 import { rateBoundToOrder } from "./shippoRateBinding";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService } from "./shippingMargin";
-import { classifyShipItem, resolveEnvelopeStiff } from "./shippingRules";
+import { classifyShipItem, methodSaysStiff, resolveEnvelopeStiff } from "./shippingRules";
 import { bundleKey, bundleable } from "./smartBundles";
 import { isBulkLot } from "./bulkLots";
 import { labelPurchaseProblem } from "./labelEligibility";
@@ -175,7 +175,7 @@ export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: numbe
   withOrderIds?: string[] };
 export const ENVELOPE_BUNDLE_MAX = 6;
 export type EnvelopeResult = { ok: true; labelUrl: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
-const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country";
+const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country,shipping_settings_snapshot";
 
 /** Who may print letter postage here: every seller once real postage is released; in test mode only the Owner's staff, because a test label is not valid postage. */
 export async function envelopePostageAccess(db: Db, userId: string): Promise<{ available: boolean; test: boolean; reason: string | null }> {
@@ -261,7 +261,8 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   const { data: listingRows } = listingIds.length ? await db.from("listings").select("id,category,department,title,product_details").in("id", listingIds) : { data: [] };
   const listingOf = new Map<string, any>(((listingRows ?? []) as any[]).map((l) => [l.id, l]));
   const kindOf = (o: EnvelopeOrder) => { const listing = o.listing_id ? listingOf.get(o.listing_id) : null; return classifyShipItem({ category: listing?.category ?? o.category, department: listing?.department ?? null, title: listing?.title ?? o.title, gradingCompany: listing?.product_details?.grading_company ?? null, bulkLot: isBulkLot(listing?.product_details ?? null) }); };
-  const declaredStiff = all.some((o) => resolveEnvelopeStiff(o.listing_id ? listingOf.get(o.listing_id)?.product_details?.envelope_stiff : null));
+  // A listing says so with its tick; a Live win says so with the package recorded on the order when it was won.
+  const declaredStiff = all.some((o) => resolveEnvelopeStiff(o.listing_id ? listingOf.get(o.listing_id)?.product_details?.envelope_stiff : null) || methodSaysStiff((o as any).shipping_settings_snapshot?.shipping_method));
   const decision = letterDecision({
     weightOz: input.weightOz, lengthIn: input.lengthIn, heightIn: input.heightIn, thicknessIn: input.thicknessIn, rigid: input.rigid, valueCents,
     onlyRawCards: all.every((o) => kindOf(o) === "single_card"),
@@ -312,7 +313,12 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   const payer = [...all].sort((a, b) => Number(b.shipping_amount ?? 0) - Number(a.shipping_amount ?? 0))[0] ?? order;
   await appendShippingLine(db, postageLine(payer as never, mode, created.body.id, postageCents));
   // Postage above what the buyer paid is written down for review with the party who owes it. Nothing is deducted here.
-  const short = envelopeShortfall({ postageCents, buyerShippingCents, nonmachinable: decision.nonmachinable, declaredStiff });
+  const { data: discounts } = await db.from("shipment_events").select("order_id,raw,created_at").in("order_id", ids).eq("source", "shipping_profile_discount").order("created_at", { ascending: false });
+  // The newest record per order is the discount in force when it was paid.
+  const seen = new Set<string>();
+  let sellerFundedCents = 0;
+  for (const d of (discounts ?? []) as any[]) { if (seen.has(d.order_id)) continue; seen.add(d.order_id); sellerFundedCents += Math.max(0, Math.round(Number(d.raw?.seller_funded_cents ?? 0))); }
+  const short = envelopeShortfall({ postageCents, buyerShippingCents, nonmachinable: decision.nonmachinable, declaredStiff, sellerFundedCents });
   if (short && mode === "production") await alertOwner(db, "envelope_postage_shortfall", payer.id, { provider: "easypost", shipment_id: created.body.id, owed_by: short.owedBy, reason: short.reason, orders: ids }, { severity: short.owedBy === "seller" ? "info" : "warning", amountCents: short.cents });
   return { ok: true, labelUrl: tx.label_url, test: mode === "test", nonmachinable: decision.nonmachinable };
 }
@@ -369,6 +375,17 @@ export async function estimateEasyPost(db: Db, input: { from: EasyPostAddress; t
   if (!r.ok || !r.body) return null;
   const best = toRates(r.body).sort((a, b) => Number(a.amount) - Number(b.amount))[0];
   return best ? { amountUsd: Number(best.amount), carrier: best.provider, service: best.service } : null;
+}
+
+/** Every real EasyPost service for one package, for the buyer's faster-delivery choices. Buys nothing; null lets the caller ask the backup. */
+export async function deliveryServicesEasyPost(db: Db, input: { from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number }; signature: boolean }): Promise<QuotedRate[] | null> {
+  const { settings } = await readProviderSettings(db).catch(() => ({ settings: { ...DEFAULT_PROVIDER_SETTINGS } }));
+  if (!settings.easypost || !usableProviders().easypost) return null;
+  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: "delivery-choice", signature: input.signature });
+  if (!r.ok || !r.body) return null;
+  // Letter postage is untracked and is never a delivery choice.
+  const rates = toRates({ ...r.body, rates: (r.body.rates ?? []).filter((x) => x.service !== "First") });
+  return rates.length ? rates : null;
 }
 
 // ---- PB Trade labels ------------------------------------------------------------------------------------------

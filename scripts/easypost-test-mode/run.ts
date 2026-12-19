@@ -2,9 +2,11 @@
 // Refuses to start with anything but a test key. Uses an in-memory stand-in for the database, so no order, label
 // or ledger line in the real database is read or written. Test postage costs nothing and is not valid for mailing.
 import { easyPost, easyPostKey } from "../../src/lib/easypost.server";
-import { bindEasyPostTradeRate, envelopeBundleMates, estimateEasyPost, purchaseEasyPostTrade, quoteEasyPostTrade, tradeLabelPlan, bindEasyPostRate, buyEnvelopePostage, orderLabelPlan, purchaseEasyPost, quoteEasyPostOrder, refundEasyPost, refundEnvelopePostage, reprintEnvelopePostage } from "../../src/lib/shippingProviders.server";
+import { deliveryServicesEasyPost, bindEasyPostTradeRate, envelopeBundleMates, estimateEasyPost, purchaseEasyPostTrade, quoteEasyPostTrade, tradeLabelPlan, bindEasyPostRate, buyEnvelopePostage, orderLabelPlan, purchaseEasyPost, quoteEasyPostOrder, refundEasyPost, refundEnvelopePostage, reprintEnvelopePostage } from "../../src/lib/shippingProviders.server";
 import { parseEasyPostRate } from "../../src/lib/shippingProviders";
-import { LETTER_EXTRA_OZ_CENTS, NONMACHINABLE_SURCHARGE_CENTS, quoteShipping } from "../../src/lib/shippingRules";
+import { LETTER_EXTRA_OZ_CENTS, NONMACHINABLE_SURCHARGE_CENTS, STIFF_ENVELOPE_METHOD, quoteShipping } from "../../src/lib/shippingRules";
+import { buyerServiceRate } from "../../src/lib/shippingMargin";
+import { liveShippingCents } from "../../src/lib/liveEstimate";
 
 type Row = Record<string, any>;
 const tables: Record<string, Row[]> = {};
@@ -139,6 +141,20 @@ async function main() {
   await new Promise((done) => setTimeout(done, 4000));
   const est = await estimateEasyPost(db(), { from: { name: "Seller", street1: "—", city: "New York", state: "NY", zip: "10118", country: "US" }, to: { name: "Buyer", street1: "—", city: "New York", state: "NY", zip: "94043", country: "US" }, parcel: { weightOz: 4, lengthIn: 7, widthIn: 5, heightIn: 1 } });
   check("a checkout estimate comes from a real rate and buys nothing", !!est && est.amountUsd > 0, est ? `${est.carrier} ${est.service} $${est.amountUsd.toFixed(2)}` : "no estimate");
+
+  // ---- Faster delivery choices at checkout
+  await new Promise((done) => setTimeout(done, 6000));
+  const services = await deliveryServicesEasyPost(db(), { from: { name: "Seller", street1: "—", city: "New York", state: "NY", zip: "10118", country: "US" }, to: TO, parcel: { weightOz: 6, lengthIn: 9, widthIn: 6, heightIn: 1 }, signature: false });
+  const priority = (services ?? []).find((r) => r.service === "Priority Mail");
+  check("faster delivery choices come from real rates and buy nothing", !!services && services.length >= 2 && !!priority, (services ?? []).map((r) => `${r.provider} ${r.service} $${r.amount}`).join(", "));
+  check("a buyer's chosen service is found again when the label is printed", !!priority && buyerServiceRate(services ?? [], { carrier: "USPS", service: "Priority Mail", days: priority.days })?.objectId === priority.objectId);
+
+  // ---- Stiff envelope chosen in a Live show
+  const liveStiff = liveShippingCents({ showCents: 0, category: "pokemon", title: "Charizard", bidCents: 500, method: STIFF_ENVELOPE_METHOD });
+  const liveOrder = newOrder({ stream_id: "show-1", listing_id: null, amount: 5 + liveStiff / 100, shipping_amount: liveStiff / 100, shipping_settings_snapshot: { shipping_method: STIFF_ENVELOPE_METHOD } });
+  const liveLetter = await buyEnvelopePostage(db(), SELLER, { orderId: liveOrder.id, weightOz: 1, lengthIn: 6, heightIn: 4, thicknessIn: 0.2, rigid: true });
+  const livePostage = (tables["shipping_ledger"] ?? []).find((l) => l.order_id === liveOrder.id && l.kind === "postage_purchased");
+  check("a Live win under the stiff envelope is charged enough for its stiff postage", liveLetter.ok && !!livePostage && livePostage.amount_cents <= liveStiff, liveLetter.ok ? `buyer $${(liveStiff / 100).toFixed(2)}, postage $${((livePostage?.amount_cents ?? 0) / 100).toFixed(2)}` : liveLetter.error);
 
   // ---- PB Trade label
   await new Promise((done) => setTimeout(done, 4000));

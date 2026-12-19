@@ -17,7 +17,7 @@ const isPreset = (v: unknown): v is ShippingPresetKey => typeof v === "string" &
 /** Package type for a method label written by the Live room; a custom label falls back to the tracked mailer. */
 export function presetFromMethod(method: string | null | undefined): ShippingPresetKey {
   const m = (method ?? "").trim().toLowerCase();
-  return LIVE_SHIP_PRESETS.find((k) => SHIPPING_PRESETS[k].label.toLowerCase() === m) ?? "bubble";
+  return LIVE_SHIP_PRESETS.find((k) => SHIPPING_PRESETS[k].label.toLowerCase() === m) ?? (/\benvelope\b/.test(m) ? "stamp" : "bubble");
 }
 
 /** Returns clean settings, or null when any value is unusable. Never guesses a price. */

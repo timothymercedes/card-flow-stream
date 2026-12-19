@@ -182,3 +182,31 @@ export function smartShippingApplies(division: ShipDivision, localPickup: boolea
   if (division === "bazaar") return { applies: false, reason: "PB Bazaar shipping is set by the supplier." };
   return { applies: true, reason: null };
 }
+
+// ---- Profiles at checkout ----------------------------------------------------------------------------------------
+/**
+ * The one profile a seller's package follows at checkout: every item must resolve to the same profile (its
+ * department's, else the store default). A package whose items follow different profiles follows none, so a
+ * promotion is never stretched over items it was not set for.
+ */
+export function packageProfile(profiles: readonly ShippingProfile[], a: ProfileAssignments, departments: readonly (string | null | undefined)[]): ShippingProfile | null {
+  if (!departments.length) return null;
+  const picks = departments.map((d) => resolveProfile(profiles, a, { category: d ?? null }));
+  const first = picks[0] ?? null;
+  return first && picks.every((p) => p?.id === first.id) ? first : null;
+}
+export type CheckoutDiscount = { profileId: string; kind: "free" | "free_over" | "promotion"; buyerCents: number; sellerFundedCents: number; note: string };
+/**
+ * What a seller's profile takes off the buyer's shipping at checkout. The price itself always comes from the shipping
+ * rules and the listing's own choice; a profile can only lower it (free shipping, a reached spending threshold or a
+ * running promotion), and whatever it takes off is paid by the seller, never by the buyer or PullBid Live.
+ */
+export function profileCheckoutDiscount(p: ShippingProfile, c: { baseCents: number; spendCents: number; nowMs: number }): CheckoutDiscount | null {
+  const base = Math.round(c.baseCents);
+  if (!Number.isSafeInteger(base) || base <= 0) return null;
+  const charge = profileCharge({ ...p, pricing: p.pricing === "free" ? "free" : "calculated" }, { carrierCents: base, itemCount: 1, spendCents: c.spendCents, nowMs: c.nowMs });
+  const buyerCents = charge.buyerCents;
+  if (buyerCents == null || buyerCents >= base || buyerCents < 0) return null;
+  const kind = p.pricing === "free" ? "free" : p.freeOverCents != null && c.spendCents >= p.freeOverCents ? "free_over" : "promotion";
+  return { profileId: p.id, kind, buyerCents, sellerFundedCents: base - buyerCents, note: charge.note };
+}

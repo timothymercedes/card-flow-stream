@@ -1,4 +1,4 @@
-import { classifyShipItem, quoteShipping } from "./shippingRules";
+import { classifyShipItem, methodSaysStiff, quoteShipping } from "./shippingRules";
 
 /**
  * The buyer's estimated total on the live screen, in cents: winning bid + shipping + card processing + sales tax.
@@ -24,9 +24,9 @@ export function liveEstimatedTotalCents(input: {
  * Every other item uses the shipping the seller set for the show. A later win in the same show may add less,
  * because wins are combined into one package.
  */
-export function liveShippingCents(input: { showCents: number; category?: string | null; title?: string | null; bidCents: number; /** False for a buyer outside the US: the server keeps the show's own shipping there. */ domestic?: boolean }): number {
+export function liveShippingCents(input: { showCents: number; category?: string | null; title?: string | null; bidCents: number; /** False for a buyer outside the US: the server keeps the show's own shipping there. */ domestic?: boolean; /** The show's shipping method: a stiff envelope carries the USPS surcharge. */ method?: string | null }): number {
   const show = Math.max(0, Math.round(input.showCents));
   if (input.domestic === false) return show;
   if (classifyShipItem({ category: input.category, title: input.title ?? "" }) !== "single_card") return show;
-  return quoteShipping([{ kind: "single_card", quantity: 1, valueCents: Math.max(0, Math.round(input.bidCents)) }]).buyerCents;
+  return quoteShipping([{ kind: "single_card", quantity: 1, valueCents: Math.max(0, Math.round(input.bidCents)), envelopeStiff: methodSaysStiff(input.method) }]).buyerCents;
 }

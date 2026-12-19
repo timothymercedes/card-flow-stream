@@ -1,3 +1,16 @@
+# Shipping completion round — Owner directive Dec 19 2026 13:29 UTC (test mode; nothing published; no real postage; no wallet funded; no order or database change)
+Report: docs/verification/shipping-completion-report-2026-12-19.md
+- [x] EasyPost test-mode checks re-run after the review fixes: 40 of 40 (13:31 UTC); with this round's additions 43 of 43 (13:43 UTC)
+- [x] Live shows: "Stiff envelope" package; buyer sees and pays the USPS surcharge once per envelope; each win keeps the package recorded when it was won
+- [x] Seller shipping profiles now apply at Marketplace and PB Store checkout: free shipping, spending threshold and promotions lower the buyer's shipping, paid by the seller, recorded on the order
+- [x] Faster delivery choices at checkout ask EasyPost first, Shippo second; letter services never offered; a test key never quotes beside a live key
+- [x] Independent review of this round: 4 findings, all fixed; full suite 13:44 UTC: 4,008 passed, 9 skipped, 0 failed
+- [x] Shipping Center, Owner providers panel and cart checked on a computer and a 420-pixel phone screen, signed in as the Owner
+- [ ] Not checked in a browser: the listing form's stiff tick and the Live room's package buttons (the Owner account has no payout connection and no show was started); covered by automated tests
+- [ ] Still English only: Shipping Center, Live package buttons, Owner shipping panels
+- [ ] Noted, not changed: unpaid Live win PB-001080 shows $0.78 shipping from the show's old price; the card rule charges $0.80 when it is paid
+- [ ] Owner decisions and outside answers: provider-switch database change; shortfall recovery from seller earnings (not live, so PullBid Live fronts postage on seller-funded shipping until approved); EasyPost answers (EndShipper, fees, letter refunds, limits); 6-card figure; live keys, notices, wallet, release
+
 # EasyPost primary shipping, Shippo backup — Owner approval Dec 19 2026 12:37 UTC (test mode only; nothing published; no real postage; no wallet funded; no database change)
 Scope, verbatim: docs/development/easypost-primary-shipping-2026-12-19.md. Report and production checklist: docs/verification/easypost-primary-shipping-report-2026-12-19.md
 - [x] EasyPost quotes and one-time label purchase for orders, Shippo as backup, no duplicate purchase (42 automated tests; 28 test-mode checks)
@@ -11,7 +24,7 @@ Scope, verbatim: docs/development/easypost-primary-shipping-2026-12-19.md. Repor
 - [x] Dec 19 13:26 UTC: full suite 3,994 passed, 9 skipped, 0 failed; 40 EasyPost test-mode checks passed; independent review: 4 findings, all fixed (refunded trade option cannot buy a label, bundle reconciliation, provider switch checked at trade purchase, stiff tick kept in device drafts)
 - [ ] Waiting on Owner approval: release-candidates/shipping-providers (stores the on/off switches; 28 checks). Until then both providers are on
 - [ ] Owner to confirm: the planning figure that 6 top-loaded cards is the most a letter envelope holds (two side by side per layer)
-- [ ] Not built: a stiff-envelope statement for Live shows (Live items are not listings; a stiff Live envelope is recorded as the seller's extra postage); buyer-chosen faster services at checkout still quote from Shippo
+- [x] Built Dec 19 13:40 UTC: stiff-envelope package for Live shows; buyer-chosen faster services ask EasyPost first
 - [ ] Not run: printing a label on a real order or trade (would change it); the listing form's stiff-envelope tick in the preview (the form is locked for the Owner account there); anything with real postage
 - [ ] Needs EasyPost's direct answer: buying postage for independent sellers (EndShipper), production fees, letter refunds, rate limits
 - [ ] Before real postage: live keys for both providers, EasyPost notices registered with a signing secret, wallet funded, Owner release setting

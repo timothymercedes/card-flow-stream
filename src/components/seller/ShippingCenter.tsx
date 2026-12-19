@@ -145,7 +145,7 @@ export function ShippingCenter() {
               {draft.promoPercent !== "" && <><label className="block text-xs">Promotion name<input maxLength={40} value={draft.promoLabel} onChange={(e) => set("promoLabel", e.target.value)} className={field} /></label>
               <label className="block text-xs">Promotion ends (optional)<input type="date" value={draft.promoEndsAt} onChange={(e) => set("promoEndsAt", e.target.value)} className={field} /></label></>}
             </div>}
-            <p className="rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">Free shipping, a spending threshold and a promotion are paid by you, never by the buyer or PullBid Live.</p>
+            <p className="rounded-lg bg-muted p-2 text-[11px] text-muted-foreground">Free shipping, a spending threshold and a promotion are paid by you, never by the buyer or PullBid Live. On Marketplace and PB Store listings the listing's own shipping choice sets the price, and this profile takes its free shipping, threshold or promotion off it when every item in the buyer's package follows this profile. In Live shows the profile sets the show's shipping.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" className="h-4 w-4 accent-primary" checked={draft.combine} onChange={(e) => set("combine", e.target.checked)} /> Combine with the buyer's other purchases from me</label>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" className="h-4 w-4 accent-primary" checked={draft.expedited} onChange={(e) => set("expedited", e.target.checked)} /> Let buyers pay for faster shipping</label>

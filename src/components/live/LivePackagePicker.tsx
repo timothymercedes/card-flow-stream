@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getMyShippingProfiles } from "@/lib/shippingProfiles.functions";
 import { recommendedLiveShipCents } from "@/lib/liveShippingSettings";
 import type { ShippingPresetKey } from "@/lib/shippingPresets";
+import { NONMACHINABLE_SURCHARGE_CENTS, STIFF_ENVELOPE_METHOD } from "@/lib/shippingRules";
 import { PACKAGE_KEYS, PACKAGE_PRESETS, enforcePackage, profileParcel, type PackageKey, type ShippingProfile, type ShipContext } from "@/lib/smartShipping";
 
 export type LivePackagePick = { method: string; priceCents: number; legacy: ShippingPresetKey; packageKey: PackageKey; note: string | null };
@@ -15,11 +16,14 @@ const LEGACY: Record<PackageKey, ShippingPresetKey> = { envelope: "stamp", small
 const ICON: Record<PackageKey, string> = { envelope: "✉️", small: "📦", medium: "📦", large: "📦", oversized: "🚚" };
 const SHORT: Record<PackageKey, string> = { envelope: "Envelope", small: "Small", medium: "Medium", large: "Large", oversized: "Oversized" };
 
-export function packagePick(key: PackageKey, startValueCents: number, onlyRawCards = false): LivePackagePick {
+export function packagePick(key: PackageKey, startValueCents: number, onlyRawCards = false, stiff = false): LivePackagePick {
   // A letter envelope is offered only when the opening price is under $20; the final price can still move it to tracked.
   const used = enforcePackage(key, { valueCents: startValueCents, onlyRawCards });
   const p = PACKAGE_PRESETS[used.key];
-  return { method: p.label, priceCents: recommendedLiveShipCents(LEGACY[used.key], p.parcel.weightOz) ?? 0, legacy: LEGACY[used.key], packageKey: used.key, note: used.reason };
+  const priceCents = recommendedLiveShipCents(LEGACY[used.key], p.parcel.weightOz) ?? 0;
+  // A stiff envelope is still a letter: USPS sorts it by hand and adds its surcharge, which the buyer sees before bidding.
+  if (stiff && used.key === "envelope") return { method: STIFF_ENVELOPE_METHOD, priceCents: priceCents + NONMACHINABLE_SURCHARGE_CENTS, legacy: LEGACY.envelope, packageKey: "envelope", note: `Stiff envelope: USPS adds $${(NONMACHINABLE_SURCHARGE_CENTS / 100).toFixed(2)}, paid by the buyer.` };
+  return { method: p.label, priceCents, legacy: LEGACY[used.key], packageKey: used.key, note: used.reason };
 }
 export function profilePick(profile: ShippingProfile, context: ShipContext = { valueCents: 2000, onlyRawCards: false }): LivePackagePick | null {
   // An account-wide default cannot prove the next item is an eligible raw card.
@@ -46,6 +50,11 @@ export function LivePackagePicker({ method, startValueCents, onPick, onlyRawCard
             <span aria-hidden>{ICON[k]}</span>{SHORT[k]}
           </button>
         ))}
+        {onlyRawCards && (
+          <button type="button" data-testid="live-package-stiff" title="A packed envelope that will not bend. USPS sorts it by hand and charges more; the buyer sees the price before bidding." aria-pressed={method === STIFF_ENVELOPE_METHOD} onClick={() => pick(packagePick("envelope", startValueCents, onlyRawCards, true))} className={chip(method === STIFF_ENVELOPE_METHOD)}>
+            <span aria-hidden>✉️</span>Stiff envelope
+          </button>
+        )}
         {profiles.map((p) => (
           <button key={p.id} type="button" data-testid="live-package-profile" title={p.description || PACKAGE_PRESETS[p.packageKey].label} aria-pressed={method === p.name} onClick={() => pick(profilePick(p, { valueCents: startValueCents, onlyRawCards }))} className={chip(method === p.name)}>
             <span aria-hidden>⭐</span>{p.name}

@@ -46,6 +46,11 @@ export function fitsLetterEnvelope(cardCount: number): boolean {
 /** The seller's statement on a card listing that the packed envelope is stiff and will not bend (product_details.envelope_stiff). */
 export const resolveEnvelopeStiff = (v: unknown): boolean => v === true;
 
+/** A Live show has no listing, so the seller states a stiff envelope by choosing this package for the show's next sales. */
+export const STIFF_ENVELOPE_METHOD = "Stiff envelope";
+/** Exactly that package: a seller's own wording that merely mentions "stiff" never adds the surcharge. */
+export const methodSaysStiff = (method: unknown): boolean => typeof method === "string" && method.trim().toLowerCase() === STIFF_ENVELOPE_METHOD.toLowerCase();
+
 /** A card listing's shipping choice: $0.80-start envelope, tracked mailer, or seller-paid. */
 export type CardShipOption = "standard" | "tracked" | "free";
 export function resolveCardShip(option: unknown, shippingMode?: unknown): CardShipOption {
