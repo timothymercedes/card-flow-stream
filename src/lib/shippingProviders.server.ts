@@ -3,13 +3,14 @@
 import { carrierKey } from "./teamTestEnvironment";
 import { rateBoundToOrder } from "./shippoRateBinding";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService } from "./shippingMargin";
-import { classifyShipItem } from "./shippingRules";
+import { classifyShipItem, resolveEnvelopeStiff } from "./shippingRules";
+import { bundleKey, bundleable } from "./smartBundles";
 import { isBulkLot } from "./bulkLots";
 import { labelPurchaseProblem } from "./labelEligibility";
 import { appendShippingLine } from "./shippingLedger.server";
 import { postageLine, postageRefundLine, SHIPPING_LEDGER_SINCE, type LedgerEnvironment } from "./shippingLedger";
 import { createShipment, getShipment, buyShipment, refundShipment, easyPost, easyPostKey, shipmentCostCents, refundStatus, type EasyPostAddress, type EasyPostShipment } from "./easypost.server";
-import { DEFAULT_PROVIDER_SETTINGS, PROVIDERS, PROVIDER_NAME, easyPostCarrierName, easyPostRateId, easyPostServiceName, letterDecision, normalizeProviderSettings, providerOfTransaction, providerPlan, purchaseOutcome, type ProviderKey, type ProviderSettings, type ShipmentKind } from "./shippingProviders";
+import { DEFAULT_PROVIDER_SETTINGS, PROVIDERS, PROVIDER_NAME, easyPostCarrierName, easyPostRateId, easyPostServiceName, letterDecision, envelopeShortfall, usableByMode, tradeReference, normalizeProviderSettings, providerOfTransaction, providerPlan, purchaseOutcome, type ProviderKey, type ProviderSettings, type ShipmentKind } from "./shippingProviders";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -18,9 +19,12 @@ const DECLINE_WINDOW_MS = 24 * 3_600_000;
 export const NO_PROVIDER_MESSAGE = "Postage can't be bought right now. Nothing was charged. Please try again shortly.";
 export const SRC = { declined: "easypost_label_declined", bought: "easypost_label_purchase", envelope: "easypost_envelope_postage", envelopeRefund: "easypost_envelope_refund", letterScan: "easypost_letter_scan" } as const;
 
-async function alertOwner(db: Db, kind: string, orderId: string | null, details: Record<string, unknown>) {
-  try { await db.from("financial_integrity_alerts").insert({ severity: "high", kind, order_id: orderId, details }); }
-  catch (e) { console.error("shipping provider alert failed", kind, e instanceof Error ? e.message : e); }
+// The alerts table accepts info, warning and critical only; anything else is refused and the alert would be lost.
+async function alertOwner(db: Db, kind: string, orderId: string | null, details: Record<string, unknown>, opts: { severity?: "info" | "warning" | "critical"; amountCents?: number } = {}) {
+  try {
+    const { error } = await db.from("financial_integrity_alerts").insert({ severity: opts.severity ?? "critical", kind, order_id: orderId, details, ...(opts.amountCents != null ? { amount_cents: opts.amountCents } : {}) });
+    if (error) console.error("shipping provider alert not saved", kind, error.message);
+  } catch (e) { console.error("shipping provider alert failed", kind, e instanceof Error ? e.message : e); }
 }
 
 /** The Owner's switches. Before the settings are stored both providers are on; a read that fails for any other reason stops the work. */
@@ -32,7 +36,11 @@ export async function readProviderSettings(db: Db): Promise<{ settings: Provider
   }
   return { settings: normalizeProviderSettings(data), installed: true };
 }
-export const usableProviders = (env: Record<string, string | undefined> = process.env): Record<ProviderKey, boolean> => ({ easypost: !!easyPostKey(env), shippo: !!carrierKey(env) });
+/** A provider with a test key is left out while the other provider holds a live key, so a real order never gets test postage. */
+export const usableProviders = (env: Record<string, string | undefined> = process.env): Record<ProviderKey, boolean> => {
+  const shippo = carrierKey(env);
+  return usableByMode({ easypost: easyPostKey(env)?.mode ?? null, shippo: !shippo ? null : shippo.startsWith("shippo_test_") ? "test" : "production" });
+};
 
 /**
  * The providers that may serve this order now. EasyPost is skipped after it clearly refused this order in the last
@@ -122,7 +130,7 @@ const bought = (s: EasyPostShipment | null) => !!s?.postage_label?.label_url;
  * arrived is settled by reading the shipment back: postage found counts as bought, a clear refusal as declined,
  * anything else as unknown (the caller keeps the order locked). Returns null for unknown.
  */
-export async function purchaseEasyPost(db: Db, orderId: string, ep: { shipmentId: string; rateId: string }, insureUsd: number, quoted: { provider: string; servicelevel: { name: string } }): Promise<ProviderTx | null> {
+async function buyOnce(ep: { shipmentId: string; rateId: string }, insureUsd: number) {
   const r = await buyShipment(ep.shipmentId, ep.rateId, insureUsd > 0 ? insureUsd.toFixed(2) : undefined);
   let sh = r.ok ? r.body : null;
   let status = r.status;
@@ -132,7 +140,11 @@ export async function purchaseEasyPost(db: Db, orderId: string, ep: { shipmentId
     if (back.ok && bought(back.body)) sh = back.body;
     else if (!back.ok) status = null;
   }
-  const outcome = purchaseOutcome({ httpStatus: status, hasPostage: bought(sh) });
+  return { outcome: purchaseOutcome({ httpStatus: status, hasPostage: bought(sh) }), sh, error: r.error };
+}
+export async function purchaseEasyPost(db: Db, orderId: string, ep: { shipmentId: string; rateId: string }, insureUsd: number, quoted: { provider: string; servicelevel: { name: string } }): Promise<ProviderTx | null> {
+  const { outcome, sh, error: buyError } = await buyOnce(ep, insureUsd);
+  const r = { error: buyError };
   if (outcome === "unknown") {
     await alertOwner(db, "shipping_provider_outcome_unknown", orderId, { provider: "easypost", shipment_id: ep.shipmentId });
     return null;
@@ -158,9 +170,12 @@ export async function refundEasyPost(shipmentId: string): Promise<{ status: "QUE
 export const easyPostEnvironment = (): LedgerEnvironment | null => easyPostKey(process.env)?.mode ?? null;
 
 // ---- Prepaid letter postage for envelopes ---------------------------------------------------------------------
-export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: number; heightIn: number; thicknessIn: number; rigid: boolean };
+export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: number; heightIn: number; thicknessIn: number; rigid: boolean;
+  /** Other orders of the same buyer that travel in this same envelope (a Smart Bundle): one postage for all of them. */
+  withOrderIds?: string[] };
+export const ENVELOPE_BUNDLE_MAX = 6;
 export type EnvelopeResult = { ok: true; labelUrl: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
-const ENVELOPE_ORDER = "id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country";
+const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country";
 
 /** Who may print letter postage here: every seller once real postage is released; in test mode only the Owner's staff, because a test label is not valid postage. */
 export async function envelopePostageAccess(db: Db, userId: string): Promise<{ available: boolean; test: boolean; reason: string | null }> {
@@ -172,10 +187,45 @@ export async function envelopePostageAccess(db: Db, userId: string): Promise<{ a
   const { data } = await db.from("user_roles").select("role").eq("user_id", userId).in("role", ["owner", "admin"]);
   return (data ?? []).length ? { available: true, test: true, reason: null } : { available: false, test: true, reason: "test_mode" };
 }
-async function findEnvelopeShipment(db: Db, orderId: string): Promise<string | null> {
+async function findEnvelope(db: Db, orderId: string): Promise<{ shipmentId: string; orderIds: string[] } | null> {
   const { data } = await db.from("shipment_events").select("source,raw,created_at").eq("order_id", orderId).in("source", [SRC.envelope, SRC.envelopeRefund]).order("created_at", { ascending: false }).limit(1);
-  const row = ((data ?? []) as { source: string; raw: { shipment_id?: string } | null }[])[0];
-  return row && row.source === SRC.envelope ? row.raw?.shipment_id ?? null : null;
+  const row = ((data ?? []) as { source: string; raw: { shipment_id?: string; orders?: string[] } | null }[])[0];
+  if (!row || row.source !== SRC.envelope || !row.raw?.shipment_id) return null;
+  return { shipmentId: row.raw.shipment_id, orderIds: Array.isArray(row.raw.orders) && row.raw.orders.length ? row.raw.orders : [orderId] };
+}
+const findEnvelopeShipment = async (db: Db, orderId: string) => (await findEnvelope(db, orderId))?.shipmentId ?? null;
+
+type EnvelopeOrder = Record<string, any>;
+/** Why this one order may not travel by letter postage, or null. The same checks for a single order and for each order of a bundle. */
+async function envelopeOrderProblem(db: Db, userId: string, order: EnvelopeOrder | null): Promise<string | null> {
+  if (!order || order.seller_id !== userId) return "Order not found.";
+  const problem = labelPurchaseProblem(order as never);
+  if (problem) return problem;
+  if (order.is_giveaway) return "Giveaway prizes ship with a label paid by the host.";
+  if (order.envelope_mailed_at) return "This envelope was already recorded as mailed.";
+  if (order.tracking_number || order.label_transaction_id) return "This order already has a tracked label.";
+  if (await findEnvelopeShipment(db, order.id)) return "Postage was already printed for this order. Use Reprint postage.";
+  if (liveBuyerService(order.delivery_choice)) return "The buyer paid for a faster tracked service. Print that label instead.";
+  return null;
+}
+const itemCents = (o: EnvelopeOrder) => Math.max(0, Math.round(Number(o.amount ?? 0) * 100) - Math.round(Number(o.shipping_amount ?? 0) * 100));
+
+/**
+ * The seller's other open envelope orders for the same buyer and address: they may share this order's envelope and
+ * its one postage. Never another seller's or another buyer's order, and never one that already has postage.
+ */
+export async function envelopeBundleMates(db: Db, userId: string, orderId: string): Promise<{ id: string; title: string | null; orderNumber: string | null }[]> {
+  const { data: order } = await db.from("orders").select(ENVELOPE_ORDER).eq("id", orderId).maybeSingle();
+  if (!order || order.seller_id !== userId || !bundleable(order)) return [];
+  const { data } = await db.from("orders").select(`${ENVELOPE_ORDER},order_number`).eq("seller_id", userId).eq("buyer_id", order.buyer_id).eq("payment_status", "paid").eq("shipping_status", "pending_shipment").is("tracking_number", null).is("envelope_mailed_at", null).is("label_purchase_started_at", null).neq("id", orderId).order("created_at", { ascending: true }).limit(40);
+  const out: { id: string; title: string | null; orderNumber: string | null }[] = [];
+  for (const o of (data ?? []) as EnvelopeOrder[]) {
+    if (out.length >= ENVELOPE_BUNDLE_MAX - 1) break;
+    if (!bundleable(o as never) || bundleKey(o as never) !== bundleKey(order)) continue;
+    if (await envelopeOrderProblem(db, userId, o)) continue;
+    out.push({ id: o.id, title: o.title ?? null, orderNumber: o.order_number ?? null });
+  }
+  return out;
 }
 
 /**
@@ -187,21 +237,34 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   const access = await envelopePostageAccess(db, userId);
   if (!access.available) return { ok: false, error: access.reason === "test_mode" ? "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now." : "Prepaid envelope postage is not available right now. Nothing was bought." };
   const { data: order, error } = await db.from("orders").select(ENVELOPE_ORDER).eq("id", input.orderId).maybeSingle();
-  if (error || !order || order.seller_id !== userId) return { ok: false, error: "Order not found." };
-  const problem = labelPurchaseProblem(order);
-  if (problem) return { ok: false, error: problem };
-  if (order.is_giveaway) return { ok: false, error: "Giveaway prizes ship with a label paid by the host." };
-  if (order.envelope_mailed_at) return { ok: false, error: "This envelope was already recorded as mailed." };
-  if (order.tracking_number || order.label_transaction_id) return { ok: false, error: "This order already has a tracked label." };
-  if (await findEnvelopeShipment(db, order.id)) return { ok: false, error: "Postage was already printed for this order. Use Reprint postage." };
-  if (liveBuyerService(order.delivery_choice)) return { ok: false, error: "The buyer paid for a faster tracked service. Print that label instead." };
-  const valueCents = Math.max(0, Math.round(Number(order.amount ?? 0) * 100) - Math.round(Number(order.shipping_amount ?? 0) * 100));
+  if (error) return { ok: false, error: "Order not found." };
+  const first = await envelopeOrderProblem(db, userId, order);
+  if (first) return { ok: false, error: first };
+  // A Smart Bundle: the buyer's other envelope orders ride in this envelope on the same postage.
+  const mateIds = [...new Set(input.withOrderIds ?? [])].filter((id) => id !== order.id);
+  if (mateIds.length > ENVELOPE_BUNDLE_MAX - 1) return { ok: false, error: "That is more orders than one letter envelope can hold. Use tracked shipping for this bundle." };
+  const mates: EnvelopeOrder[] = [];
+  if (mateIds.length) {
+    const { data: rows, error: matesError } = await db.from("orders").select(ENVELOPE_ORDER).in("id", mateIds).eq("seller_id", userId);
+    if (matesError || (rows ?? []).length !== mateIds.length) return { ok: false, error: "One of the orders for this envelope was not found. Nothing was bought." };
+    for (const m of rows as EnvelopeOrder[]) {
+      if (!bundleable(m as never) || !bundleable(order) || bundleKey(m as never) !== bundleKey(order)) return { ok: false, error: "Orders can share an envelope only when they go to the same buyer at the same address. Nothing was bought." };
+      const p = await envelopeOrderProblem(db, userId, m);
+      if (p) return { ok: false, error: `${p} Nothing was bought.` };
+      mates.push(m);
+    }
+  }
+  const all: EnvelopeOrder[] = [order, ...mates];
+  const valueCents = all.reduce((a, o) => a + itemCents(o), 0);
   // The listing says whether this is a graded card or a bulk lot; an order without a listing is judged by its own title.
-  const { data: listing } = order.listing_id ? await db.from("listings").select("category,department,title,product_details").eq("id", order.listing_id).maybeSingle() : { data: null };
-  const kind = classifyShipItem({ category: listing?.category ?? order.category, department: listing?.department ?? null, title: listing?.title ?? order.title, gradingCompany: listing?.product_details?.grading_company ?? null, bulkLot: isBulkLot(listing?.product_details ?? null) });
+  const listingIds = [...new Set(all.map((o) => o.listing_id).filter(Boolean))];
+  const { data: listingRows } = listingIds.length ? await db.from("listings").select("id,category,department,title,product_details").in("id", listingIds) : { data: [] };
+  const listingOf = new Map<string, any>(((listingRows ?? []) as any[]).map((l) => [l.id, l]));
+  const kindOf = (o: EnvelopeOrder) => { const listing = o.listing_id ? listingOf.get(o.listing_id) : null; return classifyShipItem({ category: listing?.category ?? o.category, department: listing?.department ?? null, title: listing?.title ?? o.title, gradingCompany: listing?.product_details?.grading_company ?? null, bulkLot: isBulkLot(listing?.product_details ?? null) }); };
+  const declaredStiff = all.some((o) => resolveEnvelopeStiff(o.listing_id ? listingOf.get(o.listing_id)?.product_details?.envelope_stiff : null));
   const decision = letterDecision({
     weightOz: input.weightOz, lengthIn: input.lengthIn, heightIn: input.heightIn, thicknessIn: input.thicknessIn, rigid: input.rigid, valueCents,
-    onlyRawCards: kind === "single_card",
+    onlyRawCards: all.every((o) => kindOf(o) === "single_card"),
     domestic: String(order.ship_country || "US").toUpperCase() === "US",
   });
   if (!decision.eligible) return { ok: false, error: `${decision.problem} No postage was bought. Use tracked shipping for this order.` };
@@ -211,11 +274,17 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   if (String(seller.address_country || "US").toUpperCase() !== "US") return { ok: false, error: "Letter postage is only for mail sent from the United States." };
 
   // One claim per order, shared with tracked labels: while it is held nothing else can buy postage for this order.
-  const claim = await db.from("orders").update({ label_purchase_started_at: new Date().toISOString() }).eq("id", order.id).eq("seller_id", userId)
-    .eq("shipping_status", "pending_shipment").is("tracking_number", null).is("label_purchase_started_at", null).is("envelope_mailed_at", null).select("id").maybeSingle();
-  if (claim.error) return { ok: false, error: "The postage purchase could not be locked. Do not retry until the order is checked." };
-  if (!claim.data) return { ok: false, error: "Postage already exists or another purchase is in progress. Do not buy again." };
-  const release = async () => { await db.from("orders").update({ label_purchase_started_at: null }).eq("id", order.id).is("tracking_number", null); };
+  // In a bundle every order is claimed, in a fixed order, and all claims are given back if any one is refused.
+  const ids = all.map((o) => o.id as string).sort();
+  const claimed: string[] = [];
+  const release = async () => { if (claimed.length) await db.from("orders").update({ label_purchase_started_at: null }).in("id", claimed).is("tracking_number", null); };
+  for (const id of ids) {
+    const claim = await db.from("orders").update({ label_purchase_started_at: new Date().toISOString() }).eq("id", id).eq("seller_id", userId)
+      .eq("shipping_status", "pending_shipment").is("tracking_number", null).is("label_purchase_started_at", null).is("envelope_mailed_at", null).select("id").maybeSingle();
+    if (claim.error) { await release(); return { ok: false, error: "The postage purchase could not be locked. Do not retry until the order is checked." }; }
+    if (!claim.data) { await release(); return { ok: false, error: "Postage already exists or another purchase is in progress. Do not buy again." }; }
+    claimed.push(id);
+  }
 
   const created = await createShipment({
     from: { name: seller.full_name || "Seller", street1: seller.address_line1, city: seller.address_city, state: seller.address_state, zip: seller.address_zip, country: "US", ...(seller.phone ? { phone: seller.phone } : {}) },
@@ -235,9 +304,16 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
 
   const mode = easyPostEnvironment() ?? "test";
   // The order stays "to ship" and untracked: no tracking number, no shipped status, no payout timer.
-  const ev = await db.from("shipment_events").insert({ order_id: order.id, source: SRC.envelope, message: "Prepaid letter postage printed. The order is not shipped until the seller confirms it was mailed.", raw: { provider: "easypost", kind: "letter", shipment_id: created.body.id, nonmachinable: decision.nonmachinable, test: mode === "test" } });
-  if (ev.error) await alertOwner(db, "envelope_postage_not_recorded", order.id, { provider: "easypost", shipment_id: created.body.id });
-  await appendShippingLine(db, postageLine(order, mode, created.body.id, Math.round(Number(tx.rate?.amount ?? 0) * 100)));
+  const ev = await db.from("shipment_events").insert(ids.map((id) => ({ order_id: id, source: SRC.envelope, message: ids.length > 1 ? `Prepaid letter postage printed for ${ids.length} orders in one envelope. No order is shipped until the seller confirms it was mailed.` : "Prepaid letter postage printed. The order is not shipped until the seller confirms it was mailed.", raw: { provider: "easypost", kind: "letter", shipment_id: created.body!.id, nonmachinable: decision.nonmachinable, test: mode === "test", ...(ids.length > 1 ? { orders: ids } : {}) } })));
+  if (ev.error) await alertOwner(db, "envelope_postage_not_recorded", order.id, { provider: "easypost", shipment_id: created.body.id, orders: ids });
+  const postageCents = Math.round(Number(tx.rate?.amount ?? 0) * 100);
+  const buyerShippingCents = all.reduce((a, o) => a + Math.max(0, Math.round(Number(o.shipping_amount ?? 0) * 100)), 0);
+  // One postage, one ledger line: on the order that carries the bundle's shipping payment.
+  const payer = [...all].sort((a, b) => Number(b.shipping_amount ?? 0) - Number(a.shipping_amount ?? 0))[0] ?? order;
+  await appendShippingLine(db, postageLine(payer as never, mode, created.body.id, postageCents));
+  // Postage above what the buyer paid is written down for review with the party who owes it. Nothing is deducted here.
+  const short = envelopeShortfall({ postageCents, buyerShippingCents, nonmachinable: decision.nonmachinable, declaredStiff });
+  if (short && mode === "production") await alertOwner(db, "envelope_postage_shortfall", payer.id, { provider: "easypost", shipment_id: created.body.id, owed_by: short.owedBy, reason: short.reason, orders: ids }, { severity: short.owedBy === "seller" ? "info" : "warning", amountCents: short.cents });
   return { ok: true, labelUrl: tx.label_url, test: mode === "test", nonmachinable: decision.nonmachinable };
 }
 
@@ -258,12 +334,19 @@ export async function refundEnvelopePostage(db: Db, userId: string, orderId: str
   const { data: order } = await db.from("orders").select("id,seller_id,envelope_mailed_at,paid_at,shipping_amount,payment_status").eq("id", orderId).maybeSingle();
   if (!order || order.seller_id !== userId) return { ok: false, error: "Order not found." };
   if (order.envelope_mailed_at) return { ok: false, error: "This envelope was recorded as mailed, so its postage can't be refunded." };
-  const shipmentId = await findEnvelopeShipment(db, orderId);
-  if (!shipmentId) return { ok: false, error: "No printed postage was found for this order." };
+  const found = await findEnvelope(db, orderId);
+  if (!found) return { ok: false, error: "No printed postage was found for this order." };
+  const shipmentId = found.shipmentId;
+  // One postage may cover a bundle: it can be refunded only while none of its orders was mailed.
+  const { data: covered, error: coveredError } = await db.from("orders").select("id,envelope_mailed_at").in("id", found.orderIds).eq("seller_id", userId);
+  if (coveredError) return { ok: false, error: "The orders in this envelope could not be read. Nothing was refunded." };
+  const coveredIds = ((covered ?? []) as { id: string; envelope_mailed_at: string | null }[]);
+  if (coveredIds.some((o) => o.envelope_mailed_at)) return { ok: false, error: "An order in this envelope was recorded as mailed, so its postage can't be refunded." };
   const r = await refundEasyPost(shipmentId);
   if (r.status === "ERROR") return { ok: false, error: "USPS letter postage could not be refunded. The printed postage stays valid for this order." };
-  await db.from("shipment_events").insert({ order_id: orderId, source: SRC.envelopeRefund, message: `Unused letter postage refund ${r.status === "SUCCESS" ? "confirmed" : "requested"}`, raw: { provider: "easypost", shipment_id: shipmentId, status: r.status } });
-  await db.from("orders").update({ label_purchase_started_at: null }).eq("id", orderId).is("tracking_number", null);
+  const allIds = coveredIds.map((o) => o.id);
+  await db.from("shipment_events").insert(allIds.map((id) => ({ order_id: id, source: SRC.envelopeRefund, message: `Unused letter postage refund ${r.status === "SUCCESS" ? "confirmed" : "requested"}`, raw: { provider: "easypost", shipment_id: shipmentId, status: r.status } })));
+  await db.from("orders").update({ label_purchase_started_at: null }).in("id", allIds).is("tracking_number", null);
   if (r.status === "SUCCESS") await recordEasyPostRefundConfirmed(db, shipmentId);
   return { ok: true, status: r.status };
 }
@@ -275,6 +358,55 @@ export async function recordEasyPostRefundConfirmed(db: Db, shipmentId: string):
   const { data: o } = await db.from("orders").select("id,seller_id,shipping_amount,paid_at,payment_status,delivery_choice").eq("id", data.order_id).maybeSingle();
   if (!o) return "skipped";
   return appendShippingLine(db, postageRefundLine(o, data.environment as LedgerEnvironment, shipmentId, Number(data.amount_cents)));
+}
+
+// ---- Checkout estimates -------------------------------------------------------------------------------------------
+/** The cheapest real EasyPost rate for a package between two areas, for showing a shipping price. Buys nothing; null lets the caller ask the backup. */
+export async function estimateEasyPost(db: Db, input: { from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number } }): Promise<{ amountUsd: number; carrier: string; service: string } | null> {
+  const { settings } = await readProviderSettings(db).catch(() => ({ settings: { ...DEFAULT_PROVIDER_SETTINGS } }));
+  if (!settings.easypost || !usableProviders().easypost) return null;
+  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: "estimate" });
+  if (!r.ok || !r.body) return null;
+  const best = toRates(r.body).sort((a, b) => Number(a.amount) - Number(b.amount))[0];
+  return best ? { amountUsd: Number(best.amount), carrier: best.provider, service: best.service } : null;
+}
+
+// ---- PB Trade labels ------------------------------------------------------------------------------------------
+const TRADE_DECLINED = "trade_label_provider_declined";
+/** Providers for one side of a trade. Always a tracked package; EasyPost is skipped after it clearly refused this side in the last day. */
+export async function tradeLabelPlan(db: Db, tradeId: string, side: "from" | "to"): Promise<ProviderKey[]> {
+  const { settings } = await readProviderSettings(db);
+  const since = new Date(Date.now() - DECLINE_WINDOW_MS).toISOString();
+  const { data, error } = await db.from("financial_integrity_alerts").select("id").eq("kind", TRADE_DECLINED).eq("details->>reference", tradeReference(tradeId, side)).gte("created_at", since).limit(1);
+  if (error) throw new Error("This trade's label history could not be read. Nothing was bought.");
+  return providerPlan("package", settings, usableProviders(), (data ?? []).length ? ["easypost"] : []);
+}
+export async function quoteEasyPostTrade(input: { tradeId: string; side: "from" | "to"; from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number } }): Promise<QuotedRate[] | null> {
+  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: tradeReference(input.tradeId, input.side) });
+  if (!r.ok || !r.body) { console.error("[easypost] trade quote failed", { tradeId: input.tradeId, status: r.status }); return null; }
+  const rates = toRates(r.body);
+  return rates.length ? rates : null;
+}
+/** Before the sender's card is charged: the rate must belong to a shipment quoted for this side of this trade and still be unbought. */
+export async function bindEasyPostTradeRate(tradeId: string, side: "from" | "to", ep: { shipmentId: string; rateId: string }): Promise<{ costCents: number; carrier: string; service: string }> {
+  const refresh = new Error("This rate doesn't match this trade. Get rates again.");
+  const s = await getShipment(ep.shipmentId);
+  if (!s.ok || !s.body || s.body.reference !== tradeReference(tradeId, side)) throw refresh;
+  const chosen = toRates(s.body).find((r) => r.objectId === easyPostRateId(ep.shipmentId, ep.rateId));
+  if (!chosen) throw refresh;
+  // Already bought: only the very same option may be pressed again, which finishes recording it without a second charge.
+  if (bought(s.body) && s.body.selected_rate?.id !== ep.rateId) throw new Error("A label already exists for this trade shipment. Do not buy another.");
+  return { costCents: Math.round(Number(chosen.amount) * 100), carrier: chosen.provider, service: chosen.service };
+}
+export type TradePurchase = { outcome: "bought"; labelUrl: string; tracking: string; shipmentId: string; test: boolean } | { outcome: "declined" | "unknown" };
+/** Buys the trade label once. "unknown" means the label may exist: the caller must not refund the card or buy elsewhere. */
+export async function purchaseEasyPostTrade(db: Db, tradeId: string, side: "from" | "to", ep: { shipmentId: string; rateId: string }): Promise<TradePurchase> {
+  const { outcome, sh } = await buyOnce(ep, 0);
+  const reference = tradeReference(tradeId, side);
+  if (outcome === "bought" && sh?.postage_label?.label_url && sh.tracking_code) return { outcome: "bought", labelUrl: sh.postage_label.label_url, tracking: sh.tracking_code, shipmentId: sh.id, test: sh.mode === "test" };
+  if (outcome === "declined") { await alertOwner(db, TRADE_DECLINED, null, { provider: "easypost", shipment_id: ep.shipmentId, reference }, { severity: "warning" }); return { outcome: "declined" }; }
+  await alertOwner(db, "shipping_provider_outcome_unknown", null, { provider: "easypost", shipment_id: ep.shipmentId, reference });
+  return { outcome: "unknown" };
 }
 
 // ---- Owner overview -------------------------------------------------------------------------------------------
@@ -292,7 +424,7 @@ export type ProvidersReport = {
   /** Labels and letter postage recorded on orders since the ledger began, against ledger lines. Null when unreadable. */
   reconciliation: { purchasesRecorded: number; ledgerLines: number; missing: number; since: string; complete: boolean } | null;
 };
-const FAILURE_KINDS = ["shipping_provider_failed", "shipping_provider_outcome_unknown", "shipping_provider_failover_blocked", "envelope_postage_not_recorded", "label_cost_not_recorded", "label_refund_not_recorded", "shipping_ledger_not_recorded"];
+const FAILURE_KINDS = [TRADE_DECLINED, "envelope_postage_shortfall", "shipping_provider_failed", "shipping_provider_outcome_unknown", "shipping_provider_failover_blocked", "envelope_postage_not_recorded", "label_cost_not_recorded", "label_refund_not_recorded", "shipping_ledger_not_recorded"];
 
 export async function readProvidersReport(db: Db, userId: string): Promise<ProvidersReport | null> {
   const roles = await db.from("user_roles").select("role").eq("user_id", userId).in("role", ["owner", "admin"]);

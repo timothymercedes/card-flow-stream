@@ -66,7 +66,20 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
           const { data: env, error: envError } = await db.from("shipment_events").select("order_id").eq("source", SRC.envelope).eq("raw->>shipment_id", shipmentId).limit(1);
           if (envError) return new Response("retry", { status: 500 });
           const orderId = (env ?? [])[0]?.order_id as string | undefined;
-          if (!orderId) return json({ ok: true, ignored: "order not found" });
+          if (!orderId) {
+            // A PB Trade label: the trade moves only on a real carrier status for the tracking number saved on that side.
+            const { data: trade, error: tradeError } = await db.from("trades").select("id,from_label_transaction_id,to_label_transaction_id").or(`from_label_transaction_id.eq.${shipmentId},to_label_transaction_id.eq.${shipmentId}`).limit(1);
+            if (tradeError) return new Response("retry", { status: 500 });
+            const t = (trade ?? [])[0] as { id: string; from_label_transaction_id: string | null } | undefined;
+            if (!t) return json({ ok: true, ignored: "order not found" });
+            const side = t.from_label_transaction_id === shipmentId ? "from" : "to";
+            const r = await runCarrierEvent(store, key, null, status, async () => {
+              if (simulated) return;
+              const { error } = await db.rpc("record_trade_shipment_status", { _trade_id: t.id, _side: side, _tracking: tracking, _status: SHIPPO_WORD[status] ?? "UNKNOWN", _raw: { provider: "easypost", status, status_date: occurredAt } });
+              if (error) throw new Error(error.message);
+            });
+            return answer(r, { trade: true, ...(simulated ? { simulated: true, deliveryEvidence: false } : {}) });
+          }
           const r = await runCarrierEvent(store, key, orderId, status, async () => {
             const { error } = await db.from("shipment_events").insert({ order_id: orderId, source: SRC.letterScan, tracking_status: status, location, message: letterScanNote(status), occurred_at: occurredAt, raw: { provider: "easypost", status, test: simulated } });
             if (error) throw new Error(error.message);

@@ -3117,5 +3117,7 @@
   "Postage refund requested. You can choose another shipping option.": "Reembolso da postagem solicitado. Você pode escolher outra opção de envio.",
   "Your browser blocked the new window. Use Open postage.": "Seu navegador bloqueou a nova janela. Use Abrir postagem.",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "Colei a postagem impressa neste envelope e entreguei à USPS (caixa de correio, carteiro ou agência).",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Informe o peso, o comprimento, a altura e a espessura, e se o envelope dobra."
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Informe o peso, o comprimento, a altura e a espessura, e se o envelope dobra.",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "Este comprador tem outros pedidos em envelope para o mesmo endereço. Marque os que você vai colocar neste envelope: uma única postagem cobre todos.",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "Pese e meça o envelope com todos os pedidos marcados dentro. Cada pedido ainda precisa da sua confirmação de envio."
 }

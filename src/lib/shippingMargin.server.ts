@@ -9,7 +9,7 @@ type Db = { rpc: (fn: string, args?: any) => any; from: (table: string) => any }
 const notInstalled = (e: any) => e?.code === "PGRST202" || e?.code === "42883" || e?.code === "PGRST205" || e?.code === "42P01";
 
 async function alertOwner(db: Db, kind: string, orderId: string | null, details: Record<string, unknown>) {
-  try { await db.from("financial_integrity_alerts").insert({ severity: "high", kind, order_id: orderId, details }); }
+  try { await db.from("financial_integrity_alerts").insert({ severity: "critical", kind, order_id: orderId, details }); }
   catch (e) { console.error("shipping margin alert failed", kind, e); }
 }
 

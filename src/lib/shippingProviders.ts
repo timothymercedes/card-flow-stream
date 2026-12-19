@@ -28,6 +28,21 @@ export function providerPlan(kind: ShipmentKind, s: ProviderSettings, usable: Re
   return order.filter((p) => s[p] && usable[p] && !declined.includes(p));
 }
 
+export type ProviderMode = "test" | "production" | null;
+/**
+ * Which providers have a key that may be used. A provider in test mode is never used while the other one is live:
+ * a real order must not receive test postage just because the test provider is asked first.
+ */
+export function usableByMode(modes: Record<ProviderKey, ProviderMode>): Record<ProviderKey, boolean> {
+  const anyLive = PROVIDERS.some((p) => modes[p] === "production");
+  const ok = (m: ProviderMode) => m !== null && (!anyLive || m === "production");
+  return { easypost: ok(modes.easypost), shippo: ok(modes.shippo) };
+}
+
+/** PB Trade: receipt needs a carrier-recorded delivery, so a trade always ships tracked and never as a letter. */
+export const TRADE_SHIPMENT_KIND: ShipmentKind = "package";
+export const tradeReference = (tradeId: string, side: "from" | "to") => `trade:${tradeId}:${side}`;
+
 /** A rate offered by EasyPost travels through the browser as "ep:<shipment>:<rate>"; anything else is Shippo's. */
 export function parseEasyPostRate(rateId: string): { shipmentId: string; rateId: string } | null {
   const m = /^ep:(shp_[a-z0-9]+):(rate_[a-z0-9]+)$/i.exec(rateId);
@@ -86,6 +101,19 @@ export function letterDecision(e: EnvelopeFacts): LetterDecision {
   const ratio = long / short;
   // Rigid contents and unusual shapes cannot run through USPS sorting machines and carry a surcharge.
   return { eligible: true, nonmachinable: e.rigid || ratio < 1.3 || ratio > 2.5, problem: null };
+}
+
+/**
+ * Who owes the difference when letter postage costs more than the buyer paid for shipping. The seller does when the
+ * envelope turned out stiff without the listing saying so, or when the seller offered free shipping; anything else is
+ * left for review. Nothing is deducted by this rule: it only names the party for the record.
+ */
+export function envelopeShortfall(input: { postageCents: number; buyerShippingCents: number; nonmachinable: boolean; declaredStiff: boolean }): { cents: number; owedBy: "seller" | "review"; reason: string } | null {
+  const cents = Math.round(input.postageCents) - Math.max(0, Math.round(input.buyerShippingCents));
+  if (!(cents > 0)) return null;
+  if (input.buyerShippingCents <= 0) return { cents, owedBy: "seller", reason: "The seller offered free shipping and pays the postage." };
+  if (input.nonmachinable && !input.declaredStiff) return { cents, owedBy: "seller", reason: "The envelope was stiff but the listing did not say so, so the buyer was charged ordinary letter postage." };
+  return { cents, owedBy: "review", reason: "Postage cost more than the buyer's shipping payment." };
 }
 
 // ---- Tracking -------------------------------------------------------------------------------------------------

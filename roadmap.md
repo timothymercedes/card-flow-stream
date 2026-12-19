@@ -5,11 +5,16 @@ Scope, verbatim: docs/development/easypost-primary-shipping-2026-12-19.md. Repor
 - [x] Refunds by the provider that sold the label; every postage purchase and confirmed refund in the shipping ledger (Shippo purchases were not reaching it; fixed)
 - [x] Signed EasyPost tracking and refund notices (not registered with EasyPost yet)
 - [x] Owner shipping providers panel on Admin → Shipping health (checked in the preview as the Owner)
+- [x] Top-loader rule at checkout (Marketplace, PB Store, accepted offers, Live wins): ordinary letter postage unless the seller marks the envelope stiff on the listing (+$0.49, shown to the buyer); letter only up to 3.5 oz, 1/4 inch (6 top-loaded cards) and under $20
+- [x] One letter postage for a buyer's bundled envelope orders; checkout estimates and PB Trade labels ask EasyPost first, Shippo as backup; PB Trade always tracked
+- [x] A test key is never used while the other provider is live; shipping alerts to the Owner are now saved (they were being refused); postage above the buyer's payment recorded for review with who owes it
+- [x] Dec 19 13:22 UTC: full suite 3,993 passed, 9 skipped, 0 failed; 40 EasyPost test-mode checks passed
 - [ ] Waiting on Owner approval: release-candidates/shipping-providers (stores the on/off switches; 28 checks). Until then both providers are on
-- [ ] Not built: envelope cost by machinability shown before checkout (Owner answer 12:47 UTC); PB Trade labels and checkout estimates on EasyPost; one letter postage for bundled orders
-- [ ] Not run: printing a label on a real order (would change it); anything with real postage
+- [ ] Owner to confirm: the planning figure that 6 top-loaded cards is the most a letter envelope holds (two side by side per layer)
+- [ ] Not built: a stiff-envelope statement for Live shows (Live items are not listings; a stiff Live envelope is recorded as the seller's extra postage); buyer-chosen faster services at checkout still quote from Shippo
+- [ ] Not run: printing a label on a real order or trade (would change it); the listing form's stiff-envelope tick in the preview (the form is locked for the Owner account there); anything with real postage
 - [ ] Needs EasyPost's direct answer: buying postage for independent sellers (EndShipper), production fees, letter refunds, rate limits
-- [ ] Owner decision: who pays when a stiff envelope costs more than the buyer's $0.80 (recorded for review; nobody charged)
+- [ ] Before real postage: live keys for both providers, EasyPost notices registered with a signing secret, wallet funded, Owner release setting
 
 # Final launch readiness and completion — Owner authorization Dec 19 2026 03:54 UTC (nothing published; no money moved; no paid service; PB-001079 untouched by this work)
 

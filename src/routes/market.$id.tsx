@@ -2,7 +2,7 @@ import { PbHubComingSoon } from '@/components/PbHubComingSoon';
 import { getPbHubPublicStatus } from '@/lib/pbHubLaunch.functions';
 import { useQuery } from '@tanstack/react-query';
 import { StorageImage } from '@/components/StorageMedia';
-import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip } from "@/lib/shippingRules";
+import { classifyShipItem, quoteShipping, shippingRuleLabel, resolveShipMode, resolveCardShip, resolveEnvelopeStiff } from "@/lib/shippingRules";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isBulkLot, lotLabel, lotEachLabel } from "@/lib/bulkLots";
 import { ListingFavoriteButton } from "@/components/ListingFavoriteButton";
@@ -657,7 +657,7 @@ function ListingDetailPage() {
           const itemPrice = methodState.buyPrice * qty;
           const manualShip = Number(listing.shipping_price || 0);
           const shipKind = classifyShipItem({ category: (listing as any).category, department: (listing as any).department, title: listing.title, gradingCompany: (listing as any).product_details?.grading_company ?? null, bulkLot: isBulkLot((listing as any).product_details) });
-          const shipLine = { kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100), cardShip: resolveCardShip((listing as any).product_details?.card_shipping, (listing as any).product_details?.shipping_mode) };
+          const shipLine = { kind: shipKind, quantity: qty, valueCents: Math.round(itemPrice * 100), parcel: { weightOz: Number((listing as any).weight_oz) || undefined, lengthIn: Number((listing as any).length_in) || undefined, widthIn: Number((listing as any).width_in) || undefined, heightIn: Number((listing as any).height_in) || undefined } as any, mode: resolveShipMode((listing as any).product_details?.shipping_mode, Math.round(manualShip * 100)), flatCents: Math.round(manualShip * 100), cardShip: resolveCardShip((listing as any).product_details?.card_shipping, (listing as any).product_details?.shipping_mode), envelopeStiff: resolveEnvelopeStiff((listing as any).product_details?.envelope_stiff) };
           // Cards: the package (envelope or tracked mailer) comes from the rules, so quote the carrier for that package.
           const baseQuote = quoteShipping([shipLine]);
           const isCard = shipKind === "single_card";

@@ -32,7 +32,7 @@ type EstimateResult = {
   carrier?: string;
   service?: string;
   isInternational: boolean;
-  source: "shippo" | "flat" | "fallback";
+  source: "easypost" | "shippo" | "flat" | "fallback";
   message?: string;
 };
 
@@ -163,7 +163,7 @@ export function ShippingEstimator({
       </div>
       <p className="mt-0.5 text-[10px] text-muted-foreground">
         {label}
-        {r.source === "shippo" && " · live carrier rate"}
+        {(r.source === "shippo" || r.source === "easypost") && " · live carrier rate"}
         {r.source === "fallback" && " · carrier API unavailable, showing estimate"}
         {r.isInternational && " · customs/VAT may apply on delivery"}
       </p>

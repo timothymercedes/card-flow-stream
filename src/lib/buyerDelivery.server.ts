@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
-import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, type ShipLine } from "./shippingRules";
+import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, resolveEnvelopeStiff, type ShipLine } from "./shippingRules";
 import { isBulkLot } from "./bulkLots";
 import { carrierKey } from "./teamTestEnvironment";
 import { minimalQuoteOrigin, sellerAuthorizesQuotes } from "./shippingQuoteAccess";
@@ -54,7 +54,7 @@ async function deliveryContext(db: Db, buyerId: string, orderIds: string[]) {
     for (const [column,prop] of [["weight_oz","weightOz"],["length_in","lengthIn"],["width_in","widthIn"],["height_in","heightIn"]] as const) if (Number(l[column]) > 0) parcel[prop] = Number(l[column]);
     return { kind: classifyShipItem({category:l.category,department:l.department,title:l.title,gradingCompany:l.product_details?.grading_company,bulkLot:isBulkLot(l.product_details)}),
       quantity: Math.max(1,Number(o.quantity || 1)),valueCents: Math.max(0,cents(o.amount)-cents(o.shipping_amount)),parcel,
-      mode: resolveShipMode(l.product_details?.shipping_mode,cents(l.shipping_price)), flatCents:cents(l.shipping_price),cardShip:resolveCardShip(l.product_details?.card_shipping,l.product_details?.shipping_mode) };
+      mode: resolveShipMode(l.product_details?.shipping_mode,cents(l.shipping_price)), flatCents:cents(l.shipping_price),cardShip:resolveCardShip(l.product_details?.card_shipping,l.product_details?.shipping_mode), envelopeStiff: resolveEnvelopeStiff(l.product_details?.envelope_stiff) };
   });
   const base = quoteShipping(lines);
   if (base.packages !== 1) throw new Error("This shipment needs multiple packages; faster-service choices are not available yet");

@@ -13,7 +13,7 @@ import { verifyBuyerPayment } from "./stripeOwnership";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService, sellerLabelOptions } from "./shippingMargin";
 import { recordLabelPurchase, recordLabelRefund } from "./shippingMargin.server";
 import { parseEasyPostRate, providerOfTransaction } from "./shippingProviders";
-import { orderLabelPlan, quoteEasyPostOrder, bindEasyPostRate, purchaseEasyPost, refundEasyPost, easyPostEnvironment, recordEasyPostRefundConfirmed, NO_PROVIDER_MESSAGE, SRC as PROVIDER_SRC } from "./shippingProviders.server";
+import { estimateEasyPost, tradeLabelPlan, quoteEasyPostTrade, bindEasyPostTradeRate, purchaseEasyPostTrade, orderLabelPlan, quoteEasyPostOrder, bindEasyPostRate, purchaseEasyPost, refundEasyPost, easyPostEnvironment, recordEasyPostRefundConfirmed, NO_PROVIDER_MESSAGE, SRC as PROVIDER_SRC } from "./shippingProviders.server";
 import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
 /**
@@ -375,6 +375,17 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
         message: "Seller hasn't set a return address yet",
       };
     }
+
+    // The primary provider answers first; the backup is asked only when it cannot. Nothing is bought by an estimate.
+    try {
+      const origin = minimalQuoteOrigin(seller, sellerCountry) as Record<string, string | undefined>;
+      const first = await estimateEasyPost(supabaseAdmin, {
+        from: { name: "Seller", street1: origin["street1"] || "—", city: origin["city"] ?? "", state: origin["state"] ?? "", zip: origin["zip"] ?? "", country: origin["country"] ?? sellerCountry },
+        to: { name: "Buyer", street1: "—", city: buyerCountry === "US" ? "New York" : "London", state: buyerCountry === "US" ? "NY" : "", zip: buyerZip || (buyerCountry === "US" ? "10001" : "SW1A1AA"), country: buyerCountry },
+        parcel: { weightOz, lengthIn, widthIn, heightIn },
+      });
+      if (first) return { amountUsd: first.amountUsd, currency: "USD", carrier: first.carrier, service: first.service, isInternational, source: "easypost" as const };
+    } catch (e) { console.error("[easypost] estimate failed", e instanceof Error ? e.message : e); }
 
     try {
       const shipment = await shippo<any>("/shipments/", {
@@ -898,6 +909,14 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
     if (!me.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
     const { data: meAuth } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     if (!meAuth?.user?.email) throw new Error("Add an email address to your account — USPS requires the sender's email on labels");
+    // A trade always ships tracked. The primary provider quotes first; the backup only when it cannot or already refused this shipment.
+    const plan = await tradeLabelPlan(supabaseAdmin, data.tradeId, side);
+    if (!plan.length) throw new Error(NO_PROVIDER_MESSAGE);
+    if (plan[0] === "easypost") {
+      const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...addr(me), email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
+      if (ep) return { rates: sortRatesCheapestFirst(ep) };
+      if (!plan.includes("shippo")) throw new Error(NO_PROVIDER_MESSAGE);
+    }
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",
       body: JSON.stringify({
@@ -919,11 +938,19 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { trade, side } = await tradeSideFor(data.tradeId, context.userId);
     if (trade[`${side}_tracking`]) throw new Error("You've already added a shipment for this trade");
-    const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
-    const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
-    const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
-    if (shipment?.metadata !== `trade:${data.tradeId}:${side}`) throw new Error("This rate doesn't match this trade. Get rates again.");
+    const ep = parseEasyPostRate(data.rateId);
+    let rate: any;
+    if (ep) {
+      const bound = await bindEasyPostTradeRate(data.tradeId, side, ep);
+      rate = { amount: (bound.costCents / 100).toFixed(2), provider: bound.carrier };
+    } else {
+      rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
+      const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
+      const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
+      if (shipment?.metadata !== `trade:${data.tradeId}:${side}`) throw new Error("This rate doesn't match this trade. Get rates again.");
+    }
     const costCents = Math.round(Number(rate.amount ?? 0) * 100);
+    if (!(costCents > 0)) throw new Error("This rate doesn't match this trade. Get rates again.");
 
     // Sender pays: require a saved card before buying anything.
     const pm = await loadHostDefaultPaymentMethod(context.userId);
@@ -937,10 +964,19 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     }, { idempotencyKey: `trade-label:${data.tradeId}:${side}:${data.rateId}` });
     if (intent.status !== "succeeded") throw new Error("Your card couldn't be charged for this label.");
 
-    const tx = await shippo<any>("/transactions/", { method: "POST", body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false, metadata: `trade:${data.tradeId}:${side}` }) });
+    let tx: any;
+    if (ep) {
+      const bought = await purchaseEasyPostTrade(supabaseAdmin, data.tradeId, side, ep);
+      // The label may exist: the card is not refunded and no other label is bought. Buying the same option again is safe,
+      // because the card charge is keyed to this option and the provider sells one shipment only once.
+      if (bought.outcome === "unknown") throw new Error("The label wasn't confirmed yet. Wait a minute, then press Buy on the same option again. You will not be charged twice.");
+      tx = bought.outcome === "bought" ? { status: "SUCCESS", tracking_number: bought.tracking, label_url: bought.labelUrl, object_id: bought.shipmentId } : { status: "ERROR" };
+    } else {
+      tx = await shippo<any>("/transactions/", { method: "POST", body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false, metadata: `trade:${data.tradeId}:${side}` }) });
+    }
     if (tx.status !== "SUCCESS") {
       await stripe.refunds.create({ payment_intent: intent.id }, { idempotencyKey: `trade-label-refund:${intent.id}` });
-      throw new Error("The carrier couldn't create this label. Your card was refunded.");
+      throw new Error(ep ? "The carrier couldn't create this label. Your card was refunded. Get rates again to use another carrier." : "The carrier couldn't create this label. Your card was refunded.");
     }
     const { error } = await context.supabase.rpc("trade_action", {
       p_trade: data.tradeId, p_action: "ship", p_carrier: String(rate.provider ?? "Carrier"),
@@ -948,7 +984,8 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     });
     if (error) console.error("trade_action ship after label failed", error.message);
     await supabaseAdmin.from("trades").update({ [`${side}_label_url`]: tx.label_url, [`${side}_label_transaction_id`]: tx.object_id } as any).eq("id", data.tradeId);
-    try {
+    // EasyPost follows its own labels and reports them through its signed notices; only Shippo labels are registered here.
+    if (!ep) try {
       await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: carrierToken(String(rate.provider)) ?? String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });
     } catch (e) { console.error("trade track registration failed", e); }
     return { labelUrl: tx.label_url as string, trackingNumber: tx.tracking_number as string, carrier: rate.provider as string, costUsd: costCents / 100 };

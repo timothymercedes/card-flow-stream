@@ -3081,5 +3081,7 @@
   "Postage refund requested. You can choose another shipping option.": "Reembolso del franqueo solicitado. Puedes elegir otra opción de envío.",
   "Your browser blocked the new window. Use Open postage.": "Tu navegador bloqueó la ventana nueva. Usa Abrir franqueo.",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "Pegué el franqueo impreso en este sobre y lo entregué a USPS (un buzón, un cartero o una oficina de correos).",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Indica el peso, el largo, el alto y el grosor, y si el sobre se dobla."
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Indica el peso, el largo, el alto y el grosor, y si el sobre se dobla.",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "Este comprador tiene otros pedidos en sobre que van a la misma dirección. Marca los que vas a poner en este sobre: un solo franqueo los cubre todos.",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "Pesa y mide el sobre con todos los pedidos marcados dentro. Cada pedido sigue necesitando tu confirmación de envío."
 }

@@ -35,6 +35,7 @@ export const buyEnvelopePostageFn = createServerFn({ method: "POST" }).middlewar
   .inputValidator((d: unknown) => z.object({
     orderId: z.string().uuid(), weightOz: z.number().positive().max(16), lengthIn: z.number().positive().max(20),
     heightIn: z.number().positive().max(20), thicknessIn: z.number().positive().max(2), rigid: z.boolean(),
+    withOrderIds: z.array(z.string().uuid()).max(5).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -54,4 +55,12 @@ export const refundEnvelopePostageFn = createServerFn({ method: "POST" }).middle
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { refundEnvelopePostage } = await import("./shippingProviders.server");
     return refundEnvelopePostage(supabaseAdmin, context.userId, data.orderId);
+  });
+
+/** Seller: the same buyer's other open envelope orders that may share this order's envelope and its one postage. */
+export const envelopeBundleMatesFn = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).inputValidator(orderInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { envelopeBundleMates } = await import("./shippingProviders.server");
+    return envelopeBundleMates(supabaseAdmin, context.userId, data.orderId);
   });

@@ -17,6 +17,34 @@ const ENVELOPE_MAX_OZ = 3.5;
 /** Envelope plus one card in a top loader; each further top-loaded card adds the same. */
 const ENVELOPE_BASE_OZ = 0.2;
 const TOPLOADED_CARD_OZ = 0.4;
+/** A letter may be at most 1/4 inch thick (USPS). */
+const ENVELOPE_MAX_THICKNESS_IN = 0.25;
+/** Planning figures for a packed envelope: paper, one top loader, and two top loaders lying side by side per layer. */
+const ENVELOPE_PAPER_IN = 0.02;
+const TOPLOADER_THICKNESS_IN = 0.06;
+const TOPLOADERS_PER_LAYER = 2;
+/** USPS letter prices: each ounce after the first, and the surcharge for an envelope its machines cannot sort. Checked against provider quotes by scripts/easypost-test-mode. */
+export const LETTER_EXTRA_OZ_CENTS = 29;
+export const NONMACHINABLE_SURCHARGE_CENTS = 49;
+
+/** The finished envelope a number of top-loaded cards is expected to make. The seller's own measurements replace this when postage is printed. */
+export function envelopeEstimate(cardCount: number): { weightOz: number; thicknessIn: number; lengthIn: number; heightIn: number } {
+  const count = Math.max(1, Math.floor(cardCount));
+  const layers = Math.ceil(count / TOPLOADERS_PER_LAYER);
+  return {
+    weightOz: Math.round((ENVELOPE_BASE_OZ + TOPLOADED_CARD_OZ * count) * 100) / 100,
+    thicknessIn: Math.round((ENVELOPE_PAPER_IN + TOPLOADER_THICKNESS_IN * layers) * 100) / 100,
+    // One card fits a 6 x 4 envelope; two side by side need a business envelope.
+    lengthIn: count > 1 ? 9.5 : 6, heightIn: count > 1 ? 4.125 : 4,
+  };
+}
+/** True when that many top-loaded cards still make a letter: 3.5 oz and 1/4 inch at most. */
+export function fitsLetterEnvelope(cardCount: number): boolean {
+  const e = envelopeEstimate(cardCount);
+  return e.weightOz <= ENVELOPE_MAX_OZ && e.thicknessIn <= ENVELOPE_MAX_THICKNESS_IN;
+}
+/** The seller's statement on a card listing that the packed envelope is stiff and will not bend (product_details.envelope_stiff). */
+export const resolveEnvelopeStiff = (v: unknown): boolean => v === true;
 
 /** A card listing's shipping choice: $0.80-start envelope, tracked mailer, or seller-paid. */
 export type CardShipOption = "standard" | "tracked" | "free";
@@ -87,14 +115,21 @@ export function estimateParcelCents(weightOz: number): number {
   return Math.round(895 + (oz - 16) * 30);
 }
 
-/** Letter-mail charge for cards in an envelope: $0.80 for the first ounce (1–2 top-loaded cards) + 29¢ per extra ounce. */
-export function envelopeCents(weightOz: number): number {
-  return CARD_START_CENTS + 29 * Math.max(0, Math.ceil(weightOz) - 1);
+/**
+ * Letter-mail charge for cards in an envelope: $0.80 for the first ounce (1–2 top-loaded cards) + 29¢ per extra ounce.
+ * The non-machinable surcharge is added only when the finished envelope is stiff; a top loader alone never adds it.
+ */
+export function envelopeCents(weightOz: number, nonmachinable = false): number {
+  // Letters are priced by the ounce up to 3 oz, then one last step to 3.5 oz.
+  const steps = weightOz > 3 ? 3 : Math.max(0, Math.ceil(weightOz) - 1);
+  return CARD_START_CENTS + LETTER_EXTRA_OZ_CENTS * steps + (nonmachinable ? NONMACHINABLE_SURCHARGE_CENTS : 0);
 }
 
 /** Seller's shipping choice for a listing. "carrier" = buyer pays the live carrier rate. */
 export type SellerShipMode = "carrier" | "recommended" | "free" | "flat";
-export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null; mode?: SellerShipMode; flatCents?: number; cardShip?: CardShipOption };
+export type ShipLine = { kind: ShipItemKind; quantity: number; valueCents: number; parcel?: Partial<Parcel> | null; mode?: SellerShipMode; flatCents?: number; cardShip?: CardShipOption;
+  /** The seller said the packed envelope for this card is stiff: letter postage then carries the non-machinable surcharge. */
+  envelopeStiff?: boolean };
 
 /** Largest package a domestic carrier takes: 70 lb, 108" length + girth. */
 export const MAX_PACKAGE_OZ = 1120;
@@ -110,6 +145,8 @@ export type ShippingQuote = {
   rule: "cards_free" | "cards_start" | "package";
   packaging: "envelope" | "bubble" | "box";
   tracked: boolean;
+  /** True only for an envelope the seller declared stiff. Never set just because a card is in a top loader. */
+  nonmachinable: boolean;
   buyerCents: number;
   postageCents: number;
   sellerAbsorbsCents: number;
@@ -150,7 +187,7 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
     const paid = lines.filter((l) => l.cardShip !== "free");
     const buyerCents = paid.length === lines.length ? pkg.postageCents : paid.length ? cardPackage(paid, carrier, opts.forceTracked).postageCents : 0;
     return {
-      rule: buyerCents > 0 ? "cards_start" : "cards_free", packaging: pkg.useEnvelope ? "envelope" : "bubble", tracked: !pkg.useEnvelope,
+      rule: buyerCents > 0 ? "cards_start" : "cards_free", packaging: pkg.useEnvelope ? "envelope" : "bubble", tracked: !pkg.useEnvelope, nonmachinable: pkg.nonmachinable,
       buyerCents, postageCents: pkg.postageCents, sellerAbsorbsCents: Math.max(0, pkg.postageCents - buyerCents),
       packages: 1, cardCount, valueCents, parcel: pkg.parcel,
     };
@@ -162,20 +199,22 @@ export function quoteShipping(lines: ShipLine[], opts: { carrierCents?: number |
   const postageCents = carrier ?? estimateParcelCents(perPackageOz) * packages;
   const small = packages === 1 && parcel.weightOz <= 13 && parcel.heightIn <= 2 && parcel.lengthIn <= 10;
   const buyerCents = sellerChargeCents(lines, postageCents, opts.sellerFlatCents);
-  return { rule: "package", packaging: small ? "bubble" : "box", tracked: true, buyerCents, postageCents, sellerAbsorbsCents: Math.max(0, postageCents - buyerCents), packages, cardCount, valueCents, parcel };
+  return { rule: "package", packaging: small ? "bubble" : "box", tracked: true, nonmachinable: false, buyerCents, postageCents, sellerAbsorbsCents: Math.max(0, postageCents - buyerCents), packages, cardCount, valueCents, parcel };
 }
 
-/** One package of raw cards: envelope under $20 and 3.5 oz, otherwise a tracked bubble mailer. */
-function cardPackage(lines: ShipLine[], carrier: number | null, forceTracked = false): { useEnvelope: boolean; parcel: Parcel; postageCents: number } {
+/** One package of raw cards: a letter envelope under $20, 3.5 oz and 1/4 inch, otherwise a tracked bubble mailer. */
+function cardPackage(lines: ShipLine[], carrier: number | null, forceTracked = false): { useEnvelope: boolean; nonmachinable: boolean; parcel: Parcel; postageCents: number } {
   const count = lines.reduce((a, l) => a + Math.max(1, Math.floor(l.quantity)), 0);
   const value = lines.reduce((a, l) => a + Math.max(0, Math.round(l.valueCents)), 0);
-  const envelopeOz = Math.round((ENVELOPE_BASE_OZ + TOPLOADED_CARD_OZ * count) * 100) / 100;
-  const useEnvelope = !forceTracked && !lines.some((l) => l.cardShip === "tracked") && value < CARD_TRACKED_VALUE_CENTS && envelopeOz <= ENVELOPE_MAX_OZ;
+  const est = envelopeEstimate(count);
+  const envelopeOz = est.weightOz;
+  const useEnvelope = !forceTracked && !lines.some((l) => l.cardShip === "tracked") && value < CARD_TRACKED_VALUE_CENTS && fitsLetterEnvelope(count);
+  const nonmachinable = useEnvelope && lines.some((l) => l.envelopeStiff === true);
   const parcel: Parcel = useEnvelope
-    ? { weightOz: envelopeOz, lengthIn: 6, widthIn: 4, heightIn: 0.25 }
+    ? { weightOz: envelopeOz, lengthIn: est.lengthIn, widthIn: est.heightIn, heightIn: est.thicknessIn }
     : { weightOz: Math.round((1.5 + TOPLOADED_CARD_OZ * count) * 10) / 10, lengthIn: 7, widthIn: 5, heightIn: 1 };
-  const postageCents = Math.max(CARD_START_CENTS, useEnvelope ? envelopeCents(envelopeOz) : (carrier ?? estimateParcelCents(parcel.weightOz)));
-  return { useEnvelope, parcel, postageCents };
+  const postageCents = Math.max(CARD_START_CENTS, useEnvelope ? envelopeCents(envelopeOz, nonmachinable) : (carrier ?? estimateParcelCents(parcel.weightOz)));
+  return { useEnvelope, nonmachinable, parcel, postageCents };
 }
 
 /** How many physical packages a combined shipment needs (weight and size limits). */
@@ -203,10 +242,10 @@ export function incrementalShippingCents(totalCents: number, alreadyChargedCents
   return Math.max(0, Math.round(totalCents) - Math.max(0, Math.round(alreadyChargedCents)));
 }
 
-export function shippingRuleLabel(q: Pick<ShippingQuote, "rule" | "packaging" | "tracked"> & { packages?: number }): string {
+export function shippingRuleLabel(q: Pick<ShippingQuote, "rule" | "packaging" | "tracked"> & { packages?: number; nonmachinable?: boolean }): string {
   if ((q.packages ?? 1) > 1) return `Ships in ${q.packages} packages · carrier rate per package`;
   const pack = q.packaging === "envelope" ? "envelope" : q.packaging === "bubble" ? "tracked bubble mailer" : "tracked box";
   if (q.rule === "cards_free") return `Free shipping from this seller · ${pack}`;
-  if (q.rule === "cards_start") return q.packaging === "envelope" ? "Card shipping from $0.80 · top loader in an envelope" : `Tracked card shipping · ${pack}`;
+  if (q.rule === "cards_start") return q.packaging === "envelope" ? (q.nonmachinable ? "Card shipping · stiff envelope, hand-sorted by USPS" : "Card shipping from $0.80 · top loader in an envelope") : `Tracked card shipping · ${pack}`;
   return `Real carrier rate for this package · ${pack}`;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode, resolveCardShip, isCardCategory } from "./shippingRules";
+import { classifyShipItem, quoteShipping, incrementalShippingCents, resolveShipMode, resolveCardShip, isCardCategory, envelopeEstimate, fitsLetterEnvelope, NONMACHINABLE_SURCHARGE_CENTS, shippingRuleLabel } from "./shippingRules";
 
 const card = (valueCents: number, quantity = 1) => ({ kind: "single_card" as const, quantity, valueCents });
 
@@ -101,5 +101,37 @@ describe("shipping rules", () => {
   it("recognises card games by display name as well as by key", () => {
     for (const c of ["pokemon", "Pokémon", "POKEMON", "One Piece", "one_piece", "Yu-Gi-Oh!", "Magic: The Gathering", "Disney Lorcana", "Sports"]) expect(isCardCategory(c)).toBe(true);
     for (const c of ["", null, "funko", "electronics", "Home & Garden"]) expect(isCardCategory(c)).toBe(false);
+  });
+
+  describe("top loaders in letter envelopes (Owner rule, Dec 19 2026)", () => {
+    it("a card in a top loader is ordinary letter postage: no surcharge unless the seller says the envelope is stiff", () => {
+      const plain = quoteShipping([card(500)]);
+      expect(plain).toMatchObject({ packaging: "envelope", nonmachinable: false, buyerCents: 80 });
+      const stiff = quoteShipping([{ ...card(500), envelopeStiff: true }]);
+      expect(stiff).toMatchObject({ packaging: "envelope", nonmachinable: true, buyerCents: 80 + NONMACHINABLE_SURCHARGE_CENTS });
+      expect(NONMACHINABLE_SURCHARGE_CENTS).toBe(49);
+      expect(shippingRuleLabel(stiff)).toMatch(/stiff envelope/);
+      expect(shippingRuleLabel(plain)).toMatch(/from \$0\.80/);
+    });
+    it("several top-loaded cards share one letter: priced by the ounce, the surcharge added once", () => {
+      expect([1, 2, 3, 4, 5, 6].map((n) => quoteShipping([card(200, n)]).buyerCents)).toEqual([80, 80, 109, 109, 138, 138]);
+      expect(quoteShipping([{ ...card(200, 3), envelopeStiff: true }, card(200, 2)]).buyerCents).toBe(138 + 49);
+    });
+    it("stops being a letter past 1/4 inch or 3.5 oz and ships tracked instead, without any letter surcharge", () => {
+      expect(envelopeEstimate(6).thicknessIn).toBeLessThanOrEqual(0.25);
+      expect(envelopeEstimate(7).thicknessIn).toBeGreaterThan(0.25);
+      expect(fitsLetterEnvelope(6)).toBe(true);
+      expect(fitsLetterEnvelope(7)).toBe(false);
+      const seven = quoteShipping([{ ...card(200, 7), envelopeStiff: true }]);
+      expect(seven).toMatchObject({ packaging: "bubble", tracked: true, nonmachinable: false });
+      expect(seven.buyerCents).toBeGreaterThanOrEqual(475);
+    });
+    it("a stiff flag never touches tracked mailers, $20+ orders, free shipping or non-card packages", () => {
+      expect(quoteShipping([{ ...card(2500), envelopeStiff: true }]).nonmachinable).toBe(false);
+      expect(quoteShipping([{ ...card(500), cardShip: "tracked" as const, envelopeStiff: true }]).nonmachinable).toBe(false);
+      const free = quoteShipping([{ ...card(500), cardShip: "free" as const, envelopeStiff: true }]);
+      expect(free).toMatchObject({ buyerCents: 0, postageCents: 129, sellerAbsorbsCents: 129 });
+      expect(quoteShipping([{ kind: "sealed" as const, quantity: 1, valueCents: 500, envelopeStiff: true }]).nonmachinable).toBe(false);
+    });
   });
 });

@@ -16,7 +16,7 @@ export async function appendShippingLine(db: Db, line: LedgerLine | null): Promi
     if (error.code === '23505') return 'already';
     if (notInstalled(error)) return 'skipped';
     console.error('shipping ledger line failed', line.kind, line.order_id, error.code);
-    await db.from('financial_integrity_alerts').insert({ severity: 'high', kind: 'shipping_ledger_not_recorded', order_id: line.order_id, details: { line_kind: line.kind, reference: line.reference, code: error.code ?? null } });
+    await db.from('financial_integrity_alerts').insert({ severity: 'critical', kind: 'shipping_ledger_not_recorded', order_id: line.order_id, details: { line_kind: line.kind, reference: line.reference, code: error.code ?? null } });
   } catch (e) { console.error('shipping ledger line failed', line.kind, line.order_id, e instanceof Error ? e.message : e); }
   return 'failed';
 }

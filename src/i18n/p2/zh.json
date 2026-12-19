@@ -3472,5 +3472,7 @@
   "Postage refund requested. You can choose another shipping option.": "已申请邮资退款。你可以选择其他配送方式。",
   "Your browser blocked the new window. Use Open postage.": "浏览器拦截了新窗口。请使用“打开邮资”。",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "我已将打印的邮资贴在此信封上，并交给 USPS（邮筒、邮递员或邮局）。",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "请输入重量、长度、高度和厚度，并说明信封是否可以弯曲。"
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "请输入重量、长度、高度和厚度，并说明信封是否可以弯曲。",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "该买家还有其他寄往同一地址的信封订单。请勾选要放进这个信封的订单：一份邮资即可覆盖全部。",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "请在装入所有已勾选订单后称重并测量信封。每个订单仍需您确认已寄出。"
 }

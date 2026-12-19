@@ -3106,5 +3106,7 @@
   "Postage refund requested. You can choose another shipping option.": "郵便料金の返金を申請しました。別の配送方法を選べます。",
   "Your browser blocked the new window. Use Open postage.": "ブラウザが新しいウィンドウをブロックしました。「郵便料金を開く」を使ってください。",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "印刷した郵便料金をこの封筒に貼り、USPS（ポスト、配達員、郵便局）に渡しました。",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "重さ・長さ・高さ・厚さを入力し、封筒が曲がるかどうかを選んでください。"
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "重さ・長さ・高さ・厚さを入力し、封筒が曲がるかどうかを選んでください。",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "この購入者には、同じ住所あての封筒注文がほかにもあります。この封筒に入れる注文にチェックを入れてください。郵便料金は1回分ですべてをまかなえます。",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "チェックを入れたすべての注文を入れた状態で、封筒の重さと大きさを測ってください。発送の確認は注文ごとに必要です。"
 }

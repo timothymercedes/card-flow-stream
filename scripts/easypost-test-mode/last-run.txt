@@ -1,12 +1,12 @@
 PASS  the connection is in test mode
 PASS  EasyPost is reachable
 PASS  EasyPost is asked first, Shippo is the backup
-PASS  a package gets real carrier rates  [USPS Ground Advantage $11.36, USPS Priority Mail Express $49.98, USPS Priority Mail $18.48, FedEx Express Saver $32.01]
+PASS  a package gets real carrier rates  [USPS Priority Mail Express $49.98, USPS Priority Mail $18.48, USPS Ground Advantage $11.36, FedEx Express Saver $32.01]
 PASS  the buyer's address was verified with the carrier
 PASS  the rate is bound to its own order and carries signature confirmation
 PASS  a dearer label is refused
 PASS  a rate quoted for another order is refused
-PASS  the label is bought with insurance for the full value  [total $12.86 (postage $11.36 + insurance), tracking 9402100208192109460190]
+PASS  the label is bought with insurance for the full value  [total $12.86 (postage $11.36 + insurance), tracking 9402100208192109460206]
 PASS  asking again returns the same label and buys nothing new
 PASS  a bought shipment can no longer be bound for purchase
 PASS  an unused package label refund is accepted and waits for confirmation  [QUEUED]
@@ -27,4 +27,16 @@ PASS  an envelope larger than a letter is refused and never upgraded  [This enve
 PASS  a $20+ order is refused for letter postage
 PASS  refused envelopes bought nothing
 PASS  every purchase has exactly one ledger line
-ALL 28 CHECKS PASSED (EasyPost test mode, 2026-12-19T12:58:44.754Z)
+PASS  each extra ounce costs what the checkout rule adds  [29¢ and 29¢ against 29¢]
+PASS  the stiff-envelope surcharge is what the checkout rule adds  [49¢ against 49¢]
+PASS  what the buyer is charged covers the postage for 1 to 6 top-loaded cards, bending or stiff  [1: $0.80, 2: $0.80, 3: $1.09, 4: $1.09, 5: $1.38, 6: $1.38, 1 stiff: $1.29]
+PASS  the buyer's other envelope order is offered for the same envelope
+PASS  one postage is bought for both orders, one ledger line, neither order shipped  [$1.07 for a 1.4 oz envelope]
+PASS  the second order of the bundle cannot get postage of its own
+PASS  a checkout estimate comes from a real rate and buys nothing  [USPS Ground Advantage $7.05]
+PASS  a trade asks EasyPost first
+PASS  a trade package gets real tracked rates  [USPS Priority Mail Express $49.98, USPS Priority Mail $14.33, USPS Ground Advantage $7.05]
+PASS  the rate is bound to this side of this trade only
+PASS  the trade label is bought with tracking  [tracking 9400100208192110791766]
+PASS  pressing the same option again returns the same label and buys nothing new
+ALL 40 CHECKS PASSED (EasyPost test mode, 2026-12-19T13:21:09.007Z)

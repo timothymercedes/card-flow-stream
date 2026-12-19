@@ -3114,5 +3114,7 @@
   "Postage refund requested. You can choose another shipping option.": "Remboursement de l'affranchissement demandé. Vous pouvez choisir une autre option d'expédition.",
   "Your browser blocked the new window. Use Open postage.": "Votre navigateur a bloqué la nouvelle fenêtre. Utilisez Ouvrir l'affranchissement.",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "J'ai collé l'affranchissement imprimé sur cette enveloppe et je l'ai remise à USPS (boîte aux lettres, facteur ou bureau de poste).",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Indiquez le poids, la longueur, la hauteur et l'épaisseur, et précisez si l'enveloppe se plie."
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Indiquez le poids, la longueur, la hauteur et l'épaisseur, et précisez si l'enveloppe se plie.",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "Cet acheteur a d'autres commandes sous enveloppe pour la même adresse. Cochez celles que vous mettez dans cette enveloppe : un seul affranchissement les couvre toutes.",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "Pesez et mesurez l'enveloppe avec toutes les commandes cochées à l'intérieur. Chaque commande nécessite toujours votre confirmation d'envoi."
 }

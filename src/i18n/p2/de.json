@@ -3076,5 +3076,7 @@
   "Postage refund requested. You can choose another shipping option.": "Portoerstattung angefordert. Du kannst eine andere Versandart wählen.",
   "Your browser blocked the new window. Use Open postage.": "Dein Browser hat das neue Fenster blockiert. Nutze „Porto öffnen“.",
   "I attached the printed postage to this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).": "Ich habe das gedruckte Porto auf diesen Umschlag geklebt und ihn USPS übergeben (Briefkasten, Zusteller oder Postamt).",
-  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Gib Gewicht, Länge, Höhe und Dicke an und ob sich der Umschlag biegen lässt."
+  "Enter the weight, length, height and thickness, and say whether the envelope bends.": "Gib Gewicht, Länge, Höhe und Dicke an und ob sich der Umschlag biegen lässt.",
+  "This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.": "Dieser Käufer hat weitere Umschlagbestellungen an dieselbe Adresse. Markiere die, die du in diesen Umschlag legst: Ein Porto deckt alle ab.",
+  "Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.": "Wiege und miss den Umschlag mit allen markierten Bestellungen darin. Jede Bestellung braucht weiterhin deine Versandbestätigung."
 }

@@ -16,7 +16,7 @@ import { estimatePackage } from "@/lib/packageEstimate.functions";
 import { screenListingFn } from "@/lib/trustSafety.functions";
 import { PickupPlaceForm } from "@/components/pickup/PickupPlaceForm";
 import { getListingPickupFn, getPickupPlacesFn, setListingPickupFn } from "@/lib/pickupSelling.functions";
-import { classifyShipItem, quoteShipping, type CardShipOption } from "@/lib/shippingRules";
+import { classifyShipItem, quoteShipping, NONMACHINABLE_SURCHARGE_CENTS, type CardShipOption } from "@/lib/shippingRules";
 import { isBulkLot, lotFields, MAX_STOCK } from "@/lib/bulkLots";
 import { validateListingImage } from "@/lib/listingDisplay";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
@@ -467,12 +467,12 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
                       const pick = "rounded-lg px-3 py-2 text-left text-xs font-semibold ring-1 transition";
                       if (isCard) {
                         const mailerCarrier = f.shippingPreset === "bubble" || f.shippingPreset === "small_box" ? carrierCents : null;
-                        const quoteCard = (c: CardShipOption) => quoteShipping([{ kind: shipKind, quantity: 1, valueCents: price, cardShip: c }], { carrierCents: mailerCarrier });
+                        const quoteCard = (c: CardShipOption) => quoteShipping([{ kind: shipKind, quantity: 1, valueCents: price, cardShip: c, envelopeStiff: c === "standard" && f.envelopeStiff }], { carrierCents: mailerCarrier });
                         const mustTrack = quoteCard("standard").tracked;
                         const chosen: CardShipOption = mustTrack && f.cardShip === "tracked" ? "standard" : f.cardShip;
                         const opts: [CardShipOption, string][] = mustTrack
                           ? [["standard", `Tracked mailer · buyer pays about ${usd(quoteCard("standard").postageCents)}`], ["free", "Free shipping · you pay postage"]]
-                          : [["standard", "Top loader · buyer pays $0.80"], ["tracked", `Tracked mailer · buyer pays about ${usd(quoteCard("tracked").postageCents)}`], ["free", "Free shipping · you pay postage"]];
+                          : [["standard", `Top loader · buyer pays ${usd(quoteCard("standard").postageCents)}`], ["tracked", `Tracked mailer · buyer pays about ${usd(quoteCard("tracked").postageCents)}`], ["free", "Free shipping · you pay postage"]];
                         return (
                           <div data-testid="card-shipping" className="space-y-2">
                             <p className="text-sm font-bold">How this card ships</p>
@@ -480,7 +480,13 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
                               {opts.map(([m, label]) => <button key={m} type="button" role="radio" aria-checked={chosen === m} onClick={() => set({ cardShip: m })} className={`${pick} ${chosen === m ? "bg-gold/10 ring-gold" : "bg-background ring-border/60"}`}>{label}</button>)}
                             </div>
                             {mustTrack && <p className="text-xs text-muted-foreground">Cards worth $20 or more always ship in a tracked bubble mailer.</p>}
-                            {chosen === "standard" && !mustTrack && <p className="text-xs text-muted-foreground">1–2 cards in a top loader cost the buyer $0.80 in total; 3 or more cost more by weight. Envelope orders have no tracking and go out with your own stamp.</p>}
+                            {chosen === "standard" && !mustTrack && <p className="text-xs text-muted-foreground">1–2 cards in top loaders cost the buyer $0.80 in total; more cards cost more by weight, and up to 6 fit a letter envelope. Envelope orders have no tracking.</p>}
+                            {chosen === "standard" && !mustTrack && (
+                              <label className="flex items-start gap-2 rounded-lg bg-muted/40 p-2 text-xs">
+                                <input type="checkbox" data-testid="envelope-stiff-listing" checked={f.envelopeStiff} onChange={(e) => set({ envelopeStiff: e.target.checked })} className="mt-0.5 h-4 w-4 accent-primary" />
+                                <span><span className="font-semibold">The packed envelope will be stiff and will not bend.</span> USPS sorts stiff envelopes by hand and charges {usd(NONMACHINABLE_SURCHARGE_CENTS)} more, which the buyer then pays. A card in a top loader usually still bends enough, so leave this off unless you add cardboard or other rigid packing. If you leave it off and the envelope turns out stiff, the extra postage is yours to pay.</span>
+                              </label>
+                            )}
                             {chosen === "free" && <p role="alert" className="text-xs font-semibold text-destructive">Free shipping: the buyer pays $0.00 and you pay the postage yourself — about {usd(quoteCard("free").postageCents)} for this card.</p>}
                             <p className="text-xs text-muted-foreground">Card shipping follows the PullBid Live card rates; there is no amount to type. Buyers who order several cards from you pay one combined charge.</p>
                           </div>

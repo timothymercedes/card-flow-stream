@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Stamp } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { buyEnvelopePostageFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn } from "@/lib/shippingProviders.functions";
+import { buyEnvelopePostageFn, envelopeBundleMatesFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn } from "@/lib/shippingProviders.functions";
 import { tx } from "@/lib/phase2Text";
 
 type Field = "weightOz" | "lengthIn" | "heightIn" | "thicknessIn";
@@ -18,12 +18,15 @@ const FIELDS: { key: Field; label: string; step: string }[] = [
 ];
 
 export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPrinted: (printed: boolean) => void }) {
-  const access = useServerFn(envelopePostageAccessFn), buy = useServerFn(buyEnvelopePostageFn), reprint = useServerFn(reprintEnvelopePostageFn), refund = useServerFn(refundEnvelopePostageFn);
+  const access = useServerFn(envelopePostageAccessFn), buy = useServerFn(buyEnvelopePostageFn), reprint = useServerFn(reprintEnvelopePostageFn), refund = useServerFn(refundEnvelopePostageFn), loadMates = useServerFn(envelopeBundleMatesFn);
   const [state, setState] = useState<{ available: boolean; test: boolean } | null>(null);
   const [labelUrl, setLabelUrl] = useState<string | null>(null);
   const [v, setV] = useState<Record<Field, string>>({ weightOz: "", lengthIn: "", heightIn: "", thicknessIn: "" });
   const [bends, setBends] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  // The same buyer's other envelope orders: the seller chooses which ones go in this envelope on the same postage.
+  const [mates, setMates] = useState<{ id: string; title: string | null; orderNumber: string | null }[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -33,7 +36,9 @@ export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPri
       if (!a.available) return;
       // Postage already printed for this order is shown again; this buys nothing.
       const r = await reprint({ data: { orderId } }).catch(() => null);
-      if (live && r?.ok && r.labelUrl) { setLabelUrl(r.labelUrl); onPrinted(true); }
+      if (live && r?.ok && r.labelUrl) { setLabelUrl(r.labelUrl); onPrinted(true); return; }
+      const m = await loadMates({ data: { orderId } }).catch(() => []);
+      if (live) setMates(m);
     }).catch(() => { if (live) setState({ available: false, test: false }); });
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,7 +51,7 @@ export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPri
     if (bends === null || FIELDS.some((f) => !(n[f.key] > 0))) { toast.error(tx("Enter the weight, length, height and thickness, and say whether the envelope bends.")); return; }
     setBusy(true);
     try {
-      const r = await buy({ data: { orderId, ...n, rigid: !bends } });
+      const r = await buy({ data: { orderId, ...n, rigid: !bends, ...(picked.length ? { withOrderIds: picked } : {}) } });
       if (!r.ok) { toast.error(r.error); return; }
       setLabelUrl(r.labelUrl); onPrinted(true); open(r.labelUrl);
     } catch { toast.error(tx("Please try again.")); } finally { setBusy(false); }
@@ -75,6 +80,18 @@ export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPri
       ) : (
         <>
           <p className="text-[11px] leading-snug text-muted-foreground">{tx("Print USPS letter postage for this envelope. No stamp is needed.")} {tx("Measure the finished, sealed envelope. If the details are wrong and USPS charges more, the extra postage is yours to pay.")}</p>
+          {mates.length > 0 && (
+            <div data-testid="envelope-bundle" className="space-y-1 rounded-md bg-background/60 p-2 text-xs">
+              <p className="font-semibold">{tx("This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.")}</p>
+              {mates.map((m) => (
+                <label key={m.id} className="flex items-center gap-2">
+                  <input type="checkbox" data-testid={`envelope-mate-${m.id}`} checked={picked.includes(m.id)} onChange={(e) => setPicked((p) => e.target.checked ? [...p, m.id] : p.filter((x) => x !== m.id))} className="h-4 w-4 accent-primary" />
+                  <span className="min-w-0 truncate">{m.orderNumber ? `${m.orderNumber} · ` : ""}{m.title || tx("Order")}</span>
+                </label>
+              ))}
+              <p className="text-[11px] text-muted-foreground">{tx("Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.")}</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FIELDS.map((f) => (
               <label key={f.key} className="space-y-1 text-[11px] text-muted-foreground">

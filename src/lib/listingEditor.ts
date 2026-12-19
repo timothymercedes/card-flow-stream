@@ -28,6 +28,8 @@ export type ListingForm = {
   buyNow: boolean; auction: boolean; offers: boolean; trades: boolean; tradeCardId: string;
   buyNowPrice: string; auctionStart: string; auctionDays: string; auctionEndsAt: string; reservePrice: string; stock: string;
   shippingPrice: string; shippingPreset: ShipPreset; weightOz: string; dims: { l: string; w: string; h: string }; shipMode: ShipMode; cardShip: CardShipOption;
+  /** The seller says the packed envelope for this card is stiff and will not bend. */
+  envelopeStiff: boolean;
   durationDays: string; extend: boolean; fulfillment: Fulfillment; pickupPlaceId: string;
 };
 
@@ -37,7 +39,7 @@ export function emptyListingForm(): ListingForm {
     tcgSet: "", tcgNumber: "", tcgYear: "", photos: [], certificate: { grader: "PSA", cert: "" },
     buyNow: true, auction: false, offers: false, trades: false, tradeCardId: "",
     buyNowPrice: "", auctionStart: "", auctionDays: "3", auctionEndsAt: "", reservePrice: "", stock: "1",
-    shippingPrice: "0", shippingPreset: "bubble", weightOz: "4", dims: { l: "", w: "", h: "" }, shipMode: "carrier", cardShip: "standard",
+    shippingPrice: "0", shippingPreset: "bubble", weightOz: "4", dims: { l: "", w: "", h: "" }, shipMode: "carrier", cardShip: "standard", envelopeStiff: false,
     durationDays: "30", extend: false, fulfillment: "shipping", pickupPlaceId: "",
   };
 }
@@ -65,7 +67,7 @@ export function listingPhotos(row: Pick<ListingRow, "image_url" | "back_image_ur
 
 export function formFromListing(row: ListingRow): ListingForm {
   const base = emptyListingForm();
-  const { photos: _p, shipping_mode, card_shipping, grading_cert_number, ...details } = (row.product_details ?? {}) as Record<string, string>;
+  const { photos: _p, shipping_mode, card_shipping, envelope_stiff, grading_cert_number, ...details } = (row.product_details ?? {}) as Record<string, string>;
   const department = listingDepartment(row);
   const grader = CERT_GRADERS.includes(details["grading_company"] as CertificateGrader) ? (details["grading_company"] as CertificateGrader) : "PSA";
   const fixed = Number(row.price ?? row.buy_now_price ?? 0);
@@ -85,6 +87,7 @@ export function formFromListing(row: ListingRow): ListingForm {
     dims: { l: str(row.length_in), w: str(row.width_in), h: str(row.height_in) },
     shipMode: (["recommended", "carrier", "free", "flat"].includes(str(shipping_mode)) ? shipping_mode : flat > 0 ? "flat" : "carrier") as ShipMode,
     cardShip: (["standard", "tracked", "free"].includes(str(card_shipping)) ? card_shipping : "standard") as CardShipOption,
+    envelopeStiff: (envelope_stiff as unknown) === true,
   };
 }
 
@@ -164,6 +167,8 @@ export function savedProductDetails(f: ListingForm, isCard: boolean): Record<str
     ...details, photos: f.photos,
     shipping_mode: isCard ? (f.cardShip === "free" ? "free" : "carrier") : f.shipMode,
     ...(isCard ? { card_shipping: f.cardShip } : {}),
+    // Only an envelope can be stiff; a tracked mailer or seller-paid shipping never carries the flag.
+    ...(isCard && f.cardShip === "standard" && f.envelopeStiff ? { envelope_stiff: true } : {}),
     ...(graded ? { grading_company: f.certificate.grader } : {}),
     ...(cert ? { grading_cert_number: cert } : {}),
   };
