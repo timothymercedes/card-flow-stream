@@ -1,4 +1,5 @@
 # Remaining implementation, media recovery and consistency — Owner directive Dec 19 2026 02:09 UTC (nothing published; no database change; PB-001079 untouched)
+- [x] Review follow-up: Live checkout reopening reuses the first page's expiry and original idempotency key; targeted mocked regression checks added. Real processor check and expiry activation remain blocked.
 - [x] Disconnected cameras stay listed; adding a camera never removes them (automated tests only).
 - [x] "Media unavailable" on profiles of members without a saved social profile fixed; checked on @MeekM and @TheOnePieceShop.
 - [x] Enlarged pictures show owner, type and original date; Photos lists profile picture and covers.

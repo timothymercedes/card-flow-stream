@@ -65,3 +65,20 @@ verified on real devices, so no item is promoted.
 - Unpaid win expiry safeguards and approval.
 - Smart Shipping connected to checkout; postage route decision; PB-001079's $0.80.
 - Profile and store update announcements (if required for launch).
+
+## 9. Independent review follow-up — Dec 19 2026, 02:25 UTC
+The review found one high-severity defect: reopening a Live win payment page regenerated its expiry while
+keeping the same Stripe idempotency key. Stripe would reject those differing parameters.
+The correction keeps the original key and, on that specific rejection, looks up only the customer's recent
+sessions and retries with the original expiry. Stripe still checks every other parameter; no new key is
+generated, and unrelated sessions or changed payment details cannot be silently adopted. Marketplace-only
+checkouts retain their existing behavior. The lookup is bounded to 100 sessions and fails closed if no match
+is found. No provider call was made in verification.
+
+Verification: 9 mocked retry regression checks pass; 57 focused tests pass across retry, Live-room and
+earnings/media rules. Build OK at 02:25:17 UTC. This is code/test verification, not a Stripe end-to-end pass.
+Unpaid-win expiry remains off pending coordinated processor verification and Owner approval. No database
+change, publication, payment, refund, postage purchase or PB-001079 modification occurred.
+
+Review open questions remain for the unapplied media-history package's current-picture classification and
+calculator behavior after future processing-policy activation. Neither is marked verified for release.

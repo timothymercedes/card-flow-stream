@@ -621,10 +621,10 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       // Email is not an ownership boundary; never adopt or relabel another Customer.
       customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } }, { idempotencyKey: `customer:${data.environment}:${userId}` });
     }
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams: import("stripe").default.Checkout.SessionCreateParams = {
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
-      // A payment page for a Live win closes after 30 minutes (the shortest the card processor allows), so it can
-      // never stay open past the win's own payment claim. Other orders keep the processor's usual time.
+      // Live pages expire after 30 minutes; retries below retain the FIRST page's expiry and key.
+      // Coordinated win recovery remains off pending processor verification and Owner approval.
       ...((orderRows as any[]).some((o) => o.stream_id) ? { expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30 } : {}),
       return_url: data.returnUrl,
       // One line per part of the charge, so the payment page shows the same breakdown as the order.
@@ -659,7 +659,12 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       },
       },
       metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox"), ...(controlledLive ? { controlled_live_test: "true" } : {}) },
-    }, { idempotencyKey: `checkout:v2:${data.environment}:${idemKey}` });
+    };
+    const sessionKey = `checkout:v2:${data.environment}:${idemKey}`;
+    const { createLiveWinCheckout } = await import("./liveWinCheckoutRetry.server");
+    const session = liveRows.length > 0
+      ? await createLiveWinCheckout(stripe.checkout.sessions, sessionParams, sessionKey)
+      : await stripe.checkout.sessions.create(sessionParams, { idempotencyKey: sessionKey });
     productionTestKey = null; // the checkout exists and may be paid: its amount keeps counting
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
