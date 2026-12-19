@@ -177,7 +177,9 @@ describe("unpaid live wins: 30 minutes after the show ends", () => {
     const r = await expireUnpaidWins(db, { env, nowMs: late, close });
     expect(r).toMatchObject({ expired: 0, skipped: [{ orderId: "o1", why: "atomic_recovery_not_installed" }] });
     expect(close).not.toHaveBeenCalled();
-    expect(calls.some((c) => c.op === "update" || c.op === "insert" || c.op === "rpc")).toBe(false);
+    // The only database call is the question "is the recovery step installed?", asked without the processor's all-clear, which changes nothing.
+    expect(calls.some((c) => c.op === "update" || c.op === "insert")).toBe(false);
+    expect(calls.filter((c) => c.op === "rpc").every((c) => JSON.stringify(c).includes('"_provider_clear":false'))).toBe(true);
   });
 
 });

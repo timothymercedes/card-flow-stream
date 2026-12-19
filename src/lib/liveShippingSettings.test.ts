@@ -31,7 +31,7 @@ describe("persistent Live shipping settings", () => {
 
 describe("Live shipping price suggestion", () => {
   it("changes when the package changes", () => {
-    expect(recommendedLiveShipCents("stamp", 1)).toBe(78);
+    expect(recommendedLiveShipCents("stamp", 1)).toBe(80); // the buyer charge under the card rule, not the stamp price
     expect(recommendedLiveShipCents("pwe", 1)).toBe(99);
     expect(recommendedLiveShipCents("bubble", 4)).toBe(475);
     expect(recommendedLiveShipCents("small_box", 10)).toBe(685);

@@ -25,14 +25,15 @@ export interface ShippingPreset {
 export const SHIPPING_PRESETS: Record<ShippingPresetKey, ShippingPreset> = {
   stamp: {
     key: "stamp",
-    label: "Single Card (Stamp)",
-    description: "1 USPS Forever stamp · 1–2 cards · untracked",
+    label: "Letter envelope (1–2 raw cards)",
+    description: "Letter envelope · 1–2 raw cards under $20 · untracked",
     weightOz: 1,
     lengthIn: 6,
     widthIn: 4,
     heightIn: 0.05,
     flatRate: true,
-    flatPriceUsd: 0.78,
+    // What the buyer pays under the card rule (CARD_START_CENTS). The stamp the seller buys is a separate cost.
+    flatPriceUsd: 0.8,
     untracked: true,
     mailClass: "letter",
   },

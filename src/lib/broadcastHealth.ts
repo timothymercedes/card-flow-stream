@@ -15,6 +15,9 @@ export type BroadcastInput = {
   browserBroadcast: boolean;
   publishState: "idle" | "connecting" | "live" | "reconnecting";
   reconnectingForMs: number;
+  /** Every camera feed of the show has stopped (not paused on purpose): buyers cannot see the merchandise. */
+  noPicture?: boolean;
+  noPictureForMs?: number;
 };
 /** The state to report now, or null when there is nothing this device can truthfully say. */
 export function broadcastReport(i: BroadcastInput): BroadcastReport | null {
@@ -22,6 +25,9 @@ export function broadcastReport(i: BroadcastInput): BroadcastReport | null {
   if (i.externalEncoder) return "untracked";
   if (!i.browserBroadcast) return null;
   if (i.publishState === "reconnecting") return i.reconnectingForMs >= BROADCAST_DOWN_CONFIRM_MS ? "down" : null;
+  // Connected but showing nothing: the same confirmed interruption, after the same wait, so an unplugged cable
+  // that comes straight back never pauses anything.
+  if (i.publishState === "live" && i.noPicture) return (i.noPictureForMs ?? 0) >= BROADCAST_DOWN_CONFIRM_MS ? "down" : null;
   return i.publishState === "live" ? "up" : null;
 }
 /** Whether a report should be sent: at once when the state changes, otherwise as a heartbeat. */

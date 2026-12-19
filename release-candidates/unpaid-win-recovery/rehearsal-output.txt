@@ -1,0 +1,42 @@
+PASS   1  before the package: auto_unblock_on_order_cancel is exactly what runs on the shared database
+PASS   2  before the package: notify_order_status is exactly what runs on the shared database
+PASS   3  before the package: record_unpaid_auction_win is exactly what runs on the shared database
+PASS   4  a signed-in member cannot run the recovery
+PASS   5  a visitor cannot run the recovery
+PASS   6  a signed-in member cannot claim a payment directly
+PASS   7  without the card processor's all-clear nothing happens
+PASS   8  ... and the order is untouched
+PASS   9  a win is kept while its 30 minutes are still running
+PASS  10  a paid win is never expired
+PASS  11  a Marketplace order is not a live win
+PASS  12  an unknown order is refused
+PASS  13  a charge claims its order first
+PASS  14  a claim by someone else's account is refused
+PASS  15  a win with a charge in progress is not expired
+PASS  16  an unpaid auction win expires
+PASS  17  ... the order is closed with its reason
+PASS  18  ... the queued item is back with no winner (finding 1)
+PASS  19  ... another item of the same show is left alone
+PASS  20  an unpaid Buy Now reservation expires and is released
+PASS  21  ... the reservation is cleared
+PASS  22  a win with no queued item still expires and says so
+PASS  23  running it again changes nothing
+PASS  24  one strike per expired win, never two
+PASS  25  expired wins count toward the nonpayment restriction (finding 2)
+PASS  26  the buyer is told once per expired win (finding 5)
+PASS  27  ... in the expiry wording, saying nothing was charged
+PASS  28  ... and never told the host cancelled it
+PASS  29  an ordinary cancellation still sends its usual notice
+PASS  30  ... exactly once, in the usual wording
+PASS  31  the seller is told once per expired win
+PASS  32  the seller is not told an item is back when none was queued
+PASS  33  a charge can no longer start on an expired win
+PASS  34  the stale-payment job adds no second strike for expired wins
+PASS  35  the recovery never marks an item sold
+PASS  36  the paid win and the open wins are unchanged
+PASS  37  after switch-off: auto_unblock_on_order_cancel is exactly what runs on the shared database
+PASS  38  after switch-off: notify_order_status is exactly what runs on the shared database
+PASS  39  after switch-off: record_unpaid_auction_win is exactly what runs on the shared database
+PASS  40  switch-off removes both functions and keeps every record
+PASS  41  switching back on works again
+ALL 41 CHECKS PASSED

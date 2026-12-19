@@ -111,3 +111,62 @@ export function stageRects(input: { scene: StageScene; visibleIds: readonly stri
   put(all[0], 0, 0, 0.5, 0.5); put(all[1], 0.5, 0, 0.5, 0.5); put(all[2], 0, 0.5, 0.5, 0.5); put(all[3], 0.5, 0.5, 0.5, 0.5);
   return out;
 }
+
+// ── A buyer's own view of the show ─────────────────────────────────────────────────────────────────────────────
+// Everything below changes only what this buyer's screen draws from the one picture it already receives. Nothing
+// is sent anywhere, so the seller's broadcast and every other viewer are unaffected.
+
+export type ViewMode = "seller" | "single" | "split" | "pip";
+/** A second camera shown in its own small window; x, y and w are fractions of the video area. */
+export type Inset = { x: number; y: number; w: number };
+export type ViewerView = { mode: ViewMode; main: string | null; second: string | null; zoom: number; panX: number; panY: number; inset: Inset; pinned: boolean };
+
+export const MAX_ZOOM = 4;
+export const DEFAULT_INSET: Inset = { x: 0.64, y: 0.06, w: 0.32 };
+export const SELLER_VIEW: ViewerView = { mode: "seller", main: null, second: null, zoom: 1, panX: 0, panY: 0, inset: DEFAULT_INSET, pinned: false };
+
+const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(1, Math.round(z * 100) / 100));
+
+/** Keeps the small window fully inside the video area, between a fifth and three fifths of its width. */
+export function clampInset(inset: Partial<Inset> | null | undefined, area: Box, tileAspect = 16 / 9): Inset {
+  const w = Math.min(0.6, Math.max(0.2, num(inset?.w, DEFAULT_INSET.w)));
+  const hFrac = area.w > 0 && area.h > 0 ? Math.min(1, (w * area.w) / tileAspect / area.h) : w;
+  return { w, x: Math.min(1 - w, Math.max(0, num(inset?.x, DEFAULT_INSET.x))), y: Math.min(1 - hFrac, Math.max(0, num(inset?.y, DEFAULT_INSET.y))) };
+}
+
+/**
+ * A saved or current view checked against the cameras that exist now. A camera the seller removed is dropped: the
+ * view falls back one step (two cameras → one → the seller's layout), so a buyer is never left looking at nothing.
+ * Zoom and a pinned camera survive rotation, reconnection and the seller rearranging the other cameras.
+ */
+export function sanitizeView(raw: unknown, tiles: readonly Pick<CameraTile, "key">[]): ViewerView {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<ViewerView>;
+  const has = (k: unknown): k is string => typeof k === "string" && tiles.some((t) => t.key === k);
+  const zoom = clampZoom(num(r.zoom, 1));
+  const base = { zoom, panX: zoom > 1 ? num(r.panX, 0) : 0, panY: zoom > 1 ? num(r.panY, 0) : 0, inset: { x: num(r.inset?.x, DEFAULT_INSET.x), y: num(r.inset?.y, DEFAULT_INSET.y), w: num(r.inset?.w, DEFAULT_INSET.w) } };
+  const main = has(r.main) ? r.main : null;
+  if (!main || r.mode === "seller" || !["single", "split", "pip"].includes(String(r.mode))) return { ...SELLER_VIEW, ...base };
+  const second = has(r.second) && r.second !== main ? r.second : tiles.find((t) => t.key !== main)?.key ?? null;
+  const two = (r.mode === "split" || r.mode === "pip") && second !== null;
+  return { ...base, mode: two ? (r.mode as ViewMode) : "single", main, second: two ? second : null, pinned: r.pinned === true };
+}
+
+/** The part of the incoming picture one camera occupies, in picture pixels (what the small window draws). */
+export function cropRect(picture: Box, tile: Rect): { sx: number; sy: number; sw: number; sh: number } {
+  return { sx: Math.round(tile.x * picture.w), sy: Math.round(tile.y * picture.h), sw: Math.max(1, Math.round(tile.w * picture.w)), sh: Math.max(1, Math.round(tile.h * picture.h)) };
+}
+
+/**
+ * Zoom about the centre of the video area, with the drag offset limited so the enlarged picture always covers the
+ * area: zooming can never slide the picture out of its own box or over another part of the screen.
+ */
+export function zoomTransform(area: Box, zoom: number, panX: number, panY: number): { scale: number; x: number; y: number; panX: number; panY: number } {
+  const z = clampZoom(zoom);
+  const maxX = (area.w * (z - 1)) / 2, maxY = (area.h * (z - 1)) / 2;
+  const px = Math.min(maxX, Math.max(-maxX, panX)), py = Math.min(maxY, Math.max(-maxY, panY));
+  return { scale: z, x: (area.w * (1 - z)) / 2 + px, y: (area.h * (1 - z)) / 2 + py, panX: px, panY: py };
+}
+
+/** The area the main camera fills: the whole video area, or its left half when two cameras sit side by side. */
+export const mainArea = (area: Box, mode: ViewMode): Box => (mode === "split" ? { w: area.w / 2, h: area.h } : area);

@@ -9,6 +9,8 @@ type Props = {
   onShoot: () => void; onSavePhrase: (raw: string) => Promise<string | null>; onVoiceToggle: (on: boolean) => void;
   /** OBS or another outside encoder: nothing can be captured here, so the camera button is replaced by a warning. */
   externalEncoder?: boolean; onExplain?: () => void;
+  /** The space taken by the chat column and the controls, so this stays inside the video's own box. */
+  inset?: { right: number; bottom: number };
 };
 
 function Mark({ step, label }: { step: "working" | "verified" | "failed"; label: string }) {
@@ -21,8 +23,10 @@ function Mark({ step, label }: { step: "working" | "verified" | "failed"; label:
 }
 
 /** Host-only: camera button for the item photo, what is ready for the current item, and the last sale's verification result. */
-export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle, externalEncoder, onExplain }: Props) {
+export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle, externalEncoder, onExplain, inset }: Props) {
   const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(false);
+  const right = (inset?.right ?? 0) + 12;
   const [draft, setDraft] = useState(phrase);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -36,25 +40,36 @@ export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recordin
   }
 
   if (externalEncoder) {
+    // A small chip in the corner of the video; the full notice opens on request and closes again, so it never
+    // sits on the auction controls. The acknowledgement before selling is a separate, required step.
     return (
-      <div className="pointer-events-none fixed right-3 top-1/2 z-40 flex -translate-y-1/2 flex-col items-end gap-2" data-testid="sale-evidence-hud">
-        <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-amber-500/50 backdrop-blur">
-          <p role="status" className="flex items-start gap-1 text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {OBS_EVIDENCE_SHORT}</p>
-          {hud.last && (
-            <p className="mt-1 flex flex-col gap-0.5 border-t border-border/60 pt-1" role="status">
-              <span className="text-muted-foreground">Last sale</span>
-              <Mark step={hud.last.photo} label="Photo" />
-              <Mark step={hud.last.video} label="Clip" />
+      <div className="pointer-events-none fixed z-40 flex flex-col items-end gap-2" style={{ right, top: 108 }} data-testid="sale-evidence-hud">
+        {note ? (
+          <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/95 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-amber-500/50 backdrop-blur">
+            <p role="status" className="flex items-start gap-1 text-amber-400"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {OBS_EVIDENCE_SHORT}</p>
+            {hud.last && (
+              <p className="mt-1 flex flex-col gap-0.5 border-t border-border/60 pt-1" role="status">
+                <span className="text-muted-foreground">Last sale</span>
+                <Mark step={hud.last.photo} label="Photo" />
+                <Mark step={hud.last.video} label="Clip" />
+              </p>
+            )}
+            <p className="mt-1 flex items-center justify-between gap-2">
+              {onExplain && <button type="button" onClick={onExplain} className="text-primary underline-offset-2 hover:underline">What this means</button>}
+              <button type="button" onClick={() => setNote(false)} className="rounded-full bg-muted px-2 py-0.5 font-bold">Close</button>
             </p>
-          )}
-          {onExplain && <button type="button" onClick={onExplain} className="mt-1 text-primary underline-offset-2 hover:underline">What this means</button>}
-        </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setNote(true)} aria-expanded={false} aria-label="OBS notice: item photos and sale clips are not saved" className="pointer-events-auto flex min-h-8 items-center gap-1 rounded-full bg-background/90 px-2.5 text-[10px] font-bold text-amber-400 shadow ring-1 ring-amber-500/50 backdrop-blur">
+            <AlertTriangle className="h-3 w-3" /> OBS notice
+          </button>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="pointer-events-none fixed right-3 top-1/2 z-40 flex -translate-y-1/2 flex-col items-end gap-2" data-testid="sale-evidence-hud">
+    <div className="pointer-events-none fixed z-40 flex -translate-y-1/2 flex-col items-end gap-2" style={{ right, top: `calc((100dvh - ${inset?.bottom ?? 0}px) / 2)` }} data-testid="sale-evidence-hud">
       <button type="button" onClick={onShoot} aria-label="Take item photo"
         className="pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-background active:scale-95">
         <Camera className="h-6 w-6" />

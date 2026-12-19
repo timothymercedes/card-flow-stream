@@ -193,6 +193,14 @@ async function performCharge(opts: {
     }
   }
 
+  // An unpaid win can be closing at this very moment (30 minutes after its show ended). The charge claims its
+  // order first, so the two steps take turns in the database and a closed win can never be charged. Until the
+  // recovery package is installed the claim does not exist and the charge proceeds exactly as before.
+  try {
+    const claim = await (supabaseAdmin.rpc as any)("claim_live_win_payment", { _order_id: orderId, _buyer_id: userId });
+    if (!claim?.error && claim?.data === false) return { status: "failed", message: "This win has expired and can no longer be paid. Nothing was charged." };
+  } catch { /* not installed or unreachable: unchanged behaviour */ }
+
   const pm = await loadDefaultPaymentMethod(userId, paymentMethodOverrideId);
   const seller = await loadSellerStripe(order.seller_id);
   // Payout control: once released, only a seller whose account pays out on PullBid Live's request can take the sale.

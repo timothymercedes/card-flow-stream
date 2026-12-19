@@ -1,20 +1,31 @@
 // Unpaid live auction wins expire 30 minutes after their show ends (Owner rule, Dec 19 2026). Server only.
 // Off until the Owner sets UNPAID_WIN_EXPIRY_RELEASED to exactly "true". An order is closed only after the payment
 // provider confirms that nothing was paid and nothing is being processed; any doubt leaves the order as it is.
-// Activation is additionally blocked until atomic recovery and payment-retry coordination are installed.
+// Nothing is closed until the database recovery step is installed and a card-processor check is supplied by the
+// caller; the scheduled job supplies none yet, so today every expired win is reported and left as it is.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UNPAID_WIN_EXPIRY_SETTING, unpaidWinState, winCanExpire } from "./unpaidWin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>;
 export type ExpiryCloser = (buyerId: string, orderId: string, intentId: string | null, nowMs: number) => Promise<{ ok: true } | { ok: false; code: string }>;
-export type ExpiryResult = { enabled: boolean; checked: number; expired: number; kept: number; skipped: { orderId: string; why: string }[] };
+export type ExpiryResult = { enabled: boolean; installed: boolean; checked: number; expired: number; itemsReturned: number; kept: number; skipped: { orderId: string; why: string }[] };
+
+const RECOVERY_RPC = "expire_unpaid_live_win";
+/** True only when the database recovery step answers. Asking without the processor's all-clear changes nothing. */
+async function recoveryInstalled(db: Db): Promise<boolean> {
+  if (typeof (db as { rpc?: unknown }).rpc !== "function") return false;
+  try {
+    const { data, error } = await db.rpc(RECOVERY_RPC, { _order_id: "00000000-0000-0000-0000-000000000000", _provider_clear: false });
+    return !error && (data as { why?: string } | null)?.why === "provider_unconfirmed";
+  } catch { return false; }
+}
 
 export const unpaidWinExpiryOn = (env: Record<string, string | undefined>) => env[UNPAID_WIN_EXPIRY_SETTING] === "true";
 
 export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, string | undefined>; nowMs?: number; close?: ExpiryCloser; limit?: number } = {}): Promise<ExpiryResult> {
   const env = opts.env ?? process.env, nowMs = opts.nowMs ?? Date.now();
-  const out: ExpiryResult = { enabled: unpaidWinExpiryOn(env), checked: 0, expired: 0, kept: 0, skipped: [] };
+  const out: ExpiryResult = { enabled: unpaidWinExpiryOn(env), installed: false, checked: 0, expired: 0, itemsReturned: 0, kept: 0, skipped: [] };
   if (!out.enabled) return out;
   const { data: rows, error } = await db.from("orders")
     .select("id, buyer_id, seller_id, stream_id, title, status, payment_status, stripe_payment_intent_id")
@@ -29,13 +40,26 @@ export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, stri
     if (showError) throw new Error("Shows could not be read.");
     for (const s of shows ?? []) ended.set(String(s.id), (s.ended_at as string | null) ?? null);
   }
+  let installed: boolean | null = null;
   for (const o of wins) {
     out.checked++;
     if (unpaidWinState(ended.get(String(o.stream_id)), nowMs) !== "expired") { out.kept++; continue; }
-    // Fail closed even if someone sets the release flag: expiry needs a database-owned
-    // recovery transaction shared with payment retry, queue return, strikes and notices.
-    // Separate writes cannot guarantee those outcomes or prevent a charge racing cancellation.
-    out.skipped.push({ orderId: String(o.id), why: "atomic_recovery_not_installed" });
+    // Three things must all be true before an order is closed, and each failure leaves the order exactly as it is:
+    // 1. the database recovery step is installed (release-candidates/unpaid-win-recovery): it closes the order,
+    //    returns the queued item, records the strike and writes the notices in one transaction;
+    // 2. the card processor confirmed that nothing was paid and nothing is processing for this order;
+    // 3. the database agrees the win is still unpaid, its 30 minutes are over and no charge is in progress.
+    if (installed === null) installed = await recoveryInstalled(db);
+    out.installed = installed;
+    if (!installed) { out.skipped.push({ orderId: String(o.id), why: "atomic_recovery_not_installed" }); continue; }
+    if (!opts.close) { out.skipped.push({ orderId: String(o.id), why: "provider_check_not_configured" }); continue; }
+    const closed = await opts.close(String(o.buyer_id), String(o.id), (o.stripe_payment_intent_id as string | null) ?? null, nowMs).catch(() => ({ ok: false as const, code: "provider_error" }));
+    if (!closed.ok) { out.skipped.push({ orderId: String(o.id), why: closed.code }); continue; }
+    const { data, error: rpcError } = await db.rpc(RECOVERY_RPC, { _order_id: o.id, _provider_clear: true });
+    const answer = data as { ok?: boolean; why?: string; item_returned?: boolean } | null;
+    if (rpcError || !answer?.ok) { out.skipped.push({ orderId: String(o.id), why: answer?.why ?? "recovery_failed" }); continue; }
+    out.expired++;
+    if (answer.item_returned) out.itemsReturned++;
   }
   return out;
 }

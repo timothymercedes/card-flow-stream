@@ -13,7 +13,7 @@
  * Top stats strip: Gross, Orders, Show time, Tips+Promo, Shares, Bookmarks, Watchers.
  * Everything subscribes to `dash-${streamId}` so the badges flip in real time.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DollarSign, ShoppingBag, Clock, Gift, Share2, Bookmark, X, Minimize2, Maximize2,
@@ -97,7 +97,7 @@ async function applyMod(streamId: string, targetId: string, targetUsername: stri
 
 export function LiveSellerDashboard({
   streamId, hostId, startedAt, viewerCount, chatMessages, scheduledShowId, isFlex = false,
-  chatAudience, onChangeChatAudience, slowModeSec, onChangeSlowMode,
+  chatAudience, onChangeChatAudience, slowModeSec, onChangeSlowMode, fill, startHidden,
   currentUserId, currentUsername, currentAvatarUrl,
   onOpenModPanel, modUnread = 0,
 }: {
@@ -117,12 +117,18 @@ export function LiveSellerDashboard({
   currentAvatarUrl?: string | null;
   onOpenModPanel?: () => void;
   modUnread?: number;
+  /** Fill the seller-tools column instead of floating at a fixed width. */
+  fill?: boolean;
+  /** Start folded to its tab (phones and upright tablets), so it never covers the video. */
+  startHidden?: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [hidden, setHidden] = useState(false);
   // On a phone the open dashboard covered the bid and the auction controls, so it starts as a small tab on the
   // edge of the screen; one tap opens it and the X folds it away again.
   useEffect(() => { if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setHidden(true); }, []);
+  const foldedOnce = useRef(false);
+  useEffect(() => { if (startHidden && !foldedOnce.current) { foldedOnce.current = true; setHidden(true); } }, [startHidden]);
   const [tab, setTab] = useState<Tab>("chat");
   const [stats, setStats] = useState<Stats>({ grossSales: 0, orderCount: 0, tipsAndPromo: 0, pendingPayments: 0, bookmarks: 0 });
   const [shareCount, setShareCount] = useState(0);
@@ -333,7 +339,7 @@ export function LiveSellerDashboard({
   );
 
   return (
-    <div className="pointer-events-auto flex max-h-[80dvh] w-56 flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:w-64">
+    <div className={`pointer-events-auto flex flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-full w-full overflow-y-auto" : "max-h-[80dvh] w-56 sm:w-64"}`}>
       <div className="mb-2 flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.15em] text-white">
           <span className="relative flex h-2 w-2">

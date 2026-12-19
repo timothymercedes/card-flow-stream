@@ -1608,3 +1608,15 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Dec 18 18:05 UTC: tax thresholds recorded per jurisdiction (47), four no-tax states recorded, territories blocked; withdrawal sender limited to test accounts with job 40 (publish pending). 11/18, 68/79.
 - [x] Dec 18 18:46 UTC: Owner confirmed New York-only office, staff and stock; 47 below-threshold jurisdictions recorded as no current obligation with individual thresholds and 47 history lines; four unresolved territories remain blocked. 11/18, 68/79.
 - [ ] Owner: publish the controlled-testing fixes; switch production testing on; real New York purchase, delivery and withdrawal; two-device live test; then switch testing off.
+
+## Live streaming, camera and responsive upgrade (Owner directive Dec 19 2026)
+Built in preview, not published. Real-device tests are still open.
+- [x] Review findings 1, 2 and 5: one database recovery step prepared and rehearsed (41 checks); findings 3 and 4 fixed earlier.
+- [x] Own sections for video, chat, auction controls and seller tools on phone, tablet and computer, for buyers and sellers.
+- [x] Chat: compact, expanded and hidden; message box attached; resizable column; join and leave lines with a hide switch.
+- [x] Camera Manager with Reconnect, Replace, Remove, Add; camera left open after removal fixed; all cameras down pauses new bids.
+- [x] Buyer view: one camera, side by side, small movable window, zoom, pin, reset.
+- [x] Live shipping figure matches the charge ($0.78 no longer shown).
+- [ ] Waits on real devices: iPhone, Android, tablet, USB camera unplug and replug, several cameras, OBS, Companion Mode on two devices, buyer and seller at the same time.
+- [ ] Waits on the Owner: apply the unpaid-win recovery package; approve a card-processor check tested in the payment test environment; then the expiry setting.
+- [ ] Not built: camera transfer between seller devices, extending a round when cameras fail, pinch zoom, Companion camera management from the second device, saved shipping profiles in the live picker (needs the Smart Shipping database change).

@@ -1542,3 +1542,23 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
 /* Live room, full-screen video: a chat line shown over the picture fades after a few seconds (it stays in the chat). */
 @keyframes live-chat-fade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
 @utility live-chat-fade { animation: live-chat-fade 7s ease-out forwards; }
+
+/* Live room, phone: the seller's secondary tools open as one menu. Each tool keeps its own button; the menu only
+   lays them out as rows and prints the name each button carries in data-label. */
+.host-tools-menu > button,
+.host-tools-menu > a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  color: white;
+}
+.host-tools-menu > button::after {
+  content: attr(data-label);
+}

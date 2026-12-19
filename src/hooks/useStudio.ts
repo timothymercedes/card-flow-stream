@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
+import { cameraHelpText, cameraProblem } from '@/lib/liveCameraManager';
 import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream } from '@/lib/studioSources';
 
 /**
@@ -93,17 +94,8 @@ function wait(ms: number) {
 }
 
 function cameraErrorMessage(e: any) {
-  const name = e?.name || "";
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return "Camera permission was blocked. Click the camera icon in your browser's address bar to allow it, then try again.";
-  }
-  if (name === "NotFoundError" || name === "OverconstrainedError") {
-    return "No camera found matching that selection. Try a different camera.";
-  }
-  if (isCameraStartupError(e)) {
-    return "That camera is already being held by the browser or another app. Close the other preview/app, wait a few seconds, then try again or choose a different camera.";
-  }
-  return e?.message || "Could not access camera";
+  const problem = cameraProblem(e);
+  return problem === "unknown" && e?.message ? String(e.message) : cameraHelpText(problem);
 }
 
 // ─── Camera settings persistence + track constraints ───────────────────
@@ -1298,13 +1290,20 @@ export function useStudio(opts: {
     sourcesRef.current.forEach((s) => { if (s.kind === "camera" && s.ownsStream !== false) s.stream.getVideoTracks().forEach((t) => { t.enabled = !paused; }); });
   }, []);
 
-  const swapCameraVideo = useCallback(async (id: string, video: MediaTrackConstraints) => {
+  // Opening a camera takes time. If the seller removed or replaced that camera meanwhile, the stream that arrives
+  // has no owner: it must be stopped at once, or it keeps holding the device and every later attempt to add the
+  // same camera fails with "the camera did not open" (reported as "connected to another device").
+  const swapCameraVideo = useCallback(async (id: string, video: MediaTrackConstraints, opts: { releaseFirst?: boolean } = {}) => {
     const source = sourcesRef.current.find((s) => s.id === id);
     if (!source) return false;
+    const dropOld = () => source.stream.getVideoTracks().forEach((t) => { try { source.stream.removeTrack(t); t.stop(); } catch { /* already gone */ } });
+    // Phones open one lens at a time, and a stopped USB camera must be let go before it is opened again.
+    if (opts.releaseFirst) { dropOld(); await wait(200); }
     const fresh = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     const track = fresh.getVideoTracks()[0];
-    if (!track) return false;
-    source.stream.getVideoTracks().forEach((t) => { try { source.stream.removeTrack(t); t.stop(); } catch { /* already gone */ } });
+    const current = sourcesRef.current.find((s) => s.id === id);
+    if (!track || !current || current.stream !== source.stream) { fresh.getTracks().forEach((t) => { try { t.stop(); } catch { /* already gone */ } }); return false; }
+    dropOld();
     source.stream.addTrack(track);
     track.enabled = !cameraPausedRef.current;
     const el = videoElsRef.current.get(id);
@@ -1324,8 +1323,15 @@ export function useStudio(opts: {
     if (!source) return false;
     const facing = source.stream.getVideoTracks()[0]?.getSettings().facingMode;
     const next = facing === "environment" ? "user" : "environment";
-    try { return await swapCameraVideo(source.id, { facingMode: { exact: next }, width: { ideal: 1280 }, height: { ideal: 720 } }); }
-    catch { setError("This device has no second camera to switch to."); return false; }
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    try { return await swapCameraVideo(source.id, { facingMode: { exact: next }, ...size }, { releaseFirst: true }); }
+    catch {
+      // The other lens did not open: bring the first one back so the show keeps its picture.
+      const back = await swapCameraVideo(source.id, facing ? { facingMode: { ideal: facing }, ...size } : size).catch(() => false);
+      if (!back) setLostSourceIds((prev) => (prev.includes(source.id) ? prev : [...prev, source.id]));
+      setError("This device has no second camera to switch to.");
+      return false;
+    }
   }, [swapCameraVideo]);
 
   // A camera or microphone can stop on its own: a USB cable moves, the phone takes a call, another app grabs the
@@ -1333,18 +1339,23 @@ export function useStudio(opts: {
   // every device change and when the page returns to the front, until it works or the host removes it.
   const watchedTracksRef = useRef<WeakSet<MediaStreamTrack>>(new WeakSet());
   const recoveringRef = useRef<Set<string>>(new Set());
+  const lastRecoverErrorRef = useRef<Map<string, string>>(new Map());
+  const [recoveringIds, setRecoveringIds] = useState<string[]>([]);
   const recoverSource = useCallback(async (id: string) => {
     const source = sourcesRef.current.find((s) => s.id === id);
     if (!source || source.ownsStream === false || recoveringRef.current.has(id)) return;
     recoveringRef.current.add(id);
+    setRecoveringIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     try {
       if (source.kind === "camera" && !hasLiveVideoTrack(source.stream)) {
         const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
         let ok = false;
-        if (source.deviceId) ok = await swapCameraVideo(id, { ...size, deviceId: { exact: source.deviceId } }).catch(() => false);
+        let failure: unknown = null;
+        if (source.deviceId) ok = await swapCameraVideo(id, { ...size, deviceId: { exact: source.deviceId } }).catch((e) => { failure = e; return false; });
         // Only a single-camera show may fall back to "any camera"; with several, another lens would show the wrong view.
-        if (!ok && sourcesRef.current.filter((s) => s.kind === "camera").length === 1) ok = await swapCameraVideo(id, size).catch(() => false);
-        if (!ok) return;
+        if (!ok && sourcesRef.current.filter((s) => s.kind === "camera").length === 1) ok = await swapCameraVideo(id, size).catch((e) => { failure = e; return false; });
+        if (!ok) { if (failure) lastRecoverErrorRef.current.set(id, cameraErrorMessage(failure)); return; }
+        lastRecoverErrorRef.current.delete(id);
       }
       const audio = source.stream.getAudioTracks();
       if (source.kind === "camera" && audio.length > 0 && audio.every((t) => t.readyState === "ended")) {
@@ -1358,8 +1369,42 @@ export function useStudio(opts: {
         }
       }
       setLostSourceIds((prev) => prev.filter((x) => x !== id));
-    } finally { recoveringRef.current.delete(id); }
+    } finally { recoveringRef.current.delete(id); setRecoveringIds((prev) => prev.filter((x) => x !== id)); }
   }, [swapCameraVideo, rewireAudio]);
+
+  /** The seller's own Reconnect button: one attempt now, with the real reason if it fails. Never touches other cameras. */
+  const reconnectSource = useCallback(async (id: string) => {
+    const source = sourcesRef.current.find((s) => s.id === id);
+    if (!source) return false;
+    setLostSourceIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    for (let i = 0; i < 30 && recoveringRef.current.has(id); i += 1) await wait(200); // an automatic attempt is already running
+    if (!hasLiveVideoTrack(source.stream)) await recoverSource(id);
+    else setLostSourceIds((prev) => prev.filter((x) => x !== id));
+    const now = sourcesRef.current.find((s) => s.id === id);
+    const ok = !!now && hasLiveVideoTrack(now.stream);
+    if (!ok) setError(lastRecoverErrorRef.current.get(id) ?? cameraErrorMessage({ name: "NotFoundError" }));
+    else setError(null);
+    return ok;
+  }, [recoverSource]);
+
+  /** Puts another camera in this camera's place. Its name, position and size stay; the show is never interrupted. */
+  const replaceCamera = useCallback(async (id: string, deviceId: string) => {
+    const source = sourcesRef.current.find((s) => s.id === id);
+    if (!source || source.kind !== "camera" || source.ownsStream === false) return false;
+    if (sourcesRef.current.some((s) => s.id !== id && s.kind === "camera" && s.deviceId === deviceId && hasLiveVideoTrack(s.stream))) { setError("That camera is already in your show. Pick a different one."); return false; }
+    const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    const previous = source.deviceId;
+    try {
+      const ok = await swapCameraVideo(id, { ...size, deviceId: { exact: deviceId } });
+      if (ok) { setLostSourceIds((prev) => prev.filter((x) => x !== id)); setError(null); }
+      return ok;
+    } catch (e) {
+      setError(cameraErrorMessage(e));
+      // The old camera's picture is still running unless it had already stopped.
+      if (previous && !hasLiveVideoTrack(source.stream)) setLostSourceIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      return false;
+    }
+  }, [swapCameraVideo]);
 
   useEffect(() => {
     for (const s of sources) {
@@ -1420,6 +1465,9 @@ export function useStudio(opts: {
     setCameraPaused,
     flipCamera,
     lostSourceIds,
+    recoveringIds,
+    reconnectSource,
+    replaceCamera,
     error,
     cameraDevices,
     audioDevices,
