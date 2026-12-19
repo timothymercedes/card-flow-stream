@@ -1,3 +1,4 @@
+import { tx } from './phase2Text';
 /**
  * End-of-broadcast figures for Flex Live. Flex Live is social: no sales, orders, shipping or Seller Hub figures
  * belong here. Every number comes from saved records; a figure that was never recorded stays null and is shown
@@ -45,10 +46,10 @@ export function countGuests(rows: readonly { user_id: string | null }[], hostId:
   return new Set(rows.map((r) => r.user_id).filter((id): id is string => !!id && id !== hostId)).size;
 }
 export const NOT_RECORDED = 'Not recorded';
-export const statText = (n: number | null) => (n == null ? NOT_RECORDED : n.toLocaleString('en-US'));
-export const flexMoney = (c: number | null) => (c == null ? NOT_RECORDED : `$${(c / 100).toFixed(2)}`);
+export const statText = (n: number | null) => (n == null ? tx(NOT_RECORDED) : n.toLocaleString('en-US'));
+export const flexMoney = (c: number | null) => (c == null ? tx(NOT_RECORDED) : `$${(c / 100).toFixed(2)}`);
 export function flexDuration(seconds: number | null) {
-  if (seconds == null) return NOT_RECORDED;
+  if (seconds == null) return tx(NOT_RECORDED);
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
   return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
 }

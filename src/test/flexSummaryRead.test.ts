@@ -9,7 +9,8 @@ import { getFlexSummary } from '@/lib/flexSummary.functions';
 describe('Flex summary saved-record reads', () => {
   it('reads received Shout Outs, keeps paid tip earnings, and never uses current guests as history', async () => {
     const tables: string[] = [];
-    const db = { from: (table: string) => {
+    let stats: unknown = { recorded: false };
+    const db = { rpc: async (name: string) => ({ data: name === 'broadcast_viewer_stats' ? stats : null, error: null }), from: (table: string) => {
       tables.push(table);
       let paidOnly = false;
       const query = {
@@ -25,11 +26,16 @@ describe('Flex summary saved-record reads', () => {
       return query;
     } };
     // The declaration is replaced by its handler above; exercise the complete read-to-summary path.
-    const handler = getFlexSummary as unknown as (input: unknown) => Promise<{ guests: number | null; shoutOutCount: number | null; shoutOutEarningsCents: number | null }>;
+    const handler = getFlexSummary as unknown as (input: unknown) => Promise<{ guests: number | null; viewers: number | null; peakViewers: number | null; shoutOutCount: number | null; shoutOutEarningsCents: number | null }>;
     const result = await handler({ data: { streamId: 'stream' }, context: { supabase: db, userId: 'host' } });
     expect(result.shoutOutCount).toBe(4);
     expect(result.shoutOutEarningsCents).toBe(450);
     expect(result.guests).toBeNull();
+    expect(result.viewers).toBeNull();
     expect(tables).not.toContain('stream_collab_participants');
+    // Once the broadcast has saved figures, they are shown exactly.
+    stats = { recorded: true, unique_viewers: 12, peak_viewers: 7, guests: 2 };
+    const later = await handler({ data: { streamId: 'stream' }, context: { supabase: db, userId: 'host' } });
+    expect([later.viewers, later.peakViewers, later.guests]).toEqual([12, 7, 2]);
   });
 });

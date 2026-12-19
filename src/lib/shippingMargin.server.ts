@@ -29,6 +29,7 @@ export async function recordLabelPurchase(db: Db, input: { orderId: string; tran
     await alertOwner(db, "label_cost_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
   }
+  await (await import("./shippingLedger.server")).recordPostagePurchased(db, input.orderId, environment, input.transactionId, input.costCents);
   return { recorded: data !== "not_tracked", result: String(data) };
 }
 
@@ -41,6 +42,8 @@ export async function recordLabelRefund(db: Db, input: { orderId: string | null;
     await alertOwner(db, "label_refund_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
   }
+  // Postage comes back on the shipping ledger only once the carrier confirms the refund.
+  if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId);
   return { recorded: true as const, result: String(data) };
 }
 

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { envelopeSlipHtml, slipFileName, slipReady, type EnvelopeSlip } from "@/lib/envelopeSlip";
+import { tx } from "@/lib/phase2Text";
 
 type Order = { id: string; seller_id: string; title?: string | null; order_number?: string | null; quantity?: number | null; shipping_amount?: number | string | null; ship_name?: string | null; ship_address?: string | null; ship_city?: string | null; ship_state?: string | null; ship_zip?: string | null; ship_country?: string | null };
 
@@ -31,14 +32,14 @@ export function EnvelopeAddressSheet({ order, compact = false }: { order: Order;
     setBusy(true);
     try {
       const slip = await buildSlip(order);
-      if (!slip) { toast.error("The buyer's address is not available for this order, so the address sheet cannot be made."); return; }
+      if (!slip) { toast.error(tx("The buyer's address is not available for this order, so the address sheet cannot be made.")); return; }
       const url = URL.createObjectURL(new Blob([envelopeSlipHtml(slip)], { type: "text/html" }));
       if (mode === "download") {
         const a = document.createElement("a");
         a.href = url; a.download = slipFileName(slip.orderNumber); document.body.appendChild(a); a.click(); a.remove();
       } else {
         const w = window.open(url, "_blank");
-        if (!w) toast.error("Your browser blocked the new window. Allow pop-ups for this site, or use Download.");
+        if (!w) toast.error(tx("Your browser blocked the new window. Allow pop-ups for this site, or use Download."));
         else w.addEventListener("load", () => { try { w.print(); } catch { /* the seller can print from the browser menu */ } });
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -47,8 +48,8 @@ export function EnvelopeAddressSheet({ order, compact = false }: { order: Order;
   const cls = compact ? "inline-flex items-center gap-1 text-[11px] font-semibold text-primary disabled:opacity-50" : "inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50";
   return (
     <div className={compact ? "mt-1 flex flex-wrap gap-3" : "flex gap-2"}>
-      <button type="button" data-testid="envelope-print" disabled={busy} onClick={() => run("print")} className={cls}><Printer className="h-3.5 w-3.5" /> {compact ? "Reprint address sheet" : "Print address sheet"}</button>
-      <button type="button" data-testid="envelope-download" disabled={busy} onClick={() => run("download")} className={cls}><Download className="h-3.5 w-3.5" /> Download</button>
+      <button type="button" data-testid="envelope-print" disabled={busy} onClick={() => run("print")} className={cls}><Printer className="h-3.5 w-3.5" /> {compact ? tx("Reprint address sheet") : tx("Print address sheet")}</button>
+      <button type="button" data-testid="envelope-download" disabled={busy} onClick={() => run("download")} className={cls}><Download className="h-3.5 w-3.5" /> {tx("Download")}</button>
     </div>
   );
 }
@@ -60,30 +61,30 @@ export function EnvelopeMailing({ order, onConfirmMailed, onUseTracked }: { orde
   const paid = Number(order.shipping_amount ?? 0);
   return (
     <div data-testid="envelope-mailing" className="mt-2 space-y-2 rounded-lg border border-amber-400/40 bg-amber-500/5 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-bold"><Mail className="h-4 w-4 text-amber-300" /> Letter envelope · no tracking</p>
+      <p className="flex items-center gap-1.5 text-xs font-bold"><Mail className="h-4 w-4 text-amber-300" /> {tx("Letter envelope · no tracking")}</p>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        PullBid Live cannot print postage for a letter envelope yet, so no postage was bought for this order. Use your own USPS stamp.
-        {paid > 0 ? ` The buyer paid $${paid.toFixed(2)} for shipping. That amount is recorded on its own in the shipping ledger; it is not part of the earnings shown for this order and has not been assigned to anyone.` : ""}
+        {tx("PullBid Live cannot print postage for a letter envelope yet, so no postage was bought for this order. Use your own USPS stamp.")}
+        {paid > 0 ? ` ${tx('The buyer paid ${{amount}} for shipping. That amount is kept apart from your earnings; it is not part of the earnings shown for this order and has not been assigned to anyone.', { amount: paid.toFixed(2) })}` : ""}
       </p>
-      <p className="text-[11px] leading-snug text-muted-foreground">This order stays under To ship until you confirm it was mailed. An envelope has no carrier scans, so the buyer confirms when it arrives.</p>
+      <p className="text-[11px] leading-snug text-muted-foreground">{tx("This order stays under To ship until you confirm it was mailed. An envelope has no carrier scans, so the buyer confirms when it arrives.")}</p>
       <EnvelopeAddressSheet order={order} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" data-testid="envelope-use-tracked" onClick={onUseTracked} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted"><Truck className="h-3.5 w-3.5" /> Use tracked shipping instead</button>
-        <button type="button" data-testid="envelope-mailed" onClick={() => { setStamped(false); setAsking(true); }} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">I mailed this envelope</button>
+        <button type="button" data-testid="envelope-use-tracked" onClick={onUseTracked} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted"><Truck className="h-3.5 w-3.5" /> {tx("Use tracked shipping instead")}</button>
+        <button type="button" data-testid="envelope-mailed" onClick={() => { setStamped(false); setAsking(true); }} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">{tx("I mailed this envelope")}</button>
       </div>
       <Dialog open={asking} onOpenChange={(v) => !saving && setAsking(v)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Confirm you mailed it</DialogTitle>
-            <DialogDescription>This tells the buyer the envelope is on its way and starts the wait for delivery. It cannot be undone here.</DialogDescription>
+            <DialogTitle>{tx("Confirm you mailed it")}</DialogTitle>
+            <DialogDescription>{tx("This tells the buyer the envelope is on its way and starts the wait for delivery. It cannot be undone here.")}</DialogDescription>
           </DialogHeader>
           <label className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm">
             <input type="checkbox" data-testid="envelope-stamped" checked={stamped} onChange={(e) => setStamped(e.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
-            <span>I put a stamp on this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).</span>
+            <span>{tx("I put a stamp on this envelope and handed it to USPS (a mailbox, a carrier or a Post Office).")}</span>
           </label>
           <div className="flex gap-2">
-            <button type="button" disabled={saving} onClick={() => setAsking(false)} className="min-h-11 flex-1 rounded-lg border border-border text-sm font-bold">Not yet</button>
-            <button type="button" data-testid="envelope-confirm" disabled={!stamped || saving} onClick={async () => { setSaving(true); try { await onConfirmMailed(); setAsking(false); } finally { setSaving(false); } }} className="min-h-11 flex-1 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">{saving ? "Saving…" : "Yes, it is mailed"}</button>
+            <button type="button" disabled={saving} onClick={() => setAsking(false)} className="min-h-11 flex-1 rounded-lg border border-border text-sm font-bold">{tx("Not yet")}</button>
+            <button type="button" data-testid="envelope-confirm" disabled={!stamped || saving} onClick={async () => { setSaving(true); try { await onConfirmMailed(); setAsking(false); } finally { setSaving(false); } }} className="min-h-11 flex-1 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50">{saving ? tx("Saving…") : tx("Yes, it is mailed")}</button>
           </div>
         </DialogContent>
       </Dialog>

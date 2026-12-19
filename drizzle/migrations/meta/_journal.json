@@ -1856,6 +1856,27 @@
       "when": 1797648923057,
       "tag": "0264_member_media_history_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1797652677812,
+      "tag": "0265_smart_shipping_profiles_and_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1797652762430,
+      "tag": "0266_unpaid_live_win_recovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1797653101516,
+      "tag": "0267_broadcast_viewer_statistics",
+      "breakpoints": true
     }
   ]
 }

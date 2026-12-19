@@ -2602,6 +2602,22 @@ export type Database = {
         }
         Relationships: []
       }
+      broadcast_stats_settings: {
+        Row: {
+          id: boolean
+          tracking_since: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          tracking_since?: string
+        }
+        Update: {
+          id?: boolean
+          tracking_since?: string
+        }
+        Relationships: []
+      }
       buyer_fee_label_history: {
         Row: {
           after: NonNullable<Json>
@@ -8814,6 +8830,39 @@ export type Database = {
           },
         ]
       }
+      live_stream_attendance: {
+        Row: {
+          first_seen_at: string
+          last_seen_at: string
+          role: string
+          stream_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at?: string
+          last_seen_at?: string
+          role?: string
+          stream_id: string
+          user_id: string
+        }
+        Update: {
+          first_seen_at?: string
+          last_seen_at?: string
+          role?: string
+          stream_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_stream_attendance_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       live_stream_credentials: {
         Row: {
           cf_live_input_id: string | null
@@ -8877,6 +8926,36 @@ export type Database = {
           username?: string
         }
         Relationships: []
+      }
+      live_stream_stats: {
+        Row: {
+          peak_at: string | null
+          peak_viewers: number
+          stream_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          peak_at?: string | null
+          peak_viewers?: number
+          stream_id: string
+          updated_at?: string
+        }
+        Update: {
+          peak_at?: string | null
+          peak_viewers?: number
+          stream_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_stream_stats_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: true
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       live_streams: {
         Row: {
@@ -10430,6 +10509,7 @@ export type Database = {
           buyer_id: string
           buyer_processing_fee_cents: number | null
           buyer_received_at: string | null
+          cancel_reason: string | null
           carrier: string | null
           carrier_delivered_at: string | null
           commission_amount: number | null
@@ -10478,6 +10558,7 @@ export type Database = {
           paid_at: string | null
           parcel_dims: Json | null
           parcel_weight_oz: number | null
+          payment_attempt_at: string | null
           payment_failed_at: string | null
           payment_failure_count: number
           payment_retry_deadline: string | null
@@ -10544,6 +10625,7 @@ export type Database = {
           buyer_id: string
           buyer_processing_fee_cents?: number | null
           buyer_received_at?: string | null
+          cancel_reason?: string | null
           carrier?: string | null
           carrier_delivered_at?: string | null
           commission_amount?: number | null
@@ -10592,6 +10674,7 @@ export type Database = {
           paid_at?: string | null
           parcel_dims?: Json | null
           parcel_weight_oz?: number | null
+          payment_attempt_at?: string | null
           payment_failed_at?: string | null
           payment_failure_count?: number
           payment_retry_deadline?: string | null
@@ -10657,6 +10740,7 @@ export type Database = {
           buyer_id?: string
           buyer_processing_fee_cents?: number | null
           buyer_received_at?: string | null
+          cancel_reason?: string | null
           carrier?: string | null
           carrier_delivered_at?: string | null
           commission_amount?: number | null
@@ -10705,6 +10789,7 @@ export type Database = {
           paid_at?: string | null
           parcel_dims?: Json | null
           parcel_weight_oz?: number | null
+          payment_attempt_at?: string | null
           payment_failed_at?: string | null
           payment_failure_count?: number
           payment_retry_deadline?: string | null
@@ -15813,6 +15898,49 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_shipping_profiles: {
+        Row: {
+          assignments: NonNullable<Json>
+          created_at: string
+          profiles: NonNullable<Json>
+          seller_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          assignments?: NonNullable<Json>
+          created_at?: string
+          profiles?: NonNullable<Json>
+          seller_id: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          assignments?: NonNullable<Json>
+          created_at?: string
+          profiles?: NonNullable<Json>
+          seller_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_shipping_profiles_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_shipping_profiles_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: true
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       seller_trust: {
         Row: {
           chargeback_rate_30d: number
@@ -16109,6 +16237,60 @@ export type Database = {
           was_charged?: boolean
         }
         Relationships: []
+      }
+      shipping_ledger: {
+        Row: {
+          actor_id: string | null
+          amount_cents: number
+          corrects_id: number | null
+          created_at: string
+          environment: string
+          funder: string
+          id: number
+          kind: string
+          note: string | null
+          order_id: string
+          reference: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount_cents: number
+          corrects_id?: number | null
+          created_at?: string
+          environment: string
+          funder: string
+          id?: never
+          kind: string
+          note?: string | null
+          order_id: string
+          reference: string
+          seller_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount_cents?: number
+          corrects_id?: number | null
+          created_at?: string
+          environment?: string
+          funder?: string
+          id?: never
+          kind?: string
+          note?: string | null
+          order_id?: string
+          reference?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipping_ledger_corrects_id_fkey"
+            columns: ["corrects_id"]
+            isOneToOne: false
+            referencedRelation: "shipping_ledger"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       shipping_scans: {
         Row: {
@@ -21493,6 +21675,7 @@ export type Database = {
         Args: { _order_id: string }
         Returns: number
       }
+      broadcast_viewer_stats: { Args: { _stream_id: string }; Returns: Json }
       bump_combo_streak: {
         Args: { _stream_id: string }
         Returns: {
@@ -21661,6 +21844,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      claim_live_win_payment: {
+        Args: { _buyer_id: string; _order_id: string }
+        Returns: boolean
       }
       claim_payout: {
         Args: { _id: string }
@@ -22106,6 +22293,10 @@ export type Database = {
       expire_listing_negotiations: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      expire_unpaid_live_win: {
+        Args: { _order_id: string; _provider_clear?: boolean }
+        Returns: Json
       }
       expire_unpaid_vault_offers: { Args: { _limit?: number }; Returns: Json }
       extend_flex_live_session: {
@@ -24956,6 +25147,10 @@ export type Database = {
         Returns: Json
       }
       settle_live_wheel_spin: { Args: { _wheel_id: string }; Returns: Json }
+      shipping_ledger_unassigned_cents: {
+        Args: { _order_id: string }
+        Returns: number
+      }
       shipping_status_rank: {
         Args: { _s: Database["public"]["Enums"]["shipping_status"] }
         Returns: number

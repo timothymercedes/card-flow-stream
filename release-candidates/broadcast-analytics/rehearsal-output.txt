@@ -1,0 +1,49 @@
+PASS   1  running the package twice keeps one recording start date
+PASS   2  a broadcast with no viewers yet answers zero, not unknown
+PASS   3  a broadcast from before recording began answers not recorded
+PASS   4  the host joining their own broadcast is not a viewer
+PASS   5  host only: still zero viewers
+PASS   6  first viewer joins
+PASS   7  second viewer joins
+PASS   8  two unique viewers, two at once
+PASS   9  an ordinary heartbeat records nothing new
+PASS  10  after the heartbeat the totals are unchanged
+PASS  11  both viewers leave (their presence rows are deleted, as the app does)
+PASS  12  the totals survive the viewers leaving
+PASS  13  a third viewer joins alone
+PASS  14  three unique viewers; the highest at one moment stays two
+PASS  15  a returning viewer is not counted twice
+PASS  16  three unique viewers, two at once
+PASS  17  a viewer whose heartbeat stopped over a minute ago is not counted as watching
+PASS  18  second viewer comes back while the others are idle
+PASS  19  idle viewers did not raise the highest number
+PASS  20  a viewer returning after more than a minute away is counted as watching again
+PASS  21  first seen time is kept when a viewer returns
+PASS  22  a guest joins the stage
+PASS  23  the host on stage is not a guest
+PASS  24  the guest leaves the stage
+PASS  25  the guest joins again
+PASS  26  one guest is recorded, once
+PASS  27  a guest is still one of the unique viewers, not an extra one
+PASS  28  nothing is recorded for a broadcast that has ended
+PASS  29  ended broadcast: no attendance was added
+PASS  30  a viewer cannot read a broadcast's totals
+PASS  31  a signed-out visitor cannot run the read
+PASS  32  Support staff cannot read the totals
+PASS  33  the Owner can read the totals
+PASS  34  a browser cannot read who attended
+PASS  35  a browser cannot write attendance
+PASS  36  a browser cannot change the highest number
+PASS  37  a browser cannot move the recording start date
+PASS  38  a browser cannot call the recording steps directly
+PASS  39  an unknown broadcast answers nothing
+PASS  40  another host cannot read this host's totals
+PASS  41  three viewers arriving together give a highest number of three
+PASS  42  no show was changed by the package or by recording
+PASS  43  a viewer can still join when the statistics cannot be written
+PASS  44  rollback.sql refuses while records exist
+PASS  45  after the switch-off a host can no longer read the totals
+PASS  46  the switch-off keeps every record and records nothing new
+PASS  47  switching back on restores the host's read
+PASS  48  empty rehearsal rollback removes the tables and both triggers
+ALL 48 CHECKS PASSED

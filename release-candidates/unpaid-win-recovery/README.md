@@ -1,7 +1,11 @@
 # Unpaid live win recovery (30 minutes after the show ends)
 
-Status: prepared and rehearsed (`run.sh`, 41 checks, Dec 19 2026). NOT applied to the shared database. The expiry
-stays off. Waits for the Owner's release review.
+Status: APPLIED LIVE Dec 19 2026 as migration 0266 (Owner approval Dec 19 2026 03:54 UTC; 41 checks re-run and the
+three replaced functions confirmed identical to the live ones before applying). The expiry stays OFF
+(`UNPAID_WIN_EXPIRY_RELEASED` is not set). The card-processor check now exists (src/lib/unpaidWinProviderCheck*.ts)
+and passed 18 checks in payment test mode (scripts/unpaid-win-provider-check/run.ts). Still open before activation:
+one whole order followed through the database step and the processor check together in an isolated environment, and
+the Owner's separate authorization.
 
 Why it exists: the independent review of the Smart Shipping work found that closing an unpaid win with separate
 writes could not return the queued item (finding 1), did not count toward the nonpayment restriction (finding 2)

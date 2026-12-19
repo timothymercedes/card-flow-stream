@@ -1,0 +1,20 @@
+PASS  the key is a test-mode key on the expected account type
+PASS  setup: the payment page is open and the payment is unfinished
+PASS  the buyer's customer record is found by the same lookup checkout uses
+PASS  A: unfinished payment and open page -> all clear
+PASS  A: the payment page was closed at the processor
+PASS  A: the unfinished payment was cancelled at the processor
+PASS  A: another order's payment page was left open
+PASS  A: the cancelled payment can no longer be paid
+PASS  A: asking again is safe and still clear
+PASS  B: a paid order answers not clear
+PASS  B: the paid payment is untouched
+PASS  B: the paid order's own open payment page was not closed by the refusal
+PASS  C: an amount held on the card answers not clear
+PASS  C: the hold is still in place after the check
+PASS  D: the processor's search finds the order's payment without the order row naming it
+PASS  D: a paid order is refused even when the order row holds no payment reference
+PASS  D: the refusal still closed nothing: the paid order's open page is untouched
+PASS  cleanup: the test payment was refunded in test mode
+ALL 18 CHECKS PASSED
+account ends: cKUh | livemode objects created: none (test key)

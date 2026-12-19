@@ -1,9 +1,22 @@
 // Server-only: the Owner's read of shipping money per order. Nothing is written and no money moves.
+import { SHIPPING_LEDGER_SINCE, unassignedCents } from "./shippingLedger";
 import { shippingFundsLine, shippingFundsTotals, fundsBalanced, type FundsLine } from "./shippingFunds";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
-export type ShippingFundsReport = { lines: FundsLine[]; totals: ReturnType<typeof shippingFundsTotals>; balanced: boolean; complete: boolean; sellers: Record<string, string> };
+export type ShippingFundsReport = { lines: FundsLine[]; totals: ReturnType<typeof shippingFundsTotals>; balanced: boolean; complete: boolean; sellers: Record<string, string>; ledger: ShippingLedgerSummary };
+/** The permanent shipping ledger: real sales only. `complete` is false when more lines exist than were added up. */
+export type ShippingLedgerSummary = { available: boolean; lines: number; unassignedCents: number | null; complete: boolean; since: string };
+const LEDGER_LIMIT = 5000;
+async function readLedger(admin: Db): Promise<ShippingLedgerSummary> {
+  const r = await admin.from("shipping_ledger").select("kind,amount_cents", { count: "exact" }).eq("environment", "production").order("id", { ascending: true }).limit(LEDGER_LIMIT);
+  if (r.error) return { available: false, lines: 0, unassignedCents: null, complete: false, since: SHIPPING_LEDGER_SINCE };
+  const rows = (r.data ?? []) as { kind: string; amount_cents: number }[];
+  const total = typeof r.count === "number" ? r.count : rows.length;
+  const complete = total <= rows.length;
+  // A partial sum is never shown as the total.
+  return { available: true, lines: total, unassignedCents: complete ? unassignedCents(rows) : null, complete, since: SHIPPING_LEDGER_SINCE };
+}
 const LIMIT = 1000;
 
 /** Null for anyone but the Owner. `userDb` is the caller's own client (role check); `admin` reads the orders. */
@@ -22,5 +35,5 @@ export async function readShippingFunds(userDb: Db, admin: Db, userId: string, r
   const ids = [...new Set(lines.map((l) => l.sellerId).filter(Boolean))] as string[];
   const sellers: Record<string, string> = {};
   if (ids.length) { const r = await admin.from("profiles").select("id,username").in("id", ids.slice(0, 500)); for (const p of (r.data ?? []) as { id: string; username: string | null }[]) if (p.username) sellers[p.id] = p.username; }
-  return { lines, totals: shippingFundsTotals(lines), balanced: fundsBalanced(lines), complete: rows.length <= LIMIT, sellers };
+  return { lines, totals: shippingFundsTotals(lines), balanced: fundsBalanced(lines), complete: rows.length <= LIMIT, sellers, ledger: await readLedger(admin) };
 }

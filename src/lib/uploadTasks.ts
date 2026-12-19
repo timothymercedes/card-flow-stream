@@ -16,6 +16,7 @@ import { beginReelPublish, cancelReelPublish, finishReelPublish } from "./reelPu
 import type { ReelBeginInput, ReelDraft, ReelExtension } from "./reelCreator";
 import { reelDrafts } from "./reelDrafts";
 import { blobToDataUrl } from "./reelPoster";
+import { syncProfilePictureAlbum } from "@/lib/memberPhotoAlbum.functions";
 
 type Look = { profile_layout: "classic" | "centered" | "compact"; profile_cover_position: number };
 type ImagePayload = { path?: string; slot: string; replaceIds: string[]; look?: Look | null };
@@ -69,6 +70,9 @@ export function registerUploadHandlers() {
         if (saved.error || saved.data?.avatar_url !== publicUrl) throw new Error("Your picture uploaded but could not be saved to your account.");
         return true;
       });
+      // The replaced picture stays in the member's Photos and the new one is added. The picture itself is already
+      // saved, so a failure here never fails the upload: Photos repeats this step the next time the member opens it.
+      await syncProfilePictureAlbum().catch(() => {});
       window.dispatchEvent(new Event("pb:profile-changed"));
       return "Your profile picture has been saved.";
     },

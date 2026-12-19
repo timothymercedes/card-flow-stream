@@ -1,6 +1,8 @@
 import { normalizePersonalLinks } from './personalSocialLinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { testerHiddenFrom } from './testerScope.server';
+import { publicPictureAlbum } from './memberPhotoAlbum.server';
+import type { AlbumPicture } from './memberPhotoAlbum';
 import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier, mediaIdentityAudience } from './personalProfileAudience';
 
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
@@ -54,7 +56,7 @@ async function findOwner(db: Admin, username: string) {
 }
 const text = (v: unknown) => typeof v === 'string' ? v : null;
 type VisitorPost = { id: string; caption: string; audience: string; source: 'feed' | 'personal'; image_url: string | null; allow_comments: boolean; pinned: boolean; collectible_id: string | null; created_at: string; activity_kind: string | null; activity_source_id: string | null; activity_href: string | null };
-export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, locked: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], nextCursor: null as number | null };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, locked: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], pictureAlbum: [] as AlbumPicture[], nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -116,7 +118,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot,created_at').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
     return { unavailable: false as const, restricted: true, staff_gate, locked: false, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
-      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
+      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), pictureAlbum: [] as AlbumPicture[], nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
   const { from, to } = pageBounds(cursor);
@@ -167,7 +169,10 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     comments: projected.comments.map(c => ({ id: c.id, post_id: c.post_id, content: c.content, created_at: c.created_at })),
     // Viewers learn counts and their own reaction, not who reacted.
     reactions: projected.reactions.map(r => ({ post_id: r.post_id, mine: !!viewerId && r.user_id === viewerId })),
-    cards, communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: posts.length > to - from ? to + 1 : null,
+    cards, communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id),
+    // Earlier profile pictures the member replaced and has not deleted or hidden; only for viewers who may see the profile picture.
+    pictureAlbum: cursor || !canSeeProfilePhoto(tier) ? [] as AlbumPicture[] : await publicPictureAlbum(db, identity.user_id),
+    nextCursor: posts.length > to - from ? to + 1 : null,
   };
 }
 

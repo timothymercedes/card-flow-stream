@@ -1,3 +1,19 @@
+# Final launch readiness and completion — Owner authorization Dec 19 2026 03:54 UTC (nothing published; no money moved; no paid service; PB-001079 untouched by this work)
+Scope, verbatim: docs/development/final-launch-readiness-authorization-2026-12-19.md. Report: docs/verification/final-launch-readiness-report-2026-12-19.md
+- [x] Smart Shipping database change APPLIED (0265) after re-rehearsal; fingerprints of orders, queue and notices identical before and after.
+- [x] Unpaid-win recovery database change APPLIED (0266) after re-rehearsal and live-function comparison. Expiry stays off.
+- [x] Card-processor check for unpaid-win expiry built, unit-tested and passed 18 checks in payment test mode (account ending cKUh). Independent review finding (close only after every account is read) fixed.
+- [x] Viewer statistics: rehearsed (48 checks), APPLIED (0267), shown in Flex and Live Auction summaries. Counts start with broadcasts from Dec 19 2026; signed-in members only.
+- [x] Shipping ledger lines from payment (three paths), label purchase, confirmed label refund and full refund; Owner Finance shows line count and unassigned total. No backfill.
+- [x] Profile-picture album: replaced pictures stay in Photos for visitors; owner Show / Hide / Delete; picture in use not deletable. Checked in the preview as the Owner and as a visitor (no earlier public picture exists yet to view).
+- [x] Seven languages for: picture album, Flex summary and toolbar, buyer camera view, Camera Manager, envelope mailing, Smart Bundles (130 sentences).
+- [ ] Still English only: Shipping Center, Live package picker, seller phone menu, Flex Insights page, camera status words, Soundboard sound names, Owner Finance.
+- [ ] Not built: profile and bundle pricing at checkout; PB Store / PB Trade shipping screens; store logo/banner Community announcements with Visit Store; media audit of messages, notifications, comments, follower lists, search, admin; Flex viewer grid with per-viewer move/pin; tablet Flex layouts.
+- [ ] Not done this round: Bazaar supplier sandbox fulfilment run, payout and tax reconciliation runs, staff permission audit, Android/iOS build preparation, the deep security scan (basic scan: no issues).
+- [ ] Owner-dependent: real devices (phones, tablets, USB cameras, OBS, Companion Mode, eight-person Flex); one real New York taxed purchase; one delivered sale to bank payout; sender domain for email; app-store builds; postage route; PB-001079's $0.80; expiry activation.
+- [ ] Open question to the Owner: whether the 6 recovered earlier profile pictures become public automatically (kept private meanwhile).
+- Noted, not changed by this work: PB-001079 shows Delivered since Dec 19 01:58 UTC (the buyer confirmed receipt).
+
 # Flex Live redesign and remaining requirements — Owner directive Dec 19 2026 02:54 UTC (nothing published; no money moved; PB-001079 untouched)
 Scope, verbatim: docs/development/flex-live-redesign-remaining-2026-12-19.md. Report: docs/verification/flex-live-and-media-recovery-report-2026-12-19.md
 - [x] Historical media recovery APPLIED (migration 0264, Owner-approved): 6 earlier profile pictures and 7 earlier store logos/banners recorded with original dates, all private.

@@ -483,6 +483,8 @@ export async function applyCaptureNotice(pi: any, eventId: string): Promise<{ ha
   // Every step below is safe to repeat; the hold is marked captured last, so an interrupted run is finished by the retry.
   const { error: paidErr } = await db.from("orders").update({ payment_status: "paid", paid_at: new Date().toISOString(), stripe_payment_intent_id: pi.id, stripe_charge_id: chargeId, tax_reconciliation_status: "matched" }).in("id", ids).eq("payment_status", "authorized");
   if (paidErr) throw new Error(`orders not settled: ${paidErr.message}`);
+  // Shipping the buyer paid goes on the shipping ledger (one line per order; a repeat writes nothing twice).
+  await (await import("./shippingLedger.server")).recordBuyerShippingPaid(db, ids, pi?.livemode === true ? "production" : "test", pi.id);
   for (const i of list) {
     if (i.commission_cents > 0) {
       const { error } = await db.rpc("log_platform_revenue", { _kind: "marketplace_commission", _amount_cents: i.commission_cents, _seller_id: session.seller_id, _buyer_id: session.buyer_id, _order_id: i.order_id, _stripe_pi: pi.id, _stripe_charge: chargeId, _stripe_event: `lsc:${batch.id}:commission:${i.order_id}`, _meta: { smart_checkout: true } });

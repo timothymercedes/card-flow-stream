@@ -121,6 +121,8 @@ export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, 
     });
     if (e) console.error("refund ledger entry failed", kind, order.id, e.message);
   };
+  // Shipping returned to the buyer is written to the shipping ledger (once per refund; never blocks the refund).
+  await (await import("./shippingLedger.server")).recordBuyerShippingRefunded(db, order.id, refundId);
   // Tax leaves "held for tax authorities"; the commission on a fully refunded order is no longer kept.
   await ledger("sales_tax_refund", Number(order.tax_cents || 0), "tax");
   // PB Store company retail: the returned sale (items + shipping) comes off PullBid Live's own retail revenue.

@@ -12,6 +12,7 @@ import { savePersonalLook } from '@/lib/personalCustomization.functions';
 import { toast } from 'sonner';
 import { queueCoverPhoto, queueFeedPhoto, queueProfilePicture } from '@/lib/uploadTasks';
 import { feedPhotoPath } from '@/lib/feedPhoto';
+import { syncProfilePictureAlbum } from '@/lib/memberPhotoAlbum.functions';
 
 type Media = { id: string; slot: string; object_path: string };
 type Layout = 'classic' | 'centered' | 'compact';
@@ -131,6 +132,8 @@ export function PersonalImageEditor({ mode, ownerId, media, avatarUrl, layout, c
       if (mode === 'avatar') {
         const cleared = await supabase.from('profiles').update({ avatar_url: null }).eq('id', ownerId).select('id').single();
         if (cleared.error) throw new Error('Your picture could not be removed. Try again.');
+        // A removed picture is no longer the one in use; it goes private in the member's Photos until they show or delete it.
+        await syncProfilePictureAlbum().catch(() => {});
         window.dispatchEvent(new Event('pb:profile-changed'));
       }
       await refresh(); close();

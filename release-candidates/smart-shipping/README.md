@@ -1,6 +1,6 @@
 # Smart Shipping: seller shipping profiles and the shipping ledger
 
-Status: prepared and rehearsed (run.sh, 34 checks). NOT applied to the shared database. Waits for the Owner's release review.
+Status: APPLIED LIVE Dec 19 2026 as migration 0265 (Owner approval Dec 19 2026 03:54 UTC; 34 checks re-run before applying; order, queue and notice fingerprints identical before and after). Shipping ledger lines are written by the app from payment, label purchase, carrier-confirmed label refund and full refund, for orders paid from Dec 19 2026 04:00 UTC only.
 
 What it adds
 - `seller_shipping_profiles`: one row per seller holding up to 20 saved shipping profiles and where they are assigned. A seller reads only their own row. Browsers cannot write: every save goes through the server, which checks each value.

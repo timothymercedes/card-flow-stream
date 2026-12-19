@@ -51,7 +51,9 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { expireUnpaidWins } = await import("@/lib/unpaidWinExpiry.server");
-            unpaidWins = await expireUnpaidWins(supabaseAdmin);
+            const { unpaidWinProcessorCheck } = await import("@/lib/unpaidWinProviderCheck.server");
+            // Nothing expires unless the Owner's setting is on AND the card processor answers "all clear" for that order.
+            unpaidWins = await expireUnpaidWins(supabaseAdmin, { close: unpaidWinProcessorCheck() });
           } catch (e) { console.error("unpaid win expiry failed", e); unpaidWins = { error: true }; }
           if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations, smartCheckout, unpaidWins }, { status: 500 });
           return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations, smartCheckout, unpaidWins });

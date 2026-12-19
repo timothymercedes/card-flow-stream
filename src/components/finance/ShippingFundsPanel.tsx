@@ -31,6 +31,11 @@ export function ShippingFundsPanel() {
       </div>
       {!q.data.balanced && <p role="alert" className="mt-2 rounded-lg bg-red-500/10 p-2 text-xs text-red-300">These figures do not add up to the shipping buyers paid. Do not rely on them until this is reviewed.</p>}
       {!q.data.complete && <p className="mt-2 text-xs text-amber-300">Only the newest 1,000 orders are included.</p>}
+      <p data-testid="shipping-ledger-summary" className="mt-2 rounded-lg border border-border bg-card p-2 text-xs text-muted-foreground">
+        <span className="font-bold text-foreground">Permanent shipping ledger</span> (real sales, started {new Date(q.data.ledger.since).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })}):{" "}
+        {!q.data.ledger.available ? "could not be read." : <>{q.data.ledger.lines} line{q.data.ledger.lines === 1 ? "" : "s"} · unassigned {q.data.ledger.unassignedCents == null ? "—" : usd(q.data.ledger.unassignedCents)}.</>}{" "}
+        Orders paid before it started, including PB-001079, are not in it and are unchanged.
+      </p>
       {flagged.length > 0 && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[36rem] text-left text-xs">
