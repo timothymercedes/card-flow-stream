@@ -1,33 +1,34 @@
 import { useId, useState } from "react";
 import { Calculator } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { ILLUSTRATIVE_TRADITIONAL, SELLER_TIERS, estimateSellerEarnings, ratePct, tierByKey, tierForSales, type SellerTierKey } from "@/lib/sellerTiers";
+import { APPROVED_FEE_SCHEDULE, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { ILLUSTRATIVE_TRADITIONAL, ratePct } from "@/lib/sellerTiers";
+import { CARD_PROCESSING, sellerEarningsEstimate, type SaleChannel } from "@/lib/sellerEarningsEstimate";
 
 const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string, max: number) => { const n = Number(v.replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0; };
 const field = "min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base tabular-nums";
 
 /**
- * Seller earnings and savings calculator. Works entirely on the visitor's own numbers; nothing is sent or saved. The
- * comparison is an example, not any company's rate, and the PullBid Live side shows the selling fee only unless the
- * visitor adds card processing, because card processing is a separate line that the seller pays on some payments.
+ * Seller earnings calculator. The visitor enters delivered sales and an average sale; the number of transactions,
+ * the tier, the selling fee and card processing are all worked out from the approved fee rules, so the figures can
+ * never disagree with each other. Nothing is sent or saved. The comparison is an example, not any company's rate.
  */
 export function SellerEarningsCalculator() {
   const id = useId();
-  const [sales, setSales] = useState(20_000), [average, setAverage] = useState(50), [count, setCount] = useState(400);
-  const [tier, setTier] = useState<SellerTierKey | "auto">("auto"), [withProcessing, setWithProcessing] = useState(false);
-  const applied = tier === "auto" ? tierForSales(sales * 100) : tierByKey(tier);
-  const r = estimateSellerEarnings({ salesCents: Math.round(sales * 100), transactions: count, rateBps: applied.rateBps, includeSellerProcessing: withProcessing });
-  const onSales = (v: string) => { const s = num(v, 10_000_000); setSales(s); if (average > 0) setCount(Math.round(s / average)); };
-  const onAverage = (v: string) => { const a = num(v, 1_000_000); setAverage(a); if (a > 0) setCount(Math.round(sales / a)); };
-  const onCount = (v: string) => { const n = Math.floor(num(v, 1_000_000)); setCount(n); setSales(Math.round(n * average * 100) / 100); };
+  const [sales, setSales] = useState(20_000), [average, setAverage] = useState(50), [channel, setChannel] = useState<SaleChannel>("marketplace");
+  const r = sellerEarningsEstimate({ salesCents: Math.round(sales * 100), averageCents: Math.round(average * 100), channel });
+  const live = channel === "live", c = APPROVED_FEE_SCHEDULE.commission;
+  const range = (best: number, lowest: number) => (best === lowest ? usd(best) : `${usd(lowest)} – ${usd(best)}`);
   const out: [string, string, boolean?][] = [
-    [tx("Estimated PullBid Live selling fee ({{rate}})", { rate: ratePct(applied.rateBps) }), usd(r.pullbidFeeCents)],
-    ...(withProcessing ? [[tx("Card processing in this example"), usd(r.pullbidProcessingCents)] as [string, string]] : []),
-    [tx("Illustrative traditional platform fees"), usd(r.traditionalFeeCents)],
-    [tx("Estimated seller earnings on PullBid Live"), usd(r.pullbidEarningsCents)],
-    [tx("Potential savings in 30 days"), usd(r.periodSavingsCents), true],
-    [tx("Potential annual savings"), usd(r.annualSavingsCents), true],
+    [tx("Delivered sales in 30 days"), usd(r.salesCents)],
+    [tx("Estimated number of transactions"), r.transactions.toLocaleString("en-US")],
+    [tx("Seller tier at this sales volume"), `${tx(r.tier.name)} — ${ratePct(r.tier.rateBps)}`],
+    [r.tiersActive ? tx("Selling fee ({{rate}})", { rate: ratePct(r.tier.rateBps) }) : tx("Selling fee today ({{base}} on the first {{tier}} each week, {{upper}} above)", { base: feePct(c.baseRate), tier: feeUsd(c.weeklyTierCents), upper: feePct(c.upperRate) }), usd(r.sellingFeeCents)],
+    [tx("Card processing you pay"), live ? range(r.sellerProcessingMaxCents, 0) : usd(0)],
+    [tx("Estimated seller proceeds"), range(r.proceedsCents, r.proceedsLowestCents)],
+    [tx("Potential savings in 30 days"), range(r.monthlySavingsCents, r.monthlySavingsLowestCents), true],
+    [tx("Potential annual savings"), range(r.annualSavingsCents, r.annualSavingsLowestCents), true],
   ];
   return (
     <section aria-labelledby={`${id}-h`} data-testid="seller-calculator" className="rounded-2xl border border-gold/30 bg-card p-4 sm:p-6">
@@ -35,19 +36,23 @@ export function SellerEarningsCalculator() {
       <p className="mt-1 text-sm text-muted-foreground">{tx("Enter your own numbers to see an estimate. Nothing you type is saved.")}</p>
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div className="grid content-start gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-s`}>{tx("Delivered sales in 30 days ($)")}<input id={`${id}-s`} inputMode="decimal" className={field} value={sales} onChange={(e) => onSales(e.target.value)} /></label>
-          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-a`}>{tx("Average transaction amount ($)")}<input id={`${id}-a`} inputMode="decimal" className={field} value={average} onChange={(e) => onAverage(e.target.value)} /></label>
-          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-n`}>{tx("Number of transactions")}<input id={`${id}-n`} inputMode="numeric" className={field} value={count} onChange={(e) => onCount(e.target.value)} /></label>
-          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-t`}>{tx("PullBid Live selling fee tier")}
-            <select id={`${id}-t`} className={field} value={tier} onChange={(e) => setTier(e.target.value as SellerTierKey | "auto")}>
-              <option value="auto">{tx("Match my sales volume")}</option>
-              {SELLER_TIERS.map((t) => <option key={t.key} value={t.key}>{tx(t.name)} — {ratePct(t.rateBps)}</option>)}
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2" htmlFor={`${id}-c`}>{tx("Where you sell")}
+            <select id={`${id}-c`} className={field} value={channel} onChange={(e) => setChannel(e.target.value === "live" ? "live" : "marketplace")}>
+              <option value="marketplace">{tx("Marketplace")}</option>
+              <option value="live">{tx("Live Auctions")}</option>
             </select>
           </label>
-          <label className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 text-sm sm:col-span-2" htmlFor={`${id}-p`}>
-            <input id={`${id}-p`} type="checkbox" className="mt-1 h-4 w-4" checked={withProcessing} onChange={(e) => setWithProcessing(e.target.checked)} />
-            <span>{tx("Also subtract card processing on the PullBid Live side (use this for payments where the seller pays it)")}</span>
-          </label>
+          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-s`}>{tx("Delivered sales in 30 days ($)")}<input id={`${id}-s`} inputMode="decimal" className={field} value={sales} onChange={(e) => setSales(num(e.target.value, 10_000_000))} /></label>
+          <label className="grid gap-1 text-sm font-semibold" htmlFor={`${id}-a`}>{tx("Average transaction amount ($)")}<input id={`${id}-a`} inputMode="decimal" className={field} value={average} onChange={(e) => setAverage(num(e.target.value, 1_000_000))} /></label>
+          <p className="text-sm text-muted-foreground sm:col-span-2" data-testid="calculator-count">
+            {r.transactions === 0 ? tx("Enter your delivered sales to see an estimate.") : tx("That is about {{count}} transactions of {{average}} each.", { count: r.transactions.toLocaleString("en-US"), average: usd(r.averageCents) })}
+            {r.averageAdjusted && <> {tx("Your average is larger than your sales, so this counts as one transaction.")}</>}
+          </p>
+          <p className="text-sm text-muted-foreground sm:col-span-2">
+            {live
+              ? tx("Live Auctions: buyers pay card processing where their card and location allow it. On the payments where they cannot be charged it, you pay {{pct}} plus {{fixed}} per payment, so the figures show both ends.", { pct: ratePct(CARD_PROCESSING.bps), fixed: usd(CARD_PROCESSING.fixedCents) })
+              : tx("Marketplace: buyers pay card processing, so none is taken from your sale.")}
+          </p>
         </div>
         <dl aria-live="polite" className="divide-y divide-border rounded-xl border border-border bg-background/60 px-4">
           {out.map(([label, value, strong]) => (
@@ -58,8 +63,9 @@ export function SellerEarningsCalculator() {
           ))}
         </dl>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-        {tx("This is an illustrative example only. The comparison uses a {{fee}} selling fee plus {{pct}} and {{fixed}} of seller-paid card processing per transaction; it is not the rate of any particular company, and fees on other platforms vary. On PullBid Live card processing is a separate line from the selling fee and on some payments the seller pays it, which lowers these figures. Shipping and sales tax are not included. The yearly figure is twelve 30-day periods at the same sales. Estimates are not a promise of earnings or savings.", {
+      {!r.tiersActive && <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{tx("The seller tiers are prepared and not charged yet. Until they start, the selling fee is the weekly rate shown above, and this estimate spreads your sales evenly across the weeks.")}</p>}
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        {tx("The savings compare with an illustrative example only: a {{fee}} selling fee plus {{pct}} and {{fixed}} of seller-paid card processing per transaction. It is not the rate of any particular company, and fees on other platforms vary. Shipping, sales tax, refunds and promotions are not included.", {
           fee: ratePct(ILLUSTRATIVE_TRADITIONAL.feeBps), pct: ratePct(ILLUSTRATIVE_TRADITIONAL.processingBps), fixed: usd(ILLUSTRATIVE_TRADITIONAL.processingFixedCents),
         })}
       </p>

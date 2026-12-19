@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canAddCamera, cameraRequestKey, matchesCameraDevice, shouldReleaseReplacedStream } from './studioSources';
+import { canAddCamera, cameraRequestKey, disconnectedCameraFor, matchesCameraDevice, shouldReleaseReplacedStream } from './studioSources';
 
 const stream = (label: string, readyState: 'live' | 'ended' = 'live') => ({
   getVideoTracks: () => [{ label, readyState }],
@@ -19,10 +19,17 @@ describe('studio camera sources', () => {
     expect(matchesCameraDevice(camera(undefined, stream('USB capture', 'ended')), [device('usb-1', 'USB capture')], 'usb-1')).toBe(false);
   });
 
-  it('allows at most three live cameras and ignores stale sources', () => {
+  it('allows at most three listed cameras; a disconnected camera stays listed and still counts', () => {
     expect(canAddCamera([camera('1'), camera('2')])).toBe(true);
     expect(canAddCamera([camera('1'), camera('2'), camera('3')])).toBe(false);
-    expect(canAddCamera([camera('1'), camera('2'), camera(undefined, stream('stale', 'ended'))])).toBe(true);
+    expect(canAddCamera([camera('1'), camera('2'), camera(undefined, stream('stale', 'ended'))])).toBe(false);
+  });
+
+  it('adding the device of a disconnected camera finds that camera instead of making a new one', () => {
+    const lost = { ...camera('usb', stream('lost', 'ended')), id: 'c2' }, live = { ...camera('built-in'), id: 'c1' };
+    expect(disconnectedCameraFor([live, lost], 'usb')?.id).toBe('c2');
+    expect(disconnectedCameraFor([live, lost], 'built-in')).toBeNull();
+    expect(disconnectedCameraFor([live, lost], undefined)).toBeNull();
   });
 
   it('releases only an owned, different stream during phone reconnect', () => {

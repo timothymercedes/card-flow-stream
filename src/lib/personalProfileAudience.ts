@@ -32,6 +32,15 @@ export function canSeePhoto(tier: ViewerTier, visibility: unknown, parentAudienc
 }
 /** Owner-approved: the profile photo and name are always visible to everyone except blocked users, whatever the privacy level. */
 export function canSeeProfilePhoto(tier: ViewerTier) { return tier !== 'blocked'; }
+/**
+ * The audience a member's pictures are checked against. A member who has not saved a social profile yet is shown
+ * with the same public basics as their storefront, so their pictures use that same public audience; before this the
+ * page listed the picture and the picture itself was refused ("Media unavailable"). A failed read stays closed.
+ */
+export function mediaIdentityAudience(row: { audience?: string | null } | null | undefined, readFailed: boolean): string | null {
+  if (readFailed) return null;
+  return row?.audience ?? 'public';
+}
 /** Profile header (name/bio/avatar/cover) visibility follows the identity audience. */
 export function canSeeIdentity(tier: ViewerTier, identityAudience: string) { return canSee(tier, identityAudience); }
 export function canInteract(tier: ViewerTier, post: { audience: string; allow_comments?: boolean }, kind: 'comment' | 'react') {

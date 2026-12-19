@@ -1,3 +1,15 @@
+# Remaining implementation, media recovery and consistency — Owner directive Dec 19 2026 02:09 UTC (nothing published; no database change; PB-001079 untouched)
+- [x] Disconnected cameras stay listed; adding a camera never removes them (automated tests only).
+- [x] "Media unavailable" on profiles of members without a saved social profile fixed; checked on @MeekM and @TheOnePieceShop.
+- [x] Enlarged pictures show owner, type and original date; Photos lists profile picture and covers.
+- [x] Seller Earnings Calculator rebuilt on the approved fee rules.
+- [x] Sign-up email tests fixed; full suite has no failures.
+- [ ] Waiting on Owner approval: media-history database change (27 checks), unpaid-win-recovery (41), smart-shipping (34).
+- [ ] Not built: Community announcements for profile and store updates; store media and earlier pictures in Photos (need media-history); media audit of messages, notifications, comments, follower lists, search, admin.
+- [ ] Not built: Smart Shipping at checkout, PB Store / PB Trade shipping screens; card-processor check for unpaid-win expiry; translations of the new seller tools.
+- [ ] Not verified: any real device, camera, OBS or Companion Mode test.
+Report: docs/verification/remaining-implementation-report-2026-12-19.md
+
 # Smart Shipping and Seller Experience upgrade — Owner approval Dec 19 2026 00:51 UTC (nothing published; no database change, payment, postage or refund; PB-001079 untouched)
 Scope, verbatim: docs/development/smart-shipping-upgrade-2026-12-19.md and -approval-2026-12-19.md. Report: docs/verification/smart-shipping-report-2026-12-19.md
 - [x] Envelope orders never auto-ship: instructions, address sheet (print, download, reprint), explicit mailing confirmation, switch to tracked. Built; screen-checked read only.

@@ -1,0 +1,28 @@
+PASS   1  first recovery records the 8 pictures that belong to existing members
+PASS   2  running it again records nothing new (no duplicates)
+PASS   3  a deleted account's file, an ordinary listing photo and an unlinked post photo are skipped (deleted posts are not even read)
+PASS   4  a deleted post is never recorded
+PASS   5  a file of an account that no longer exists is never recorded
+PASS   6  original upload times are kept exactly
+PASS   7  the current profile picture is marked current, the earlier one is not
+PASS   8  the current store logo is marked current, the earlier one and an unused banner are not
+PASS   9  profile picture and store logo stay separate kinds
+PASS  10  every recovered picture starts private
+PASS  11  a member reads their own history
+PASS  12  another member reads only their own
+PASS  13  a signed-out visitor reads nothing
+PASS  14  a browser cannot add a record
+PASS  15  a browser cannot change a record directly
+PASS  16  a browser cannot run the recovery
+PASS  17  a member cannot publish another member's picture
+PASS  18  the owner can choose to show one of their pictures
+PASS  19  only that one picture became visible
+PASS  20  an unknown visibility is refused
+PASS  21  the owner's choice survives another recovery run
+PASS  22  no file was removed or added
+PASS  23  rollback.sql refuses while records exist
+PASS  24  after the switch-off a member can no longer read the history
+PASS  25  the switch-off keeps every record
+PASS  26  switching back on restores the owner's read
+PASS  27  empty rehearsal rollback removes the table
+ALL 27 CHECKS PASSED

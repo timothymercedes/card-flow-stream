@@ -1,7 +1,7 @@
 import { normalizePersonalLinks } from './personalSocialLinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { testerHiddenFrom } from './testerScope.server';
-import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier } from './personalProfileAudience';
+import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier, mediaIdentityAudience } from './personalProfileAudience';
 
 import { visitorGateDecision, RELEASE_ENV } from './personalProfileRelease';
 import { effectivePhotoVisibility } from './personalPhotoPrivacy';
@@ -113,10 +113,10 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
     const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     const uname = base.data?.username ?? identity.username;
-    const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
+    const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot,created_at').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
     return { unavailable: false as const, restricted: true, staff_gate, locked: false, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
-      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
+      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
   const { from, to } = pageBounds(cursor);
@@ -163,7 +163,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     identity: { username: identity.username, display_name: identity.display_name, bio: identity.bio, social_links: normalizePersonalLinks((identity as { social_links?: unknown }).social_links) },
     // Explicit allow-listed fields only, whatever the query returned.
     posts: projected.posts.map((p): VisitorPost => ({ id: p.id, caption: String(p.caption ?? ''), audience: p.audience, source: p.source === 'feed' ? 'feed' : 'personal', image_url: typeof p.image_url === 'string' ? p.image_url : null, allow_comments: p.allow_comments !== false, pinned: p.pinned === true, collectible_id: p.collectible_id, created_at: String(p.created_at), activity_kind: text((p as any).activity_kind), activity_source_id: text((p as any).activity_source_id), activity_href: text((p as any).activity_href) })),
-    media: projected.media.map(m => ({ id: m.id, post_id: m.post_id, kind: m.kind, slot: m.slot })),
+    media: projected.media.map(m => ({ id: m.id, post_id: m.post_id, kind: m.kind, slot: m.slot, created_at: (m.created_at ?? null) as string | null })),
     comments: projected.comments.map(c => ({ id: c.id, post_id: c.post_id, content: c.content, created_at: c.created_at })),
     // Viewers learn counts and their own reaction, not who reacted.
     reactions: projected.reactions.map(r => ({ post_id: r.post_id, mine: !!viewerId && r.user_id === viewerId })),
@@ -183,16 +183,17 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   const r: any = raw.data;
   const m = { data: { id: r.id as string, user_id: r.user_id as string, post_id: (r.post_id ?? null) as string | null, slot: r.slot as string, kind: r.kind as string, object_path: r.object_path as string, photo_visibility: effectivePhotoVisibility(r) } };
   const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
-  if (!ident.data) return null;
+  const identityAudience = mediaIdentityAudience(ident.data, !!ident.error);
+  if (!identityAudience) return null;
   if (await testerHiddenFrom(db, viewerId, m.data.user_id)) return null;
   let tier = await relationship(db, viewerId, m.data.user_id);
   // Staff Portal only: the named access must be this staff member's, for this member, open and under 30 minutes idle.
-  if (staffAccessFor && viewerId && tier !== 'owner' && tier !== 'blocked' && !canSeeIdentity(tier, ident.data.audience)) {
+  if (staffAccessFor && viewerId && tier !== 'owner' && tier !== 'blocked' && !canSeeIdentity(tier, identityAudience)) {
     const open = await (db as any).rpc('staff_access_active_for', { _staff: viewerId, _target: m.data.user_id });
     if (!open.error && open.data === true && await staffAccessFor(m.data.user_id).catch(() => false)) tier = 'friend';
   }
   if (!m.data.post_id && m.data.slot === 'avatar' && canSeeProfilePhoto(tier)) return m.data;
-  if (tier === 'blocked' || !canSeeIdentity(tier, ident.data.audience)) return null;
+  if (tier === 'blocked' || !canSeeIdentity(tier, identityAudience)) return null;
   if (!m.data.post_id) return (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.data.slot) ? m.data : null;
   const post = await db.from('personal_social_posts').select('audience,user_id').eq('id', m.data.post_id).maybeSingle();
   if (post.error || !post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSeePhoto(tier, m.data.photo_visibility, post.data.audience)) return null;

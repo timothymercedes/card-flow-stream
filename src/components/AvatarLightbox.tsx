@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from '@/components/ui/button';
 import { ActivityDot } from "@/components/ActivityDot";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { MediaCaption } from "@/components/MediaCaption";
 
 /**
  * Profile picture that enlarges in a centered viewer when clicked.
@@ -55,7 +56,8 @@ export function AvatarLightbox({
         <DialogContent className="w-[min(92vw,640px)] max-w-[92vw] border-0 bg-transparent p-0 shadow-none [&>button]:bg-background/80 [&>button]:p-1.5 [&>button]:opacity-100">
           <DialogTitle className="sr-only">{name ? `@${name}'s profile picture` : "Profile picture"}</DialogTitle>
           <DialogDescription className="sr-only">Enlarged profile picture. Press Escape or click outside to close.</DialogDescription>
-          <img src={src ?? undefined} alt={name ? `@${name}'s profile picture` : "Profile picture"} className="mx-auto h-auto max-h-[85dvh] w-full rounded-xl object-contain" />
+          <img src={src ?? undefined} alt={name ? `@${name}'s profile picture` : "Profile picture"} className="mx-auto h-auto max-h-[80dvh] w-full rounded-xl object-contain" />
+          <MediaCaption username={name} kind="profile_picture" onNavigate={() => setOpen(false)} className="mt-2 justify-center rounded-lg bg-background/90 px-3 py-2" />
         </DialogContent>
       </Dialog>
     </>

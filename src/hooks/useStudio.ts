@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraHelpText, cameraProblem } from '@/lib/liveCameraManager';
-import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream } from '@/lib/studioSources';
+import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
 
 /**
  * Browser-native streaming studio.
@@ -325,36 +325,19 @@ export function useStudio(opts: {
   }, [sources, layouts, makeDefaultLayout]);
 
   // ─── Add / remove sources ───────────────────────────────────────────────
+  const reconnectRef = useRef<((id: string) => Promise<boolean>) | null>(null);
   const addCamera = useCallback(
     async (deviceId?: string) => {
       let requestKey: string | null = null;
       try {
         setError(null);
-        const staleCameraIds = sourcesRef.current
-          .filter((s) => s.kind === "camera" && !hasLiveVideoTrack(s.stream))
-          .map((s) => s.id);
-        if (staleCameraIds.length > 0) {
-          const stale = new Set(staleCameraIds);
-          sourcesRef.current
-            .filter((s) => stale.has(s.id))
-            .forEach((s) => {
-              s.stream.getTracks().forEach((t) => t.stop());
-              const video = videoElsRef.current.get(s.id);
-              if (video) detachVideoElement(video);
-              video?.remove();
-              videoElsRef.current.delete(s.id);
-            });
-          const nextSources = sourcesRef.current.filter((s) => !stale.has(s.id));
-          sourcesRef.current = nextSources;
-          setSources(nextSources);
-          setLayouts((prev) => {
-            const next = { ...prev };
-            staleCameraIds.forEach((sid) => delete next[sid]);
-            return next;
-          });
-          if (activeIdRef.current && stale.has(activeIdRef.current)) {
-            setActiveId(nextSources[0]?.id ?? null);
-          }
+        // A camera that lost its picture stays listed with its name, position and settings until the seller removes
+        // it. Adding its device again reconnects that same camera; adding another device never removes it.
+        const lostCamera = disconnectedCameraFor(sourcesRef.current, deviceId);
+        if (lostCamera) {
+          const ok = await reconnectRef.current?.(lostCamera.id);
+          if (ok) setActiveId(lostCamera.id);
+          return ok ? lostCamera.id : null;
         }
         if (!navigator.mediaDevices?.getUserMedia) {
           throw new Error(
@@ -1386,6 +1369,7 @@ export function useStudio(opts: {
     else setError(null);
     return ok;
   }, [recoverSource]);
+  reconnectRef.current = reconnectSource;
 
   /** Puts another camera in this camera's place. Its name, position and size stay; the show is never interrupted. */
   const replaceCamera = useCallback(async (id: string, deviceId: string) => {

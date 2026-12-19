@@ -23,6 +23,9 @@ async function post(action_type = 'recovery', email = 'team@pullbidteam.org', in
   return handler({ request: new Request('https://test.local/lovable/email/auth/webhook', { method: 'POST', body, headers }) }) as Promise<Response>
 }
 
+// The email library asks where to store the message body before it sends; only the send itself is an email.
+const sends = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url instanceof Request ? url.url : url).endsWith('/email/send'))
+
 describe('verified auth emails honour the isolated recipient allowlist', () => {
   beforeEach(() => {
     vi.stubEnv('SUPABASE_URL', 'http://127.0.0.1:8001')
@@ -50,14 +53,14 @@ describe('verified auth emails honour the isolated recipient allowlist', () => {
 
   it.each(['signup', 'recovery', 'email_change'])('sends %s to a regular member who is not on the test list (Owner rule Dec 15 2026)', async action => {
     expect((await post(action, 'member@members.org')).status).toBe(200)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(sends()).toHaveLength(1)
   })
 
   it.each(['signup', 'recovery', 'email_change'])('sends one verified %s email to the effective allowlisted recipient', async action => {
     const response = await post(action)
     expect(response.status).toBe(200)
-    expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(sends()).toHaveLength(1)
+    const [, init] = sends()[0]!
     expect(JSON.parse(String(init?.body))).toMatchObject({ to: 'team@pullbidteam.org', run_id: `run-${action}`, label: action })
   })
 })

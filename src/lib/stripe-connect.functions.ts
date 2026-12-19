@@ -623,6 +623,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     }
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
+      // A payment page for a Live win closes after 30 minutes (the shortest the card processor allows), so it can
+      // never stay open past the win's own payment claim. Other orders keep the processor's usual time.
+      ...((orderRows as any[]).some((o) => o.stream_id) ? { expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30 } : {}),
       return_url: data.returnUrl,
       // One line per part of the charge, so the payment page shows the same breakdown as the order.
       line_items: stripeLineItems(breakdown, orderRows.map(o => o.title).join(", ")),
