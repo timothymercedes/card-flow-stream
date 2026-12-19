@@ -8,7 +8,7 @@ Scope, verbatim: docs/development/easypost-primary-shipping-2026-12-19.md. Repor
 - [x] Top-loader rule at checkout (Marketplace, PB Store, accepted offers, Live wins): ordinary letter postage unless the seller marks the envelope stiff on the listing (+$0.49, shown to the buyer); letter only up to 3.5 oz, 1/4 inch (6 top-loaded cards) and under $20
 - [x] One letter postage for a buyer's bundled envelope orders; checkout estimates and PB Trade labels ask EasyPost first, Shippo as backup; PB Trade always tracked
 - [x] A test key is never used while the other provider is live; shipping alerts to the Owner are now saved (they were being refused); postage above the buyer's payment recorded for review with who owes it
-- [x] Dec 19 13:22 UTC: full suite 3,993 passed, 9 skipped, 0 failed; 40 EasyPost test-mode checks passed
+- [x] Dec 19 13:26 UTC: full suite 3,994 passed, 9 skipped, 0 failed; 40 EasyPost test-mode checks passed; independent review: 4 findings, all fixed (refunded trade option cannot buy a label, bundle reconciliation, provider switch checked at trade purchase, stiff tick kept in device drafts)
 - [ ] Waiting on Owner approval: release-candidates/shipping-providers (stores the on/off switches; 28 checks). Until then both providers are on
 - [ ] Owner to confirm: the planning figure that 6 top-loaded cards is the most a letter envelope holds (two side by side per layer)
 - [ ] Not built: a stiff-envelope statement for Live shows (Live items are not listings; a stiff Live envelope is recorded as the seller's extra postage); buyer-chosen faster services at checkout still quote from Shippo

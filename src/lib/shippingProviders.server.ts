@@ -388,7 +388,7 @@ export async function quoteEasyPostTrade(input: { tradeId: string; side: "from" 
   return rates.length ? rates : null;
 }
 /** Before the sender's card is charged: the rate must belong to a shipment quoted for this side of this trade and still be unbought. */
-export async function bindEasyPostTradeRate(tradeId: string, side: "from" | "to", ep: { shipmentId: string; rateId: string }): Promise<{ costCents: number; carrier: string; service: string }> {
+export async function bindEasyPostTradeRate(tradeId: string, side: "from" | "to", ep: { shipmentId: string; rateId: string }): Promise<{ costCents: number; carrier: string; service: string; alreadyBought: boolean }> {
   const refresh = new Error("This rate doesn't match this trade. Get rates again.");
   const s = await getShipment(ep.shipmentId);
   if (!s.ok || !s.body || s.body.reference !== tradeReference(tradeId, side)) throw refresh;
@@ -396,7 +396,7 @@ export async function bindEasyPostTradeRate(tradeId: string, side: "from" | "to"
   if (!chosen) throw refresh;
   // Already bought: only the very same option may be pressed again, which finishes recording it without a second charge.
   if (bought(s.body) && s.body.selected_rate?.id !== ep.rateId) throw new Error("A label already exists for this trade shipment. Do not buy another.");
-  return { costCents: Math.round(Number(chosen.amount) * 100), carrier: chosen.provider, service: chosen.service };
+  return { costCents: Math.round(Number(chosen.amount) * 100), carrier: chosen.provider, service: chosen.service, alreadyBought: bought(s.body) };
 }
 export type TradePurchase = { outcome: "bought"; labelUrl: string; tracking: string; shipmentId: string; test: boolean } | { outcome: "declined" | "unknown" };
 /** Buys the trade label once. "unknown" means the label may exist: the caller must not refund the card or buy elsewhere. */
@@ -481,9 +481,19 @@ const RECON_LIMIT = 2000;
  * counts as a gap.
  */
 async function reconcilePostage(db: Db): Promise<ProvidersReport["reconciliation"]> {
-  const ev = await db.from("shipment_events").select("order_id").in("source", ["shippo_label_purchase", SRC.bought, SRC.envelope]).gte("created_at", SHIPPING_LEDGER_SINCE).order("created_at", { ascending: false }).limit(RECON_LIMIT + 1);
+  const ev = await db.from("shipment_events").select("order_id,source,raw").in("source", ["shippo_label_purchase", SRC.bought, SRC.envelope]).gte("created_at", SHIPPING_LEDGER_SINCE).order("created_at", { ascending: false }).limit(RECON_LIMIT + 1);
   if (ev.error) return null;
-  const events = ((ev.data ?? []) as { order_id: string }[]).slice(0, RECON_LIMIT);
+  // One postage can cover a bundle of envelope orders: it is expected once, on the order that holds its ledger line.
+  const rawEvents = ((ev.data ?? []) as { order_id: string; source: string; raw: { shipment_id?: string; orders?: string[] } | null }[]).slice(0, RECON_LIMIT);
+  const bundles = new Map<string, string[]>();
+  for (const e of rawEvents) if (e.source === SRC.envelope && e.raw?.shipment_id && (e.raw.orders?.length ?? 0) > 1) bundles.set(e.raw.shipment_id, e.raw.orders!);
+  const holder = new Map<string, string>();
+  for (const [shipmentId, orderIds] of bundles) {
+    const l = await db.from("shipping_ledger").select("order_id").eq("kind", "postage_purchased").eq("reference", `label:${shipmentId}`).in("order_id", orderIds).limit(1);
+    if (l.error) return null;
+    holder.set(shipmentId, ((l.data ?? []) as { order_id: string }[])[0]?.order_id ?? [...orderIds].sort()[0]!);
+  }
+  const events = rawEvents.filter((e) => { const h = e.raw?.shipment_id ? holder.get(e.raw.shipment_id) : undefined; return !h || e.order_id === h; });
   const ids = [...new Set(events.map((e) => e.order_id))];
   const expected = new Map<string, number>(), have = new Map<string, number>();
   for (let i = 0; i < ids.length; i += 200) {

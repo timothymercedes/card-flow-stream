@@ -398,7 +398,7 @@ describe("test keys, bundles, trades and estimates", () => {
     // The same option pressed again finds the postage and finishes; a different option is refused.
     const bought = boughtShipment({ id: "shp_trade1", reference: `trade:${TRADE}:from`, selected_rate: { id: "rate_ga" } });
     answer = (c) => (c.method === "POST" ? { status: 422, body: { error: { message: "already purchased" } } } : { status: 200, body: bought });
-    expect(await s.bindEasyPostTradeRate(TRADE, "from", ep)).toMatchObject({ costCents: 705, carrier: "USPS" });
+    expect(await s.bindEasyPostTradeRate(TRADE, "from", ep)).toMatchObject({ costCents: 705, carrier: "USPS", alreadyBought: true });
     await expect(s.bindEasyPostTradeRate(TRADE, "from", { shipmentId: "shp_trade1", rateId: "rate_pm" })).rejects.toThrow(/already exists/);
     await expect(s.bindEasyPostTradeRate(TRADE, "to", ep)).rejects.toThrow(/doesn't match/);
     expect(await s.purchaseEasyPostTrade(fakeDb(), TRADE, "from", ep)).toMatchObject({ outcome: "bought", tracking: "9400100000000000000000", shipmentId: "shp_trade1" });
@@ -409,6 +409,15 @@ describe("test keys, bundles, trades and estimates", () => {
     expect(await s.purchaseEasyPostTrade(fakeDb(), TRADE, "to", { shipmentId: "shp_trade2", rateId: "rate_ga" })).toEqual({ outcome: "declined" });
     expect(await s.tradeLabelPlan(fakeDb(), TRADE, "to")).toEqual(["shippo"]);
     expect(await s.tradeLabelPlan(fakeDb(), TRADE, "from")).toEqual(["easypost", "shippo"]);
+    // The refused option is still unbought, so the buy step must see the refusal in the plan and stop before charging.
+    expect(await s.bindEasyPostTradeRate(TRADE, "to", { shipmentId: "shp_trade2", rateId: "rate_ga" })).toMatchObject({ alreadyBought: false });
+  });
+  it("reconciles a bundle as one postage, not one per order", async () => {
+    answer = (c) => c.path === "/shipments" ? { status: 201, body: letterShipment() } : c.path.endsWith("/buy") ? { status: 200, body: sold } : { status: 200, body: letterShipment() };
+    const s = await server();
+    expect(await s.buyEnvelopePostage(fakeDb(), SELLER, { ...envelope, weightOz: 1.4, withOrderIds: [ORDER2] })).toMatchObject({ ok: true });
+    const report = await s.readProvidersReport(fakeDb(), SELLER);
+    expect(report?.reconciliation).toMatchObject({ purchasesRecorded: 1, ledgerLines: 1, missing: 0 });
   });
   it("estimates from the cheapest primary rate and steps aside when it has none", async () => {
     const s = await server();

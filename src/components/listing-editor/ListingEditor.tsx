@@ -123,7 +123,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
   useEffect(() => { if (pickup?.places.length && !f.pickupPlaceId) setF((prev) => ({ ...prev, pickupPlaceId: pickup.places[0]!.id })); }, [pickup, f.pickupPlaceId]);
 
   // Create only: the unfinished listing is kept on this device and brought back when the seller returns.
-  const draftFields = { title: f.title, desc: f.desc, tcgNumber: f.tcgNumber, tcgSet: f.tcgSet, tcgYear: f.tcgYear, condition: f.condition, buyNowPrice: f.buyNowPrice, auctionStart: f.auctionStart, auctionDays: f.auctionDays, shippingPrice: f.shippingPrice, shippingPreset: f.shippingPreset, weightOz: f.weightOz, shipMode: f.shipMode, cardShip: f.cardShip, category: f.category, department: f.department, stock: f.stock, enableBuyNow: f.buyNow, enableAuction: f.auction, enableOffers: f.offers, enableTrades: f.trades, dims: f.dims, photos: f.photos, productDetails: f.productDetails };
+  const draftFields = { title: f.title, desc: f.desc, tcgNumber: f.tcgNumber, tcgSet: f.tcgSet, tcgYear: f.tcgYear, condition: f.condition, buyNowPrice: f.buyNowPrice, auctionStart: f.auctionStart, auctionDays: f.auctionDays, shippingPrice: f.shippingPrice, shippingPreset: f.shippingPreset, weightOz: f.weightOz, shipMode: f.shipMode, cardShip: f.cardShip, category: f.category, department: f.department, stock: f.stock, enableBuyNow: f.buyNow, enableAuction: f.auction, enableOffers: f.offers, enableTrades: f.trades, envelopeStiff: f.envelopeStiff, dims: f.dims, photos: f.photos, productDetails: f.productDetails };
   const deviceDraft = useComposerDraft("listing", mode === "create" ? userId : null, { fields: draftFields, files: NO_FILES, empty: isFormEmpty(f) }, (draft) => {
     const d = listingDraftFields(draft.fields), t = d.text;
     setF((prev) => ({
@@ -134,7 +134,7 @@ export function ListingEditor({ mode, listing, userId, isSeller, onSaved }: { mo
       weightOz: t.weightOz ?? prev.weightOz, shipMode: (["recommended", "carrier", "free", "flat"].includes(t.shipMode ?? "") ? t.shipMode : prev.shipMode) as ShipMode,
       cardShip: (["standard", "tracked", "free"].includes(t.cardShip ?? "") ? t.cardShip : prev.cardShip) as CardShipOption,
       category: t.category ?? prev.category, department: t.department ?? prev.department, stock: t.stock ?? prev.stock,
-      buyNow: d.flags.enableBuyNow ?? prev.buyNow, auction: d.flags.enableAuction ?? prev.auction, offers: d.flags.enableOffers ?? prev.offers, trades: d.flags.enableTrades ?? prev.trades,
+      buyNow: d.flags.enableBuyNow ?? prev.buyNow, auction: d.flags.enableAuction ?? prev.auction, offers: d.flags.enableOffers ?? prev.offers, trades: d.flags.enableTrades ?? prev.trades, envelopeStiff: d.flags.envelopeStiff === true ? true : prev.envelopeStiff,
       dims: d.dims ?? prev.dims, photos: d.photos.filter((u) => !validateListingImage(u)), productDetails: (d.productDetails as ListingForm["productDetails"]) ?? prev.productDetails,
     }));
   });

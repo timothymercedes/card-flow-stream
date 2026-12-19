@@ -15,7 +15,7 @@ export function postDraftFields(fields: Record<string, unknown>): { caption: str
 }
 /** The text, choices and already uploaded photo addresses of an unfinished listing. Prices and photos are rechecked when it is created. */
 export const LISTING_DRAFT_TEXT = ["title", "desc", "tcgNumber", "tcgSet", "tcgYear", "condition", "buyNowPrice", "auctionStart", "auctionDays", "shippingPrice", "shippingPreset", "weightOz", "shipMode", "cardShip", "category", "department", "stock"] as const;
-export const LISTING_DRAFT_FLAGS = ["enableBuyNow", "enableAuction", "enableOffers", "enableTrades"] as const;
+export const LISTING_DRAFT_FLAGS = ["enableBuyNow", "enableAuction", "enableOffers", "enableTrades", "envelopeStiff"] as const;
 export type ListingDraftFields = { text: Partial<Record<(typeof LISTING_DRAFT_TEXT)[number], string>>; flags: Partial<Record<(typeof LISTING_DRAFT_FLAGS)[number], boolean>>; dims: { l: string; w: string; h: string } | null; photos: string[]; productDetails: Record<string, unknown> | null };
 export function listingDraftFields(fields: Record<string, unknown>): ListingDraftFields {
   const text: ListingDraftFields["text"] = {}, flags: ListingDraftFields["flags"] = {};

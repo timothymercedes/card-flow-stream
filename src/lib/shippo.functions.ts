@@ -942,12 +942,16 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     let rate: any;
     if (ep) {
       const bound = await bindEasyPostTradeRate(data.tradeId, side, ep);
+      // The option must still be allowed now (provider on, not a test key beside a live one, not refused for this side),
+      // unless its label already exists and this press only finishes recording it.
+      if (!bound.alreadyBought && !(await tradeLabelPlan(supabaseAdmin, data.tradeId, side)).includes("easypost")) throw new Error("That option is no longer available. Get rates again.");
       rate = { amount: (bound.costCents / 100).toFixed(2), provider: bound.carrier };
     } else {
       rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
       const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
       const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
       if (shipment?.metadata !== `trade:${data.tradeId}:${side}`) throw new Error("This rate doesn't match this trade. Get rates again.");
+      if (!(await tradeLabelPlan(supabaseAdmin, data.tradeId, side)).includes("shippo")) throw new Error("That option is no longer available. Get rates again.");
     }
     const costCents = Math.round(Number(rate.amount ?? 0) * 100);
     if (!(costCents > 0)) throw new Error("This rate doesn't match this trade. Get rates again.");
@@ -963,6 +967,11 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
       metadata: { kind: "trade_shipping_label", trade_id: data.tradeId, side, user_id: context.userId },
     }, { idempotencyKey: `trade-label:${data.tradeId}:${side}:${data.rateId}` });
     if (intent.status !== "succeeded") throw new Error("Your card couldn't be charged for this label.");
+    // A repeated press returns the earlier charge. If that charge was refunded after a failed attempt, nothing has
+    // been paid for this option, so no label may be bought on it.
+    const chargeId = typeof intent.latest_charge === "string" ? intent.latest_charge : intent.latest_charge?.id;
+    const charge = chargeId ? await stripe.charges.retrieve(chargeId) : null;
+    if (!charge || charge.refunded || (charge.amount_refunded ?? 0) > 0) throw new Error("That option was refunded after an earlier attempt. Get rates again to buy a label.");
 
     let tx: any;
     if (ep) {
