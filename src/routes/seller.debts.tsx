@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getSellerDebtFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, money } from "@/lib/pickupCenter";
 import { disputeShippingShortfallFn, getMyShippingShortfallsFn } from "@/lib/shippingShortfall.functions";
+import { PostageOwedPanel } from "@/components/seller/PostageOwedPanel";
 import { SHORTFALL_ORIGIN, shortfallOwedCents, shortfallStatus, type ShippingShortfallRow } from "@/lib/shippingShortfall";
 
 export const Route = createFileRoute("/seller/debts")({
@@ -57,6 +58,7 @@ function SellerDebts() {
                 { head: "Left", right: true, cell: (r) => money(r.amountCents - r.recoveredCents) },
               ]} />
             </Panel>
+            <PostageOwedPanel />
             <ShippingDifferences />
             <Panel title="Recovery history">
               <SimpleTable rows={d.recoveries} rowKey={(r) => r.id} empty="Nothing has been recovered." columns={[

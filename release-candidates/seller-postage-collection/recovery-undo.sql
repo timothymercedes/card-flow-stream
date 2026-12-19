@@ -1,0 +1,1 @@
+grant execute on function public.seller_postage_charge(uuid, text, text, integer, integer, integer, integer, text, text), public.seller_postage_collect(uuid, text), public.set_seller_postage_settings(uuid, boolean, integer, text) to service_role;

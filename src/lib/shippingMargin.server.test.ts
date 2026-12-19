@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recordLabelPurchase, recordLabelRefund, syncPendingLabelRefunds } from "./shippingMargin.server";
+// Seller-owed postage has its own tests (src/test/sellerPostage.test.ts); here it is a stand-in so these steps are checked alone.
+vi.mock("@/lib/sellerPostage.server", () => ({ chargePackagePostage: async () => "skipped", sellerPostageRefunded: async () => undefined, collectSellerPostage: async () => 0 }));
+vi.mock("./sellerPostage.server", () => ({ chargePackagePostage: async () => "skipped", sellerPostageRefunded: async () => undefined, collectSellerPostage: async () => 0 }));
 
 function fakeDb(rpcResult: { data?: unknown; error?: unknown }, pending: any[] = []) {
   const rpcCalls: Array<{ fn: string; args: any }> = [];

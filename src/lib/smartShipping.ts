@@ -17,7 +17,7 @@ export type PackagePreset = {
   services: string;
 };
 export const PACKAGE_PRESETS: Record<PackageKey, PackagePreset> = {
-  envelope: { key: "envelope", label: "Envelope", holds: "1–8 raw cards in top loaders, under $20 in total", tracked: false, maxWeightOz: 3.5, maxLengthIn: 11.5, maxWidthIn: 6.125, maxHeightIn: 0.25, parcel: { weightOz: 1, lengthIn: 6, widthIn: 4, heightIn: 0.25 }, services: "USPS letter mail, no tracking" },
+  envelope: { key: "envelope", label: "Envelope", holds: "Raw cards in top loaders, under $20 in total, up to 3.5 oz and 1/4 inch thick", tracked: false, maxWeightOz: 3.5, maxLengthIn: 11.5, maxWidthIn: 6.125, maxHeightIn: 0.25, parcel: { weightOz: 1, lengthIn: 6, widthIn: 4, heightIn: 0.25 }, services: "USPS letter mail, no tracking" },
   small: { key: "small", label: "Small package", holds: "Slabs, card lots, small accessories — up to 1 lb", tracked: true, maxWeightOz: 16, maxLengthIn: 10, maxWidthIn: 7, maxHeightIn: 2, parcel: { weightOz: 6, lengthIn: 9, widthIn: 6, heightIn: 1 }, services: "Tracked ground or faster" },
   medium: { key: "medium", label: "Medium package", holds: "Booster boxes, clothing, bulk card lots — up to 5 lb", tracked: true, maxWeightOz: 80, maxLengthIn: 14, maxWidthIn: 10, maxHeightIn: 6, parcel: { weightOz: 32, lengthIn: 12, widthIn: 9, heightIn: 4 }, services: "Tracked ground or faster" },
   large: { key: "large", label: "Large package", holds: "Sneakers, electronics, cases — up to 20 lb", tracked: true, maxWeightOz: 320, maxLengthIn: 20, maxWidthIn: 16, maxHeightIn: 12, parcel: { weightOz: 96, lengthIn: 16, widthIn: 12, heightIn: 8 }, services: "Tracked ground or faster" },

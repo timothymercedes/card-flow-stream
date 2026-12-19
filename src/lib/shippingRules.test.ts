@@ -118,13 +118,16 @@ describe("shipping rules", () => {
       expect(quoteShipping([{ ...card(200, 3), envelopeStiff: true }, card(200, 2)]).buyerCents).toBe(138 + 49);
     });
     it("stops being a letter past 1/4 inch or 3.5 oz and ships tracked instead, without any letter surcharge", () => {
-      expect(envelopeEstimate(6).thicknessIn).toBeLessThanOrEqual(0.25);
-      expect(envelopeEstimate(7).thicknessIn).toBeGreaterThan(0.25);
-      expect(fitsLetterEnvelope(6)).toBe(true);
-      expect(fitsLetterEnvelope(7)).toBe(false);
-      const seven = quoteShipping([{ ...card(200, 7), envelopeStiff: true }]);
-      expect(seven).toMatchObject({ packaging: "bubble", tracked: true, nonmachinable: false });
-      expect(seven.buyerCents).toBeGreaterThanOrEqual(475);
+      // No fixed card count (Owner rule, Dec 19 2026 13:49 UTC): the expected weight and thickness decide.
+      expect(envelopeEstimate(8).thicknessIn).toBeLessThanOrEqual(0.25);
+      expect(envelopeEstimate(8).weightOz).toBeLessThanOrEqual(3.5);
+      expect(envelopeEstimate(9).weightOz).toBeGreaterThan(3.5);
+      expect(fitsLetterEnvelope(8)).toBe(true);
+      expect(fitsLetterEnvelope(9)).toBe(false);
+      expect([7, 8].map((n) => quoteShipping([card(200, n)]).buyerCents)).toEqual([138, 167]);
+      const nine = quoteShipping([{ ...card(200, 9), envelopeStiff: true }]);
+      expect(nine).toMatchObject({ packaging: "bubble", tracked: true, nonmachinable: false });
+      expect(nine.buyerCents).toBeGreaterThanOrEqual(475);
     });
     it("a stiff flag never touches tracked mailers, $20+ orders, free shipping or non-card packages", () => {
       expect(quoteShipping([{ ...card(2500), envelopeStiff: true }]).nonmachinable).toBe(false);

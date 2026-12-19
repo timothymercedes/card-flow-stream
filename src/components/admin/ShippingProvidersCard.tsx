@@ -62,7 +62,7 @@ export function ShippingProvidersCard() {
             </div>
           ))}
         </div>
-        {!r.settingsInstalled && <p className="rounded bg-amber-500/10 p-2 text-xs text-amber-500">The on/off switches are not stored yet: the small database change that keeps them is waiting for the Owner's approval. Until then both providers are on.</p>}
+        {!r.settingsInstalled && <p className="rounded bg-amber-500/10 p-2 text-xs text-amber-500">The on/off switches could not be found in the database, so both providers are treated as on.</p>}
         <div className="grid gap-3 text-sm md:grid-cols-2">
           <div>
             <h3 className="font-semibold">Failed provider transactions (30 days, open)</h3>

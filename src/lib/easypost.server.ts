@@ -44,7 +44,7 @@ export type EasyPostRate = { id: string; carrier: string; service: string; rate:
 export type EasyPostShipment = {
   id: string; mode: EasyPostMode; reference?: string | null; rates?: EasyPostRate[]; selected_rate?: EasyPostRate | null;
   tracking_code?: string | null; refund_status?: string | null; insurance?: string | null;
-  postage_label?: { label_url?: string | null } | null; tracker?: { id?: string; public_url?: string | null } | null;
+  postage_label?: { label_url?: string | null } | null; tracker?: { id?: string; public_url?: string | null; status?: string | null } | null;
   fees?: { type: string; amount: string }[]; options?: Record<string, unknown>;
   to_address?: { zip?: string | null; country?: string | null; verifications?: { delivery?: { success?: boolean; errors?: { message?: string }[] } } } | null;
   from_address?: { zip?: string | null; country?: string | null } | null;

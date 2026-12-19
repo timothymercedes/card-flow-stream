@@ -30,7 +30,8 @@ function fakeDb() {
           if (table === "shipping_ledger" && t.some((l) => l.order_id === row["order_id"] && l.kind === row["kind"] && l.reference === row["reference"])) return { error: { code: "23505" } };
           // The alerts table refuses any severity outside these three, exactly as the database does.
           if (table === "financial_integrity_alerts" && !["info", "warning", "critical"].includes(row["severity"])) return { error: { code: "23514", message: "severity check" } };
-          t.push({ created_at: new Date(Date.now() + t.length).toISOString(), ...row });
+          // A table that refuses a repeated key answers with the database's duplicate code.
+          try { t.push({ created_at: new Date(Date.now() + t.length).toISOString(), ...row }); } catch { return { error: { code: "23505" } }; }
         }
         return { error: null };
       },
@@ -447,12 +448,56 @@ describe("EasyPost tracking notices", () => {
   beforeEach(() => {
     state.tables = { orders: [order({ tracking_number: "9400100000000000000000", label_transaction_id: "shp_pkg1", shipping_status: "label_created", first_scan_at: null, buyer_id: "b", order_number: "PB-1" })], shippo_webhook_events: [] };
     state.rpc = []; state.rpcError = null; state.missing = new Set(); process.env["EASYPOST_WEBHOOK_SECRET"] = SECRET;
+    // Real postage released on the app's own backend, and EasyPost's own record of the shipment says "delivered".
+    process.env["EASYPOST_API_KEY"] = "EZAKfixture"; process.env["EASYPOST_LIVE_RELEASED"] = "true"; delete process.env["SUPABASE_URL"];
+    record = { status: 200, body: { id: "shp_pkg1", mode: "production", tracking_code: "9400100000000000000000", tracker: { status: "delivered" } } };
+    vi.stubGlobal("fetch", async () => { reads++; if (record === "timeout") throw new Error("timeout"); return new Response(JSON.stringify(record.body), { status: record.status }); });
+    reads = 0;
     // The claim table refuses a second insert of the same key, as the real one does.
     const t = state.tables["shippo_webhook_events"]!; const push = t.push.bind(t);
     t.push = (row: Row) => { if (t.some((r) => r["event_key"] === row["event_key"])) throw new Error("dup"); return push({ ...row, claimed_at: new Date().toISOString() }); };
   });
-  afterEach(() => { delete process.env["EASYPOST_WEBHOOK_SECRET"]; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env["EASYPOST_WEBHOOK_SECRET"]; delete process.env["EASYPOST_API_KEY"]; delete process.env["EASYPOST_LIVE_RELEASED"]; delete process.env["EASYPOST_TEST_API_KEY"]; });
+  let record: { status: number; body: any } | "timeout"; let reads = 0;
 
+  it("ignores a real-postage notice until the Owner has released real postage", async () => {
+    delete process.env["EASYPOST_LIVE_RELEASED"]; process.env["EASYPOST_TEST_API_KEY"] = "EZTKfixture";
+    const res = await post(notice());
+    expect(await res.json()).toMatchObject({ ignored: "real postage is not released" });
+    expect(state.rpc).toHaveLength(0);
+    expect(state.tables["orders"]![0]).toMatchObject({ shipping_status: "label_created" });
+  });
+  it("records a delivery only when EasyPost's own record confirms it", async () => {
+    record = { status: 200, body: { id: "shp_pkg1", mode: "production", tracking_code: "9400100000000000000000", tracker: { status: "in_transit" } } };
+    expect(await (await post(notice())).json()).toMatchObject({ ignored: "delivery not confirmed by the carrier record" });
+    expect(state.rpc).toHaveLength(0);
+    expect(state.tables["financial_integrity_alerts"]).toEqual([expect.objectContaining({ kind: "tracking_notice_not_confirmed", severity: "warning" })]);
+    // Another shipment's tracking number is not this order's delivery either.
+    record = { status: 200, body: { id: "shp_pkg1", mode: "production", tracking_code: "9400100000000000009999", tracker: { status: "delivered" } } };
+    expect(await (await post(notice())).json()).toMatchObject({ ignored: "delivery not confirmed by the carrier record" });
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("asks EasyPost to send the notice again when its record cannot be read", async () => {
+    record = "timeout";
+    expect((await post(notice())).status).toBe(500);
+    record = { status: 503, body: {} };
+    expect((await post(notice())).status).toBe(500);
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("records the same delivery notice once, however often it is sent", async () => {
+    expect((await post(notice())).status).toBe(200);
+    expect(await (await post(notice())).json()).toMatchObject({ duplicate: true });
+    expect(state.rpc.filter((r) => r.name === "set_order_shipping_status")).toHaveLength(1);
+  });
+  it("does not read the carrier record for a scan that is not a delivery", async () => {
+    const res = await post(notice({}, { status: "in_transit", tracking_details: [{ status: "in_transit", message: "Arrived at facility", datetime: "2026-12-20T09:00:00Z" }] }));
+    expect(res.status).toBe(200);
+    expect(reads).toBe(0);
+    expect(state.rpc[0]?.args).toMatchObject({ _status: "shipped" });
+  });
+  it("refuses an oversized notice before reading it", async () => {
+    expect((await post("x".repeat(600 * 1024))).status).toBe(413);
+  });
   it("refuses unsigned notices and any notice while no secret is stored", async () => {
     expect((await post(notice(), false)).status).toBe(401);
     delete process.env["EASYPOST_WEBHOOK_SECRET"];

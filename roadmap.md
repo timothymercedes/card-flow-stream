@@ -1,3 +1,12 @@
+## Shipping — Owner approvals of Dec 19 2026 13:49 UTC (done in test mode)
+- [x] Provider on/off switches stored (migration 0268).
+- [x] Seller-owed postage collected from seller earnings, itemized and disputable (migration 0269); Amounts Owed panel and Owner card.
+- [x] Tracking notices: signed, once each, delivery confirmed against EasyPost's own record; test-mode address registered.
+- [x] No card-count limit on envelopes; seller-facing shipping screens in seven languages.
+- [ ] Shipping funds with no postage bought: policy proposed (docs/development/shipping-funds-reconciliation-policy-proposal-2026-12-19.md) — waits on the Owner's decision; no money moved.
+- [ ] Real postage: production key, wallet, publish, production tracking address, physical test orders — wait on the Owner.
+- [ ] Owner shipping cards (providers, postage, funds) remain English like the rest of the Owner Portal.
+
 # Shipping completion round — Owner directive Dec 19 2026 13:29 UTC (test mode; nothing published; no real postage; no wallet funded; no order or database change)
 Report: docs/verification/shipping-completion-report-2026-12-19.md
 - [x] EasyPost test-mode checks re-run after the review fixes: 40 of 40 (13:31 UTC); with this round's additions 43 of 43 (13:43 UTC)

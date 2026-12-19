@@ -25,12 +25,18 @@ export async function recordLabelPurchase(db: Db, input: { orderId: string; tran
   });
   if (error) {
     // The shipping ledger is its own record: postage is written there even where the label-cost table is absent.
-    if (notInstalled(error)) { await (await import("./shippingLedger.server")).recordPostagePurchased(db, input.orderId, environment, input.transactionId, input.costCents); return { recorded: false as const, reason: "not_installed" as const }; }
+    if (notInstalled(error)) {
+      await (await import("./shippingLedger.server")).recordPostagePurchased(db, input.orderId, environment, input.transactionId, input.costCents);
+      // The seller's part of this postage is its own record and does not depend on the label-cost table.
+      await (await import("./sellerPostage.server")).chargePackagePostage(db, { orderId: input.orderId, transactionId: input.transactionId, costCents: input.costCents, environment });
+      return { recorded: false as const, reason: "not_installed" as const };
+    }
     // The cost itself stays out of the alert; the carrier transaction is enough to recover it.
     await alertOwner(db, "label_cost_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
   }
   await (await import("./shippingLedger.server")).recordPostagePurchased(db, input.orderId, environment, input.transactionId, input.costCents);
+  await (await import("./sellerPostage.server")).chargePackagePostage(db, { orderId: input.orderId, transactionId: input.transactionId, costCents: input.costCents, environment });
   return { recorded: data !== "not_tracked", result: String(data) };
 }
 
@@ -39,12 +45,21 @@ export async function recordLabelRefund(db: Db, input: { orderId: string | null;
     _transaction_id: input.transactionId, _refund_id: input.refundId, _status: input.status, _refund_cents: null,
   });
   if (error) {
-    if (notInstalled(error)) { if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId); return { recorded: false as const, reason: "not_installed" as const }; }
+    if (notInstalled(error)) {
+      if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") {
+        await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId);
+        await (await import("./sellerPostage.server")).sellerPostageRefunded(db, input.orderId, input.transactionId);
+      }
+      return { recorded: false as const, reason: "not_installed" as const };
+    }
     await alertOwner(db, "label_refund_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
   }
   // Postage comes back on the shipping ledger only once the carrier confirms the refund.
-  if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId);
+  if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") {
+    await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId);
+    await (await import("./sellerPostage.server")).sellerPostageRefunded(db, input.orderId, input.transactionId);
+  }
   return { recorded: true as const, result: String(data) };
 }
 

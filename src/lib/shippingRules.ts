@@ -19,10 +19,15 @@ const ENVELOPE_BASE_OZ = 0.2;
 const TOPLOADED_CARD_OZ = 0.4;
 /** A letter may be at most 1/4 inch thick (USPS). */
 const ENVELOPE_MAX_THICKNESS_IN = 0.25;
-/** Planning figures for a packed envelope: paper, one top loader, and two top loaders lying side by side per layer. */
+/**
+ * Planning figures for a packed envelope: paper, one top loader, and three top loaders lying side by side per layer
+ * (three 3-inch top loaders fit a 9.5-inch business envelope). There is no fixed number of cards per envelope (Owner
+ * rule, Dec 19 2026): the estimate only says whether the finished envelope is still expected to be a letter by weight
+ * and thickness, and the seller's own measurements of the finished envelope decide when postage is printed.
+ */
 const ENVELOPE_PAPER_IN = 0.02;
 const TOPLOADER_THICKNESS_IN = 0.06;
-const TOPLOADERS_PER_LAYER = 2;
+const TOPLOADERS_PER_LAYER = 3;
 /** USPS letter prices: each ounce after the first, and the surcharge for an envelope its machines cannot sort. Checked against provider quotes by scripts/easypost-test-mode. */
 export const LETTER_EXTRA_OZ_CENTS = 29;
 export const NONMACHINABLE_SURCHARGE_CENTS = 49;
@@ -38,7 +43,7 @@ export function envelopeEstimate(cardCount: number): { weightOz: number; thickne
     lengthIn: count > 1 ? 9.5 : 6, heightIn: count > 1 ? 4.125 : 4,
   };
 }
-/** True when that many top-loaded cards still make a letter: 3.5 oz and 1/4 inch at most. */
+/** True when the envelope those cards are expected to make is still a letter by weight (3.5 oz) and thickness (1/4 inch). Never a card count of its own. */
 export function fitsLetterEnvelope(cardCount: number): boolean {
   const e = envelopeEstimate(cardCount);
   return e.weightOz <= ENVELOPE_MAX_OZ && e.thicknessIn <= ENVELOPE_MAX_THICKNESS_IN;

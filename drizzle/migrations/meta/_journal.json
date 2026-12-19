@@ -1877,6 +1877,20 @@
       "when": 1797653101516,
       "tag": "0267_broadcast_viewer_statistics",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1797688381375,
+      "tag": "0268_shipping_provider_switches",
+      "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1797690037761,
+      "tag": "0269_seller_postage_collection",
+      "breakpoints": true
     }
   ]
 }

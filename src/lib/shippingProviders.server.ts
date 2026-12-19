@@ -10,7 +10,7 @@ import { labelPurchaseProblem } from "./labelEligibility";
 import { appendShippingLine } from "./shippingLedger.server";
 import { postageLine, postageRefundLine, SHIPPING_LEDGER_SINCE, type LedgerEnvironment } from "./shippingLedger";
 import { createShipment, getShipment, buyShipment, refundShipment, easyPost, easyPostKey, shipmentCostCents, refundStatus, type EasyPostAddress, type EasyPostShipment } from "./easypost.server";
-import { DEFAULT_PROVIDER_SETTINGS, PROVIDERS, PROVIDER_NAME, easyPostCarrierName, easyPostRateId, easyPostServiceName, letterDecision, envelopeShortfall, usableByMode, tradeReference, normalizeProviderSettings, providerOfTransaction, providerPlan, purchaseOutcome, type ProviderKey, type ProviderSettings, type ShipmentKind } from "./shippingProviders";
+import { DEFAULT_PROVIDER_SETTINGS, PROVIDERS, PROVIDER_NAME, easyPostCarrierName, easyPostRateId, easyPostServiceName, letterDecision, usableByMode, tradeReference, normalizeProviderSettings, providerOfTransaction, providerPlan, purchaseOutcome, type ProviderKey, type ProviderSettings, type ShipmentKind } from "./shippingProviders";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -173,7 +173,8 @@ export const easyPostEnvironment = (): LedgerEnvironment | null => easyPostKey(p
 export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: number; heightIn: number; thicknessIn: number; rigid: boolean;
   /** Other orders of the same buyer that travel in this same envelope (a Smart Bundle): one postage for all of them. */
   withOrderIds?: string[] };
-export const ENVELOPE_BUNDLE_MAX = 6;
+/** How many orders one request may name. Not a packing rule: the finished envelope's weight, thickness, size and stiffness decide what fits. */
+export const ENVELOPE_BUNDLE_MAX = 20;
 export type EnvelopeResult = { ok: true; labelUrl: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
 const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country,shipping_settings_snapshot";
 
@@ -242,7 +243,7 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   if (first) return { ok: false, error: first };
   // A Smart Bundle: the buyer's other envelope orders ride in this envelope on the same postage.
   const mateIds = [...new Set(input.withOrderIds ?? [])].filter((id) => id !== order.id);
-  if (mateIds.length > ENVELOPE_BUNDLE_MAX - 1) return { ok: false, error: "That is more orders than one letter envelope can hold. Use tracked shipping for this bundle." };
+  if (mateIds.length > ENVELOPE_BUNDLE_MAX - 1) return { ok: false, error: "That is too many orders for one request. Print postage for fewer orders at a time." };
   const mates: EnvelopeOrder[] = [];
   if (mateIds.length) {
     const { data: rows, error: matesError } = await db.from("orders").select(ENVELOPE_ORDER).in("id", mateIds).eq("seller_id", userId);
@@ -312,14 +313,20 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   // One postage, one ledger line: on the order that carries the bundle's shipping payment.
   const payer = [...all].sort((a, b) => Number(b.shipping_amount ?? 0) - Number(a.shipping_amount ?? 0))[0] ?? order;
   await appendShippingLine(db, postageLine(payer as never, mode, created.body.id, postageCents));
-  // Postage above what the buyer paid is written down for review with the party who owes it. Nothing is deducted here.
-  const { data: discounts } = await db.from("shipment_events").select("order_id,raw,created_at").in("order_id", ids).eq("source", "shipping_profile_discount").order("created_at", { ascending: false });
-  // The newest record per order is the discount in force when it was paid.
-  const seen = new Set<string>();
-  let sellerFundedCents = 0;
-  for (const d of (discounts ?? []) as any[]) { if (seen.has(d.order_id)) continue; seen.add(d.order_id); sellerFundedCents += Math.max(0, Math.round(Number(d.raw?.seller_funded_cents ?? 0))); }
-  const short = envelopeShortfall({ postageCents, buyerShippingCents, nonmachinable: decision.nonmachinable, declaredStiff, sellerFundedCents });
-  if (short && mode === "production") await alertOwner(db, "envelope_postage_shortfall", payer.id, { provider: "easypost", shipment_id: created.body.id, owed_by: short.owedBy, reason: short.reason, orders: ids }, { severity: short.owedBy === "seller" ? "info" : "warning", amountCents: short.cents });
+  // A zero shipping line is never read as free shipping (one order of a combined package pays for all of them): only
+  // the seller's own choice recorded at checkout counts.
+  // Postage above what the buyer paid: the seller's part is recorded against the seller's own earnings (free shipping,
+  // the seller's own discount, a stiff envelope the listing did not state); any other part goes to the Owner for review.
+  try {
+    const { sellerFundedFacts, chargeSellerPostage } = await import("./sellerPostage.server");
+    const { sellerPostageOwed } = await import("./sellerPostage");
+    const facts = await sellerFundedFacts(db, ids);
+    const owed = sellerPostageOwed({ postageCents, buyerShippingCents, sellerFundedCents: facts.sellerFundedCents, sellerFree: facts.sellerFree, nonmachinable: decision.nonmachinable, declaredStiff });
+    if (owed) await chargeSellerPostage(db, { orderId: payer.id, environment: mode, transactionId: created.body.id, postageCents, buyerShippingCents, sellerFundedCents: facts.sellerFundedCents, owed });
+  } catch (e) {
+    console.error("envelope postage charge failed", payer.id, e instanceof Error ? e.message : e);
+    await alertOwner(db, "seller_postage_not_recorded", payer.id, { provider: "easypost", shipment_id: created.body.id, orders: ids }, { severity: "warning" });
+  }
   return { ok: true, labelUrl: tx.label_url, test: mode === "test", nonmachinable: decision.nonmachinable };
 }
 
@@ -363,6 +370,8 @@ export async function recordEasyPostRefundConfirmed(db: Db, shipmentId: string):
   if (!data) return "skipped";
   const { data: o } = await db.from("orders").select("id,seller_id,shipping_amount,paid_at,payment_status,delivery_choice").eq("id", data.order_id).maybeSingle();
   if (!o) return "skipped";
+  // The seller no longer owes for postage the carrier refunded; anything already kept goes back to their earnings.
+  await (await import("./sellerPostage.server")).sellerPostageRefunded(db, data.order_id, shipmentId);
   return appendShippingLine(db, postageRefundLine(o, data.environment as LedgerEnvironment, shipmentId, Number(data.amount_cents)));
 }
 
@@ -535,7 +544,7 @@ export async function setProviderEnabled(userDb: Db, admin: Db, userId: string, 
   if (roles.error || !(roles.data ?? []).length) return { ok: false, error: "Only the Owner can change shipping providers." };
   const { error } = await admin.rpc("set_shipping_provider_enabled", { _actor: userId, _provider: provider, _enabled: enabled, _reason: reason });
   if (error) {
-    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, error: "The provider switches are not stored yet: the small database change that keeps them is waiting for your approval. Both providers stay on until then." };
+    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, error: "The provider switches could not be found in the database. Nothing was changed." };
     return { ok: false, error: "The change could not be saved. Nothing was changed." };
   }
   return { ok: true };

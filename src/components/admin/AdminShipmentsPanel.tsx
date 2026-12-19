@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getShippoStatus, listAllShipmentsFn } from "@/lib/shippo.functions";
 import { ShippingProvidersCard } from "./ShippingProvidersCard";
+import { SellerPostageCard } from "./SellerPostageCard";
 
 type Filter = "all" | "problems" | "delayed";
 
@@ -18,6 +19,7 @@ export function AdminShipmentsPanel() {
   useEffect(() => { setData(null); list({ data: { filter } }).then(setData).catch((e) => setErr(e.message)); }, [filter]);
   return <div className="space-y-4">
     <ShippingProvidersCard />
+    <SellerPostageCard />
     <Card className="p-4">
       <h2 className="mb-2 font-semibold">Shippo connection</h2>
       {!st ? <p className="text-sm text-muted-foreground">Checking…</p> : <div className="grid gap-1 text-sm sm:grid-cols-2">

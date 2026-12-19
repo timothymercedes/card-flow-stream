@@ -1,11 +1,14 @@
 // EasyPost notices: tracking updates for labels EasyPost sold, and confirmed label refunds.
 // Signed by EasyPost (X-Hmac-Signature); refused when unsigned or when no secret is stored.
 // Test-mode notices are kept as simulations and never move an order or a payout.
-// A scan of a letter's Intelligent Mail barcode is information only: it is never delivery proof.
+// A real-postage notice is acted on only once the Owner has released real postage, and a delivery is recorded only
+// after EasyPost's own shipment record, read with this app's key, says the same: a notice alone never starts a payout wait.
+// Each notice is claimed once, so a repeat changes nothing. A scan of a letter's Intelligent Mail barcode is
+// information only: it is never delivery proof.
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { verifyEasyPostWebhook } from "@/lib/easypost.server";
+import { easyPostKey, getShipment, verifyEasyPostWebhook } from "@/lib/easypost.server";
 import { runCarrierEvent, supabaseClaimStore } from "@/lib/carrierEventClaim.server";
 import { notifyCarrierEvent, type CarrierEntry } from "@/lib/teamLiveTracking.server";
 import { easyPostPackageStep, letterScanNote } from "@/lib/shippingProviders";
@@ -14,6 +17,13 @@ import { recordLabelRefund } from "@/lib/shippingMargin.server";
 import { scanAlreadyRecorded } from "@/lib/trackingRecovery.server";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const MAX_NOTICE_BYTES = 512 * 1024;
+/** EasyPost's own record of the shipment must show the same tracking number as delivered. "retry" when it could not be read. */
+async function deliveryConfirmed(shipmentId: string, tracking: string): Promise<"confirmed" | "not_confirmed" | "retry"> {
+  const s = await getShipment(shipmentId);
+  if (!s.ok || !s.body) return s.status === 404 ? "not_confirmed" : "retry";
+  return s.body.tracking_code === tracking && s.body.tracker?.status === "delivered" ? "confirmed" : "not_confirmed";
+}
 const SHIPPO_WORD: Record<string, string> = { pre_transit: "PRE_TRANSIT", in_transit: "TRANSIT", out_for_delivery: "TRANSIT", available_for_pickup: "TRANSIT", delivered: "DELIVERED", return_to_sender: "RETURNED", failure: "FAILURE", error: "FAILURE", cancelled: "FAILURE" };
 
 export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
@@ -21,12 +31,15 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
     handlers: {
       POST: async ({ request }) => {
         const raw = await request.text();
+        if (raw.length > MAX_NOTICE_BYTES) return new Response("too large", { status: 413 });
         if (!verifyEasyPostWebhook(raw, request.headers.get("x-hmac-signature"), process.env["EASYPOST_WEBHOOK_SECRET"])) return new Response("invalid signature", { status: 401 });
         let body: any;
         try { body = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
         const kind = String(body?.description ?? "");
         const result = body?.result ?? {};
         const simulated = body?.mode !== "production";
+        // Until the Owner releases real postage this app buys none, so a real-postage notice cannot be about its orders.
+        if (!simulated && easyPostKey(process.env)?.mode !== "production") return json({ ok: true, ignored: "real postage is not released" });
         const db = supabaseAdmin as any;
 
         if (kind === "refund.successful") {
@@ -73,6 +86,11 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
             const t = (trade ?? [])[0] as { id: string; from_label_transaction_id: string | null } | undefined;
             if (!t) return json({ ok: true, ignored: "order not found" });
             const side = t.from_label_transaction_id === shipmentId ? "from" : "to";
+            if (!simulated && status === "delivered") {
+              const checked = await deliveryConfirmed(shipmentId, tracking);
+              if (checked === "retry") return new Response("retry", { status: 500 });
+              if (checked === "not_confirmed") return json({ ok: true, ignored: "delivery not confirmed by the carrier record" });
+            }
             const r = await runCarrierEvent(store, key, null, status, async () => {
               if (simulated) return;
               const { error } = await db.rpc("record_trade_shipment_status", { _trade_id: t.id, _side: side, _tracking: tracking, _status: SHIPPO_WORD[status] ?? "UNKNOWN", _raw: { provider: "easypost", status, status_date: occurredAt } });
@@ -95,6 +113,15 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
             if (error) throw new Error(error.message);
           });
           return answer(r, { simulated: true, deliveryEvidence: false });
+        }
+        // Delivery starts the payout wait, so it is taken from EasyPost's own record, never from the notice alone.
+        if (status === "delivered") {
+          const checked = await deliveryConfirmed(shipmentId, tracking);
+          if (checked === "retry") return new Response("retry", { status: 500 });
+          if (checked === "not_confirmed") {
+            await db.from("financial_integrity_alerts").insert({ severity: "warning", kind: "tracking_notice_not_confirmed", order_id: order.id, details: { provider: "easypost", shipment_id: shipmentId, status } });
+            return json({ ok: true, ignored: "delivery not confirmed by the carrier record" });
+          }
         }
         const step = easyPostPackageStep(status, !!order.first_scan_at);
         const word = SHIPPO_WORD[status] ?? "UNKNOWN";

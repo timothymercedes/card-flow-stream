@@ -15803,6 +15803,219 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_postage_applications: {
+        Row: {
+          cents: number
+          charge_id: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cents: number
+          charge_id: string
+          order_id: string
+        }
+        Update: {
+          cents?: number
+          charge_id?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_postage_applications_charge_id_fkey"
+            columns: ["charge_id"]
+            isOneToOne: false
+            referencedRelation: "seller_postage_charges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seller_postage_charges: {
+        Row: {
+          amount_cents: number
+          applied_cents: number
+          buyer_paid_cents: number
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          dispute_note: string | null
+          dispute_until: string
+          disputed_at: string | null
+          environment: string
+          explanation: string
+          id: string
+          order_id: string
+          original_cents: number
+          postage_cents: number
+          reason: string
+          reference: string
+          return_due_cents: number
+          seller_discount_cents: number
+          seller_id: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          applied_cents?: number
+          buyer_paid_cents: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          dispute_note?: string | null
+          dispute_until: string
+          disputed_at?: string | null
+          environment: string
+          explanation: string
+          id?: string
+          order_id: string
+          original_cents: number
+          postage_cents: number
+          reason: string
+          reference: string
+          return_due_cents?: number
+          seller_discount_cents?: number
+          seller_id: string
+          state?: string
+        }
+        Update: {
+          amount_cents?: number
+          applied_cents?: number
+          buyer_paid_cents?: number
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          dispute_note?: string | null
+          dispute_until?: string
+          disputed_at?: string | null
+          environment?: string
+          explanation?: string
+          id?: string
+          order_id?: string
+          original_cents?: number
+          postage_cents?: number
+          reason?: string
+          reference?: string
+          return_due_cents?: number
+          seller_discount_cents?: number
+          seller_id?: string
+          state?: string
+        }
+        Relationships: []
+      }
+      seller_postage_events: {
+        Row: {
+          actor_id: string | null
+          amount_cents: number
+          charge_id: string
+          created_at: string
+          id: number
+          kind: string
+          note: string | null
+          order_id: string
+          reference: string
+          seller_id: string
+          source_order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount_cents: number
+          charge_id: string
+          created_at?: string
+          id?: never
+          kind: string
+          note?: string | null
+          order_id: string
+          reference: string
+          seller_id: string
+          source_order_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          amount_cents?: number
+          charge_id?: string
+          created_at?: string
+          id?: never
+          kind?: string
+          note?: string | null
+          order_id?: string
+          reference?: string
+          seller_id?: string
+          source_order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_postage_events_charge_id_fkey"
+            columns: ["charge_id"]
+            isOneToOne: false
+            referencedRelation: "seller_postage_charges"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      seller_postage_settings: {
+        Row: {
+          dispute_hours: number
+          effective_from: string
+          enabled: boolean
+          environment: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          dispute_hours?: number
+          effective_from?: string
+          enabled?: boolean
+          environment?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          dispute_hours?: number
+          effective_from?: string
+          enabled?: boolean
+          environment?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      seller_postage_settings_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          dispute_hours: number
+          enabled: boolean
+          id: number
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          dispute_hours: number
+          enabled: boolean
+          id?: never
+          reason: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          dispute_hours?: number
+          enabled?: boolean
+          id?: never
+          reason?: string
+        }
+        Relationships: []
+      }
       seller_reviews: {
         Row: {
           accuracy_rating: number | null
@@ -16291,6 +16504,56 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      shipping_provider_settings: {
+        Row: {
+          enabled: boolean
+          provider: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          provider: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          provider?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      shipping_provider_settings_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          enabled: boolean
+          id: number
+          provider: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          enabled: boolean
+          id?: never
+          provider: string
+          reason: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          enabled?: boolean
+          id?: never
+          provider?: string
+          reason?: string
+        }
+        Relationships: []
       }
       shipping_scans: {
         Row: {
@@ -22171,6 +22434,15 @@ export type Database = {
         Args: { _approve: boolean; _check: string }
         Returns: Json
       }
+      decide_seller_postage: {
+        Args: {
+          _actor: string
+          _amount_cents: number
+          _charge: string
+          _note: string
+        }
+        Returns: Json
+      }
       decide_seller_vip_review: {
         Args: {
           _action: string
@@ -22231,6 +22503,10 @@ export type Database = {
       dispute_evidence_closes_at: {
         Args: { _dispute: string }
         Returns: string
+      }
+      dispute_seller_postage: {
+        Args: { _charge: string; _note: string }
+        Returns: undefined
       }
       dm_edit: { Args: { _content: string; _id: string }; Returns: undefined }
       dm_is_participant: { Args: { _message: string }; Returns: boolean }
@@ -25040,6 +25316,36 @@ export type Database = {
         Args: { _seller: string }
         Returns: boolean
       }
+      seller_postage_charge: {
+        Args: {
+          _amount_cents: number
+          _buyer_paid_cents: number
+          _environment: string
+          _explanation: string
+          _order_id: string
+          _postage_cents: number
+          _reason: string
+          _reference: string
+          _seller_discount_cents: number
+        }
+        Returns: Json
+      }
+      seller_postage_collect: {
+        Args: { _key: string; _seller: string }
+        Returns: Json
+      }
+      seller_postage_give_back: {
+        Args: { _charge: string; _key: string }
+        Returns: number
+      }
+      seller_postage_refunded: {
+        Args: { _order_id: string; _reference: string; _refund_cents: number }
+        Returns: Json
+      }
+      seller_postage_tell: {
+        Args: { _body: string; _seller: string }
+        Returns: undefined
+      }
       seller_release_pct: { Args: { _seller: string }; Returns: number }
       seller_request_withdrawal: {
         Args: { _amount_cents: number; _key: string; _seller: string }
@@ -25133,6 +25439,24 @@ export type Database = {
       set_pickup_protection_settings: {
         Args: { _actor: string; _patch: Json; _reason: string }
         Returns: Json
+      }
+      set_seller_postage_settings: {
+        Args: {
+          _actor: string
+          _dispute_hours: number
+          _enabled: boolean
+          _reason: string
+        }
+        Returns: undefined
+      }
+      set_shipping_provider_enabled: {
+        Args: {
+          _actor: string
+          _enabled: boolean
+          _provider: string
+          _reason: string
+        }
+        Returns: undefined
       }
       set_story_archive: {
         Args: { _keep: boolean; _story_id: string }

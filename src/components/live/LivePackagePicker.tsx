@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { getMyShippingProfiles } from "@/lib/shippingProfiles.functions";
 import { recommendedLiveShipCents } from "@/lib/liveShippingSettings";
 import type { ShippingPresetKey } from "@/lib/shippingPresets";
@@ -36,6 +37,7 @@ export function profilePick(profile: ShippingProfile, context: ShipContext = { v
 }
 
 export function LivePackagePicker({ method, startValueCents, onPick, onlyRawCards = false, dark = false }: { method: string; startValueCents: number; onPick: (p: LivePackagePick) => void; onlyRawCards?: boolean; dark?: boolean }) {
+  useTxLanguage();
   const load = useServerFn(getMyShippingProfiles);
   const [profiles, setProfiles] = useState<ShippingProfile[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -44,24 +46,24 @@ export function LivePackagePicker({ method, startValueCents, onPick, onlyRawCard
   const chip = (active: boolean) => `inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold ${active ? "bg-primary text-primary-foreground" : dark ? "bg-background/80 text-white/90" : "bg-muted text-foreground"}`;
   return (
     <div data-testid="live-package-picker" className="basis-full">
-      <div role="group" aria-label="Package for the next sale" className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+      <div role="group" aria-label={tx("Package for the next sale")} className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none]">
         {PACKAGE_KEYS.map((k) => (
-          <button key={k} type="button" data-testid={`live-package-${k}`} title={`${PACKAGE_PRESETS[k].holds} · ${PACKAGE_PRESETS[k].services}`} aria-pressed={method === PACKAGE_PRESETS[k].label} onClick={() => pick(packagePick(k, startValueCents, onlyRawCards))} className={chip(method === PACKAGE_PRESETS[k].label)}>
-            <span aria-hidden>{ICON[k]}</span>{SHORT[k]}
+          <button key={k} type="button" data-testid={`live-package-${k}`} title={`${tx(PACKAGE_PRESETS[k].holds)} · ${tx(PACKAGE_PRESETS[k].services)}`} aria-pressed={method === PACKAGE_PRESETS[k].label} onClick={() => pick(packagePick(k, startValueCents, onlyRawCards))} className={chip(method === PACKAGE_PRESETS[k].label)}>
+            <span aria-hidden>{ICON[k]}</span>{tx(SHORT[k])}
           </button>
         ))}
         {onlyRawCards && (
-          <button type="button" data-testid="live-package-stiff" title="A packed envelope that will not bend. USPS sorts it by hand and charges more; the buyer sees the price before bidding." aria-pressed={method === STIFF_ENVELOPE_METHOD} onClick={() => pick(packagePick("envelope", startValueCents, onlyRawCards, true))} className={chip(method === STIFF_ENVELOPE_METHOD)}>
-            <span aria-hidden>✉️</span>Stiff envelope
+          <button type="button" data-testid="live-package-stiff" title={tx("A packed envelope that will not bend. USPS sorts it by hand and charges more; the buyer sees the price before bidding.")} aria-pressed={method === STIFF_ENVELOPE_METHOD} onClick={() => pick(packagePick("envelope", startValueCents, onlyRawCards, true))} className={chip(method === STIFF_ENVELOPE_METHOD)}>
+            <span aria-hidden>✉️</span>{tx("Stiff envelope")}
           </button>
         )}
         {profiles.map((p) => (
-          <button key={p.id} type="button" data-testid="live-package-profile" title={p.description || PACKAGE_PRESETS[p.packageKey].label} aria-pressed={method === p.name} onClick={() => pick(profilePick(p, { valueCents: startValueCents, onlyRawCards }))} className={chip(method === p.name)}>
+          <button key={p.id} type="button" data-testid="live-package-profile" title={p.description || tx(PACKAGE_PRESETS[p.packageKey].label)} aria-pressed={method === p.name} onClick={() => pick(profilePick(p, { valueCents: startValueCents, onlyRawCards }))} className={chip(method === p.name)}>
             <span aria-hidden>⭐</span>{p.name}
           </button>
         ))}
       </div>
-      {note && <p role="status" className={`mt-0.5 text-[10px] ${dark ? "text-amber-200" : "text-amber-500"}`}>{note}</p>}
+      {note && <p role="status" className={`mt-0.5 text-[10px] ${dark ? "text-amber-200" : "text-amber-500"}`}>{tx(note)}</p>}
     </div>
   );
 }

@@ -11,6 +11,8 @@ export const getAvailableBalance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
+    // Postage this seller owes is kept from earnings already released, so the balance shown is what can be withdrawn.
+    await (await import("./sellerPostage.server")).collectSellerPostage(supabaseAdmin, userId, `balance:${userId}:${crypto.randomUUID()}`);
 
     const { data: bal } = await supabaseAdmin
       .from("v_seller_available_balance" as any)
@@ -50,6 +52,9 @@ export const requestPayout = createServerFn({ method: "POST" })
     // applied to anything the seller owes PullBid Live before a withdrawal is considered. A missing step is not an error.
     const settled = await supabaseAdmin.rpc("pickup_settle_debt_from_available" as any, { _seller: userId, _key: `payout-request:${userId}:${crypto.randomUUID()}` });
     if (settled.error && !["PGRST202", "42883"].includes(settled.error.code ?? "")) console.error("[payouts] debt settlement failed", settled.error.code, settled.error.message);
+    // Postage the seller owes (free shipping, their own promotion, their packaging information) is kept from released
+    // earnings before the withdrawal is counted. Missing or failing, it changes nothing and never blocks the request.
+    await (await import("./sellerPostage.server")).collectSellerPostage(supabaseAdmin, userId, `payout-request:${userId}:${crypto.randomUUID()}`);
     // One database step decides: it locks the seller, counts withdrawals already in progress and returns the same
     // withdrawal when the same request is repeated. The seller always comes from the signed-in session.
     const requested = await supabaseAdmin.rpc("seller_request_withdrawal" as any, { _seller: userId, _amount_cents: data.amountCents, _key: data.requestKey ?? crypto.randomUUID() });

@@ -9,6 +9,9 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 vi.mock("./paymentClients.server", () => ({ currentPaymentMode: () => "test" }));
 vi.mock("./withdrawalSender.server", () => ({ senderHere: mocks.senderHere, sendWithdrawal: mocks.sendWithdrawal }));
 import { requestPayout } from "./payouts.functions";
+// Seller-owed postage has its own tests (src/test/sellerPostage.test.ts); here it is a stand-in so these steps are checked alone.
+vi.mock("@/lib/sellerPostage.server", () => ({ chargePackagePostage: async () => "skipped", sellerPostageRefunded: async () => undefined, collectSellerPostage: async () => 0 }));
+vi.mock("./sellerPostage.server", () => ({ chargePackagePostage: async () => "skipped", sellerPostageRefunded: async () => undefined, collectSellerPostage: async () => 0 }));
 const request = requestPayout as unknown as (input: { data: { amountCents: number; requestKey: string }; context: { userId: string } }) => Promise<{ payoutRequestId: string }>;
 afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
 describe("isolated seller requests automatically wake the existing sender", () => {

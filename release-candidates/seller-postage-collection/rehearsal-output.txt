@@ -1,0 +1,98 @@
+PASS   1  installing it (twice) replaces no existing step
+PASS   2  the live order rules are switched on during the rehearsal
+PASS   3  collection starts on with a 72-hour dispute time
+PASS   4  installing twice keeps one settings row
+PASS   5  a visitor cannot read postage charges
+PASS   6  a seller cannot record a charge from a browser
+PASS   7  a seller cannot run collection from a browser
+PASS   8  a seller cannot decide a charge from a browser
+PASS   9  the server cannot write a charge directly
+PASS  10  an order paid before the start is never charged
+PASS  11  a company retail order has no seller to charge
+PASS  12  an unpaid order is never charged
+PASS  13  more than the postage the buyer did not pay is refused
+PASS  14  an unknown reason is refused
+PASS  15  refused attempts recorded nothing
+PASS  16  free shipping postage is recorded for the seller
+PASS  17  the same postage again is not charged twice
+PASS  18  one charge line exists
+PASS  19  the seller reads their own charge
+PASS  20  another seller reads none of it
+PASS  21  an Admin reads it
+PASS  22  the seller was told
+PASS  23  an existing balance is never used
+PASS  24  the existing balance is intact
+PASS  25  once the order's own earnings are released the postage is kept
+PASS  26  it came out of that order only
+PASS  27  withdrawable earnings fell by exactly that amount
+PASS  28  running collection again keeps nothing more
+PASS  29  the same reference again keeps nothing more
+PASS  30  one payout record line, itemized
+PASS  31  another seller's earnings are untouched
+PASS  32  a stiff envelope the listing did not state is recorded
+PASS  33  only what the order earned is kept
+PASS  34  the rest stays owed and earlier orders are not used
+PASS  35  the rest is kept from the seller's next earnings
+PASS  36  that order shows it
+PASS  37  a third charge is recorded
+PASS  38  earnings promised to a withdrawal in progress are not used
+PASS  39  after the withdrawal ends the order's earnings are kept
+PASS  40  another seller cannot dispute it
+PASS  41  a dispute needs an explanation
+PASS  42  the seller disputes inside the dispute time
+PASS  43  the charge is under review and the amount stays kept, not final
+PASS  44  a disputed charge cannot be disputed again
+PASS  45  a seller without a staff role cannot decide
+PASS  46  a review cannot raise the amount
+PASS  47  an Admin lowers it to 10 cents and the rest goes back
+PASS  48  the order holds only the reviewed amount
+PASS  49  the return is on the payout record once
+PASS  50  a fourth charge is recorded
+PASS  51  what the order earned is kept
+PASS  52  the seller disputes it
+PASS  53  nothing more is kept while it is disputed
+PASS  54  the Owner cancels it and everything kept goes back
+PASS  55  the order's earnings are whole again
+PASS  56  a cancelled charge cannot be decided again
+PASS  57  a fifth charge is recorded
+PASS  58  a dispute after the dispute time is refused
+PASS  59  it is kept from the order
+PASS  60  a refunded postage clears the charge and gives the money back
+PASS  61  the same refund notice again changes nothing
+PASS  62  that order's earnings are whole again
+PASS  63  a refund for postage that was never charged changes nothing
+PASS  64  a sixth charge is recorded
+PASS  65  it is kept
+PASS  66  a return that cannot be placed on a refunded order is sent for review, not lost
+PASS  67  it is recorded as due back and the Owner is alerted
+PASS  68  test postage is recorded
+PASS  69  test postage is never collected from real earnings
+PASS  70  a seventh charge is recorded
+PASS  71  earnings on hold are not used
+PASS  72  every charge's kept amount equals what its orders hold
+PASS  73  kept minus returned minus sent for review equals what is still kept
+PASS  74  the payout record agrees with the postage record
+PASS  75  no charge is ever above what was first recorded
+PASS  76  a postage step cannot be edited
+PASS  77  a postage step cannot be deleted
+PASS  78  a charge cannot be deleted
+PASS  79  the existing balance and other sellers' orders never changed
+PASS  80  an Admin cannot switch collection
+PASS  81  the Owner switches collection off
+PASS  82  while off no charge is recorded
+PASS  83  while off nothing is kept
+PASS  84  the change is in the history with who and why
+PASS  85  the Owner switches it back on
+PASS  86  four collections at the same moment keep the amount once
+PASS  87  an amount left over from a held order is kept from the next earnings, once
+PASS  88  that order holds exactly the two amounts
+PASS  89  the same postage recorded four times at once is one charge
+PASS  90  rollback.sql refuses when charges are recorded
+PASS  91  after switch-off a new charge is refused
+PASS  92  after switch-off nothing more is kept
+PASS  93  after switch-off a seller still reads their own charges
+PASS  94  after switch-off a review can still give money back
+PASS  95  switch-off keeps every charge line
+PASS  96  switching back on lets the Owner turn collection on again
+PASS  97  the existing balance and other orders are unchanged at the end
+ALL 97 CHECKS PASSED

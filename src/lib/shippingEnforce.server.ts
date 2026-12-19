@@ -78,6 +78,15 @@ export async function applyCombinedShipping(db: Db, orders: OrderLike[]): Promis
       catch (e) { console.error("[shipping] profile discount not recorded", e instanceof Error ? e.message : e); }
     }
   }
+  // The listing's own choice (free shipping, or a flat price below the postage) is the seller's to fund. Written once
+  // per package so the postage bought later is charged to the right party and never guessed from a zero shipping line.
+  const first = sorted[0];
+  if (first && q.sellerAbsorbsCents > 0) {
+    try {
+      const { data: had } = await db.from("shipment_events").select("id").eq("order_id", first.id).eq("source", "shipping_seller_funded").limit(1);
+      if (!(had ?? []).length) await db.from("shipment_events").insert({ order_id: first.id, source: "shipping_seller_funded", message: q.buyerCents === 0 ? "Free shipping offered by the seller: the seller pays the postage." : "The seller's own shipping price is below the postage: the seller pays the difference.", raw: { seller_funded_cents: q.sellerAbsorbsCents, free: q.buyerCents === 0, rule: q.rule } });
+    } catch (e) { console.error("[shipping] seller-funded shipping not recorded", e instanceof Error ? e.message : e); }
+  }
 }
 
 /** Live wins are charged one at a time: each pays only what it adds to the buyer's combined card package. */
