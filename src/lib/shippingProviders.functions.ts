@@ -1,0 +1,57 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+import { PROVIDERS } from "./shippingProviders";
+
+const orderInput = (d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d);
+
+/** Owner and Admins: both providers' status. Spending and wallet balances are filled for the Owner only. */
+export const getShippingProvidersFn = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { readProvidersReport } = await import("./shippingProviders.server");
+    return readProvidersReport(supabaseAdmin, context.userId);
+  });
+
+/** Owner only: switch a provider on or off for new postage. Existing orders and labels are untouched. */
+export const setShippingProviderFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ provider: z.enum(PROVIDERS), enabled: z.boolean(), reason: z.string().trim().min(3).max(300) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { setProviderEnabled } = await import("./shippingProviders.server");
+    return setProviderEnabled(context.supabase, supabaseAdmin, context.userId, data.provider, data.enabled, data.reason);
+  });
+
+/** Seller: whether prepaid envelope postage can be printed here, and whether it is test postage. */
+export const envelopePostageAccessFn = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { envelopePostageAccess } = await import("./shippingProviders.server");
+    return envelopePostageAccess(supabaseAdmin, context.userId);
+  });
+
+/** Seller: print prepaid USPS letter postage for an envelope order. The seller is always the verified caller. */
+export const buyEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    orderId: z.string().uuid(), weightOz: z.number().positive().max(16), lengthIn: z.number().positive().max(20),
+    heightIn: z.number().positive().max(20), thicknessIn: z.number().positive().max(2), rigid: z.boolean(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { buyEnvelopePostage } = await import("./shippingProviders.server");
+    return buyEnvelopePostage(supabaseAdmin, context.userId, data);
+  });
+
+export const reprintEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(orderInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { reprintEnvelopePostage } = await import("./shippingProviders.server");
+    return reprintEnvelopePostage(supabaseAdmin, context.userId, data.orderId);
+  });
+
+export const refundEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(orderInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { refundEnvelopePostage } = await import("./shippingProviders.server");
+    return refundEnvelopePostage(supabaseAdmin, context.userId, data.orderId);
+  });

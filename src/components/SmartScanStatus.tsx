@@ -20,7 +20,7 @@ export function SmartScanStatus({ order, reference, verifiedAt }: { order: Order
       // Named fields only: the carrier record can hold addresses and is never read whole.
       const { data, error } = await supabase.from("shipment_events")
         .select("tracking_status, created_at, scan_a:raw->tracking_status->>status_date, scan_b:raw->>status_date, sub_a:raw->tracking_status->substatus->>code, sub_b:raw->substatus->>code")
-        .eq("order_id", order.id).in("source", ["shippo_webhook", "shippo_recovery"]).order("created_at", { ascending: false }).limit(50);
+        .eq("order_id", order.id).in("source", ["shippo_webhook", "shippo_recovery", "carrier_easypost"]).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const rows = ((data ?? []) as unknown as Scan[]).map((r) => ({ status: r.tracking_status, substatus: r.sub_a ?? r.sub_b, at: r.scan_a ?? r.scan_b ?? r.created_at }));
       rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

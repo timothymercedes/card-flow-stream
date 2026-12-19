@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getShippoStatus, listAllShipmentsFn } from "@/lib/shippo.functions";
+import { ShippingProvidersCard } from "./ShippingProvidersCard";
 
 type Filter = "all" | "problems" | "delayed";
 
@@ -16,6 +17,7 @@ export function AdminShipmentsPanel() {
   useEffect(() => { status().then(setSt).catch((e) => setErr(e.message)); }, []);
   useEffect(() => { setData(null); list({ data: { filter } }).then(setData).catch((e) => setErr(e.message)); }, [filter]);
   return <div className="space-y-4">
+    <ShippingProvidersCard />
     <Card className="p-4">
       <h2 className="mb-2 font-semibold">Shippo connection</h2>
       {!st ? <p className="text-sm text-muted-foreground">Checking…</p> : <div className="grid gap-1 text-sm sm:grid-cols-2">

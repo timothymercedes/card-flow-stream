@@ -1,3 +1,16 @@
+# EasyPost primary shipping, Shippo backup — Owner approval Dec 19 2026 12:37 UTC (test mode only; nothing published; no real postage; no wallet funded; no database change)
+Scope, verbatim: docs/development/easypost-primary-shipping-2026-12-19.md. Report and production checklist: docs/verification/easypost-primary-shipping-report-2026-12-19.md
+- [x] EasyPost quotes and one-time label purchase for orders, Shippo as backup, no duplicate purchase (42 automated tests; 28 test-mode checks)
+- [x] Prepaid letter postage for envelopes with eligibility checks; stiff envelopes only get the surcharge; mail scans never count as delivery. Open to Owner/Admin accounts only while postage is test postage
+- [x] Refunds by the provider that sold the label; every postage purchase and confirmed refund in the shipping ledger (Shippo purchases were not reaching it; fixed)
+- [x] Signed EasyPost tracking and refund notices (not registered with EasyPost yet)
+- [x] Owner shipping providers panel on Admin → Shipping health (checked in the preview as the Owner)
+- [ ] Waiting on Owner approval: release-candidates/shipping-providers (stores the on/off switches; 28 checks). Until then both providers are on
+- [ ] Not built: envelope cost by machinability shown before checkout (Owner answer 12:47 UTC); PB Trade labels and checkout estimates on EasyPost; one letter postage for bundled orders
+- [ ] Not run: printing a label on a real order (would change it); anything with real postage
+- [ ] Needs EasyPost's direct answer: buying postage for independent sellers (EndShipper), production fees, letter refunds, rate limits
+- [ ] Owner decision: who pays when a stiff envelope costs more than the buyer's $0.80 (recorded for review; nobody charged)
+
 # Final launch readiness and completion — Owner authorization Dec 19 2026 03:54 UTC (nothing published; no money moved; no paid service; PB-001079 untouched by this work)
 
 ## Picture history: original visibility restored (Dec 19 2026, 04:46 UTC Owner decision)

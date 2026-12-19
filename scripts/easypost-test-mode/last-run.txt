@@ -1,0 +1,30 @@
+PASS  the connection is in test mode
+PASS  EasyPost is reachable
+PASS  EasyPost is asked first, Shippo is the backup
+PASS  a package gets real carrier rates  [USPS Ground Advantage $11.36, USPS Priority Mail Express $49.98, USPS Priority Mail $18.48, FedEx Express Saver $32.01]
+PASS  the buyer's address was verified with the carrier
+PASS  the rate is bound to its own order and carries signature confirmation
+PASS  a dearer label is refused
+PASS  a rate quoted for another order is refused
+PASS  the label is bought with insurance for the full value  [total $12.86 (postage $11.36 + insurance), tracking 9402100208192109460190]
+PASS  asking again returns the same label and buys nothing new
+PASS  a bought shipment can no longer be bound for purchase
+PASS  an unused package label refund is accepted and waits for confirmation  [QUEUED]
+PASS  an address the carrier cannot find stops the quote  [address]
+PASS  letter postage for a 1 oz flexible envelope  [1 oz: $0.78]
+PASS  the order stays untracked and unshipped after postage is printed
+PASS  a second request buys no second postage
+PASS  the seller can reprint the same postage
+PASS  letter postage refund answer recorded  [refused in test mode: USPS letter postage could not be refunded. The printed postage stays valid for this order.]
+PASS  letter postage for a 2 oz flexible envelope  [2 oz: $1.07]
+PASS  letter postage for a 3 oz flexible envelope  [3 oz: $1.36]
+PASS  letter postage for a 3.5 oz flexible envelope  [3.5 oz: $1.65]
+PASS  letter postage for a 1 oz stiff envelope  [1 oz stiff: $1.27]
+Test-mode letter postage (simulated, not a production quote): 1 oz: $0.78; 2 oz: $1.07; 3 oz: $1.36; 3.5 oz: $1.65; 1 oz stiff: $1.27
+PASS  an envelope heavier than 3.5 oz is refused and never upgraded  [This is heavier than 3.5 oz, the most a letter may weigh. No postage was bought. Use tracked shipping for this order.]
+PASS  an envelope thicker than 1/4 inch is refused and never upgraded  [This is thicker than 1/4 inch, the most a letter may be. No postage was bought. Use tracked shipping for this order.]
+PASS  an envelope larger than a letter is refused and never upgraded  [This envelope is larger than a letter (11.5 by 6.125 inches at most). No postage was bought. Use tracked shipping for this order.]
+PASS  a $20+ order is refused for letter postage
+PASS  refused envelopes bought nothing
+PASS  every purchase has exactly one ledger line
+ALL 28 CHECKS PASSED (EasyPost test mode, 2026-12-19T12:58:44.754Z)

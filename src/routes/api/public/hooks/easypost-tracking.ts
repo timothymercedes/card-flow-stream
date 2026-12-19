@@ -1,0 +1,101 @@
+// EasyPost notices: tracking updates for labels EasyPost sold, and confirmed label refunds.
+// Signed by EasyPost (X-Hmac-Signature); refused when unsigned or when no secret is stored.
+// Test-mode notices are kept as simulations and never move an order or a payout.
+// A scan of a letter's Intelligent Mail barcode is information only: it is never delivery proof.
+import { createFileRoute } from "@tanstack/react-router";
+import { createHash } from "crypto";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { verifyEasyPostWebhook } from "@/lib/easypost.server";
+import { runCarrierEvent, supabaseClaimStore } from "@/lib/carrierEventClaim.server";
+import { notifyCarrierEvent, type CarrierEntry } from "@/lib/teamLiveTracking.server";
+import { easyPostPackageStep, letterScanNote } from "@/lib/shippingProviders";
+import { recordEasyPostRefundConfirmed, SRC } from "@/lib/shippingProviders.server";
+import { recordLabelRefund } from "@/lib/shippingMargin.server";
+import { scanAlreadyRecorded } from "@/lib/trackingRecovery.server";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const SHIPPO_WORD: Record<string, string> = { pre_transit: "PRE_TRANSIT", in_transit: "TRANSIT", out_for_delivery: "TRANSIT", available_for_pickup: "TRANSIT", delivered: "DELIVERED", return_to_sender: "RETURNED", failure: "FAILURE", error: "FAILURE", cancelled: "FAILURE" };
+
+export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const raw = await request.text();
+        if (!verifyEasyPostWebhook(raw, request.headers.get("x-hmac-signature"), process.env["EASYPOST_WEBHOOK_SECRET"])) return new Response("invalid signature", { status: 401 });
+        let body: any;
+        try { body = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
+        const kind = String(body?.description ?? "");
+        const result = body?.result ?? {};
+        const simulated = body?.mode !== "production";
+        const db = supabaseAdmin as any;
+
+        if (kind === "refund.successful") {
+          const shipmentId = String(result?.shipment_id ?? "");
+          if (!/^shp_[a-z0-9]+$/i.test(shipmentId)) return json({ ok: true, ignored: "no shipment" });
+          // A tracked label also settles its label-cost record; letter postage has none and goes to the ledger alone.
+          const { data: labelled, error: findError } = await db.from("orders").select("id").eq("label_transaction_id", shipmentId).maybeSingle();
+          if (findError) return new Response("retry", { status: 500 });
+          if (labelled) await recordLabelRefund(db, { orderId: labelled.id, transactionId: shipmentId, refundId: shipmentId, status: "SUCCESS" });
+          const line = await recordEasyPostRefundConfirmed(db, shipmentId);
+          if (line === "failed") return new Response("retry", { status: 500 });
+          const { error } = await db.from("orders").update({ label_refund_status: "SUCCESS" }).eq("label_transaction_id", shipmentId);
+          if (error) return new Response("retry", { status: 500 });
+          return json({ ok: true, ledger: line });
+        }
+        if (kind !== "tracker.updated" && kind !== "tracker.created") return json({ ok: true, ignored: "not a tracking event" });
+
+        const shipmentId = String(result?.shipment_id ?? "");
+        const tracking = String(result?.tracking_code ?? "");
+        const status = String(result?.status ?? "unknown");
+        if (!/^shp_[a-z0-9]+$/i.test(shipmentId) || !tracking) return json({ ok: true, ignored: "no shipment" });
+        const details: any[] = Array.isArray(result?.tracking_details) ? result.tracking_details : [];
+        const last = details[details.length - 1] ?? {};
+        const occurredAt = typeof last?.datetime === "string" && Number.isFinite(Date.parse(last.datetime)) ? new Date(last.datetime).toISOString() : new Date().toISOString();
+        const loc = last?.tracking_location ?? {};
+        const location = [loc.city, loc.state, loc.country].filter(Boolean).join(", ") || null;
+        const message = typeof last?.message === "string" ? last.message.slice(0, 300) : null;
+        const key = createHash("sha256").update(["easypost", shipmentId, tracking, status, last?.datetime ?? "", simulated ? "test" : "live"].join("|")).digest("hex");
+        const store = supabaseClaimStore(db);
+        const answer = (r: string, extra: Record<string, unknown> = {}) => r === "failed" || r === "busy" ? new Response("retry", { status: 500 }) : json({ ok: true, ...(r === "duplicate" ? { duplicate: true } : {}), ...extra });
+
+        const { data: order, error: orderError } = await db.from("orders").select("id, first_scan_at, tracking_number").eq("label_transaction_id", shipmentId).maybeSingle();
+        if (orderError) return new Response("retry", { status: 500 });
+
+        if (!order) {
+          // Prepaid letter postage is recorded in the order's history only, so the order stays untracked.
+          const { data: env, error: envError } = await db.from("shipment_events").select("order_id").eq("source", SRC.envelope).eq("raw->>shipment_id", shipmentId).limit(1);
+          if (envError) return new Response("retry", { status: 500 });
+          const orderId = (env ?? [])[0]?.order_id as string | undefined;
+          if (!orderId) return json({ ok: true, ignored: "order not found" });
+          const r = await runCarrierEvent(store, key, orderId, status, async () => {
+            const { error } = await db.from("shipment_events").insert({ order_id: orderId, source: SRC.letterScan, tracking_status: status, location, message: letterScanNote(status), occurred_at: occurredAt, raw: { provider: "easypost", status, test: simulated } });
+            if (error) throw new Error(error.message);
+          });
+          return answer(r, { letter: true, deliveryEvidence: false });
+        }
+
+        // A refunded or replaced label is ignored.
+        if (!order.tracking_number || order.tracking_number !== tracking) return json({ ok: true, ignored: "stale label" });
+        if (simulated) {
+          const r = await runCarrierEvent(store, key, order.id, status, async () => {
+            const { error } = await db.from("shipment_events").insert({ order_id: order.id, source: "easypost_simulation", tracking_status: status, location, message: `Simulated ${status} event — not carrier delivery or payout evidence`, occurred_at: occurredAt, raw: { provider: "easypost", status, test: true } });
+            if (error) throw new Error(error.message);
+          });
+          return answer(r, { simulated: true, deliveryEvidence: false });
+        }
+        const step = easyPostPackageStep(status, !!order.first_scan_at);
+        const word = SHIPPO_WORD[status] ?? "UNKNOWN";
+        // The same scan may already be on the order through the five-minute recovery pass: never record or announce it twice.
+        if (await scanAlreadyRecorded(db, order.id, word, occurredAt)) return json({ ok: true, duplicate: true });
+        const entry: CarrierEntry = { status: word, status_date: occurredAt, ...(message ? { status_details: message } : {}), substatus: status === "out_for_delivery" ? { code: "out_for_delivery" } : null };
+        const r = await runCarrierEvent(store, key, order.id, status, async () => {
+          const { error } = step
+            ? await db.rpc("set_order_shipping_status", { _order_id: order.id, _status: step, _source: "carrier_easypost", _tracking_status: word, _location: location, _message: message, _raw: { provider: "easypost", status, status_date: occurredAt } })
+            : await db.from("shipment_events").insert({ order_id: order.id, source: "carrier_easypost", tracking_status: word, location, message, occurred_at: occurredAt, raw: { provider: "easypost", status, status_date: occurredAt } });
+          if (error) throw new Error(error.message);
+        }, () => notifyCarrierEvent(db, order.id, entry, !order.first_scan_at));
+        return answer(r);
+      },
+    },
+  },
+});

@@ -1,0 +1,29 @@
+PASS   1  both providers start switched on
+PASS   2  running the change twice keeps two rows
+PASS   3  a visitor cannot read the switches
+PASS   4  a seller cannot read the switches
+PASS   5  a seller cannot read the history
+PASS   6  a browser cannot call the switch
+PASS   7  the server cannot write the table directly
+PASS   8  the server cannot write history directly
+PASS   9  an Admin is refused
+PASS  10  a seller is refused
+PASS  11  no actor is refused
+PASS  12  an unknown provider is refused
+PASS  13  a missing reason is refused
+PASS  14  refused attempts changed nothing
+PASS  15  refused attempts left no history
+PASS  16  the Owner switches Shippo off
+PASS  17  only Shippo changed
+PASS  18  the change is in the history with who and why
+PASS  19  the Owner switches Shippo back on
+PASS  20  two history lines now exist
+PASS  21  existing orders, labels and tracking are unchanged
+PASS  22  rollback.sql refuses when changes are recorded
+PASS  23  after switch-off the Owner change is refused
+PASS  24  after switch-off the server still reads the switches
+PASS  25  switch-off keeps every history line
+PASS  26  switching back on lets the Owner change again
+PASS  27  existing orders are unchanged at the end
+PASS  28  empty rehearsal rollback removes both tables
+ALL 28 CHECKS PASSED

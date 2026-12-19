@@ -14,7 +14,7 @@ export function OrderTrackingHistory({ orderId }: { orderId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase.from("shipment_events")
         .select("id, tracking_status, shipping_status, location, message, created_at, scan_a:raw->tracking_status->>status_date, scan_b:raw->>status_date, eta:raw->>eta")
-        .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery"]).order("created_at", { ascending: false }).limit(100);
+        .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "carrier_easypost"]).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       const rows = ((data ?? []) as unknown as Row[]).map((r) => ({ ...r, at: r.scan_a ?? r.scan_b ?? r.created_at }));
       rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

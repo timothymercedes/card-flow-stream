@@ -188,6 +188,7 @@ import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksBazaarCjScanRouteImport } from './routes/api/public/hooks/bazaar-cj-scan'
 import { Route as ApiPublicHooksBazaarShopifySyncRouteImport } from './routes/api/public/hooks/bazaar-shopify-sync'
 import { Route as ApiPublicHooksDailyBuyerDigestRouteImport } from './routes/api/public/hooks/daily-buyer-digest'
+import { Route as ApiPublicHooksEasypostTrackingRouteImport } from './routes/api/public/hooks/easypost-tracking'
 import { Route as ApiPublicHooksExpireOffersRouteImport } from './routes/api/public/hooks/expire-offers'
 import { Route as ApiPublicHooksFinancialReconciliationRouteImport } from './routes/api/public/hooks/financial-reconciliation'
 import { Route as ApiPublicHooksFraudSweepRouteImport } from './routes/api/public/hooks/fraud-sweep'
@@ -1119,6 +1120,12 @@ const ApiPublicHooksDailyBuyerDigestRoute =
     path: '/api/public/hooks/daily-buyer-digest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksEasypostTrackingRoute =
+  ApiPublicHooksEasypostTrackingRouteImport.update({
+    id: '/api/public/hooks/easypost-tracking',
+    path: '/api/public/hooks/easypost-tracking',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksExpireOffersRoute =
   ApiPublicHooksExpireOffersRouteImport.update({
     id: '/api/public/hooks/expire-offers',
@@ -1423,6 +1430,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
+  '/api/public/hooks/easypost-tracking': typeof ApiPublicHooksEasypostTrackingRoute
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
@@ -1623,6 +1631,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
+  '/api/public/hooks/easypost-tracking': typeof ApiPublicHooksEasypostTrackingRoute
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
@@ -1826,6 +1835,7 @@ export interface FileRoutesById {
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
+  '/api/public/hooks/easypost-tracking': typeof ApiPublicHooksEasypostTrackingRoute
   '/api/public/hooks/expire-offers': typeof ApiPublicHooksExpireOffersRoute
   '/api/public/hooks/financial-reconciliation': typeof ApiPublicHooksFinancialReconciliationRoute
   '/api/public/hooks/fraud-sweep': typeof ApiPublicHooksFraudSweepRoute
@@ -2030,6 +2040,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
+    | '/api/public/hooks/easypost-tracking'
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
@@ -2230,6 +2241,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
+    | '/api/public/hooks/easypost-tracking'
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
@@ -2432,6 +2444,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
+    | '/api/public/hooks/easypost-tracking'
     | '/api/public/hooks/expire-offers'
     | '/api/public/hooks/financial-reconciliation'
     | '/api/public/hooks/fraud-sweep'
@@ -2604,6 +2617,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBazaarCjScanRoute: typeof ApiPublicHooksBazaarCjScanRoute
   ApiPublicHooksBazaarShopifySyncRoute: typeof ApiPublicHooksBazaarShopifySyncRoute
   ApiPublicHooksDailyBuyerDigestRoute: typeof ApiPublicHooksDailyBuyerDigestRoute
+  ApiPublicHooksEasypostTrackingRoute: typeof ApiPublicHooksEasypostTrackingRoute
   ApiPublicHooksExpireOffersRoute: typeof ApiPublicHooksExpireOffersRoute
   ApiPublicHooksFinancialReconciliationRoute: typeof ApiPublicHooksFinancialReconciliationRoute
   ApiPublicHooksFraudSweepRoute: typeof ApiPublicHooksFraudSweepRoute
@@ -3882,6 +3896,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDailyBuyerDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/easypost-tracking': {
+      id: '/api/public/hooks/easypost-tracking'
+      path: '/api/public/hooks/easypost-tracking'
+      fullPath: '/api/public/hooks/easypost-tracking'
+      preLoaderRoute: typeof ApiPublicHooksEasypostTrackingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/expire-offers': {
       id: '/api/public/hooks/expire-offers'
       path: '/api/public/hooks/expire-offers'
@@ -4288,6 +4309,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBazaarCjScanRoute: ApiPublicHooksBazaarCjScanRoute,
   ApiPublicHooksBazaarShopifySyncRoute: ApiPublicHooksBazaarShopifySyncRoute,
   ApiPublicHooksDailyBuyerDigestRoute: ApiPublicHooksDailyBuyerDigestRoute,
+  ApiPublicHooksEasypostTrackingRoute: ApiPublicHooksEasypostTrackingRoute,
   ApiPublicHooksExpireOffersRoute: ApiPublicHooksExpireOffersRoute,
   ApiPublicHooksFinancialReconciliationRoute:
     ApiPublicHooksFinancialReconciliationRoute,

@@ -13,8 +13,8 @@ async function alertOwner(db: Db, kind: string, orderId: string | null, details:
   catch (e) { console.error("shipping margin alert failed", kind, e); }
 }
 
-export async function recordLabelPurchase(db: Db, input: { orderId: string; transactionId: string | null; costCents: number; carrier: string | null; service: string | null }) {
-  const environment = labelEnvironment(process.env["SHIPPO_API_KEY"]);
+export async function recordLabelPurchase(db: Db, input: { orderId: string; transactionId: string | null; costCents: number; carrier: string | null; service: string | null; /** Set by a provider other than Shippo. */ environment?: "production" | "test" | null }) {
+  const environment = input.environment !== undefined ? input.environment : labelEnvironment(process.env["SHIPPO_API_KEY"]);
   if (!input.transactionId || !environment) {
     await alertOwner(db, "label_cost_not_recorded", input.orderId, { reason: !environment ? "unknown label environment" : "missing carrier transaction" });
     return { recorded: false as const, reason: "invalid" as const };
@@ -24,7 +24,8 @@ export async function recordLabelPurchase(db: Db, input: { orderId: string; tran
     _carrier: input.carrier, _service: input.service, _environment: environment, _currency: "USD",
   });
   if (error) {
-    if (notInstalled(error)) return { recorded: false as const, reason: "not_installed" as const };
+    // The shipping ledger is its own record: postage is written there even where the label-cost table is absent.
+    if (notInstalled(error)) { await (await import("./shippingLedger.server")).recordPostagePurchased(db, input.orderId, environment, input.transactionId, input.costCents); return { recorded: false as const, reason: "not_installed" as const }; }
     // The cost itself stays out of the alert; the carrier transaction is enough to recover it.
     await alertOwner(db, "label_cost_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
@@ -38,7 +39,7 @@ export async function recordLabelRefund(db: Db, input: { orderId: string | null;
     _transaction_id: input.transactionId, _refund_id: input.refundId, _status: input.status, _refund_cents: null,
   });
   if (error) {
-    if (notInstalled(error)) return { recorded: false as const, reason: "not_installed" as const };
+    if (notInstalled(error)) { if (input.orderId && String(input.status).toUpperCase() === "SUCCESS") await (await import("./shippingLedger.server")).recordPostageRefunded(db, input.orderId, input.transactionId); return { recorded: false as const, reason: "not_installed" as const }; }
     await alertOwner(db, "label_refund_not_recorded", input.orderId, { transaction_id: input.transactionId, error: String(error.message ?? error).slice(0, 200) });
     return { recorded: false as const, reason: "error" as const };
   }
@@ -54,6 +55,8 @@ export async function syncPendingLabelRefunds(db: Db, getRefund: (refundId: stri
     .eq("refund_status", "requested").not("refund_id", "is", null).limit(limit);
   if (error) { out.installed = !notInstalled(error); return out; }
   for (const row of (data ?? []) as Array<{ transaction_id: string; order_id: string; refund_id: string }>) {
+    // EasyPost confirms its own refunds by signed notice; asking Shippo about them would never settle.
+    if (/^shp_[a-z0-9]+$/i.test(row.transaction_id)) continue;
     out.checked++;
     const refund = await getRefund(row.refund_id).catch(() => null);
     const status = String(refund?.status ?? "").toUpperCase();

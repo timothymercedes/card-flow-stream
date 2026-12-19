@@ -1,0 +1,359 @@
+// EasyPost primary, Shippo backup (Owner decision Dec 19 2026): provider order, failover without a second label,
+// envelope eligibility, mail scans that never count as delivery, signed notices, and ledger lines.
+import { createHmac } from "crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_PROVIDER_SETTINGS, LETTER_SCAN_IS_DELIVERY_PROOF, easyPostCarrierName, easyPostPackageStep, easyPostServiceName, failoverAllowed, letterDecision, normalizeProviderSettings, parseEasyPostRate, providerOfTransaction, providerPlan, purchaseOutcome, type EnvelopeFacts } from "@/lib/shippingProviders";
+import { easyPostKey, refundStatus, shipmentCostCents, verifyEasyPostWebhook } from "@/lib/easypost.server";
+
+type Row = Record<string, any>;
+const state = vi.hoisted(() => ({ tables: {} as Record<string, any[]>, rpc: [] as { name: string; args: any }[], rpcError: null as any, missing: new Set<string>() }));
+function fakeDb() {
+  const get = (r: Row, col: string) => { const m = /^(\w+)->>(\w+)$/.exec(col); return m ? r[m[1]!]?.[m[2]!] : r[col]; };
+  const from = (table: string): any => {
+    const tests: ((r: Row) => boolean)[] = []; let patch: Row | null = null; let limit = Infinity; let desc: string | null = null;
+    const rows = () => { let out = (state.tables[table] ??= []).filter((r) => tests.every((t) => t(r))); if (desc) out = [...out].sort((a, b) => String(b[desc!]).localeCompare(String(a[desc!]))); return out.slice(0, limit); };
+    const run = () => {
+      if (state.missing.has(table)) return { data: null, error: { code: "PGRST205" }, count: null };
+      const hit = rows();
+      if (patch) for (const r of hit) Object.assign(r, patch);
+      return { data: hit, error: null, count: hit.length };
+    };
+    const api: any = {
+      select: () => api, order: (c: string, o?: { ascending?: boolean }) => { if (o?.ascending === false) desc = c; return api; }, limit: (n: number) => { limit = n; return api; },
+      eq: (c: string, v: any) => { tests.push((r) => get(r, c) === v); return api; }, in: (c: string, v: any[]) => { tests.push((r) => v.includes(get(r, c))); return api; },
+      is: (c: string, v: any) => { tests.push((r) => (get(r, c) ?? null) === v); return api; }, gte: () => api, lt: () => api, not: () => api,
+      update: (p: Row) => { patch = p; return api; },
+      insert: async (row: Row) => { if (state.missing.has(table)) return { error: { code: "PGRST205" } }; const t = (state.tables[table] ??= []); if (table === "shipping_ledger" && t.some((l) => l.order_id === row["order_id"] && l.kind === row["kind"] && l.reference === row["reference"])) return { error: { code: "23505" } }; t.push({ created_at: new Date(Date.now() + t.length).toISOString(), ...row }); return { error: null }; },
+      maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; }, single: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error }; },
+      then: (ok: any, bad: any) => Promise.resolve(run()).then(ok, bad),
+    };
+    return api;
+  };
+  return { from, rpc: async (name: string, args: any) => { state.rpc.push({ name, args }); return { error: state.rpcError }; } };
+}
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeDb() }));
+
+const SELLER = "11111111-1111-4111-8111-111111111111", ORDER = "22222222-2222-4222-8222-222222222222";
+const letter: EnvelopeFacts = { weightOz: 1, lengthIn: 6.5, heightIn: 3.6, thicknessIn: 0.2, rigid: false, valueCents: 500, onlyRawCards: true, domestic: true };
+const on = { easypost: true, shippo: true };
+
+describe("which provider is asked", () => {
+  it("asks EasyPost first and Shippo second for a tracked package", () => expect(providerPlan("package", on, on)).toEqual(["easypost", "shippo"]));
+  it("never offers an envelope to the backup, which would turn it into a package", () => {
+    expect(providerPlan("letter", on, on)).toEqual(["easypost"]);
+    expect(providerPlan("letter", { easypost: false, shippo: true }, on)).toEqual([]);
+    expect(providerPlan("letter", on, on, ["easypost"])).toEqual([]);
+  });
+  it("follows the Owner's switches and a missing key", () => {
+    expect(providerPlan("package", { easypost: false, shippo: true }, on)).toEqual(["shippo"]);
+    expect(providerPlan("package", { easypost: true, shippo: false }, on)).toEqual(["easypost"]);
+    expect(providerPlan("package", on, { easypost: false, shippo: true })).toEqual(["shippo"]);
+    expect(providerPlan("package", { easypost: false, shippo: false }, on)).toEqual([]);
+  });
+  it("uses the backup once EasyPost clearly refused the order", () => expect(providerPlan("package", on, on, ["easypost"])).toEqual(["shippo"]));
+  it("keeps both providers on until switches are stored, and ignores unknown rows", () => {
+    expect(normalizeProviderSettings(null)).toEqual(DEFAULT_PROVIDER_SETTINGS);
+    expect(normalizeProviderSettings([{ provider: "shippo", enabled: false }, { provider: "stamps", enabled: false }, { provider: "easypost", enabled: "no" }])).toEqual({ easypost: true, shippo: false });
+  });
+  it("reads the provider from a rate and from a stored label", () => {
+    expect(parseEasyPostRate("ep:shp_abc123:rate_def456")).toEqual({ shipmentId: "shp_abc123", rateId: "rate_def456" });
+    expect(parseEasyPostRate("b1c2d3e4f5a6")).toBeNull();
+    expect(parseEasyPostRate("ep:shp_abc:rate_x/../y")).toBeNull();
+    expect(providerOfTransaction("shp_0a1b2c")).toBe("easypost");
+    expect(providerOfTransaction("915d94940ea54c3a80cbfa328722f5a1")).toBe("shippo");
+    expect(providerOfTransaction(null)).toBeNull();
+  });
+});
+
+describe("failover never buys a second label", () => {
+  it("allows the backup only after a clear refusal", () => {
+    expect(failoverAllowed(purchaseOutcome({ httpStatus: 422, hasPostage: false }))).toBe(true);
+    for (const httpStatus of [null, 500, 502, 503, 408, 409, 429]) expect(failoverAllowed(purchaseOutcome({ httpStatus, hasPostage: false }))).toBe(false);
+  });
+  it("treats postage found on read-back as bought, whatever the first answer was", () => {
+    expect(purchaseOutcome({ httpStatus: null, hasPostage: true })).toBe("bought");
+    expect(purchaseOutcome({ httpStatus: 422, hasPostage: true })).toBe("bought");
+  });
+});
+
+describe("envelope letter postage", () => {
+  it("takes cards in top loaders as an ordinary letter when the finished envelope bends and is within limits", () => {
+    expect(letterDecision(letter)).toEqual({ eligible: true, nonmachinable: false, problem: null });
+    expect(letterDecision({ ...letter, weightOz: 3.5, thicknessIn: 0.25 })).toMatchObject({ eligible: true, nonmachinable: false });
+  });
+  it("adds the non-machinable surcharge only when required: a stiff envelope or an unusual shape", () => {
+    expect(letterDecision({ ...letter, rigid: true })).toMatchObject({ eligible: true, nonmachinable: true });
+    expect(letterDecision({ ...letter, lengthIn: 5, heightIn: 5 })).toMatchObject({ eligible: true, nonmachinable: true });
+    expect(letterDecision({ ...letter, lengthIn: 11, heightIn: 3.6 })).toMatchObject({ eligible: true, nonmachinable: true });
+  });
+  it("refuses anything that is not a letter, with nothing chosen in its place", () => {
+    for (const bad of [{ weightOz: 3.6 }, { thicknessIn: 0.26 }, { lengthIn: 12 }, { heightIn: 6.2, lengthIn: 7 }, { lengthIn: 4.9, heightIn: 3.5 }, { valueCents: 2000 }, { onlyRawCards: false }, { domestic: false }, { weightOz: 0 }, { thicknessIn: Number.NaN }]) {
+      const d = letterDecision({ ...letter, ...bad });
+      expect(d.eligible, JSON.stringify(bad)).toBe(false);
+      expect(d.problem).toBeTruthy();
+    }
+  });
+  it("measures the envelope whichever way round the seller typed it", () => expect(letterDecision({ ...letter, lengthIn: 3.6, heightIn: 6.5 })).toMatchObject({ eligible: true, nonmachinable: false }));
+});
+
+describe("tracking", () => {
+  it("maps EasyPost package statuses to order steps", () => {
+    expect(easyPostPackageStep("pre_transit", false)).toBe("label_created");
+    expect(easyPostPackageStep("in_transit", false)).toBe("shipped");
+    expect(easyPostPackageStep("out_for_delivery", true)).toBe("in_transit");
+    expect(easyPostPackageStep("delivered", true)).toBe("delivered");
+    expect(easyPostPackageStep("return_to_sender", true)).toBe("returned");
+    expect(easyPostPackageStep("failure", true)).toBe("delivery_failed");
+    expect(easyPostPackageStep("unknown", true)).toBeNull();
+  });
+  it("never treats a letter scan as delivery proof", () => expect(LETTER_SCAN_IS_DELIVERY_PROOF).toBe(false));
+  it("names carriers and services the way buyer-paid services are stored", () => {
+    expect([easyPostCarrierName("USPS"), easyPostServiceName("USPS", "Priority")]).toEqual(["USPS", "Priority Mail"]);
+    expect(easyPostServiceName("USPS", "GroundAdvantage")).toBe("Ground Advantage");
+    expect([easyPostCarrierName("FedExDefault"), easyPostServiceName("FedExDefault", "FEDEX_GROUND")]).toEqual(["FedEx", "Ground"]);
+  });
+});
+
+describe("EasyPost connection rules", () => {
+  const test = { EASYPOST_TEST_API_KEY: "EZTKfixture", SUPABASE_URL: "https://yklpitgmqyclscnsswte.supabase.co" };
+  it("uses only the test key until the Owner releases real postage", () => {
+    expect(easyPostKey(test)?.mode).toBe("test");
+    expect(easyPostKey({ ...test, EASYPOST_API_KEY: "EZAKfixture" })?.mode).toBe("test");
+    expect(easyPostKey({ ...test, EASYPOST_API_KEY: "EZAKfixture", EASYPOST_LIVE_RELEASED: "true" })?.mode).toBe("production");
+    expect(easyPostKey({ ...test, EASYPOST_API_KEY: "EZAKfixture", EASYPOST_LIVE_RELEASED: "yes" })?.mode).toBe("test");
+  });
+  it("never uses the real key outside the app's own backend", () => expect(easyPostKey({ EASYPOST_TEST_API_KEY: "EZTKfixture", EASYPOST_API_KEY: "EZAKfixture", EASYPOST_LIVE_RELEASED: "true", SUPABASE_URL: "http://127.0.0.1:54321" })?.mode).toBe("test"));
+  it("has no key when none is stored or the key is of the wrong kind", () => { expect(easyPostKey({})).toBeNull(); expect(easyPostKey({ EASYPOST_TEST_API_KEY: "EZAKwrong" })).toBeNull(); });
+  it("accepts only EasyPost's own signature and fails closed", () => {
+    const raw = JSON.stringify({ description: "tracker.updated" }), secret = "fixture-secret";
+    const sig = `hmac-sha256-hex=${createHmac("sha256", secret).update(raw).digest("hex")}`;
+    expect(verifyEasyPostWebhook(raw, sig, secret)).toBe(true);
+    expect(verifyEasyPostWebhook(raw + " ", sig, secret)).toBe(false);
+    expect(verifyEasyPostWebhook(raw, sig, "other")).toBe(false);
+    expect(verifyEasyPostWebhook(raw, null, secret)).toBe(false);
+    expect(verifyEasyPostWebhook(raw, sig, undefined)).toBe(false);
+  });
+  it("counts postage, insurance and label fees as the cost, and reports a refund as done only when refunded", () => {
+    expect(shipmentCostCents({ id: "shp_1", mode: "test", fees: [{ type: "LabelFee", amount: "0.00000" }, { type: "PostageFee", amount: "11.36000" }, { type: "InsuranceFee", amount: "1.50000" }] })).toBe(1286);
+    expect(shipmentCostCents({ id: "shp_1", mode: "test", selected_rate: { id: "rate_1", carrier: "USPS", service: "First", rate: "0.78" } })).toBe(78);
+    expect([refundStatus("submitted"), refundStatus("refunded"), refundStatus("rejected"), refundStatus(null)]).toEqual(["QUEUED", "SUCCESS", "ERROR", "QUEUED"]);
+  });
+});
+
+// ---- Server steps against a stand-in EasyPost ------------------------------------------------------------------
+type Call = { method: string; path: string; body: any };
+const calls: Call[] = [];
+let answer: (c: Call) => { status: number; body: any } | "timeout";
+const shipment = (over: Row = {}) => ({ id: "shp_test1", mode: "test", reference: `order:${ORDER}`, from_address: { zip: "10118", country: "US" }, to_address: { zip: "94043", country: "US" }, rates: [{ id: "rate_ga", carrier: "USPS", service: "GroundAdvantage", rate: "7.05", delivery_days: 5 }, { id: "rate_pm", carrier: "USPS", service: "Priority", rate: "14.33", delivery_days: 2 }], ...over });
+const boughtShipment = (over: Row = {}) => shipment({ postage_label: { label_url: "https://easypost.test/label.pdf" }, tracking_code: "9400100000000000000000", tracker: { public_url: "https://track.test/x" }, fees: [{ type: "PostageFee", amount: "7.05000" }], ...over });
+const order = (over: Row = {}) => ({ id: ORDER, seller_id: SELLER, title: "Charizard", category: "pokemon", amount: 5.8, shipping_amount: 0.8, payment_status: "paid", status: "paid", is_giveaway: false, paid_at: "2026-12-19T12:00:00Z", delivery_choice: null, tracking_number: null, label_transaction_id: null, envelope_mailed_at: null, label_purchase_started_at: null, shipping_status: "pending_shipment", ship_name: "Buyer", ship_address: "1600 Amphitheatre Pkwy", ship_city: "Mountain View", ship_state: "CA", ship_zip: "94043", ship_country: "US", ...over });
+const envelope = { orderId: ORDER, weightOz: 1, lengthIn: 6.5, heightIn: 3.6, thicknessIn: 0.2, rigid: false };
+
+describe("EasyPost purchases", () => {
+  beforeEach(() => {
+    calls.length = 0; state.tables = { orders: [order()], profiles: [{ id: SELLER, full_name: "Seller", address_line1: "350 5th Ave", address_city: "New York", address_state: "NY", address_zip: "10118", address_country: "US", phone: "2125550100" }], user_roles: [{ user_id: SELLER, role: "owner" }] };
+    state.rpc = []; state.rpcError = null; state.missing = new Set(["shipping_provider_settings"]);
+    process.env["EASYPOST_TEST_API_KEY"] = "EZTKfixture"; delete process.env["EASYPOST_API_KEY"]; process.env["SHIPPO_API_KEY"] = "shippo_test_fixture";
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const c = { method: init?.method ?? "GET", path: String(url).replace("https://api.easypost.com/v2", ""), body: init?.body ? JSON.parse(String(init.body)) : null };
+      calls.push(c);
+      const a = answer(c);
+      if (a === "timeout") throw new Error("timeout");
+      return new Response(JSON.stringify(a.body), { status: a.status });
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env["EASYPOST_TEST_API_KEY"]; delete process.env["SHIPPO_API_KEY"]; });
+  const server = () => import("@/lib/shippingProviders.server");
+  const ep = { shipmentId: "shp_test1", rateId: "rate_ga" };
+  const quoted = { provider: "USPS", servicelevel: { name: "Ground Advantage" } };
+
+  it("counts a purchase whose answer never arrived as bought when the shipment is read back with postage", async () => {
+    answer = (c) => (c.method === "POST" ? "timeout" : { status: 200, body: boughtShipment() });
+    const tx = await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted);
+    expect(tx).toMatchObject({ status: "SUCCESS", object_id: "shp_test1", tracking_number: "9400100000000000000000", rate: { amount: "7.05" } });
+    expect(calls.filter((c) => c.path.endsWith("/buy"))).toHaveLength(1);
+  });
+  it("keeps the order locked when neither the purchase nor the read-back answered", async () => {
+    answer = () => "timeout";
+    expect(await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted)).toBeNull();
+    expect(state.tables["shipment_events"] ?? []).toHaveLength(0);
+    expect(state.tables["financial_integrity_alerts"]?.[0]).toMatchObject({ kind: "shipping_provider_outcome_unknown", order_id: ORDER });
+  });
+  it("keeps the order locked after a server error with no postage visible", async () => {
+    answer = (c) => (c.method === "POST" ? { status: 503, body: {} } : { status: 200, body: shipment() });
+    expect(await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted)).toBeNull();
+  });
+  it("records a clear refusal so the next quote goes to the backup, with no price in the history", async () => {
+    answer = (c) => (c.method === "POST" ? { status: 422, body: { error: { message: "Unable to buy" } } } : { status: 200, body: shipment() });
+    const tx = await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted);
+    expect(tx?.status).toBe("ERROR");
+    const ev = state.tables["shipment_events"]?.[0];
+    expect(ev).toMatchObject({ order_id: ORDER, source: "easypost_label_declined", raw: { provider: "easypost", shipment_id: "shp_test1" } });
+    expect(JSON.stringify(ev)).not.toMatch(/7\.05|amount|cost/);
+    // The refused shipment is read back without postage, so the backup may now serve this order.
+    expect(await (await server()).orderLabelPlan(fakeDb(), ORDER)).toEqual(["shippo"]);
+  });
+  it("refuses the backup while a refused shipment turns out to hold postage", async () => {
+    state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_label_declined", raw: { shipment_id: "shp_test1" }, created_at: new Date().toISOString() }];
+    answer = () => ({ status: 200, body: boughtShipment() });
+    await expect((await server()).orderLabelPlan(fakeDb(), ORDER)).rejects.toThrow(/may already exist/);
+    expect(state.tables["financial_integrity_alerts"]?.[0]).toMatchObject({ kind: "shipping_provider_failover_blocked" });
+  });
+  it("refuses the backup while a refused shipment cannot be checked", async () => {
+    state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_label_declined", raw: { shipment_id: "shp_test1" }, created_at: new Date().toISOString() }];
+    answer = () => "timeout";
+    await expect((await server()).orderLabelPlan(fakeDb(), ORDER)).rejects.toThrow(/could not be checked/);
+  });
+  it("stops when the Owner's switches cannot be read, instead of guessing", async () => {
+    state.missing = new Set();
+    const db = fakeDb(); const from = db.from;
+    db.from = (t: string) => (t === "shipping_provider_settings" ? { select: async () => ({ data: null, error: { code: "42501" } }) } : from(t));
+    await expect((await server()).orderLabelPlan(db, ORDER)).rejects.toThrow(/could not be read/);
+  });
+  it("binds a rate to its own order and allows only the cheapest label", async () => {
+    answer = () => ({ status: 200, body: shipment() });
+    const s = await server(), seller = { address_zip: "10118", address_country: "US" };
+    expect((await s.bindEasyPostRate(fakeDb(), order(), seller, ep)).quotedRate).toMatchObject({ provider: "USPS", amount: "7.05", servicelevel: { name: "Ground Advantage" } });
+    await expect(s.bindEasyPostRate(fakeDb(), order(), seller, { shipmentId: "shp_test1", rateId: "rate_pm" })).rejects.toThrow(/isn't available/);
+    await expect(s.bindEasyPostRate(fakeDb(), order({ id: "33333333-3333-4333-8333-333333333333" }), seller, ep)).rejects.toThrow(/doesn't match/);
+    await expect(s.bindEasyPostRate(fakeDb(), order({ ship_zip: "10001" }), seller, ep)).rejects.toThrow(/doesn't match/);
+    answer = () => ({ status: 200, body: boughtShipment() });
+    await expect(s.bindEasyPostRate(fakeDb(), order(), seller, ep)).rejects.toThrow(/already exists/);
+  });
+  it("gives a buyer who paid for a faster service that service only", async () => {
+    answer = () => ({ status: 200, body: shipment() });
+    const s = await server(), seller = { address_zip: "10118", address_country: "US" }, paid = order({ delivery_choice: { environment: "live", carrier: "USPS", service: "Priority Mail", days: 2 } });
+    expect((await s.bindEasyPostRate(fakeDb(), paid, seller, { shipmentId: "shp_test1", rateId: "rate_pm" })).quotedRate.amount).toBe("14.33");
+    await expect(s.bindEasyPostRate(fakeDb(), paid, seller, ep)).rejects.toThrow(/buyer paid for/);
+  });
+
+  describe("prepaid envelope postage", () => {
+    const letterShipment = (over: Row = {}) => shipment({ id: "shp_env1", reference: `envelope:${ORDER}`, rates: [{ id: "rate_first", carrier: "USPS", service: "First", rate: "0.78" }, { id: "rate_pm", carrier: "USPS", service: "Priority", rate: "14.33" }], ...over });
+    it("buys letter postage once, leaves the order untracked and unshipped, and writes the ledger line", async () => {
+      answer = (c) => c.path === "/shipments" ? { status: 201, body: letterShipment() } : c.path.endsWith("/buy") ? { status: 200, body: letterShipment({ postage_label: { label_url: "https://easypost.test/letter.pdf" }, tracking_code: "0004020819210163340494043135100", fees: [{ type: "PostageFee", amount: "0.78000" }] }) } : { status: 200, body: letterShipment() };
+      const r = await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope);
+      expect(r).toMatchObject({ ok: true, labelUrl: "https://easypost.test/letter.pdf", test: true, nonmachinable: false });
+      expect(calls.find((c) => c.path === "/shipments")?.body.shipment).toMatchObject({ parcel: { predefined_package: "Letter", weight: 1 }, reference: `envelope:${ORDER}` });
+      expect(calls.find((c) => c.path === "/shipments")?.body.shipment.options.machinable).toBeUndefined();
+      expect(calls.find((c) => c.path.endsWith("/buy"))?.body).toEqual({ rate: { id: "rate_first" } });
+      const o = state.tables["orders"]![0];
+      expect(o).toMatchObject({ tracking_number: null, label_transaction_id: null, shipping_status: "pending_shipment", status: "paid", envelope_mailed_at: null });
+      expect(o.label_purchase_started_at).toBeTruthy();
+      expect(state.tables["shipping_ledger"]).toEqual([expect.objectContaining({ order_id: ORDER, kind: "postage_purchased", amount_cents: 78, environment: "test", reference: "label:shp_env1" })]);
+      expect(state.rpc).toHaveLength(0);
+      // A second request buys nothing.
+      const again = await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope);
+      expect(again).toMatchObject({ ok: false });
+      expect(calls.filter((c) => c.path.endsWith("/buy"))).toHaveLength(1);
+    });
+    it("asks for the non-machinable rate only for a stiff envelope", async () => {
+      answer = (c) => c.path === "/shipments" ? { status: 201, body: letterShipment() } : { status: 200, body: letterShipment({ postage_label: { label_url: "https://easypost.test/l.pdf" }, fees: [{ type: "PostageFee", amount: "1.27000" }] }) };
+      const r = await (await server()).buyEnvelopePostage(fakeDb(), SELLER, { ...envelope, rigid: true });
+      expect(r).toMatchObject({ ok: true, nonmachinable: true });
+      expect(calls.find((c) => c.path === "/shipments")?.body.shipment.options.machinable).toBe(false);
+      expect(state.tables["shipping_ledger"]?.[0]).toMatchObject({ amount_cents: 127 });
+    });
+    it("never contacts the carrier for an envelope that is not a letter", async () => {
+      answer = () => ({ status: 500, body: {} });
+      for (const bad of [{ weightOz: 3.6 }, { thicknessIn: 0.3 }]) expect(await (await server()).buyEnvelopePostage(fakeDb(), SELLER, { ...envelope, ...bad })).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ amount: 25.8 })];
+      expect(await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ category: "sneakers", title: "Air Max" })];
+      expect(await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ listing_id: "l1" })]; state.tables["listings"] = [{ id: "l1", category: "pokemon", department: null, title: "Charizard", product_details: { grading_company: "PSA" } }];
+      expect(await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      expect(calls).toHaveLength(0);
+    });
+    it("never upgrades to a package service when USPS offers no letter rate", async () => {
+      answer = () => ({ status: 201, body: letterShipment({ rates: [{ id: "rate_pm", carrier: "USPS", service: "Priority", rate: "14.33" }] }) });
+      const r = await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope);
+      expect(r).toMatchObject({ ok: false });
+      expect(calls.some((c) => c.path.endsWith("/buy"))).toBe(false);
+      expect(state.tables["orders"]![0].label_purchase_started_at).toBeNull();
+      expect(state.tables["shipping_ledger"] ?? []).toHaveLength(0);
+    });
+    it("refuses an unpaid order, another seller's order and an order that already has a label", async () => {
+      answer = () => ({ status: 500, body: {} });
+      const s = await server();
+      state.tables["orders"] = [order({ payment_status: "pending" })]; expect(await s.buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ seller_id: "99999999-9999-4999-8999-999999999999" })]; expect(await s.buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ tracking_number: "9400", label_transaction_id: "abc" })]; expect(await s.buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      state.tables["orders"] = [order({ label_purchase_started_at: "2026-12-19T12:00:00Z" })]; expect(await s.buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      expect(calls).toHaveLength(0);
+    });
+    it("keeps test postage away from ordinary sellers", async () => {
+      state.tables["user_roles"] = [];
+      expect(await (await server()).envelopePostageAccess(fakeDb(), SELLER)).toEqual({ available: false, test: true, reason: "test_mode" });
+      expect(await (await server()).buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ ok: false });
+      expect(calls).toHaveLength(0);
+    });
+    it("returns refunded postage to the ledger once, however often the confirmation arrives", async () => {
+      state.tables["shipping_ledger"] = [{ order_id: ORDER, seller_id: SELLER, environment: "test", kind: "postage_purchased", amount_cents: 78, funder: "platform", reference: "label:shp_env1" }];
+      const s = await server();
+      expect(await s.recordEasyPostRefundConfirmed(fakeDb(), "shp_env1")).toBe("recorded");
+      expect(await s.recordEasyPostRefundConfirmed(fakeDb(), "shp_env1")).toBe("already");
+      expect(state.tables["shipping_ledger"]!.filter((l) => l.kind === "postage_refunded")).toEqual([expect.objectContaining({ amount_cents: 78, reference: "label-refund:shp_env1" })]);
+      expect(await s.recordEasyPostRefundConfirmed(fakeDb(), "shp_unknown")).toBe("skipped");
+    });
+  });
+});
+
+// ---- Signed notices ---------------------------------------------------------------------------------------------
+describe("EasyPost tracking notices", () => {
+  const SECRET = "easypost-fixture-secret";
+  const notice = (over: Row = {}, result: Row = {}) => JSON.stringify({ description: "tracker.updated", mode: "production", ...over, result: { shipment_id: "shp_pkg1", tracking_code: "9400100000000000000000", status: "delivered", tracking_details: [{ status: "delivered", message: "Delivered", datetime: "2026-12-20T15:00:00Z", tracking_location: { city: "Mountain View", state: "CA" } }], ...result } });
+  const post = async (raw: string, sign = true) => {
+    const mod: any = await import("@/routes/api/public/hooks/easypost-tracking");
+    return mod.Route.options.server.handlers.POST({ request: new Request("https://x.test/api/public/hooks/easypost-tracking", { method: "POST", body: raw, headers: sign ? { "x-hmac-signature": `hmac-sha256-hex=${createHmac("sha256", SECRET).update(raw).digest("hex")}` } : {} }) });
+  };
+  beforeEach(() => {
+    state.tables = { orders: [order({ tracking_number: "9400100000000000000000", label_transaction_id: "shp_pkg1", shipping_status: "label_created", first_scan_at: null, buyer_id: "b", order_number: "PB-1" })], shippo_webhook_events: [] };
+    state.rpc = []; state.rpcError = null; state.missing = new Set(); process.env["EASYPOST_WEBHOOK_SECRET"] = SECRET;
+    // The claim table refuses a second insert of the same key, as the real one does.
+    const t = state.tables["shippo_webhook_events"]!; const push = t.push.bind(t);
+    t.push = (row: Row) => { if (t.some((r) => r["event_key"] === row["event_key"])) throw new Error("dup"); return push({ ...row, claimed_at: new Date().toISOString() }); };
+  });
+  afterEach(() => { delete process.env["EASYPOST_WEBHOOK_SECRET"]; });
+
+  it("refuses unsigned notices and any notice while no secret is stored", async () => {
+    expect((await post(notice(), false)).status).toBe(401);
+    delete process.env["EASYPOST_WEBHOOK_SECRET"];
+    expect((await post(notice())).status).toBe(401);
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("records a real package delivery through the carrier step that starts the payout wait", async () => {
+    const res = await post(notice());
+    expect(res.status).toBe(200);
+    expect(state.rpc).toEqual([{ name: "set_order_shipping_status", args: expect.objectContaining({ _order_id: ORDER, _status: "delivered", _source: "carrier_easypost" }) }]);
+  });
+  it("keeps a test-mode notice as a simulation that moves nothing", async () => {
+    const res = await post(notice({ mode: "test" }));
+    expect(await res.json()).toMatchObject({ simulated: true, deliveryEvidence: false });
+    expect(state.rpc).toHaveLength(0);
+    expect(state.tables["shipment_events"]?.[0]).toMatchObject({ source: "easypost_simulation" });
+  });
+  it("ignores a notice for a label the order no longer uses", async () => {
+    const res = await post(notice({}, { tracking_code: "9400199999999999999999" }));
+    expect(await res.json()).toMatchObject({ ignored: "stale label" });
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("never treats a letter's delivery scan as delivery: no order step, no payout timer", async () => {
+    state.tables["orders"] = [order()];
+    state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_envelope_postage", raw: { shipment_id: "shp_env1" }, created_at: "2026-12-19T12:00:00Z" }];
+    const res = await post(notice({}, { shipment_id: "shp_env1", tracking_code: "0004020819210163340494043135100" }));
+    expect(await res.json()).toMatchObject({ letter: true, deliveryEvidence: false });
+    expect(state.rpc).toHaveLength(0);
+    expect(state.tables["orders"]![0]).toMatchObject({ shipping_status: "pending_shipment", status: "paid", tracking_number: null });
+    expect(state.tables["shipment_events"]!.find((e) => e.source === "easypost_letter_scan")).toMatchObject({ tracking_status: "delivered", message: expect.stringMatching(/do not confirm delivery/) });
+  });
+  it("writes a confirmed refund to the ledger once", async () => {
+    state.tables["shipping_ledger"] = [{ order_id: ORDER, seller_id: SELLER, environment: "production", kind: "postage_purchased", amount_cents: 705, funder: "platform", reference: "label:shp_pkg1" }];
+    const raw = JSON.stringify({ description: "refund.successful", mode: "production", result: { shipment_id: "shp_pkg1", status: "refunded" } });
+    expect((await post(raw)).status).toBe(200);
+    expect(await (await post(raw)).json()).toMatchObject({ ledger: "already" });
+    // The tracked label's cost record is settled too, so the refund never stays "requested".
+    expect(state.rpc.filter((r) => r.name === "record_label_refund")[0]?.args).toMatchObject({ _transaction_id: "shp_pkg1", _status: "SUCCESS" });
+    expect(state.tables["shipping_ledger"]!.filter((l) => l.kind === "postage_refunded")).toHaveLength(1);
+    expect(state.tables["orders"]![0].label_refund_status).toBe("SUCCESS");
+  });
+});

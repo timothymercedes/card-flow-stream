@@ -27,7 +27,7 @@ export const scanId = (status: string | undefined | null, when: unknown) => { co
 export async function recordedScans(db: Db, orderId: string): Promise<Set<string> | null> {
   const { data, error } = await db.from("shipment_events")
     .select("tracking_status, scan_a:raw->tracking_status->>status_date, scan_b:raw->>status_date")
-    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery"]).limit(500);
+    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "carrier_easypost"]).limit(500);
   if (error) return null;
   const out = new Set<string>();
   for (const r of (data ?? []) as unknown as { tracking_status: string | null; scan_a: string | null; scan_b: string | null }[]) {
