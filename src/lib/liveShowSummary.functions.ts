@@ -13,10 +13,9 @@ export const getShowSummary = createServerFn({ method: 'POST' })
     if (error || !stream || stream.seller_id !== context.userId) throw new Error('Show not found.');
     const since = stream.started_at ?? stream.created_at;
     const until = stream.ended_at ?? new Date().toISOString();
-    const [orders, tips, presence, followers] = await Promise.all([
+    const [orders, tips, followers] = await Promise.all([
       db.from('orders').select('amount,quantity,payment_status,status,commission_amount,commission_rate,seller_processing_fee_cents,seller_payout_amount,shipped_at,is_giveaway').eq('stream_id', stream.id).eq('seller_id', context.userId).limit(1000),
       db.from('stream_tips').select('streamer_payout,status').eq('stream_id', stream.id).eq('seller_id', context.userId).limit(1000),
-      db.from('live_stream_presence').select('user_id', { count: 'exact', head: true }).eq('stream_id', stream.id),
       db.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', context.userId).gte('created_at', since).lte('created_at', until),
     ]);
     if (orders.error) throw new Error('Show sales could not be loaded.');
@@ -25,8 +24,8 @@ export const getShowSummary = createServerFn({ method: 'POST' })
       streamId: stream.id, title: stream.title ?? 'Live show', flex: stream.mode === 'show_off',
       ...summarizeShowOrders((orders.data ?? []) as ShowOrderRow[]),
       tipsCents: paidTips.reduce((sum, t) => sum + Math.round(Number(t.streamer_payout ?? 0) * 100), 0), tipCount: paidTips.length,
-      // Signed-in viewers recorded for this show. The highest number watching at one moment is not recorded.
-      viewers: presence.error ? null : presence.count ?? 0, peakViewers: null,
+      // Viewer records are removed as each viewer leaves, so no viewer total exists after a show. Shown as a dash, never zero.
+      viewers: null, peakViewers: null,
       newFollowers: followers.error ? null : followers.count ?? 0,
       durationSeconds: showDurationSeconds(stream.started_at, stream.ended_at),
     };

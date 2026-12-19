@@ -1849,6 +1849,13 @@
       "when": 1797568865890,
       "tag": "0263_seller_agreement_1_1_listing_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1797648923057,
+      "tag": "0264_member_media_history_recovery",
+      "breakpoints": true
     }
   ]
 }

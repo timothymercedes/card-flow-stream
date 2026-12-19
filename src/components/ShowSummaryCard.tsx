@@ -23,9 +23,9 @@ export function ShowSummaryCard({ streamId, className = '' }: { streamId: string
       {!s.flex && cell('Net (estimate)', money(s.netCents), 'Final after payment and delivery')}
       {!s.flex && cell('Awaiting payment', String(s.pendingPayments))}
       {!s.flex && cell('To ship', String(s.toShip))}
-      {cell('Tips', money(s.tipsCents), s.tipCount ? `${s.tipCount} tip${s.tipCount === 1 ? '' : 's'}` : undefined)}
+      {cell('Shout Outs', money(s.tipsCents), s.tipCount ? `${s.tipCount} Shout Out${s.tipCount === 1 ? '' : 's'}` : undefined)}
       {cell('Duration', formatDuration(s.durationSeconds))}
-      {cell('Signed-in viewers', count(s.viewers), 'Peak at one moment is not recorded')}
+      {cell('Viewers', count(s.viewers), 'Not recorded yet')}
       {cell('New followers', count(s.newFollowers), 'During the show')}
     </div>
   </section>;

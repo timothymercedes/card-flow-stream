@@ -1,6 +1,6 @@
-# Member media history (prepared, NOT applied)
+# Member media history (APPLIED Dec 19 2026 as migration 0264, Owner-approved)
 
-Owner directive Dec 19 2026. Needs the Owner's approval before it touches the shared database.
+Owner directive Dec 19 2026. Approved by the Owner Dec 19 2026 02:54 UTC and applied with apply.sql (schema.sql plus one recovery run).
 
 What it adds: one table, `member_media_history`, that records pictures members have already uploaded (profile
 pictures, cover photos, store logos and banners) with their original upload time, and two steps:

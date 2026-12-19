@@ -30,6 +30,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as DisputesRouteImport } from './routes/disputes'
 import { Route as FavoritesRouteImport } from './routes/favorites'
 import { Route as FeedRouteImport } from './routes/feed'
+import { Route as FlexInsightsRouteImport } from './routes/flex-insights'
 import { Route as GradingRouteImport } from './routes/grading'
 import { Route as MyListingsRouteImport } from './routes/my-listings'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -313,6 +314,11 @@ const FavoritesRoute = FavoritesRouteImport.update({
 const FeedRoute = FeedRouteImport.update({
   id: '/feed',
   path: '/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FlexInsightsRoute = FlexInsightsRouteImport.update({
+  id: '/flex-insights',
+  path: '/flex-insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GradingRoute = GradingRouteImport.update({
@@ -1259,6 +1265,7 @@ export interface FileRoutesByFullPath {
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
   '/feed': typeof FeedRoute
+  '/flex-insights': typeof FlexInsightsRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/notifications': typeof NotificationsRoute
@@ -1459,6 +1466,7 @@ export interface FileRoutesByTo {
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
   '/feed': typeof FeedRoute
+  '/flex-insights': typeof FlexInsightsRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/notifications': typeof NotificationsRoute
@@ -1660,6 +1668,7 @@ export interface FileRoutesById {
   '/disputes': typeof DisputesRoute
   '/favorites': typeof FavoritesRoute
   '/feed': typeof FeedRoute
+  '/flex-insights': typeof FlexInsightsRoute
   '/grading': typeof GradingRoute
   '/my-listings': typeof MyListingsRoute
   '/notifications': typeof NotificationsRoute
@@ -1863,6 +1872,7 @@ export interface FileRouteTypes {
     | '/disputes'
     | '/favorites'
     | '/feed'
+    | '/flex-insights'
     | '/grading'
     | '/my-listings'
     | '/notifications'
@@ -2063,6 +2073,7 @@ export interface FileRouteTypes {
     | '/disputes'
     | '/favorites'
     | '/feed'
+    | '/flex-insights'
     | '/grading'
     | '/my-listings'
     | '/notifications'
@@ -2263,6 +2274,7 @@ export interface FileRouteTypes {
     | '/disputes'
     | '/favorites'
     | '/feed'
+    | '/flex-insights'
     | '/grading'
     | '/my-listings'
     | '/notifications'
@@ -2465,6 +2477,7 @@ export interface RootRouteChildren {
   DisputesRoute: typeof DisputesRoute
   FavoritesRoute: typeof FavoritesRoute
   FeedRoute: typeof FeedRoute
+  FlexInsightsRoute: typeof FlexInsightsRoute
   GradingRoute: typeof GradingRoute
   MyListingsRoute: typeof MyListingsRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -2761,6 +2774,13 @@ declare module '@tanstack/react-router' {
       path: '/feed'
       fullPath: '/feed'
       preLoaderRoute: typeof FeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/flex-insights': {
+      id: '/flex-insights'
+      path: '/flex-insights'
+      fullPath: '/flex-insights'
+      preLoaderRoute: typeof FlexInsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/grading': {
@@ -4140,6 +4160,7 @@ const rootRouteChildren: RootRouteChildren = {
   DisputesRoute: DisputesRoute,
   FavoritesRoute: FavoritesRoute,
   FeedRoute: FeedRoute,
+  FlexInsightsRoute: FlexInsightsRoute,
   GradingRoute: GradingRoute,
   MyListingsRoute: MyListingsRoute,
   NotificationsRoute: NotificationsRoute,

@@ -57,7 +57,7 @@ Rehearsals on private copies: media history 27 of 27; unpaid win recovery 41 of 
 3. smart-shipping: saved shipping profiles and shipping ledger.
 
 ## 7. Launch readiness
-Unchanged: technical 67 of 79 (84.8%); launch systems 9 of 18 (50.0%). Nothing in this work was published or
+Unchanged: technical 67 of 79 (84.8%); launch systems 11 of 18 (61.1%). (Correction Dec 19 03:10 UTC: this line first said 9 of 18. That was an older Dec 15-17 figure copied in error; the tracker has held 11 since Dec 18. Nothing was downgraded.) Nothing in this work was published or
 verified on real devices, so no item is promoted.
 
 ## 8. Launch-blocking

@@ -121,16 +121,16 @@ export function FlexLiveControls({
               <button
                 onClick={() => onBoost?.()}
                 className="flex items-center gap-1 rounded-full bg-gradient-to-r from-cyan-400 to-violet-500 px-3 py-2 text-[11px] font-extrabold text-white shadow-md active:scale-95"
-                title="Boost this stream's visibility"
+                title="Promote this broadcast"
               >
-                <Rocket className="h-3.5 w-3.5" /> Boost
+                <Rocket className="h-3.5 w-3.5" /> Promote
               </button>
               <button
                 onClick={() => onShoutout?.()}
                 className="flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 px-3 py-2 text-[11px] font-extrabold text-white shadow-md active:scale-95"
-                title="Send a shoutout tip"
+                title="Send a Shout Out"
               >
-                <Megaphone className="h-3.5 w-3.5" /> Shoutout
+                <Megaphone className="h-3.5 w-3.5" /> Shout Out
               </button>
             </div>
           )}

@@ -12,6 +12,8 @@ import { createPortal } from 'react-dom';
 import { endLiveSession } from '@/lib/liveTermination.functions';
 import { getShowSummary } from '@/lib/liveShowSummary.functions';
 import { ShowSummaryCard } from '@/components/ShowSummaryCard';
+import { FlexSummaryCard } from '@/components/flex/FlexSummaryCard';
+import { FlexHostToolbar } from '@/components/flex/FlexHostToolbar';
 import { Button } from '@/components/ui/button';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
 import { canAutoPublishBrowser, canRunAuction, ingestConnectedFields } from '@/lib/liveIngest';
@@ -300,6 +302,7 @@ function LiveDetail() {
   // The Companion Mode explanation is shown once, then stays as a small label the host can tap to read again.
   const [companionNoteOpen, setCompanionNoteOpen] = useState(true);
   const [flexImmersive, setFlexImmersive] = useState(false);
+  const [flexVaultOpen, setFlexVaultOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [liveScanBusy, setLiveScanBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -4649,9 +4652,9 @@ function LiveDetail() {
     >
       {intlAck.modal}
       {stream && <MatureRoomGate streamId={stream.id} tags={stream.tcg_tags} isHost={!!isSeller} />}
-      {stream && stream.mode === "show_off" && stream.status !== "ended" && <FlexSoundboard streamId={stream.id} isHost={!!isSeller} />}
+      {stream && stream.mode === "show_off" && stream.status !== "ended" && <FlexSoundboard streamId={stream.id} isHost={!!isSeller} trigger={false} />}
       {stream && stream.mode === "show_off" && stream.status !== "ended" && isSeller && (
-        <FlexVaultSpotlightPicker onSpotlight={(sp) => { setHypeCard(sp); spotlightChanRef.current?.send({ type: "broadcast", event: "show", payload: sp }); }} />
+        <FlexVaultSpotlightPicker open={flexVaultOpen} onOpenChange={setFlexVaultOpen} onSpotlight={(sp) => { setHypeCard(sp); spotlightChanRef.current?.send({ type: "broadcast", event: "show", payload: sp }); }} />
       )}
       {!isSeller && intlAck.isIntl && (
         <div className="absolute left-2 right-2 top-14 z-40">
@@ -7092,16 +7095,38 @@ function LiveDetail() {
       >
         {stream.mode === "show_off" && (
           <>
-            {/* Collapse / full-screen toggle for Flex Live */}
-            <div className="flex justify-center">
-              <button
-                onClick={() => setFlexImmersive((v) => !v)}
-                className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/80 ring-1 ring-white/15 backdrop-blur active:scale-[0.98]"
-                title={flexImmersive ? "Show panels" : "Hide everything for full screen"}
-              >
-                {flexImmersive ? "▣ Show panels" : "⛶ Full-screen vibe"}
-              </button>
-            </div>
+            {/* Host: one compact toolbar. Its panels open in this area, and End Flex sits apart from the tools. */}
+            {isSeller && !ended && (
+              <FlexHostToolbar
+                micMuted={hostMicMuted}
+                micAvailable={hostStudioCameras.length > 0}
+                onToggleMic={toggleHostMic}
+                camerasOpen={showHostCameraEditor && !hostCameraPanelCollapsed}
+                onCameras={() => {
+                  if (flexNeedsCameraSetup) { void enableFlexCameraStudio(); return; }
+                  if (!showHostCameraEditor) { setShowHostCameraEditor(true); setHostCameraPanelCollapsed(false); }
+                  else setHostCameraPanelCollapsed((v) => !v);
+                }}
+                onGuests={() => setShowCollabPanel(true)}
+                onVault={() => setFlexVaultOpen(true)}
+                onSettings={() => setShowSettings((v) => !v)}
+                immersive={flexImmersive}
+                onImmersive={() => setFlexImmersive((v) => !v)}
+                onEnd={endLive}
+                ending={endingSession}
+              />
+            )}
+            {(!isSeller || ended) && (
+              <div className="flex justify-center">
+                <button
+                  onClick={() => setFlexImmersive((v) => !v)}
+                  className="flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white/80 ring-1 ring-white/15 backdrop-blur active:scale-[0.98]"
+                  title={flexImmersive ? "Show panels" : "Hide everything for full screen"}
+                >
+                  {flexImmersive ? "▣ Show panels" : "⛶ Full screen"}
+                </button>
+              </div>
+            )}
             {!flexImmersive && (
               <>
                 <FlexLiveControls
@@ -7785,7 +7810,6 @@ function LiveDetail() {
       </div>
 
       {/* End Live confirmation — pause for 3h (with custom message) or end for good */}
-      {isSeller && stream.mode === 'show_off' && !ended && <Button variant="destructive" onClick={endLive} className="fixed right-3 top-16 z-[70]" disabled={endingSession}><Square /> End Flex</Button>}
       {endLiveOpen && isSeller && createPortal(
         <div
           role="dialog" aria-label="End live session" aria-modal="true"
@@ -7845,15 +7869,29 @@ function LiveDetail() {
         </div>, document.body
       )}
       {endedSummary && isSeller && createPortal(
-        <div role="dialog" aria-label="Show summary" aria-modal="true" className="app-dialog-backdrop fixed inset-0 z-[200] flex items-end justify-center overflow-y-auto bg-background/90 p-3 sm:items-center">
+        <div role="dialog" aria-label={stream.mode === 'show_off' ? "Flex summary" : "Show summary"} aria-modal="true" className="app-dialog-backdrop fixed inset-0 z-[200] flex items-end justify-center overflow-y-auto bg-background/90 p-3 sm:items-center">
           <div className="w-full max-w-lg space-y-3 rounded-2xl bg-card p-4 text-foreground shadow-2xl">
-            <p className="text-sm font-bold">Your show has ended</p>
-            <p className="text-xs text-muted-foreground">Viewers were told, the show left Live Now and your camera and microphone were released. No sales were recorded in this show.</p>
-            <ShowSummaryCard streamId={id} />
-            <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => nav({ to: '/store' })}>Go to Seller Hub</Button>
-              <Button variant="outline" onClick={() => setEndedSummary(false)}>Stay here</Button>
-            </div>
+            {stream.mode === 'show_off' ? (
+              <>
+                <p className="text-sm font-bold">Your Flex has ended</p>
+                <p className="text-xs text-muted-foreground">Viewers were told, your Flex left Live Now and your camera and microphone were released.</p>
+                <FlexSummaryCard streamId={id} share />
+                <div className="grid grid-cols-2 gap-2">
+                  <Button onClick={() => nav({ to: '/flex-insights' })}>View Flex Insights</Button>
+                  <Button variant="outline" onClick={() => nav({ to: '/feed' })}>Return to Community</Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-bold">Your show has ended</p>
+                <p className="text-xs text-muted-foreground">Viewers were told, the show left Live Now and your camera and microphone were released. No sales were recorded in this show.</p>
+                <ShowSummaryCard streamId={id} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Button onClick={() => nav({ to: '/store' })}>Go to Seller Hub</Button>
+                  <Button variant="outline" onClick={() => setEndedSummary(false)}>Stay here</Button>
+                </div>
+              </>
+            )}
           </div>
         </div>, document.body
       )}

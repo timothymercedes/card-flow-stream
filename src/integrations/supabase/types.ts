@@ -9336,6 +9336,46 @@ export type Database = {
         }
         Relationships: []
       }
+      member_media_history: {
+        Row: {
+          bucket: string
+          id: string
+          is_current: boolean
+          kind: string
+          object_path: string
+          recorded_at: string
+          source: string
+          uploaded_at: string | null
+          user_id: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          id?: string
+          is_current?: boolean
+          kind: string
+          object_path: string
+          recorded_at?: string
+          source?: string
+          uploaded_at?: string | null
+          user_id: string
+          visibility?: string
+        }
+        Update: {
+          bucket?: string
+          id?: string
+          is_current?: boolean
+          kind?: string
+          object_path?: string
+          recorded_at?: string
+          source?: string
+          uploaded_at?: string | null
+          user_id?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
       member_saved_items: {
         Row: {
           created_at: string
@@ -24370,6 +24410,14 @@ export type Database = {
         Returns: undefined
       }
       record_unpaid_auction_win: { Args: { _buyer_id: string }; Returns: Json }
+      recover_member_media: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          already: number
+          recorded: number
+          skipped: number
+        }[]
+      }
       recover_seller_debt: {
         Args: {
           _earnings_cents: number
@@ -24873,6 +24921,10 @@ export type Database = {
       }
       set_listing_alerts: {
         Args: { _listing: string; _on: boolean }
+        Returns: boolean
+      }
+      set_member_media_visibility: {
+        Args: { _id: string; _visibility: string }
         Returns: boolean
       }
       set_order_shipping_status: {

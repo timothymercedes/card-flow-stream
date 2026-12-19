@@ -22,6 +22,7 @@ type RectN = { x: number; y: number; w: number; h: number; z?: number; fit: "cov
 
 type StageMode = "host-broadcast" | "viewer" | "local-only";
 
+import { railTile } from "@/lib/flexGrid";
 const LOCAL_PREFIX = "cohost-tile-rectN:";
 const LOCAL_SELF_KEY = "cohost-local-rectN-self";
 
@@ -39,12 +40,9 @@ function saveLocal(key: string, r: RectN) {
   try { localStorage.setItem(key, JSON.stringify(r)); } catch {}
 }
 
-function defaultRectFor(i: number): RectN {
-  // Cascade tiles down the right edge by default
-  const w = 0.24;
-  const h = 0.2;
-  const y = 0.05 + i * (h + 0.02);
-  return { ...DEFAULT_RECT, x: 0.74, y: Math.min(0.78, y), w, h };
+function defaultRectFor(i: number, total: number): RectN {
+  // Guest windows down the right edge; with five or more they use two columns so none sits on another.
+  return { ...DEFAULT_RECT, ...railTile(i, total) };
 }
 
 function rectFromLayoutRow(row: any): RectN {
@@ -94,6 +92,8 @@ export function CoHostStage({
     () => Array.from(new Map(remotes.map((r) => [r.userId, r])).values()),
     [remotes],
   );
+
+  const tileTotal = uniqueRemotes.length + (localStream && showLocal ? 1 : 0);
 
   // ───── Stage container measurement ─────
   const stageRef = useRef<HTMLDivElement>(null);
@@ -192,7 +192,7 @@ export function CoHostStage({
           tileUserId={localKey}
           mode={mode}
           remoteRect={remoteLayouts[localKey]}
-          localFallback={loadLocal(LOCAL_SELF_KEY) ?? defaultRectFor(0)}
+          localFallback={loadLocal(LOCAL_SELF_KEY) ?? defaultRectFor(0, tileTotal)}
           draggable={draggable}
           stream={localStream}
           label={`@${localUsername} (you)`}
@@ -217,7 +217,7 @@ export function CoHostStage({
           tileUserId={r.userId}
           mode={mode}
           remoteRect={remoteLayouts[r.userId]}
-          localFallback={loadLocal(`${LOCAL_PREFIX}${r.userId}`) ?? defaultRectFor(i + (localStream && showLocal ? 1 : 0))}
+          localFallback={loadLocal(`${LOCAL_PREFIX}${r.userId}`) ?? defaultRectFor(i + (localStream && showLocal ? 1 : 0), tileTotal)}
           draggable={draggable}
           stream={r.stream}
           label={`@${r.username}`}

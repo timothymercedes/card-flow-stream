@@ -1,3 +1,17 @@
+# Flex Live redesign and remaining requirements — Owner directive Dec 19 2026 02:54 UTC (nothing published; no money moved; PB-001079 untouched)
+Scope, verbatim: docs/development/flex-live-redesign-remaining-2026-12-19.md. Report: docs/verification/flex-live-and-media-recovery-report-2026-12-19.md
+- [x] Historical media recovery APPLIED (migration 0264, Owner-approved): 6 earlier profile pictures and 7 earlier store logos/banners recorded with original dates, all private.
+- [x] Owner's Photos shows "Your picture history"; "Post to Community" publishes one picture with its original date, checked like any Community photo, never twice. Seen in the preview; no post was made.
+- [x] Flex host toolbar (Mic, Cameras, Guests, Sounds, More) with End Flex apart and confirmed; floating Soundboard / Vault / End Flex buttons removed. Checked on a phone-sized screen with a stand-in live state; no real camera.
+- [x] Flex summary and /flex-insights; no sales wording or Seller Hub link; "Tips" renamed "Shout Outs"; Boost renamed Promote in Flex.
+- [x] Viewer totals no longer shown as 0 when they were never recorded (Flex and Live Auction summaries).
+- [x] Participant layout rules for 1-8 (grid, spotlight, guest windows) with tests; guest windows no longer stack after the fourth.
+- [ ] Not built: the grid/spotlight/picture-in-picture screen for Flex viewers with per-viewer move, resize and pin; tablet-specific Flex layouts; broadcasting participants marked in the viewer list.
+- [ ] Needs a database change (not prepared): saving unique and peak viewers per broadcast.
+- [ ] Not built: automatic Community announcements when a profile or store picture changes, Visit Store button on store posts; earlier pictures on a member's public Photos; media audit of messages, notifications, comments, follower lists, search, admin.
+- [ ] Not verified: Flex with 2, 4, 6, 8 real participants, rotation, Shout Out and Promote payments, OBS, Companion Mode, any real device.
+- [ ] Unchanged and waiting: unpaid-win-recovery (41 checks) and smart-shipping (34 checks) database changes; Stripe check for unpaid-win expiry; postage route; PB-001079's $0.80; translations.
+
 # Remaining implementation, media recovery and consistency — Owner directive Dec 19 2026 02:09 UTC (nothing published; no database change; PB-001079 untouched)
 - [x] Review follow-up: Live checkout reopening reuses the first page's expiry and original idempotency key; targeted mocked regression checks added. Real processor check and expiry activation remain blocked.
 - [x] Disconnected cameras stay listed; adding a camera never removes them (automated tests only).
