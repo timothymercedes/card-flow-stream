@@ -440,14 +440,16 @@ describe("test keys, bundles, trades and estimates", () => {
 // ---- Signed notices ---------------------------------------------------------------------------------------------
 describe("EasyPost tracking notices", () => {
   const SECRET = "easypost-fixture-secret";
+  const TEST_SECRET = "easypost-test-fixture-secret";
   const notice = (over: Row = {}, result: Row = {}) => JSON.stringify({ description: "tracker.updated", mode: "production", ...over, result: { shipment_id: "shp_pkg1", tracking_code: "9400100000000000000000", status: "delivered", tracking_details: [{ status: "delivered", message: "Delivered", datetime: "2026-12-20T15:00:00Z", tracking_location: { city: "Mountain View", state: "CA" } }], ...result } });
-  const post = async (raw: string, sign = true) => {
+  const post = async (raw: string, sign = true, signingSecret = JSON.parse(raw).mode === "test" ? TEST_SECRET : SECRET) => {
     const mod: any = await import("@/routes/api/public/hooks/easypost-tracking");
-    return mod.Route.options.server.handlers.POST({ request: new Request("https://x.test/api/public/hooks/easypost-tracking", { method: "POST", body: raw, headers: sign ? { "x-hmac-signature": `hmac-sha256-hex=${createHmac("sha256", SECRET).update(raw).digest("hex")}` } : {} }) });
+    return mod.Route.options.server.handlers.POST({ request: new Request("https://x.test/api/public/hooks/easypost-tracking", { method: "POST", body: raw, headers: sign ? { "x-hmac-signature": `hmac-sha256-hex=${createHmac("sha256", signingSecret).update(raw).digest("hex")}` } : {} }) });
   };
   beforeEach(() => {
     state.tables = { orders: [order({ tracking_number: "9400100000000000000000", label_transaction_id: "shp_pkg1", shipping_status: "label_created", first_scan_at: null, buyer_id: "b", order_number: "PB-1" })], shippo_webhook_events: [] };
-    state.rpc = []; state.rpcError = null; state.missing = new Set(); process.env["EASYPOST_WEBHOOK_SECRET"] = SECRET;
+    state.rpc = []; state.rpcError = null; state.missing = new Set(); process.env["EASYPOST_WEBHOOK_SECRET"] = TEST_SECRET;
+    process.env["EASYPOST_PRODUCTION_WEBHOOK_SECRET"] = SECRET;
     // Real postage released on the app's own backend, and EasyPost's own record of the shipment says "delivered".
     process.env["EASYPOST_API_KEY"] = "EZAKfixture"; process.env["EASYPOST_LIVE_RELEASED"] = "true"; delete process.env["SUPABASE_URL"];
     record = { status: 200, body: { id: "shp_pkg1", mode: "production", tracking_code: "9400100000000000000000", tracker: { status: "delivered" } } };
@@ -457,7 +459,7 @@ describe("EasyPost tracking notices", () => {
     const t = state.tables["shippo_webhook_events"]!; const push = t.push.bind(t);
     t.push = (row: Row) => { if (t.some((r) => r["event_key"] === row["event_key"])) throw new Error("dup"); return push({ ...row, claimed_at: new Date().toISOString() }); };
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env["EASYPOST_WEBHOOK_SECRET"]; delete process.env["EASYPOST_API_KEY"]; delete process.env["EASYPOST_LIVE_RELEASED"]; delete process.env["EASYPOST_TEST_API_KEY"]; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env["EASYPOST_WEBHOOK_SECRET"]; delete process.env["EASYPOST_PRODUCTION_WEBHOOK_SECRET"]; delete process.env["EASYPOST_API_KEY"]; delete process.env["EASYPOST_LIVE_RELEASED"]; delete process.env["EASYPOST_TEST_API_KEY"]; });
   let record: { status: number; body: any } | "timeout"; let reads = 0;
 
   it("ignores a real-postage notice until the Owner has released real postage", async () => {
@@ -496,11 +498,11 @@ describe("EasyPost tracking notices", () => {
     expect(state.rpc[0]?.args).toMatchObject({ _status: "shipped" });
   });
   it("refuses an oversized notice before reading it", async () => {
-    expect((await post("x".repeat(600 * 1024))).status).toBe(413);
+    expect((await post("x".repeat(600 * 1024), false, SECRET)).status).toBe(413);
   });
   it("refuses unsigned notices and any notice while no secret is stored", async () => {
     expect((await post(notice(), false)).status).toBe(401);
-    delete process.env["EASYPOST_WEBHOOK_SECRET"];
+    delete process.env["EASYPOST_PRODUCTION_WEBHOOK_SECRET"];
     expect((await post(notice())).status).toBe(401);
     expect(state.rpc).toHaveLength(0);
   });
@@ -514,6 +516,34 @@ describe("EasyPost tracking notices", () => {
     expect(await res.json()).toMatchObject({ simulated: true, deliveryEvidence: false });
     expect(state.rpc).toHaveLength(0);
     expect(state.tables["shipment_events"]?.[0]).toMatchObject({ source: "easypost_simulation" });
+  });
+  it("refuses a production event signed with the test secret", async () => {
+    expect((await post(notice(), true, TEST_SECRET)).status).toBe(401);
+    expect(state.rpc).toHaveLength(0);
+    expect(reads).toBe(0);
+  });
+  it("refuses a test event signed with the production secret", async () => {
+    expect((await post(notice({ mode: "test" }), true, SECRET)).status).toBe(401);
+    expect(state.rpc).toHaveLength(0);
+    expect(reads).toBe(0);
+  });
+  it("preserves test authentication even when the production secret is missing", async () => {
+    delete process.env["EASYPOST_PRODUCTION_WEBHOOK_SECRET"];
+    expect(await (await post(notice({ mode: "test" }))).json()).toMatchObject({ simulated: true });
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("refuses events with an unknown or missing mode", async () => {
+    expect((await post(notice({ mode: "unknown" }), true, TEST_SECRET)).status).toBe(400);
+    expect((await post(notice({ mode: undefined }), true, TEST_SECRET)).status).toBe(400);
+    expect(state.rpc).toHaveLength(0);
+  });
+  it("does not apply a test refund to production orders or seller earnings", async () => {
+    const before = structuredClone(state.tables["orders"]);
+    const raw = JSON.stringify({ description: "refund.successful", mode: "test", result: { shipment_id: "shp_pkg1", status: "refunded" } });
+    expect(await (await post(raw)).json()).toMatchObject({ simulated: true, ignored: "test refund" });
+    expect(state.tables["orders"]).toEqual(before);
+    expect(state.tables["shipping_ledger"]).toBeUndefined();
+    expect(state.rpc).toHaveLength(0);
   });
   it("ignores a notice for a label the order no longer uses", async () => {
     const res = await post(notice({}, { tracking_code: "9400199999999999999999" }));

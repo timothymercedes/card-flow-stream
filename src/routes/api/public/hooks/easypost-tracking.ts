@@ -32,9 +32,15 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
       POST: async ({ request }) => {
         const raw = await request.text();
         if (raw.length > MAX_NOTICE_BYTES) return new Response("too large", { status: 413 });
-        if (!verifyEasyPostWebhook(raw, request.headers.get("x-hmac-signature"), process.env["EASYPOST_WEBHOOK_SECRET"])) return new Response("invalid signature", { status: 401 });
+        const signature = request.headers.get("x-hmac-signature");
+        // Preserve the existing test secret. Production never falls back to it (or vice versa).
+        const productionSigned = verifyEasyPostWebhook(raw, signature, process.env["EASYPOST_PRODUCTION_WEBHOOK_SECRET"]);
+        const testSigned = verifyEasyPostWebhook(raw, signature, process.env["EASYPOST_WEBHOOK_SECRET"]);
+        if (!productionSigned && !testSigned) return new Response("invalid signature", { status: 401 });
         let body: any;
         try { body = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
+        if (body?.mode !== "test" && body?.mode !== "production") return new Response("invalid mode", { status: 400 });
+        if (body.mode === "production" ? !productionSigned : !testSigned) return new Response("invalid signature for mode", { status: 401 });
         const kind = String(body?.description ?? "");
         const result = body?.result ?? {};
         const simulated = body?.mode !== "production";
@@ -43,6 +49,8 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
         const db = supabaseAdmin as any;
 
         if (kind === "refund.successful") {
+          // A simulated refund must never clear a production label or seller obligation.
+          if (simulated) return json({ ok: true, simulated: true, ignored: "test refund" });
           const shipmentId = String(result?.shipment_id ?? "");
           if (!/^shp_[a-z0-9]+$/i.test(shipmentId)) return json({ ok: true, ignored: "no shipment" });
           // A tracked label also settles its label-cost record; letter postage has none and goes to the ledger alone.
