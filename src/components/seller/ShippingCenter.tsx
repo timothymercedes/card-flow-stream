@@ -45,11 +45,11 @@ export function ShippingCenter() {
   const useLive = useMutation({
     mutationFn: async (p: ShippingProfile) => {
       const pick = profilePick(p);
-      if (!pick) throw new Error("price");
+      if (!pick) throw new Error("This profile needs an eligible item. Choose it inside the Live room instead.");
       return saveLive({ data: { preset: pick.legacy, method: pick.method, priceCents: pick.priceCents, weightOz: profileParcel(p).weightOz } });
     },
     onSuccess: (r) => { if (r.ok) { toast.success("Your Live shows now use this profile for their next sales."); void qc.invalidateQueries({ queryKey: ["my-live-shipping-settings"] }); } else toast.error("This profile could not be used for Live shows."); },
-    onError: () => toast.error("This profile could not be used for Live shows."),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "This profile could not be used for Live shows."),
   });
   const saveDraft = () => {
     if (!draft) return;

@@ -3,6 +3,8 @@ import { enforcePackage, envelopeAllowed, normalizeProfile, packageForWeight, pr
 import { buildBundles, bundleAddOnCents, bundleable, canJoin, packageAfterAdding, type BundleOrder } from "@/lib/smartBundles";
 import { UNPAID_WIN_WINDOW_MINUTES, unpaidWinDeadline, unpaidWinState, winCanExpire } from "@/lib/unpaidWin";
 import { expireUnpaidWins } from "@/lib/unpaidWinExpiry.server";
+import { packagePick, profilePick } from "@/components/live/LivePackagePicker";
+import { classifyShipItem } from "@/lib/shippingRules";
 import { addressLines, envelopeSlipHtml, slipReady } from "@/lib/envelopeSlip";
 import { isUntrackedEnvelope, orderProgress, type OrderListRow } from "@/lib/orderList";
 
@@ -75,6 +77,14 @@ describe("Smart Bundles", () => {
     const b = buildBundles([o({ id: "1" }), o({ id: "2", stream_id: "show1" }), o({ id: "3", stream_id: "show2", shipping_amount: 0 })], { nowMs: now });
     expect(b).toHaveLength(1);
     expect(b[0]).toMatchObject({ sources: { marketplace: 1, live: 2, shows: 2 }, shippingPaidCents: 160, itemCount: 3, valueCents: 900 });
+  });
+  it("refuses bundling when address reads fail or a destination is incomplete", () => {
+    for (const missing of [{ ship_address: " " }, { ship_zip: " " }, { ship_address: null, ship_zip: null }]) {
+      const incomplete = o(missing);
+      expect(bundleable(incomplete)).toBe(false);
+      expect(canJoin([o({})], incomplete, now).ok).toBe(false);
+      expect(buildBundles([incomplete, o({ id: "2", ...missing })], { nowMs: now })).toHaveLength(0);
+    }
   });
   it("never combines unrelated sellers, other buyers or another address", () => {
     expect(buildBundles([o({ id: "1" }), o({ id: "2", seller_id: "other" }), o({ id: "3", buyer_id: "x" }), o({ id: "4", ship_zip: "90210" })], { nowMs: now })).toHaveLength(4);
@@ -161,27 +171,15 @@ describe("unpaid live wins: 30 minutes after the show ends", () => {
     }
     expect(close).not.toHaveBeenCalled();
   });
-  it("never closes an order while a payment exists or is in progress", async () => {
+  it("blocks activation until atomic recovery is installed, without payment or database side effects", async () => {
     const { db, calls } = fakeDb([win], [{ id: "show", ended_at: ended }]);
-    const r = await expireUnpaidWins(db, { env, nowMs: late, close: async () => ({ ok: false, code: "payment_processing" }) });
-    expect(r).toMatchObject({ expired: 0, skipped: [{ orderId: "o1", why: "payment_processing" }] });
-    expect(calls.some((c) => c.op === "update")).toBe(false);
+    const close = vi.fn(async () => ({ ok: true as const }));
+    const r = await expireUnpaidWins(db, { env, nowMs: late, close });
+    expect(r).toMatchObject({ expired: 0, skipped: [{ orderId: "o1", why: "atomic_recovery_not_installed" }] });
+    expect(close).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.op === "update" || c.op === "insert" || c.op === "rpc")).toBe(false);
   });
-  it("expires once: cancels, returns the item, applies the nonpayment rule and tells both people", async () => {
-    const { db, calls } = fakeDb([win], [{ id: "show", ended_at: ended }]);
-    const r = await expireUnpaidWins(db, { env, nowMs: late, close: async () => ({ ok: true }) });
-    expect(r.expired).toBe(1);
-    expect(calls.find((c) => c.table === "orders" && c.op === "update")?.args).toEqual({ status: "cancelled", payment_status: "cancelled" });
-    expect(calls.find((c) => c.table === "auction_queue" && c.op === "update")?.args).toMatchObject({ status: "unsold", order_id: null });
-    expect(calls.find((c) => c.op === "rpc")).toMatchObject({ table: "record_unpaid_auction_win", args: { _buyer_id: "b" } });
-    expect((calls.find((c) => c.table === "notifications")?.args as unknown[]).length).toBe(2);
-  });
-  it("sends nothing when a payment landed first and the order no longer changes", async () => {
-    const { db, calls } = fakeDb([win], [{ id: "show", ended_at: ended }], false);
-    const r = await expireUnpaidWins(db, { env, nowMs: late, close: async () => ({ ok: true }) });
-    expect(r).toMatchObject({ expired: 0, kept: 1 });
-    expect(calls.some((c) => c.table === "notifications" || c.op === "rpc")).toBe(false);
-  });
+
 });
 
 describe("order stages", () => {
@@ -241,5 +239,24 @@ describe("shipping funds are accounted for on their own", () => {
     const lines = [paid, { ...paid, id: "2", status: "shipped", envelope_mailed_at: "x" }, { ...paid, id: "3", shipping_amount: 8, label_purchased_at: "x", label_cost_cents: 500 }, { ...paid, id: "4", label_purchased_at: "x", label_cost_cents: 200 }, { ...paid, id: "5", payment_status: "refunded" }].map(shippingFundsLine);
     expect(shippingFundsTotals(lines)).toMatchObject({ buyerPaidCents: 1040, awaitingCents: 80, unassignedCents: 80, overCents: 300, underCents: 120, refundedOrCancelled: 1 });
     expect(fundsBalanced(lines)).toBe(true);
+  });
+});
+
+describe("Live package and profile protection", () => {
+  it("does not treat sealed goods, slabs or unknown items as raw cards", () => {
+    for (const title of ["Booster box", "Charizard PSA 10", "100 cards bulk lot"]) {
+      const raw = classifyShipItem({ category: "pokemon", title }) === "single_card";
+      expect(packagePick("envelope", 500, raw).packageKey).toBe("small");
+    }
+    expect(packagePick("envelope", 500).packageKey).toBe("small");
+    expect(packagePick("envelope", 500, true).packageKey).toBe("envelope");
+    expect(packagePick("envelope", 2000, true).packageKey).toBe("small");
+  });
+  it("refuses an unsafe envelope profile including account-wide Live defaults", () => {
+    const p = profile({ packageKey: "envelope", pricing: "flat", flatCents: 80 });
+    expect(profilePick(p)).toBeNull();
+    expect(profilePick(p, { valueCents: 2000, onlyRawCards: true })).toBeNull();
+    expect(profilePick(p, { valueCents: 500, onlyRawCards: false })).toBeNull();
+    expect(profilePick(p, { valueCents: 500, onlyRawCards: true })?.packageKey).toBe("envelope");
   });
 });

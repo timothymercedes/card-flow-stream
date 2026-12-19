@@ -17,6 +17,7 @@ const OPEN = new Set(["pending", "paid", "processing", ""]);
 /** Paid, not shipped, no label bought or being bought: the only orders that may still be put in one package. */
 export function bundleable(o: BundleOrder, pickup = false): boolean {
   if (pickup || o.company_retail) return false;
+  if (!o.ship_address?.trim() || !o.ship_zip?.trim()) return false;
   if (o.payment_status !== "paid" || !OPEN.has(o.status ?? "")) return false;
   return !o.label_url && !o.label_purchased_at && !o.label_purchase_started_at && !o.tracking_number && !o.envelope_mailed_at;
 }
@@ -38,6 +39,7 @@ const due = (o: BundleOrder) => (o.shipping_due_at ? Date.parse(o.shipping_due_a
  * paid, and the package still leaves by the earliest ship-by time, which must not have passed.
  */
 export function canJoin(held: readonly BundleOrder[], next: BundleOrder, nowMs: number): { ok: boolean; reason: string | null } {
+  if (!bundleable(next) || held.some((o) => !bundleable(o))) return { ok: false, reason: "A complete destination is required for an open paid order" };
   const first = held[0];
   if (!first) return { ok: true, reason: null };
   if (bundleKey(first) !== bundleKey(next)) return { ok: false, reason: "Different seller, buyer or address" };

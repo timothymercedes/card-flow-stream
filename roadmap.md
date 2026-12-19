@@ -2,14 +2,15 @@
 Scope, verbatim: docs/development/smart-shipping-upgrade-2026-12-19.md and -approval-2026-12-19.md. Report: docs/verification/smart-shipping-report-2026-12-19.md
 - [x] Envelope orders never auto-ship: instructions, address sheet (print, download, reprint), explicit mailing confirmation, switch to tracked. Built; screen-checked read only.
 - [x] Order stages: Awaiting payment, preparing, label, carrier accepted or mailed by seller, transit, delivered, completed. Built and tested.
-- [x] 30-minute unpaid-win countdown; expiry step built and OFF (UNPAID_WIN_EXPIRY_RELEASED).
+- [x] 30-minute unpaid-win countdown; unsafe expiry execution removed after review. Even with the flag on it makes no payment or record changes.
 - [x] Package presets, seller profile rules, Shipping Center, Live one-tap picker, Smart Bundles list, Seller Hub order and phone menu, Owner shipping-funds view. Built.
 - [x] release-candidates/smart-shipping rehearsed (34 checks); postage provider investigation written.
-- [ ] Waiting on the Owner: apply smart-shipping; switch on expiry; postage provider; PB-001079's $0.80 and scheduled release; overpayment policy.
+- [ ] Waiting on the Owner: apply smart-shipping; postage provider; PB-001079's $0.80 and scheduled release; overpayment policy.
 - [ ] After the database release: profile and bundle pricing at checkout, product-level assignment, ledger lines from checkout/labels/refunds, shipping notices.
 - [ ] Live package prices by real carrier quote (needs a decision: the destination is unknown before the win).
 - [ ] Expiry step against the real payment provider; PB Store / PB Trade screens; seller wording in six languages; physical device tests.
-- [ ] Independent review of this upgrade: running.
+- [x] Independent review received: incomplete bundle addresses refused; Live envelopes/profiles require actual item eligibility.
+- [ ] Unpaid-win expiry blocked: needs atomic recovery coordinated with payment retries, queue reservations, distinct-show strikes and one buyer notice; isolate and verify before activation.
 
 # Consolidated production fixes — Owner approval Dec 18 2026 23:07 UTC (whole document in scope; nothing published; no real charge, payout or supplier order; PB-001079 untouched)
 Scope, verbatim: docs/development/consolidated-production-fixes-2026-12-18.md and -approval-2026-12-18.md

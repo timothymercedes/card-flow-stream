@@ -95,6 +95,8 @@ import { cameraAt, cameraTiles, focusTransform, pointInPicture, publicCameraName
 import { Maximize2 as IconFull, Minimize2 as IconExitFull, LayoutGrid as IconAllCameras, PictureInPicture2 as IconPip, PictureInPicture as IconPopOut, ChevronDown as IconCollapse } from "lucide-react";
 import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastReport } from "@/lib/broadcastHealth";
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
+import { envelopeAllowed } from "@/lib/smartShipping";
+import { classifyShipItem } from "@/lib/shippingRules";
 import { LivePackagePicker, type LivePackagePick } from "@/components/live/LivePackagePicker";
 import {
   SHIPPING_PRESETS,
@@ -707,6 +709,10 @@ function LiveDetail() {
     buyNow: string;
   } | null>(null);
   const lastChatTsRef = useRef<number>(0);
+  const livePackageValueCents = Math.round(Math.max(Number(editStartPrice) || 0, Number(stream?.current_bid) || 0) * 100);
+  const liveItemTitle = quickItem.trim() || stream?.current_item || "";
+  const liveOnlyRawCards = !!liveItemTitle && classifyShipItem({ category: stream?.category, title: liveItemTitle }) === "single_card";
+  const liveEnvelopeAllowed = envelopeAllowed({ valueCents: livePackageValueCents, onlyRawCards: liveOnlyRawCards });
 
   // Persistent Live shipping: the seller's saved shipping (or what carried over from their last show)
   // is applied when the room opens, and is never reset by a sale, by ending a show or by a new show.
@@ -6187,7 +6193,7 @@ function LiveDetail() {
                   editWeightUnit === "lbs"
                     ? (Number(editWeight) || 0) * 16
                     : Number(editWeight) || 0;
-                const forceBubble = startVal >= 30;
+                const forceBubble = !liveEnvelopeAllowed;
                 // Auto-pick preset based on price / quantity / weight
                 const autoKey: ShippingPresetKey =
                   forceBubble
@@ -6220,7 +6226,7 @@ function LiveDetail() {
                 }
                 return (
                   <>
-                    <LivePackagePicker method={editShipMethod} startValueCents={Math.round(startVal * 100)} onPick={applyLivePackage} />
+                    <LivePackagePicker method={editShipMethod} onlyRawCards={liveOnlyRawCards} startValueCents={livePackageValueCents} onPick={applyLivePackage} />
                     <div className="space-y-1">
                       <p className="text-[11px] font-bold text-foreground">​</p>
                       <div className="flex flex-wrap items-center gap-1 rounded-lg bg-background/40 p-1.5">
@@ -6345,8 +6351,7 @@ function LiveDetail() {
                     </div>
                     {forceBubble && (
                       <p className="text-[10px] text-amber-300">
-                        ⚠️ Items $30+ must ship in a tracked bubble mailer or box (PullBidLive
-                        policy).
+                        ⚠️ Only eligible raw cards under $20 may use an envelope. Other items need tracked shipping.
                       </p>
                     )}
                     <div className="grid grid-cols-2 gap-2">
@@ -7470,6 +7475,7 @@ function LiveDetail() {
                               value={editShipPreset}
                               onChange={async (e) => {
                                 const key = e.target.value as ShippingPresetKey;
+                                if ((key === "stamp" || key === "pwe") && !liveEnvelopeAllowed) return;
                                 shipPresetManualRef.current = true;
                                 setLiveShipTouched((n) => n + 1);
                                 setEditShipPreset(key);
@@ -7509,7 +7515,7 @@ function LiveDetail() {
                                     quantity: Number(editQuantity) || 1,
                                   });
                                   return (
-                                    <option key={k} value={k} className="bg-card">
+                                    <option key={k} value={k} disabled={(k === "stamp" || k === "pwe") && !liveEnvelopeAllowed} className="bg-card">
                                       {`${short} · ${presetCapacityLabel(k)} · $${price.toFixed(2)}`}
                                     </option>
                                   );
@@ -7523,7 +7529,7 @@ function LiveDetail() {
                           </span>
                         </div>
 
-                        <LivePackagePicker dark method={editShipMethod} startValueCents={Math.round((Number(editStartPrice) || 0) * 100)} onPick={applyLivePackage} />
+                        <LivePackagePicker dark method={editShipMethod} onlyRawCards={liveOnlyRawCards} startValueCents={livePackageValueCents} onPick={applyLivePackage} />
                         {/* Voice trigger custom word — only when Voice is enabled */}
                         {editVoiceEnabled && (
                           <div className="flex items-center gap-1 rounded bg-emerald-500/10 p-1 ring-1 ring-emerald-400/30">
