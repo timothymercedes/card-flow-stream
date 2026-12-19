@@ -23,6 +23,17 @@ export function summarizeShoutOuts(rows: readonly ShoutOutRow[]) {
   const kept = rows.filter((r) => paid(r.status));
   return { count: kept.length, earningsCents: kept.reduce((sum, r) => sum + cents(r.streamer_payout), 0) };
 }
+/** Message Shout Outs record receipt, not host earnings. Never turn their requested amounts into income. */
+export function combineShoutOutFigures(input: {
+  tipCount: number | null; messageCount: number | null;
+  paidMessageCount: number | null; tipEarningsCents: number | null;
+}) {
+  return {
+    count: input.tipCount == null || input.messageCount == null ? null : input.tipCount + input.messageCount,
+    // The message table has no recorded host share, even if marked paid.
+    earningsCents: input.paidMessageCount === 0 ? input.tipEarningsCents : null,
+  };
+}
 /** Paid promotions of this broadcast; null when there were none, so the summary leaves the line out. */
 export function summarizePromotions(rows: readonly PromotionRow[]) {
   const kept = rows.filter((r) => paid(r.status));

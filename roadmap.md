@@ -3,6 +3,7 @@ Scope, verbatim: docs/development/flex-live-redesign-remaining-2026-12-19.md. Re
 - [x] Historical media recovery APPLIED (migration 0264, Owner-approved): 6 earlier profile pictures and 7 earlier store logos/banners recorded with original dates, all private.
 - [x] Owner's Photos shows "Your picture history"; "Post to Community" publishes one picture with its original date, checked like any Community photo, never twice. Seen in the preview; no post was made.
 - [x] Flex host toolbar (Mic, Cameras, Guests, Sounds, More) with End Flex apart and confirmed; floating Soundboard / Vault / End Flex buttons removed. Checked on a phone-sized screen with a stand-in live state; no real camera.
+- [x] Independent Flex review follow-up: count received Shout Out messages separately from confirmed host earnings; guest history stays Not recorded; wait for session loading; support eight local/remote windows. 32 focused tests passed; signed-in Insights checked read-only.
 - [x] Flex summary and /flex-insights; no sales wording or Seller Hub link; "Tips" renamed "Shout Outs"; Boost renamed Promote in Flex.
 - [x] Viewer totals no longer shown as 0 when they were never recorded (Flex and Live Auction summaries).
 - [x] Participant layout rules for 1-8 (grid, spotlight, guest windows) with tests; guest windows no longer stack after the fourth.

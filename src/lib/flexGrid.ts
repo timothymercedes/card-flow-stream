@@ -41,11 +41,11 @@ export function spotlightTiles(count: number, landscape: boolean, gap = 0.01): T
 }
 /**
  * Small guest windows down the right edge over a main picture. One column for up to four; two narrower columns
- * for five to seven, so no window is ever placed on top of another (the old rule stacked every window after the
+ * for five to eight, so no window is ever placed on top of another (the old rule stacked every window after the
  * fourth in the same spot).
  */
 export function railTile(index: number, total: number): Tile {
-  const n = Math.max(1, Math.min(FLEX_MAX_PARTICIPANTS - 1, Math.floor(total)));
+  const n = Math.max(1, Math.min(FLEX_MAX_PARTICIPANTS, Math.floor(total)));
   const i = Math.max(0, Math.min(n - 1, Math.floor(index)));
   const top = 0.05, gap = 0.02;
   if (n <= 4) { const w = 0.24, h = 0.2; return { x: 0.74, y: top + i * (h + gap), w, h }; }

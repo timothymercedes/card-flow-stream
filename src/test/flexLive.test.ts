@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLEX_MAX_PARTICIPANTS, gridShape, gridTiles, railTile, spotlightTiles, tileInside, tilesOverlap } from '@/lib/flexGrid';
-import { countGuests, flexRecapText, statText, summarizePromotions, summarizeShoutOuts, NOT_RECORDED, type FlexSummary } from '@/lib/flexSummary';
+import { combineShoutOutFigures, countGuests, flexRecapText, statText, summarizePromotions, summarizeShoutOuts, NOT_RECORDED, type FlexSummary } from '@/lib/flexSummary';
 import { mediaUpdateCaption, isShareableBucket, historyPublicUrl } from '@/lib/memberMediaShare';
 
 const noOverlap = (tiles: { x: number; y: number; w: number; h: number }[]) => tiles.every((a, i) => tiles.every((b, j) => i === j || !tilesOverlap(a, b)));
@@ -37,7 +37,7 @@ describe('Flex Live participant layout (up to eight)', () => {
       if (n > 1) expect(tiles[0]!.w * tiles[0]!.h).toBeGreaterThan(tiles[1]!.w * tiles[1]!.h * 2);
     }
   });
-  it.each([1, 2, 3, 4, 5, 6, 7])('%i guest windows never sit on top of each other', (n) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('%i guest windows never sit on top of each other', (n) => {
     const tiles = Array.from({ length: n }, (_, i) => railTile(i, n));
     expect(tiles.every(tileInside)).toBe(true);
     expect(noOverlap(tiles)).toBe(true);
@@ -45,6 +45,16 @@ describe('Flex Live participant layout (up to eight)', () => {
 });
 
 describe('Flex Live summary', () => {
+  it('counts received safe-mode Shout Outs without inventing earnings', () => {
+    expect(combineShoutOutFigures({ tipCount: 2, messageCount: 3, paidMessageCount: 0, tipEarningsCents: 575 })).toEqual({ count: 5, earningsCents: 575 });
+  });
+  it('does not report unknown message host shares as zero earnings', () => {
+    expect(combineShoutOutFigures({ tipCount: 0, messageCount: 1, paidMessageCount: 1, tipEarningsCents: 0 })).toEqual({ count: 1, earningsCents: null });
+  });
+  it('keeps failed reads and incomplete earnings unknown', () => {
+    expect(combineShoutOutFigures({ tipCount: null, messageCount: 1, paidMessageCount: null, tipEarningsCents: null })).toEqual({ count: null, earningsCents: null });
+    expect(combineShoutOutFigures({ tipCount: 1001, messageCount: 0, paidMessageCount: 0, tipEarningsCents: null })).toEqual({ count: 1001, earningsCents: null });
+  });
   it('counts only paid Shout Outs and uses the host share already stamped on each', () => {
     expect(summarizeShoutOuts([{ status: 'paid', streamer_payout: 4.5 }, { status: 'pending', streamer_payout: 9 }, { status: 'succeeded', streamer_payout: '1.25' }])).toEqual({ count: 2, earningsCents: 575 });
   });

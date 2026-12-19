@@ -60,3 +60,11 @@ for staff.
 ## 6. Still waiting on the Owner
 - unpaid-win-recovery (41 rehearsal checks) and smart-shipping (34) database changes.
 - Postage route; seller stamp credit; PB-001079's $0.80.
+
+## 7. Independent review follow-up — Dec 19 2026, 03:11 UTC
+- Shout Outs received now counts the messages saved by the existing Flex button as well as paid tips. Safe-mode requested amounts are never called earnings. Confirmed tip host shares remain counted; paid message rows without a recorded host share leave earnings Not recorded. Failed counts and truncated earnings also remain unknown.
+- Guest totals stay Not recorded: current stage membership is deleted when guests leave, so it cannot establish historical attendance. No guest-history database change was made.
+- Flex Insights waits for session loading before showing the sign-in prompt.
+- Guest-window positioning supports eight local/remote tiles, including the non-host view with its own preview and remote host.
+- Verification: 32 targeted tests passed, including the complete summary read path; signed-in /flex-insights checked read-only at desktop size, showing Guests: Not recorded. Build log passed. No real cameras, Shout Out payment or participant session was tested. Readiness counts unchanged.
+- Nothing published, no database changes or money movement in this follow-up; PB-001079 untouched.

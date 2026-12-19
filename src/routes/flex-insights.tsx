@@ -20,10 +20,11 @@ export const Route = createFileRoute('/flex-insights')({
 });
 
 function FlexInsights() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const list = useServerFn(listFlexBroadcasts);
   const q = useQuery({ queryKey: ['flex-broadcasts', user?.id], queryFn: () => list(), enabled: !!user, staleTime: 30_000 });
   const [picked, setPicked] = useState<string | null>(null);
+  if (loading) return <AppShell><p role="status" className="p-8 text-center text-muted-foreground">Loading your broadcasts…</p></AppShell>;
   if (!user) return <AppShell><div className="mx-auto max-w-md p-8 text-center"><p className="mb-4">Sign in to see your Flex Insights.</p><Link to="/auth" search={{ returnTo: '/flex-insights' }} className="font-semibold text-primary underline">Sign in</Link></div></AppShell>;
   const rows = q.data ?? [];
   const current = picked ?? rows[0]?.id ?? null;
