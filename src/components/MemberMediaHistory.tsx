@@ -13,7 +13,8 @@ import { tx } from '@/lib/phase2Text';
 
 /**
  * The owner's own pictures (profile pictures, store logos and banners) with their original dates.
- * A profile picture the member replaced stays in their Photos for visitors until the member hides or deletes it.
+ * A profile picture, cover photo, store logo or banner the member replaced stays in their Photos for visitors until the
+ * member hides or deletes it.
  * Only the owner reads these records; visitors receive the shown pictures from the server.
  */
 export function MemberMediaHistory({ userId }: { userId: string }) {
@@ -28,7 +29,16 @@ export function MemberMediaHistory({ userId }: { userId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase.from('member_media_history').select('id,kind,bucket,object_path,uploaded_at,is_current,visibility').eq('user_id', userId).order('uploaded_at', { ascending: false, nullsFirst: false }).order('id').limit(200);
       if (error) throw error;
-      return (data ?? []).filter((r) => isShareableBucket(r.bucket));
+      const base = import.meta.env.VITE_SUPABASE_URL as string;
+      const out: Array<NonNullable<typeof data>[number] & { url: string; shareable: boolean }> = [];
+      for (const r of data ?? []) {
+        if (isShareableBucket(r.bucket)) { out.push({ ...r, url: historyPublicUrl(base, r.bucket, r.object_path), shareable: true }); continue; }
+        // An earlier cover photo is kept in private storage: the owner opens it through a short-lived link.
+        if (r.kind !== 'cover_photo' || r.is_current) continue;
+        const signed = await supabase.storage.from(r.bucket).createSignedUrl(r.object_path, 3600);
+        if (!signed.error && signed.data?.signedUrl) out.push({ ...r, url: signed.data.signedUrl, shareable: false });
+      }
+      return out;
     },
     staleTime: 60_000,
   });
@@ -69,25 +79,23 @@ export function MemberMediaHistory({ userId }: { userId: string }) {
     onError: (e) => { setConfirmId(null); toast.error(e instanceof Error ? e.message : tx("Could not delete this picture.")); },
   });
   if (q.isPending || q.isError || !q.data.length) return null;
-  const base = import.meta.env.VITE_SUPABASE_URL as string;
   const busy = post.isPending || show.isPending || del.isPending;
   return <section aria-label={tx("Your pictures")} data-testid="member-media-history" className="mb-6 rounded-2xl border border-border p-3">
     <h3 className="text-sm font-bold">{tx("Your pictures")}</h3>
-    <p className="mt-0.5 text-xs text-muted-foreground">{tx("When you change your profile picture, the earlier one stays in your Photos for visitors until you hide or delete it. Store pictures here are only for you unless you post one.")} <Link to="/feed" className="font-semibold text-primary underline">{tx("Open Community")}</Link></p>
+    <p className="mt-0.5 text-xs text-muted-foreground">{tx("When you change your profile picture, cover photo, store logo or store banner, the earlier one stays in your Photos for visitors until you hide or delete it.")} <Link to="/feed" className="font-semibold text-primary underline">{tx("Open Community")}</Link></p>
     <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {q.data.map((m) => {
         const date = originalDateText(m.uploaded_at);
         const label = tx(MEDIA_KIND_LABEL[m.kind as MemberMediaKind] ?? tx("Picture"));
-        const profilePicture = m.kind === 'profile_picture';
-        const shown = profilePicture && (m.is_current || m.visibility === 'public');
+        const shown = m.is_current || m.visibility === 'public';
         return <li key={m.id} data-testid="member-media-item" className="min-w-0 overflow-hidden rounded-xl bg-muted/40">
-          <img src={historyPublicUrl(base, m.bucket, m.object_path)} alt={label} loading="lazy" className="aspect-square w-full object-cover" />
+          <img src={m.url} alt={label} loading="lazy" className="aspect-square w-full object-cover" />
           <div className="space-y-1 p-2">
             <p className="truncate text-xs font-bold">{label}{m.is_current ? ` · ${tx('In use now')}` : ''}</p>
             <p className="truncate text-[11px] text-muted-foreground">{date ?? tx("Date not recorded")}</p>
-            {profilePicture && <p className="flex items-center gap-1 truncate text-[11px] font-semibold" data-testid="member-media-audience">{shown ? <><Eye className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Visitors can see it')}</> : <><EyeOff className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Only you')}</>}</p>}
-            {profilePicture && !m.is_current && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => show.mutate({ id: m.id, visibility: m.visibility === 'public' ? 'private' : 'public' })}>{m.visibility === 'public' ? tx("Hide from visitors") : tx("Show in my Photos")}</Button>}
-            <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => post.mutate(m.id)}>{tx("Post to Community")}</Button>
+            <p className="flex items-center gap-1 truncate text-[11px] font-semibold" data-testid="member-media-audience">{shown ? <><Eye className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Visitors can see it')}</> : <><EyeOff className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Only you')}</>}</p>
+            {!m.is_current && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => show.mutate({ id: m.id, visibility: m.visibility === 'public' ? 'private' : 'public' })}>{m.visibility === 'public' ? tx("Hide from visitors") : tx("Show in my Photos")}</Button>}
+            {m.shareable && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => post.mutate(m.id)}>{tx("Post to Community")}</Button>}
             {!m.is_current && (confirmId === m.id
               ? <div role="alertdialog" aria-label={tx("Delete this picture")} className="space-y-1 rounded-md border border-destructive/40 p-1.5">
                   <p className="text-[11px]">{tx("Delete this picture? This can't be undone.")}</p>

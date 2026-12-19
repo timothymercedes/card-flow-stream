@@ -1,4 +1,12 @@
 # Final launch readiness and completion — Owner authorization Dec 19 2026 03:54 UTC (nothing published; no money moved; no paid service; PB-001079 untouched by this work)
+
+## Picture history: original visibility restored (Dec 19 2026, 04:46 UTC Owner decision)
+- [x] 13 recovered earlier pictures (6 profile pictures, 6 store logos, 1 store banner) returned to public; private-storage and deleted pictures unchanged
+- [x] Replaced store logos, store banners and cover photos now stay in Photos like profile pictures; owner Hide/Show/Delete on every kind
+- [x] Earlier pictures now actually open for visitors (media route authorizes them from their history record); preview check as signed-out visitor and as owner passed
+- [ ] Not exercised on a real account: replacing a cover photo, logo or banner end to end (would change a real profile)
+- [ ] recover_member_media() in the database still records newly found old files as private; changing it needs a database change
+
 Scope, verbatim: docs/development/final-launch-readiness-authorization-2026-12-19.md. Report: docs/verification/final-launch-readiness-report-2026-12-19.md
 - [x] Smart Shipping database change APPLIED (0265) after re-rehearsal; fingerprints of orders, queue and notices identical before and after.
 - [x] Unpaid-win recovery database change APPLIED (0266) after re-rehearsal and live-function comparison. Expiry stays off.

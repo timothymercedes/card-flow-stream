@@ -161,15 +161,23 @@ export const preparePersonalMedia = createServerFn({ method: 'POST' }).middlewar
     const object_path = `${context.userId}/${crypto.randomUUID()}.${data.extension}`;
     return checked(await context.supabase.from('personal_social_media').insert({ user_id: context.userId, post_id: data.post_id, slot: data.slot, kind: data.kind, object_path }).select('id,object_path').single());
   });
-export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid() }).parse(input))
+export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid(), keep: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
-    const item = checked(await context.supabase.from('personal_social_media').select('id,object_path,slot').eq('id', data.id).eq('user_id', context.userId).single());
+    const item = checked(await context.supabase.from('personal_social_media').select('id,object_path,slot,created_at').eq('id', data.id).eq('user_id', context.userId).single());
     assertPersonalSlotReady(item.slot);
-    checked(await context.supabase.storage.from('personal-profile-media').remove([item.object_path]));
+    // keep: a cover photo being replaced by a new one stays in the member's Photos (its file is kept and recorded).
+    // Anything else, and any cover that could not be recorded, is deleted as before so no file is left untracked.
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { keepReplacedCover, forgetDeletedPicture } = await import('./memberPhotoAlbum.server');
+    const kept = data.keep === true && item.slot.startsWith('cover') && await keepReplacedCover(supabaseAdmin, context.userId, item.object_path, item.created_at ?? null).catch(() => false);
+    if (!kept) {
+      checked(await context.supabase.storage.from('personal-profile-media').remove([item.object_path]));
+      await forgetDeletedPicture(supabaseAdmin, context.userId, item.object_path).catch(() => {});
+    }
     checked(await context.supabase.from('personal_social_media').delete().eq('id', item.id).eq('user_id', context.userId).select('id'));
-    return { ok: true };
+    return { ok: true, kept };
   });
 /** Owner-only: who may see the profile Activity tab. Enforced by the visitor projection. */
 export const savePersonalActivityAudience = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

@@ -41,7 +41,7 @@ async function storeProfileSlot(ctx: UploadContext, image: Blob, from: number, t
     return true;
   });
   ctx.setStatus("saving", to);
-  for (const id of p.replaceIds) await ctx.step(`removed:${id}`, async () => { await removePersonalMedia({ data: { id } }); return true; });
+  for (const id of p.replaceIds) await ctx.step(`removed:${id}`, async () => { await removePersonalMedia({ data: { id, keep: p.slot.startsWith("cover") } }); return true; });
 }
 async function dropBinding(task: UploadTask) {
   const binding = task.steps["binding"] as { id?: string } | undefined;

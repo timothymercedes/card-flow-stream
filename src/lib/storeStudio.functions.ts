@@ -36,6 +36,8 @@ export const saveStoreBranding=createServerFn({method:'POST'})
     const read=await db.from('profiles').select('store_logo_url,banner_url,bio,accent_color,social_links,featured_listing_ids,shop_name').eq('id',owner).single();
     if(read.error)throw new Error('Store was submitted, but readback failed. Reload before trying again.');
     assertStoreReadback(patch,read.data);
+    // A replaced logo or banner stays in the seller's Photos. The store is already saved, so this never fails the save.
+    try{const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {syncCurrentPicture}=await import('./memberPhotoAlbum.server');await syncCurrentPicture(supabaseAdmin,owner);}catch{/* Photos repeats this the next time it is opened */}
     if(nameChanged&&read.data.shop_name!==requestedName)throw new Error('Saved shop name could not be verified.');
     return read.data;
   });

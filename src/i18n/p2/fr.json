@@ -3094,5 +3094,6 @@
   "{{n}} Live": "{{n}} Live",
   "{{n}} Live ({{shows}} shows)": "{{n}} Live ({{shows}} lives)",
   "Shipping paid ${{amount}} · Suggested: {{package}} or larger": "Livraison payée {{amount}} $ · Suggéré : {{package}} ou plus grand",
-  "Whole package ships by {{when}}": "Le colis complet doit partir avant le {{when}}"
+  "Whole package ships by {{when}}": "Le colis complet doit partir avant le {{when}}",
+  "When you change your profile picture, cover photo, store logo or store banner, the earlier one stays in your Photos for visitors until you hide or delete it.": "Lorsque vous changez votre photo de profil, photo de couverture, logo ou bannière de boutique, l'ancienne reste dans vos Photos pour les visiteurs jusqu'à ce que vous la masquiez ou la supprimiez."
 }

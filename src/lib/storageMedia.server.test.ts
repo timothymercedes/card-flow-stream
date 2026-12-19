@@ -20,3 +20,28 @@ describe('record authorized private bytes',()=>{
  it.each([null,'other'])('order stranger %s is denied before download',async(viewer)=>{const f=fixture('order',viewer);expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);expect(f.downloaded()).toBe(0);});
  it('unassigned staff do not inherit order snapshot access',async()=>{const f=fixture('order','staff');f.deps.roles=['admin'];expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
 });
+
+describe('earlier pictures kept in a member\'s Photos',()=>{
+ const OWNER='22222222-2222-4222-8222-222222222222';
+ function history(row:Record<string,unknown>,viewer:string|null=null,profile:Record<string,unknown>={}){
+  const f=fixture('vault',viewer);
+  f.rows['storage_media_bindings']=[];
+  f.rows['member_media_history']=[{user_id:OWNER,kind:'profile_picture',bucket:'avatars',object_path:`${OWNER}/avatar-1.jpg`,visibility:'public',is_current:false,...row}];
+  f.rows['profiles']=[{id:OWNER,is_seller:false,seller_status:'none',...profile}];
+  f.rows['account_deactivations']=[];f.rows['user_blocks']=[];
+  const from=f.admin.from;f.admin.from=(t:string)=>{const q=from(t);q.or=()=>q;return q;};
+  const r=f.rows['member_media_history']![0]!;
+  const req=new Request(`https://app.test/api/storage-media?bucket=${r.bucket}&path=${encodeURIComponent(r.object_path)}`,{method:'POST'});
+  return{...f,req};
+ }
+ it('a signed-out visitor opens a replaced profile picture the member left public',async()=>{const f=history({});expect((await serveStorageMedia(f.req,f.deps)).status).toBe(200);});
+ it('a hidden picture is refused to everyone but its owner',async()=>{const f=history({visibility:'private'});expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);expect(f.downloaded()).toBe(0);f.deps.viewer=OWNER;expect((await serveStorageMedia(f.req,f.deps)).status).toBe(200);});
+ it('a picture with no history record is refused',async()=>{const f=history({});f.rows['member_media_history']=[];expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
+ it('an earlier store logo opens only while the store is public',async()=>{
+  const row={kind:'store_logo',bucket:'listing-images',object_path:`${OWNER}/store-logo-1.jpg`};
+  const closed=history(row);expect((await serveStorageMedia(closed.req,closed.deps)).status).toBe(404);
+  const open=history(row,null,{is_seller:true,seller_status:'approved'});expect((await serveStorageMedia(open.req,open.deps)).status).toBe(200);
+ });
+ it('a deactivated member\'s earlier pictures are refused',async()=>{const f=history({});f.rows['account_deactivations']=[{user_id:OWNER}];expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
+ it('a picture recorded under another member\'s folder is refused',async()=>{const f=history({object_path:'33333333-3333-4333-8333-333333333333/avatar-1.jpg'});expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
+});

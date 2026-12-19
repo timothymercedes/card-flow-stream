@@ -17,7 +17,12 @@ export const saveStoreDesign = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => z.object({ draft: z.record(z.string(), z.unknown()), publish: z.boolean(), announce: z.boolean().optional() }).strict().parse(d))
   .handler(async ({ data, context }) => {
     if (!context.userId) throw new Error('Sign in to customize your own store.');
-    return writeStoreDesign(context.supabase, context.userId, data.draft, data.publish, data.announce === true);
+    const saved = await writeStoreDesign(context.supabase, context.userId, data.draft, data.publish, data.announce === true);
+    if (data.publish) {
+      // A replaced logo or banner stays in the seller's Photos. The design is already published, so this never fails it.
+      try { const { supabaseAdmin } = await import('@/integrations/supabase/client.server'); const { syncCurrentPicture } = await import('./memberPhotoAlbum.server'); await syncCurrentPicture(supabaseAdmin, context.userId); } catch { /* Photos repeats this the next time it is opened */ }
+    }
+    return saved;
   });
 
 /** Discards the private draft and keeps what shoppers see. */

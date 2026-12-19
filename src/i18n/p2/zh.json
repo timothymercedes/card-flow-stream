@@ -3452,5 +3452,6 @@
   "{{n}} Live": "直播 {{n}} 件",
   "{{n}} Live ({{shows}} shows)": "直播 {{n}} 件（{{shows}} 场）",
   "Shipping paid ${{amount}} · Suggested: {{package}} or larger": "已付运费 ${{amount}} · 建议：{{package}} 或更大",
-  "Whole package ships by {{when}}": "整个包裹需在 {{when}} 前发货"
+  "Whole package ships by {{when}}": "整个包裹需在 {{when}} 前发货",
+  "When you change your profile picture, cover photo, store logo or store banner, the earlier one stays in your Photos for visitors until you hide or delete it.": "当你更换头像、封面照片、店铺标志或店铺横幅时，之前的图片会继续显示在你的“照片”中供访客查看，直到你将其隐藏或删除。"
 }

@@ -58,9 +58,16 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
    const {supabaseAdmin}=await import('@/integrations/supabase/client.server');d={admin:supabaseAdmin,caller,viewer,roles,origin,active};
   }
   const p=new URL(request.url).searchParams,kind=p.get('kind'),id=p.get('id'),slot=p.get('slot')??'image_url';
-  let value:string|null=null,ref:{bucket:string;path:string}|null=null,parent:{table:string;id:string}|null=null,unattachedPreview=false;
+  let value:string|null=null,ref:{bucket:string;path:string}|null=null,parent:{table:string;id:string}|null=null,unattachedPreview=false,history=false;
   const authorized=async()=>{
    if(!await d!.active())return false;
+   // An earlier profile picture, cover, store logo or banner kept in the member's Photos: its own record decides, read
+   // fresh each time, and the member's account must still be active and not blocked either way with the viewer.
+   if(history&&ref){
+    const {historyPictureAllowed}=await import('./memberPhotoAlbum.server');
+    const owner=await historyPictureAllowed(d!.admin,d!.viewer,ref.bucket,ref.path);
+    return !!owner&&await mediaParentAllowed(d!.admin,d!.caller,d!.viewer,d!.roles,'profiles',owner);
+   }
    if(unattachedPreview&&ref){
     if(!d!.viewer||ref.bucket!=='vault-images'||!ref.path.startsWith(`${d!.viewer}/`))return false;
     const bound=await d!.admin.from('storage_media_bindings').select('parent_id').eq('bucket_id',ref.bucket).eq('object_path',ref.path).limit(1);
@@ -110,6 +117,7 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
    // Owner-only staging preview ends as soon as any record binds this original.
    unattachedPreview=bindings.data?.length===0&&ref.bucket==='vault-images'&&!!d.viewer&&ref.path.startsWith(`${d.viewer}/`);
    for(const b of bindings.data??[]){if(ref.bucket==='vault-images'&&b.parent_table!=='vault_cards')continue;if(ref.bucket==='order-snapshots'&&b.parent_table!=='orders')continue;parent={table:b.parent_table,id:b.parent_id};if(await authorized())break;parent=null;}
+   if(!parent&&!unattachedPreview&&['avatars','listing-images','personal-profile-media'].includes(ref.bucket))history=true;
   }
   if(!await authorized())return denied();
   let blob:Blob;

@@ -3086,5 +3086,6 @@
   "{{n}} Live": "ライブ {{n}} 件",
   "{{n}} Live ({{shows}} shows)": "ライブ {{n}} 件（配信 {{shows}} 回）",
   "Shipping paid ${{amount}} · Suggested: {{package}} or larger": "支払い済み送料 ${{amount}} · おすすめ：{{package}} 以上",
-  "Whole package ships by {{when}}": "荷物全体の発送期限：{{when}}"
+  "Whole package ships by {{when}}": "荷物全体の発送期限：{{when}}",
+  "When you change your profile picture, cover photo, store logo or store banner, the earlier one stays in your Photos for visitors until you hide or delete it.": "プロフィール写真、カバー写真、ストアのロゴやバナーを変更しても、以前の画像は非表示または削除するまで訪問者向けの「写真」に残ります。"
 }
