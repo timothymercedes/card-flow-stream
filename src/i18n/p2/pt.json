@@ -2956,5 +2956,11 @@
   "View Order": "Ver pedido",
   "Wins are paid in the show or in My Orders, not in the cart.": "As vitórias são pagas no show ou em Meus pedidos, não no carrinho.",
   "Your bank needs you to confirm this payment. Retry and complete your bank's check.": "Seu banco precisa que você confirme este pagamento. Tente novamente e conclua a verificação do banco.",
-  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "Sua vitória é mantida enquanto o prazo de pagamento corre. Ela também aparece em Pagamento necessário em Meus pedidos."
+  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "Sua vitória é mantida enquanto o prazo de pagamento corre. Ela também aparece em Pagamento necessário em Meus pedidos.",
+  "The time to pay has passed.": "O prazo para pagar terminou.",
+  "Pay during the show, or within 30 minutes after it ends. After that the win expires and the item goes back to the seller.": "Pague durante o programa ou até 30 minutos depois de ele terminar. Depois disso, o item ganho expira e volta para o vendedor.",
+  "Preparing shipment": "Preparando o envio",
+  "Carrier accepted": "Recebido pela transportadora",
+  "Mailed by seller": "Postado pelo vendedor",
+  "Received": "Recebido"
 }

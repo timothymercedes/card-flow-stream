@@ -46,8 +46,15 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const smart = await import("@/lib/liveSmartCheckout.server");
             if (await smart.smartCheckoutOn()) smartCheckout = await smart.sweepSmartCheckout();
           } catch (e) { console.error("smart checkout sweep failed", e); smartCheckout = { error: true }; }
-          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations, smartCheckout }, { status: 500 });
-          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations, smartCheckout });
+          // Live wins still unpaid 30 minutes after their show ended expire. Off until the Owner switches it on.
+          let unpaidWins: unknown = { enabled: false };
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { expireUnpaidWins } = await import("@/lib/unpaidWinExpiry.server");
+            unpaidWins = await expireUnpaidWins(supabaseAdmin);
+          } catch (e) { console.error("unpaid win expiry failed", e); unpaidWins = { error: true }; }
+          if (liveError) return Response.json({ ok: false, error: liveError, acceptedOffers, vaultOffers, negotiations, smartCheckout, unpaidWins }, { status: 500 });
+          return Response.json({ ok: true, ...result, acceptedOffers, vaultOffers, negotiations, smartCheckout, unpaidWins });
         }
       }),
     },

@@ -1,0 +1,2 @@
+select t('after switch-off the seller can no longer read profiles', '00000000-0000-0000-0000-0000000000a1', $$select count(*)::text from seller_shipping_profiles$$, 'ERROR: permission denied%');
+select t('after switch-off no ledger line can be added', null, $$insert into shipping_ledger (order_id, seller_id, environment, kind, amount_cents, funder, reference) values ('00000000-0000-0000-0000-000000001079', '00000000-0000-0000-0000-0000000000a1', 'production', 'buyer_paid', 1, 'buyer', 'late') returning 'recorded'$$, 'ERROR: permission denied%');

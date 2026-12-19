@@ -2945,5 +2945,11 @@
   "View Order": "注文を見る",
   "Wins are paid in the show or in My Orders, not in the cart.": "落札分はショー内または「注文履歴」で支払います。カートでは支払いません。",
   "Your bank needs you to confirm this payment. Retry and complete your bank's check.": "銀行がこの支払いの確認を求めています。再試行して、銀行の確認を完了してください。",
-  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "支払い期限の間、落札は保持されます。「注文履歴」の「お支払いが必要」にも表示されます。"
+  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "支払い期限の間、落札は保持されます。「注文履歴」の「お支払いが必要」にも表示されます。",
+  "The time to pay has passed.": "お支払い期限を過ぎました。",
+  "Pay during the show, or within 30 minutes after it ends. After that the win expires and the item goes back to the seller.": "配信中、または配信終了後30分以内にお支払いください。それを過ぎると落札は無効になり、商品は出品者に戻ります。",
+  "Preparing shipment": "発送準備中",
+  "Carrier accepted": "配送業者が受付",
+  "Mailed by seller": "出品者が投函済み",
+  "Received": "受け取り済み"
 }

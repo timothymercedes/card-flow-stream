@@ -31,6 +31,7 @@ import { OrderProgress } from "@/components/OrderProgress";
 import { FixPaymentModal, type FailedOrder } from "@/components/FixPaymentModal";
 import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { timeLeftLabel, winDisplayTitle } from "@/lib/paymentRecovery";
+import { unpaidWinDeadline, unpaidWinState } from "@/lib/unpaidWin";
 import { ChevronDown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmEnvelopeReceivedFn } from "@/lib/envelopeRelease.functions";
@@ -103,6 +104,7 @@ function Orders() {
   // A win that still needs payment is fixed right here, with the same window the show uses; never through the cart.
   const [recover, setRecover] = useState<FailedOrder | null>(null);
   const [showTitles, setShowTitles] = useState<Record<string, string>>({});
+  const [showEnded, setShowEnded] = useState<Record<string, string | null>>({});
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30_000); return () => clearInterval(t); }, []);
   // The choice lives in the page address, so it survives a refresh, Back and a shared link.
@@ -139,7 +141,7 @@ function Orders() {
     const ids = (data || []).map((o: any) => o.id);
     const liveIds = (data || []).filter((o: any) => o.stream_id).map((o: any) => o.id).slice(0, 200);
     const showIds = [...new Set((data || []).map((o: any) => o.stream_id).filter(Boolean))].slice(0, 200) as string[];
-    if (showIds.length) void supabase.from("live_streams").select("id,title").in("id", showIds).then(({ data: shows }) => setShowTitles(Object.fromEntries((shows || []).map((x: any) => [x.id, x.title]))), () => undefined);
+    if (showIds.length) void supabase.from("live_streams").select("id,title,ended_at").in("id", showIds).then(({ data: shows }) => { setShowTitles(Object.fromEntries((shows || []).map((x: any) => [x.id, x.title]))); setShowEnded(Object.fromEntries((shows || []).map((x: any) => [x.id, x.ended_at ?? null]))); }, () => undefined);
     if (liveIds.length) loadEvidence({ data: { orderIds: liveIds } }).then((rows) => setEvidence(new Map(rows.map((r) => [r.orderId, r])))).catch(() => undefined);
     if (ids.length) {
       void loadSmartScans({ data: { orderIds: ids } }).then((rows) => {
@@ -280,7 +282,9 @@ function Orders() {
             const salePhoto = bestPhoto(evidence.get(o.id));
             // Compact by default; an order that needs the buyer (payment, pickup steps) opens by itself.
             const unpaidWin = isUnpaidWin(o);
-            const payLeft = unpaidWin ? timeLeftLabel(o.payment_retry_deadline, nowMs) : null;
+            // The Owner's rule: pay in the show, or within 30 minutes after it ends.
+            const showOver = unpaidWin ? unpaidWinState(showEnded[o.stream_id], nowMs) : "in_show";
+            const payLeft = unpaidWin ? timeLeftLabel(unpaidWinDeadline(showEnded[o.stream_id]), nowMs) : null;
             const open = opened[o.id] ?? (pay === "awaiting_payment" || unpaidWin || focusPickup === o.id || paying === o.id || (!!pickupCards.map[o.id] && o.status !== "delivered" && o.status !== "cancelled"));
             return (
               <div key={o.id} className="rounded-xl border border-border/60 bg-card p-3 shadow-[var(--shadow-card)] transition hover:shadow-[var(--shadow-lg)]">
@@ -340,7 +344,7 @@ function Orders() {
                 {unpaidWin && (
                   <div data-testid="payment-required-card" className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs">
                     <p className="font-bold text-rose-200">{pay === "failed" ? tx("The automatic payment for this win did not go through.") : tx("This win is waiting for its automatic payment.")}</p>
-                    <p className="mt-0.5 text-muted-foreground">{payLeft ? `${tx("Time left to pay")}: ${payLeft}. ` : ""}{tx("A won auction is a purchase commitment and cannot be removed. If it is not paid in time, the nonpayment rules apply.")}</p>
+                    <p className="mt-0.5 text-muted-foreground">{payLeft ? <span data-testid="pay-countdown" className="font-bold tabular-nums text-amber-300">{tx("Time left to pay")}: {payLeft}. </span> : showOver === "expired" ? <span className="font-bold text-red-400">{tx("The time to pay has passed.")} </span> : null}{tx("Pay during the show, or within 30 minutes after it ends. After that the win expires and the item goes back to the seller.")} {tx("A won auction is a purchase commitment and cannot be removed. If it is not paid in time, the nonpayment rules apply.")}</p>
                     <button type="button" data-testid="payment-required-pay" onClick={() => setRecover({ id: o.id, title: o.title, amount: Number(o.amount), stream_id: o.stream_id, showTitle: showTitles[o.stream_id] ?? null })}
                       className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground"><CreditCard className="h-4 w-4" /> {tx("Pay now")}</button>
                   </div>

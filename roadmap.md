@@ -1,3 +1,16 @@
+# Smart Shipping and Seller Experience upgrade — Owner approval Dec 19 2026 00:51 UTC (nothing published; no database change, payment, postage or refund; PB-001079 untouched)
+Scope, verbatim: docs/development/smart-shipping-upgrade-2026-12-19.md and -approval-2026-12-19.md. Report: docs/verification/smart-shipping-report-2026-12-19.md
+- [x] Envelope orders never auto-ship: instructions, address sheet (print, download, reprint), explicit mailing confirmation, switch to tracked. Built; screen-checked read only.
+- [x] Order stages: Awaiting payment, preparing, label, carrier accepted or mailed by seller, transit, delivered, completed. Built and tested.
+- [x] 30-minute unpaid-win countdown; expiry step built and OFF (UNPAID_WIN_EXPIRY_RELEASED).
+- [x] Package presets, seller profile rules, Shipping Center, Live one-tap picker, Smart Bundles list, Seller Hub order and phone menu, Owner shipping-funds view. Built.
+- [x] release-candidates/smart-shipping rehearsed (34 checks); postage provider investigation written.
+- [ ] Waiting on the Owner: apply smart-shipping; switch on expiry; postage provider; PB-001079's $0.80 and scheduled release; overpayment policy.
+- [ ] After the database release: profile and bundle pricing at checkout, product-level assignment, ledger lines from checkout/labels/refunds, shipping notices.
+- [ ] Live package prices by real carrier quote (needs a decision: the destination is unknown before the win).
+- [ ] Expiry step against the real payment provider; PB Store / PB Trade screens; seller wording in six languages; physical device tests.
+- [ ] Independent review of this upgrade: running.
+
 # Consolidated production fixes — Owner approval Dec 18 2026 23:07 UTC (whole document in scope; nothing published; no real charge, payout or supplier order; PB-001079 untouched)
 Scope, verbatim: docs/development/consolidated-production-fixes-2026-12-18.md and -approval-2026-12-18.md
 Status words: Built = in the saved code and checked by automated tests or the build; none of it is published. Report: docs/verification/consolidated-production-fixes-report-2026-12-18.md

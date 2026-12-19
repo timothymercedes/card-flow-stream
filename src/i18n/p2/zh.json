@@ -3311,5 +3311,11 @@
   "View Order": "查看订单",
   "Wins are paid in the show or in My Orders, not in the cart.": "中标商品在直播中或“我的订单”中付款，而不是在购物车中。",
   "Your bank needs you to confirm this payment. Retry and complete your bank's check.": "您的银行需要您确认此笔付款。请重试并完成银行验证。",
-  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "在付款时间内，您的中标将被保留。它也会显示在“我的订单”的“需要付款”下。"
+  "Your win is kept while the payment time runs. It also appears under Payment Required in My Orders.": "在付款时间内，您的中标将被保留。它也会显示在“我的订单”的“需要付款”下。",
+  "The time to pay has passed.": "付款时间已过。",
+  "Pay during the show, or within 30 minutes after it ends. After that the win expires and the item goes back to the seller.": "请在直播期间或直播结束后 30 分钟内付款。逾期后，中标将失效，商品退回卖家。",
+  "Preparing shipment": "正在准备发货",
+  "Carrier accepted": "承运商已揽收",
+  "Mailed by seller": "卖家已寄出",
+  "Received": "已收到"
 }

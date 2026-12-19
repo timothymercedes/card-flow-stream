@@ -42,6 +42,7 @@ import { runStripeReconciliationFn } from "@/lib/stripe-reconcile.functions";
 import { TAX_DIVISION_LABEL, type SalesTaxReport } from "@/lib/revenueKinds";
 import { SHIPPING_DIVISION_LABEL, type ShippingRevenueReport } from "@/lib/shippingMargin";
 import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDashboard";
+import { ShippingFundsPanel } from "@/components/finance/ShippingFundsPanel";
 import { BuyerFeeNameCard } from "@/components/finance/BuyerFeeNameCard";
 import { ProcessingReserveCard } from "@/components/finance/ProcessingReserveCard";
 import { SellerPricingCard } from "@/components/finance/SellerPricingCard";
@@ -830,7 +831,7 @@ function SellersTab({ rows, loading }: { rows: any[]; loading: boolean }) {
 }
 
 function ShippingTab({ overview }: any) {
-  return <ShippingReserveDashboard tools={overview ? <ShippingRevenue report={overview.shippingRevenue} /> : undefined} />;
+  return <ShippingReserveDashboard tools={<><ShippingFundsPanel />{overview ? <ShippingRevenue report={overview.shippingRevenue} /> : null}</>} />;
 }
 
 function RefundsTab({ ledger, overview }: any) {

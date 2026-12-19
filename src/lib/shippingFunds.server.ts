@@ -1,0 +1,26 @@
+// Server-only: the Owner's read of shipping money per order. Nothing is written and no money moves.
+import { shippingFundsLine, shippingFundsTotals, fundsBalanced, type FundsLine } from "./shippingFunds";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+export type ShippingFundsReport = { lines: FundsLine[]; totals: ReturnType<typeof shippingFundsTotals>; balanced: boolean; complete: boolean; sellers: Record<string, string> };
+const LIMIT = 1000;
+
+/** Null for anyone but the Owner. `userDb` is the caller's own client (role check); `admin` reads the orders. */
+export async function readShippingFunds(userDb: Db, admin: Db, userId: string, range: { since: string | null; until: string | null }): Promise<ShippingFundsReport | null> {
+  const roles = await userDb.from("user_roles").select("role").eq("user_id", userId).eq("role", "owner");
+  if (roles.error || !(roles.data ?? []).length) return null;
+  let q = admin.from("orders")
+    .select("id,order_number,title,seller_id,stream_id,company_retail,status,payment_status,paid_at,shipped_at,shipping_amount,label_cost_cents,label_purchased_at,label_refund_status,envelope_mailed_at,carrier,tracking_number")
+    .in("payment_status", ["paid", "refunded"]).or("shipping_amount.gt.0,label_cost_cents.gt.0").order("paid_at", { ascending: false }).limit(LIMIT + 1);
+  if (range.since) q = q.gte("paid_at", range.since);
+  if (range.until) q = q.lt("paid_at", range.until);
+  const { data, error } = await q;
+  if (error) throw new Error("Shipping funds could not be read.");
+  const rows = (data ?? []) as Parameters<typeof shippingFundsLine>[0][];
+  const lines = rows.slice(0, LIMIT).map(shippingFundsLine);
+  const ids = [...new Set(lines.map((l) => l.sellerId).filter(Boolean))] as string[];
+  const sellers: Record<string, string> = {};
+  if (ids.length) { const r = await admin.from("profiles").select("id,username").in("id", ids.slice(0, 500)); for (const p of (r.data ?? []) as { id: string; username: string | null }[]) if (p.username) sellers[p.id] = p.username; }
+  return { lines, totals: shippingFundsTotals(lines), balanced: fundsBalanced(lines), complete: rows.length <= LIMIT, sellers };
+}

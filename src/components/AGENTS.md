@@ -156,3 +156,5 @@
 
 - A member's activity dot is drawn only by ActivityDot/WithActivity, which read the one shared store (src/lib/memberActivityStore.ts: one batched request, private live-update channels, colours changed by a local timer); no screen asks for status itself or draws its own dot, so privacy and cost stay in one place.
 - SellerAgreementGate decides only through sellerAgreementState (src/lib/legal.ts): selling pages use the covering mode, while Sales & Wallet uses mode="notice" so orders, withdrawals and support are never blocked by a pending acceptance (Owner rule, Dec 18 2026).
+- An untracked envelope is handled only by EnvelopeMailing: choosing it opens instructions and the address sheet, and only the seller's ticked confirmation calls the mailing step; no rate button may change an order's status.
+- Seller Hub overview order is fixed: Needs Your Attention, Quick Actions, Wallet, Sales Performance, Recent Activity, Growth, Store Performance; SellerActionCenter counts each order once and shows an all-caught-up state.

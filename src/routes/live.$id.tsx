@@ -95,6 +95,7 @@ import { cameraAt, cameraTiles, focusTransform, pointInPicture, publicCameraName
 import { Maximize2 as IconFull, Minimize2 as IconExitFull, LayoutGrid as IconAllCameras, PictureInPicture2 as IconPip, PictureInPicture as IconPopOut, ChevronDown as IconCollapse } from "lucide-react";
 import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastReport } from "@/lib/broadcastHealth";
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
+import { LivePackagePicker, type LivePackagePick } from "@/components/live/LivePackagePicker";
 import {
   SHIPPING_PRESETS,
   presetCapacityLabel,
@@ -781,6 +782,15 @@ function LiveDetail() {
       .finally(() => { adoptingShipRef.current = false; setLiveShipTouched((n) => n + 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(stream as any)?.shipping_price, (stream as any)?.shipping_method, isSeller, liveShipReady]);
+
+  /** One tap on a package or saved profile: the show's shipping for the next sales. The price stays editable. */
+  const applyLivePackage = (pick: LivePackagePick) => {
+    shipPresetManualRef.current = true;
+    setLiveShipTouched((n) => n + 1);
+    setEditShipPreset(pick.legacy);
+    setEditShipMethod(pick.method);
+    setEditShipPrice((pick.priceCents / 100).toFixed(2));
+  };
 
   // 🆕 Auto-persist host's shipping price/method to live_streams whenever the
   // preset or weight changes — so buyers/viewers see the updated price in
@@ -6210,6 +6220,7 @@ function LiveDetail() {
                 }
                 return (
                   <>
+                    <LivePackagePicker method={editShipMethod} startValueCents={Math.round(startVal * 100)} onPick={applyLivePackage} />
                     <div className="space-y-1">
                       <p className="text-[11px] font-bold text-foreground">​</p>
                       <div className="flex flex-wrap items-center gap-1 rounded-lg bg-background/40 p-1.5">
@@ -7512,6 +7523,7 @@ function LiveDetail() {
                           </span>
                         </div>
 
+                        <LivePackagePicker dark method={editShipMethod} startValueCents={Math.round((Number(editStartPrice) || 0) * 100)} onPick={applyLivePackage} />
                         {/* Voice trigger custom word — only when Voice is enabled */}
                         {editVoiceEnabled && (
                           <div className="flex items-center gap-1 rounded bg-emerald-500/10 p-1 ring-1 ring-emerald-400/30">

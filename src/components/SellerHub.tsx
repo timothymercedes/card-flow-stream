@@ -63,6 +63,11 @@ import { SellerGrowthDashboard } from "@/components/seller/SellerGrowthDashboard
 import { OrderProgress } from "@/components/OrderProgress";
 import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
+import { EnvelopeAddressSheet, EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
+import { ShippingCenter } from "@/components/seller/ShippingCenter";
+import { SmartBundlesPanel } from "@/components/seller/SmartBundlesPanel";
+import { SellerPhoneNav, type SellerPhoneTab } from "@/components/seller/SellerPhoneNav";
+import { isUntrackedEnvelope } from "@/lib/orderList";
 import { ORDER_SOURCE_LABEL, orderFromSource, orderSource, type OrderSource } from "@/lib/orderList";
 import { liveBuyerService } from "@/lib/shippingMargin";
 import { winDisplayTitle } from "@/lib/paymentRecovery";
@@ -318,6 +323,8 @@ export function SellerHub() {
   const [following, setFollowing] = useState(0);
   const [pweSettings, setPweSettings] = useState({ enabled: true, max: 20, price: 0.99, stamp: 0.78 });
   const [savingPwe, setSavingPwe] = useState(false);
+  const [envelopeOpen, setEnvelopeOpen] = useState<Record<string, boolean>>({});
+  const [phoneMore, setPhoneMore] = useState(false);
 
   // UI
   const [section, setSection] = useState<Section>("overview");
@@ -565,31 +572,31 @@ export function SellerHub() {
     }
   }
 
+  /** The seller's own confirmation that a stamped envelope was handed to USPS. Nothing else marks an envelope mailed. */
+  async function confirmEnvelopeMailed(o: any) {
+    refuseSellerInspectionWrite(inspection);
+    // The server records the mailing time, which starts the wait for the buyer's confirmation (or 14 problem-free days).
+    const mailed = await markEnvelopeMailed({ data: { orderId: o.id } }).catch(() => ({ ok: false as const, unavailable: false as const, error: "Couldn't record this order as mailed. Please try again." }));
+    if (mailed.ok) {
+      toast.message("Recorded as mailed. The buyer has been told. Your earnings for this order release when the buyer marks it received, or after 14 days with no problem reported.", { duration: 9000 });
+      setEnvelopeOpen((m) => ({ ...m, [o.id]: false }));
+      load();
+      return;
+    }
+    toast.error(mailed.unavailable ? "Mailing confirmation is not available right now. Nothing was changed." : mailed.error);
+  }
+
   async function buyLabel(o: any, rateId: string) {
     refuseSellerInspectionWrite(inspection);
     if (rateId.startsWith("flat-")) {
-      // Untracked letter mail: the server records the mailing time, which starts
-      // the payout countdown (buyer confirms receipt, or 14 problem-free days).
-      const mailed = await markEnvelopeMailed({ data: { orderId: o.id } }).catch(() => ({ ok: false as const, unavailable: false as const, error: "Couldn't mark this order as mailed. Please try again." }));
-      if (mailed.ok) {
-        toast.message("Marked as mailed (untracked). Drop it in any USPS mailbox. Your earnings for this order release when the buyer marks it received, or after 14 days with no problem reported.", { duration: 9000 });
-        load();
-        return;
-      }
-      if (!mailed.unavailable) { toast.error(mailed.error); return; }
-      await supabase.from("orders").update({
-        status: "shipped", carrier: "USPS (untracked)",
-        shipped_at: new Date().toISOString(),
-      }).eq("id", o.id);
-      // The buyer's "shipped" alert comes from the database when the status changes.
-      toast.message("Marked as shipped (untracked). Drop in any USPS mailbox.", { duration: 6000 });
-      load();
+      // Choosing the envelope only opens its instructions. The order is not shipped until the seller confirms mailing.
+      setEnvelopeOpen((m) => ({ ...m, [o.id]: true }));
       return;
     }
     try {
       const res = await buyShippoLabel({ data: { orderId: o.id, rateId } });
       if (res.labelUrl) setLabelUrls((s) => ({ ...s, [o.id]: res.labelUrl }));
-      toast.success("Label created — awaiting carrier scan");
+      toast.success("Label created. The order shows as shipped once the carrier scans it.");
       load();
     } catch (e: any) {
       toast.error(e.message || "Failed to buy label");
@@ -739,16 +746,60 @@ export function SellerHub() {
 
         {/* Section nav — a compact selector on phones and persistent sidebar on desktop */}
         <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-5">
-          <nav aria-label="Seller Hub sections" data-testid="seller-hub-phone-nav" className="-mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden">
-            {SECTIONS.map(s => { const Icon = s.icon; const n = s.k === "orders" ? counts.to_ship : 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
+          <SellerPhoneNav active={phoneMore ? "more" : (["overview", "orders", "listings", "live", "payouts"] as string[]).includes(section) ? (section as SellerPhoneTab) : "more"} ordersCount={counts.to_ship}
+            onPick={(t) => { if (t === "more") { setPhoneMore((v) => !v); return; } setPhoneMore(false); setSection(t); window.scrollTo({ top: 0 }); }} />
+          <nav aria-label="More Seller Hub sections" data-testid="seller-hub-phone-nav" hidden={!phoneMore} className={`-mx-4 mb-4 gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden ${phoneMore ? "flex flex-wrap" : ""}`}>
+            {SECTIONS.filter((s) => !["overview", "orders", "listings", "live", "payouts"].includes(s.k)).map(s => { const Icon = s.icon; const n = 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => { setSection(s.k); setPhoneMore(false); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
           </nav>
           <nav aria-label="Seller Hub sections" className="mb-4 hidden shrink-0 space-y-1 self-start rounded-2xl border border-border bg-card/70 p-2 lg:sticky lg:top-4 lg:block">
             {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{s.k === "orders" && counts.to_ship > 0 && <span data-testid="seller-hub-orders-count" className={`shrink-0 rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{counts.to_ship}</span>}</button>; })}
           </nav>
           <div className="min-w-0 pb-6">
         {section === "overview" && <>
-        {!tutorial && !inspection && <SellerActionCenter sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt}
-          onOpen={(t) => { setSection(t.section); if (t.tab) setOrdersTab(t.tab); window.scrollTo({ top: 0 }); }} />}
+        {/* 1 · Needs Your Attention, then account restrictions */}
+        {!tutorial && !inspection && <SellerActionCenter sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt} restrictions={[sellerStanding.payout_hold, sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date(), sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date()].filter(Boolean).length}
+          onOpen={(t) => { setSection(t.section as Section); if (t.tab) setOrdersTab(t.tab); window.scrollTo({ top: 0 }); }} />}
+        {(sellerStanding.payout_hold || (sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date()) || (sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date())) && (
+          <div id="seller-standing" className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3">
+            <p className="text-sm font-bold text-red-400">⚠️ Seller standing alert</p>
+            <ul className="mt-1 space-y-0.5 text-[11px] text-red-200/90">
+              {sellerStanding.payout_hold && <li>• Payouts are temporarily on hold for unshipped orders. Ship or refund pending items to restore.</li>}
+              {sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date() && (
+                <li>• Storefront visibility reduced until {new Date(sellerStanding.visibility_penalty_until).toLocaleDateString()} due to repeated late shipments.</li>
+              )}
+              {sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date() && (
+                <li>• Selling temporarily restricted until {new Date(sellerStanding.selling_restricted_until).toLocaleDateString()}.</li>
+              )}
+              {(sellerStanding.late_shipment_count ?? 0) > 0 && <li>• Late shipments on record: {sellerStanding.late_shipment_count}</li>}
+            </ul>
+          </div>
+        )}
+        {/* 2 · Quick Actions */}
+        {!tutorial && !inspection && (
+          <section aria-labelledby="quick-actions-title" data-testid="seller-quick-actions" className="pb-panel mb-4 p-3">
+            <h2 id="quick-actions-title" className="mb-2 text-sm font-bold text-primary">Quick Actions</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              <Link to="/sell" className="flex min-h-11 items-center justify-center rounded-lg bg-primary px-2 text-center text-xs font-bold text-primary-foreground">New listing</Link>
+              <button type="button" onClick={() => setSection("live")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Live shows</button>
+              <button type="button" onClick={() => { setSection("orders"); setOrdersTab("to_ship"); }} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Ship orders</button>
+              <button type="button" onClick={() => setSection("shipping")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Shipping Center</button>
+              <button type="button" onClick={() => setSection("offers")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Offers</button>
+              <button type="button" onClick={() => setSection("coupons")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Coupons</button>
+            </div>
+          </section>
+        )}
+        {/* 3 · Wallet and Earnings */}
+        {!tutorial && !inspection && <SellerWalletSummary onOpenWallet={() => { setWalletTab("financials"); setSection("payouts"); }} onOpenHistory={() => { setWalletTab("history"); setSection("payouts"); }} />}
+
+        {!tutorial && !inspection && payoutStatus !== "complete" && (
+          <div className="mb-4 rounded-xl border border-dashed border-primary/40 bg-card p-3">
+            <p className="text-sm font-bold">💳 Connect your payout account</p>
+            <p className="mt-1 text-xs text-muted-foreground">Required to receive funds when live payments turn on. 5% on the first $500 each week, 8% above.</p>
+            <Link to="/payouts" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Set up payouts</Link>
+          </div>
+        )}
+
+        {/* 4 · Sales Performance */}
         {/* Top KPIs — rolling 7-day totals; click any tile for full history */}
         <div className="mb-1 flex items-center justify-between px-1">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>
@@ -763,32 +814,44 @@ export function SellerHub() {
           <KpiCard label="Pending earnings" value={`$${totals.pending.toFixed(2)}`} onClick={() => setKpiOpen("pending")} />
         </div>
 
+        {/* 5 · Recent Activity: the seller's own latest order events, each from its own recorded time */}
+        {!tutorial && !inspection && (() => {
+          const events = orders.flatMap((o: any) => [
+            o.delivered_at ? { at: o.delivered_at, text: "Delivered", o } : null,
+            o.shipped_at ? { at: o.shipped_at, text: o.envelope_mailed_at ? "Mailed (no tracking)" : "Shipped", o } : null,
+            o.paid_at && o.payment_status === "paid" ? { at: o.paid_at, text: "Paid", o } : null,
+            o.refunded_at ? { at: o.refunded_at, text: "Refunded", o } : null,
+          ].filter(Boolean) as { at: string; text: string; o: any }[]).sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 6);
+          return (
+            <section aria-labelledby="recent-activity-title" data-testid="seller-recent-activity" className="pb-panel mb-4 p-3">
+              <h2 id="recent-activity-title" className="mb-2 text-sm font-bold text-primary">Recent Activity</h2>
+              {events.length === 0 ? <p className="text-xs text-muted-foreground">No order activity yet.</p> : (
+                <ul className="divide-y divide-border/60">
+                  {events.map((e, i) => (
+                    <li key={`${e.o.id}-${e.text}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1.5 text-xs">
+                      <span className="min-w-0 truncate"><span className="font-bold">{e.text}</span> · {e.o.stream_id ? winDisplayTitle(e.o.title) : e.o.title}</span>
+                      <span className="shrink-0 text-muted-foreground">{new Date(e.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })()}
+        {/* 6 · Seller Growth and Tier Progress */}
         {!tutorial && !inspection && profile?.is_seller && <SellerGrowthDashboard onOpenRate={() => setSection("rate")} />}
 
-        {!tutorial && !inspection && <SellerWalletSummary onOpenWallet={() => { setWalletTab("financials"); setSection("payouts"); }} onOpenHistory={() => { setWalletTab("history"); setSection("payouts"); }} />}
-
-        {!tutorial && !inspection && payoutStatus !== "complete" && (
-          <div className="mb-4 rounded-xl border border-dashed border-primary/40 bg-card p-3">
-            <p className="text-sm font-bold">💳 Connect your payout account</p>
-            <p className="mt-1 text-xs text-muted-foreground">Required to receive funds when live payments turn on. 5% on the first $500 each week, 8% above.</p>
-            <Link to="/payouts" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Set up payouts</Link>
-          </div>
-        )}
-
-        {(sellerStanding.payout_hold || (sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date()) || (sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date())) && (
-          <div className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3">
-            <p className="text-sm font-bold text-red-400">⚠️ Seller standing alert</p>
-            <ul className="mt-1 space-y-0.5 text-[11px] text-red-200/90">
-              {sellerStanding.payout_hold && <li>• Payouts are temporarily on hold for unshipped orders. Ship or refund pending items to restore.</li>}
-              {sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date() && (
-                <li>• Storefront visibility reduced until {new Date(sellerStanding.visibility_penalty_until).toLocaleDateString()} due to repeated late shipments.</li>
-              )}
-              {sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date() && (
-                <li>• Selling temporarily restricted until {new Date(sellerStanding.selling_restricted_until).toLocaleDateString()}.</li>
-              )}
-              {(sellerStanding.late_shipment_count ?? 0) > 0 && <li>• Late shipments on record: {sellerStanding.late_shipment_count}</li>}
-            </ul>
-          </div>
+        {/* 7 · Store Performance */}
+        {!tutorial && !inspection && (
+          <section aria-labelledby="store-performance-title" className="pb-panel mb-4 p-3">
+            <h2 id="store-performance-title" className="mb-2 text-sm font-bold text-primary">Store Performance</h2>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{followers}</p><p className="text-[10px] text-muted-foreground">Followers</p></div>
+              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{counts.active}</p><p className="text-[10px] text-muted-foreground">Active listings</p></div>
+              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{reviews.length ? (reviews.reduce((a: number, r: any) => a + Number(r.rating || 0), 0) / reviews.length).toFixed(1) : "—"}</p><p className="text-[10px] text-muted-foreground">Rating ({reviews.length})</p></div>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => setSection("analytics")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Analytics</button><button type="button" onClick={() => setSection("reviews")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Reviews</button></div>
+          </section>
         )}
         </>}
 
@@ -874,6 +937,7 @@ export function SellerHub() {
             <ListControls search={orderQuery} onSearch={setOrderQuery} searchPlaceholder="Search item, order number, buyer or tracking"
               sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={orderSort} onSort={setOrderSort}
               shown={filteredOrders.length} total={tabOrders.length} noun={tabOrders.length === 1 ? "order" : "orders"} canClear={!!orderQuery || orderSort !== "newest"} onClear={() => { setOrderQuery(""); setOrderSort("newest"); }} />
+            {!showFilter && ordersTab === "to_ship" && <SmartBundlesPanel orders={orders} isPickup={isPickup} buyerName={(id) => buyerMap[id]?.n || (buyerMap[id]?.u ? `@${buyerMap[id]?.u}` : "Buyer")} onOpenOrder={(orderId) => { const o = orders.find((x) => x.id === orderId); setOrderQuery(o?.order_number || orderId); }} />}
             {!showFilter && ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
             {filteredOrders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing here</p>}
             <div className="space-y-3">
@@ -1073,11 +1137,15 @@ export function SellerHub() {
                                       </span>
                                       {r.provider} · {r.service}
                                     </span>
-                                    <span className="font-bold text-primary">{r.amount != null ? `$${r.amount}${r.days ? ` · ${r.days}d` : ""}` : r.days ? `Print label · ${r.days}-day` : "Print label"}</span>
+                                    <span className="font-bold text-primary">{r.untracked ? "Your own stamp · see steps" : r.amount != null ? `$${r.amount}${r.days ? ` · ${r.days}d` : ""}` : r.days ? `Print label · ${r.days}-day` : "Print label"}</span>
                                   </button>
                                 );
                               })}
                             </div>
+                          )}
+                          {envelopeOpen[o.id] && (
+                            <EnvelopeMailing order={o} onConfirmMailed={() => confirmEnvelopeMailed(o)}
+                              onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPreset((m) => ({ ...m, [o.id]: "bubble" })); setRates((m) => ({ ...m, [o.id]: [] })); toast.message("Tracked mailer chosen. Tap Get Rates to see the label."); }} />
                           )}
                           {labelUrls[o.id] && (
                             <a href={labelUrls[o.id]} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-primary py-1.5 text-center text-[11px] font-bold text-primary-foreground">Download Label PDF</a>
@@ -1090,6 +1158,7 @@ export function SellerHub() {
                         {o.envelope_mailed_at ? "Delivery is confirmed when the buyer says they received it." : "Delivery is confirmed by carrier tracking."}
                       </p>
                     )}
+                    {ordersTab !== "to_ship" && isUntrackedEnvelope(o) && orderAddressOpenToSeller(o) && <EnvelopeAddressSheet order={o} compact />}
                     {ordersTab === "failed" && o.payment_status !== "resolved" && (
                       <button
                         onClick={() => markResolved(o)}
@@ -1188,34 +1257,18 @@ export function SellerHub() {
         {/* SHIPPING */}
         {section === "shipping" && (inspection ? <OwnerInspectionShipment /> : (
           <>
+            {!tutorial && <div className="mb-4"><ShippingCenter /></div>}
             {!tutorial && <div className="mb-4"><LiveShippingSettingsCard /></div>}
             <SubTabs
               value={shippingTab}
               onChange={setShippingTab}
               tabs={[
-                { k: "presets", l: "Presets" },
-                { k: "auto", l: "Auto" },
-                { k: "combined", l: "Combined" },
-                { k: "caps", l: "Caps" },
-                { k: "carriers", l: "Carriers" },
+                { k: "presets", l: "Envelope settings" },
+                { k: "combined", l: "Smart Bundles" },
               ]}
             />
             {shippingTab === "presets" && (
               <div className="space-y-2">
-                {(Object.keys(SHIPPING_PRESETS) as ShippingPresetKey[]).map((k) => {
-                  const p = SHIPPING_PRESETS[k];
-                  return (
-                    <div key={k} className="pb-panel p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-bold">{p.label}</p>
-                        {p.flatRate
-                          ? <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">~${p.flatPriceUsd?.toFixed(2)} flat</span>
-                          : <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{p.weightOz} oz · {p.lengthIn}×{p.widthIn}×{p.heightIn}"</span>}
-                      </div>
-                      <p className="mt-1 text-[11px] text-muted-foreground">{p.description}</p>
-                    </div>
-                  );
-                })}
                 {user?.id && <SignatureWaiverSetting userId={user.id} />}
                 <div className="rounded-xl border border-primary/30 bg-card p-3 space-y-2">
                   <p className="text-sm font-bold">Economy / PWE settings</p>
@@ -1266,31 +1319,13 @@ export function SellerHub() {
                     {savingPwe ? "Saving..." : "Save shipping settings"}
                   </button>
                 </div>
-                <p className="px-1 text-[11px] text-muted-foreground">Stamp / PWE are untracked letter mail and aren't sold via Shippo — drop in any USPS mailbox with the appropriate postage.</p>
-              </div>
-            )}
-            {shippingTab === "auto" && (
-              <div className="pb-panel p-4 text-sm">
-                <p className="font-bold">Auto Shipping Mode</p>
-                <p className="mt-1 text-xs text-muted-foreground">Automatically pick the cheapest USPS rate based on the package preset for each order. Currently always on for label purchases — manual override available per order.</p>
+                <p className="px-1 text-[11px] text-muted-foreground">Letter envelopes have no tracking and PullBid Live cannot print their postage yet. You use your own stamp, and an order is recorded as mailed only when you confirm it.</p>
               </div>
             )}
             {shippingTab === "combined" && (
               <div className="pb-panel p-4 text-sm">
-                <p className="font-bold">Combined Shipping</p>
-                <p className="mt-1 text-xs text-muted-foreground">When a buyer wins multiple items in one stream, orders are grouped by stream so you can ship them together. Combined-cap rules coming next.</p>
-              </div>
-            )}
-            {shippingTab === "caps" && (
-              <div className="pb-panel p-4 text-sm">
-                <p className="font-bold">Shipping Caps</p>
-                <p className="mt-1 text-xs text-muted-foreground">Set max shipping per buyer / per stream so buyers aren't overcharged on multi-wins. UI for custom caps coming soon — defaults: PWE caps at $3, Bubble at $6, Box at $12.</p>
-              </div>
-            )}
-            {shippingTab === "carriers" && (
-              <div className="pb-panel p-4 text-sm">
-                <p className="font-bold">Default Carriers</p>
-                <p className="mt-1 text-xs text-muted-foreground">USPS Ground Advantage is prioritized for lightweight TCG shipments. UPS / FedEx will be added for heavier boxes.</p>
+                <p className="font-bold">Smart Bundles</p>
+                <p className="mt-1 text-xs text-muted-foreground">When one buyer has several paid purchases from you that have not shipped — from the Marketplace or from more than one Live show — they are grouped under Orders so you can send one package. A purchase only joins a group when that does not push an earlier order past its ship-by time. Orders from other sellers are never combined.</p>
               </div>
             )}
           </>

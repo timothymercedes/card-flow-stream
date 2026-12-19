@@ -1,0 +1,35 @@
+PASS   1  the server saves a seller's profiles
+PASS   2  the seller reads their own profiles
+PASS   3  another seller sees nothing
+PASS   4  a visitor cannot read profiles
+PASS   5  a browser cannot create profiles
+PASS   6  a browser cannot change its own profiles
+PASS   7  a browser cannot delete profiles
+PASS   8  a save raises the version
+PASS   9  more than 20 profiles are refused
+PASS  10  a list that is not a list is refused
+PASS  11  the server records the shipping a buyer paid
+PASS  12  the same line cannot be recorded twice
+PASS  13  with no postage bought, the whole payment is unassigned
+PASS  14  a ledger line cannot be changed
+PASS  15  a ledger line cannot be deleted
+PASS  16  the seller cannot read the ledger
+PASS  17  a visitor cannot read the ledger
+PASS  18  a browser cannot add a ledger line
+PASS  19  a browser cannot ask for the unassigned amount
+PASS  20  an unknown kind of line is refused
+PASS  21  postage bought lowers what is unassigned
+PASS  22  unassigned is now 7 cents
+PASS  23  a refunded label returns to unassigned
+PASS  24  unassigned is back to 80 cents
+PASS  25  test lines never enter the balance
+PASS  26  unassigned is still 80 cents
+PASS  27  existing orders are unchanged by the package
+PASS  28  rollback.sql refuses when records exist
+PASS  29  after switch-off the seller can no longer read profiles
+PASS  30  after switch-off no ledger line can be added
+PASS  31  switch-off keeps every profile and ledger line
+PASS  32  switching back on restores the seller's read
+PASS  33  existing orders are unchanged at the end
+PASS  34  empty rehearsal rollback removes both tables
+ALL 34 CHECKS PASSED

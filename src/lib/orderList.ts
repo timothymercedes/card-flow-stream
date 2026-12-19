@@ -7,7 +7,7 @@ export const ORDER_SORTS = ["newest", "oldest", "price_high", "price_low"] as co
 export type OrderSort = (typeof ORDER_SORTS)[number];
 export const ORDER_SORT_LABEL: Record<OrderSort, string> = { newest: "Newest first", oldest: "Oldest first", price_high: "Price: high to low", price_low: "Price: low to high" };
 
-export type OrderListRow = { stream_id?: string | null; company_retail?: boolean | null; paid_at?: string | null; shipped_at?: string | null; delivered_at?: string | null; packed_at?: string | null; label_purchased_at?: string | null; id?: string | null; title?: string | null; order_number?: string | null; tracking_number?: string | null; status?: string | null; payment_status?: string | null; amount?: number | string | null; created_at?: string | null; sku?: string | null };
+export type OrderListRow = { stream_id?: string | null; company_retail?: boolean | null; paid_at?: string | null; shipped_at?: string | null; delivered_at?: string | null; packed_at?: string | null; label_purchased_at?: string | null; shipping_status?: string | null; label_url?: string | null; envelope_mailed_at?: string | null; carrier?: string | null; shipment_verified_at?: string | null; buyer_received_at?: string | null; payout_paid_at?: string | null; id?: string | null; title?: string | null; order_number?: string | null; tracking_number?: string | null; status?: string | null; payment_status?: string | null; amount?: number | string | null; created_at?: string | null; sku?: string | null };
 
 const isCancelled = (o: OrderListRow) => o.status === "cancelled" || o.status === "canceled";
 const isRefunded = (o: OrderListRow) => o.payment_status === "refunded" || o.status === "refunded";
@@ -32,18 +32,49 @@ export const orderFromSource = (o: OrderListRow, source: OrderSource) => source 
 
 // ---- Progress from payment to delivery ------------------------------------------------------------------------
 export type ProgressStep = { key: string; label: string; state: "done" | "current" | "todo"; at?: string | null };
+/** An order mailed in a letter envelope with a stamp: no label, no tracking number, no carrier scans. */
+export function isUntrackedEnvelope(o: OrderListRow): boolean {
+  return !!o.envelope_mailed_at || /untracked/i.test(o.carrier ?? "");
+}
 /**
- * The stages a buyer or seller reads for one order. Shipped orders: payment, preparation, shipment, delivery.
- * Local Pickup: payment, getting ready, handover. A cancelled or refunded order has no timeline (its status says why).
+ * The stages a buyer or seller reads for one order, each proven by its own record:
+ * payment, preparation, postage or label, handover (the carrier's first scan for tracked shipments, the seller's
+ * own confirmation for an untracked envelope), transit, delivery, completion.
+ * Choosing a shipping rate or creating a label never counts as shipped. Local Pickup: payment, getting ready,
+ * handover. A cancelled or refunded order has no timeline (its status says why).
  */
 export function orderProgress(o: OrderListRow, pickup = false): ProgressStep[] {
   if (isCancelled(o) || isRefunded(o)) return [];
   const paid = o.payment_status === "paid";
-  const delivered = o.status === "delivered", shipped = delivered || o.status === "shipped";
-  const prepared = shipped || !!o.packed_at || !!o.label_purchased_at;
-  const raw: { key: string; label: string; done: boolean; at?: string | null }[] = pickup
-    ? [{ key: "paid", label: "Payment confirmed", done: paid, at: o.paid_at }, { key: "ready", label: "Getting ready", done: paid && delivered }, { key: "delivered", label: "Picked up", done: delivered, at: o.delivered_at }]
-    : [{ key: "paid", label: "Payment confirmed", done: paid, at: o.paid_at }, { key: "prepared", label: "Being prepared", done: paid && prepared, at: o.packed_at ?? o.label_purchased_at }, { key: "shipped", label: "Shipped", done: paid && shipped, at: o.shipped_at }, { key: "delivered", label: "Delivered", done: paid && delivered, at: o.delivered_at }];
+  const delivered = o.status === "delivered" || o.shipping_status === "delivered";
+  const payLabel = paid ? "Payment confirmed" : "Awaiting payment";
+  const finished = delivered && (o.status === "completed" || !!o.payout_paid_at || !!o.buyer_received_at);
+  let raw: { key: string; label: string; done: boolean; at?: string | null }[];
+  if (pickup) {
+    raw = [{ key: "paid", label: payLabel, done: paid, at: o.paid_at }, { key: "ready", label: "Getting ready", done: paid && delivered }, { key: "delivered", label: "Picked up", done: delivered, at: o.delivered_at }];
+  } else if (isUntrackedEnvelope(o)) {
+    const mailed = !!o.envelope_mailed_at || o.status === "shipped" || delivered;
+    raw = [
+      { key: "paid", label: payLabel, done: paid, at: o.paid_at },
+      { key: "prepared", label: "Preparing shipment", done: paid && (mailed || !!o.packed_at || !!o.shipment_verified_at), at: o.packed_at ?? o.shipment_verified_at },
+      { key: "mailed", label: "Mailed by seller", done: paid && mailed, at: o.envelope_mailed_at ?? o.shipped_at },
+      { key: "delivered", label: "Received", done: paid && delivered, at: o.buyer_received_at ?? o.delivered_at },
+      { key: "completed", label: "Completed", done: paid && (finished || (delivered && !!o.buyer_received_at)) },
+    ];
+  } else {
+    const scanned = delivered || ["shipped", "in_transit"].includes(o.shipping_status ?? "") || (!o.shipping_status && o.status === "shipped");
+    const moving = delivered || o.shipping_status === "in_transit";
+    const labelled = scanned || !!o.label_purchased_at || !!o.label_url || !!o.tracking_number || o.shipping_status === "label_created";
+    raw = [
+      { key: "paid", label: payLabel, done: paid, at: o.paid_at },
+      { key: "prepared", label: "Preparing shipment", done: paid && (labelled || !!o.packed_at || !!o.shipment_verified_at), at: o.packed_at ?? o.shipment_verified_at },
+      { key: "label", label: "Label created", done: paid && labelled, at: o.label_purchased_at },
+      { key: "accepted", label: "Carrier accepted", done: paid && scanned, at: o.shipped_at },
+      { key: "transit", label: "In transit", done: paid && moving },
+      { key: "delivered", label: "Delivered", done: paid && delivered, at: o.delivered_at },
+      { key: "completed", label: "Completed", done: paid && finished },
+    ];
+  }
   const firstOpen = raw.findIndex((s) => !s.done);
   return raw.map((s, i) => ({ key: s.key, label: s.label, state: s.done ? "done" : i === firstOpen ? "current" : "todo", ...(s.at ? { at: s.at } : {}) }));
 }
