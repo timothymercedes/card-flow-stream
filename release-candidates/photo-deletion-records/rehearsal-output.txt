@@ -1,0 +1,37 @@
+PASS   1  setup: 8 pictures recorded before any deletion
+PASS   2  a signed-out visitor cannot read deletion records
+PASS   3  a member cannot read deletion records
+PASS   4  a member cannot write a deletion record
+PASS   5  a browser cannot run the deletion step
+PASS   6  a signed-out visitor cannot run the deletion step
+PASS   7  the picture in use is never deleted by the step
+PASS   8  one member's picture is not deleted under another member's name
+PASS   9  nothing was recorded or removed by the refused attempts
+PASS  10  the owner's deletion succeeds
+PASS  11  the picture left the history and a permanent record exists
+PASS  12  the record keeps who, what and when
+PASS  13  historical recovery does not bring the deleted picture back
+PASS  14  still gone after recovery
+PASS  15  synchronization (add or skip) does not bring it back
+PASS  16  synchronization (add or replace) does not bring it back
+PASS  17  another record cannot be moved onto the deleted place
+PASS  18  a different, new picture is still recorded normally
+PASS  19  hiding and showing other pictures still works
+PASS  20  setup: the hidden picture is moved to private storage
+PASS  21  deleting a hidden picture succeeds
+PASS  22  both places of the hidden picture are recorded
+PASS  23  its public place cannot be recorded again
+PASS  24  a public place in another member's folder is never recorded with it
+PASS  25  deleting the same picture twice changes nothing
+PASS  26  the server cannot change a deletion record
+PASS  27  the server cannot remove a deletion record
+PASS  28  every other picture is untouched
+PASS  29  the other member's picture is untouched
+PASS  30  no file was removed or added by the database change
+PASS  31  profiles are untouched
+PASS  32  rollback.sql refuses while deletion records exist
+PASS  33  the switch-off keeps every deletion record
+PASS  34  after the switch-off the server no longer runs the deletion step
+PASS  35  switched back on, a deleted picture is refused again
+PASS  36  empty rehearsal rollback removes the table and leaves the history
+ALL 36 CHECKS PASSED

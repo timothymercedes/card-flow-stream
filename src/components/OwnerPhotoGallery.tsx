@@ -10,7 +10,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { shareMemberMediaUpdate } from '@/lib/memberMediaShare.functions';
-import { deleteAlbumPicture, syncProfilePictureAlbum } from '@/lib/memberPhotoAlbum.functions';
+import { deleteAlbumPicture, setAlbumPictureVisibility, syncProfilePictureAlbum } from '@/lib/memberPhotoAlbum.functions';
+import { sealedOrigin } from '@/lib/memberPhotoAlbum';
 import { historyPublicUrl, isShareableBucket } from '@/lib/memberMediaShare';
 import { saveOwnPost } from '@/lib/postEdit.functions';
 import { removePersonalPostPhoto } from '@/lib/personalProfileCandidate.functions';
@@ -43,7 +44,7 @@ export function OwnerPhotoGallery({ userId, username, media, posts, feedPosts, a
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const share = useServerFn(shareMemberMediaUpdate), sync = useServerFn(syncProfilePictureAlbum), removeAlbum = useServerFn(deleteAlbumPicture), saveOwn = useServerFn(saveOwnPost);
+  const share = useServerFn(shareMemberMediaUpdate), sync = useServerFn(syncProfilePictureAlbum), removeAlbum = useServerFn(deleteAlbumPicture), changeVisibility = useServerFn(setAlbumPictureVisibility), saveOwn = useServerFn(saveOwnPost);
   const [removePostPhoto, savePhotoPrivacy] = useOwnerPhotoSteps();
   const [editing, setEditing] = useState<FeedPost | null>(null);
   const [text, setText] = useState('');
@@ -62,6 +63,8 @@ export function OwnerPhotoGallery({ userId, username, media, posts, feedPosts, a
       return Promise.all((data ?? []).map(async (r) => {
         let url: string | null = null;
         if (isShareableBucket(r.bucket)) url = historyPublicUrl(base, r.bucket, r.object_path);
+        // A hidden picture was moved out of public storage: only its owner is served it, checked on every request.
+        else if (sealedOrigin(userId, r.object_path)) url = `/api/storage-media?bucket=${r.bucket}&path=${encodeURIComponent(r.object_path)}`;
         // An earlier cover photo is kept in private storage: the owner opens it through a short-lived link.
         else if (r.kind === 'cover_photo' && !r.is_current) { const signed = await supabase.storage.from(r.bucket).createSignedUrl(r.object_path, 3600); url = signed.error ? null : signed.data?.signedUrl ?? null; }
         return { ...r, url, post_id: postOf.get(r.id) ?? null };
@@ -157,9 +160,12 @@ export function OwnerPhotoGallery({ userId, username, media, posts, feedPosts, a
   }, [media, posts, feedPosts, avatarUrl, history.data, userId]);
 
   async function setVisibility(id: string, visibility: 'public' | 'private') {
-    const { data, error } = await supabase.rpc('set_member_media_visibility', { _id: id, _visibility: visibility });
-    if (error || data !== true) throw new Error(tx('Could not change who sees this picture. Please try again.'));
-    toast.success(visibility === 'public' ? tx('Shown in your Photos for visitors.') : tx('Hidden. Only you can see it now.'));
+    const done = await changeVisibility({ data: { id, visibility } });
+    if (!done.ok) throw new Error(tx(done.reason));
+    if (visibility === 'public') toast.success(tx('Shown in your Photos for visitors.'));
+    else if (done.address === 'in_use') toast.success(tx('Hidden from your Photos. It still shows where you use it elsewhere.'));
+    else if (done.address === 'pending') toast.warning(tx('Hidden from your Photos, but its direct address could not be closed yet. Please try again.'));
+    else toast.success(tx('Hidden. Only you can see it now.'));
     await reload();
   }
 

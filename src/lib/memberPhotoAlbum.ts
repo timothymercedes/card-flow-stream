@@ -61,12 +61,32 @@ export function albumChanges(rows: readonly AlbumRow[], currentPath: string | nu
   return { changes, add: currentPath && !rows.some((r) => r.object_path === currentPath) ? currentPath : null };
 }
 
+/**
+ * A hidden picture is moved out of public storage so its old address stops working (Owner rule, Dec 20 2026). The
+ * private name records where it came from, so showing it again puts the same file back at the same address.
+ */
+export const PUBLIC_PICTURE_BUCKETS = [ALBUM_BUCKET, STORE_PICTURE_BUCKET] as const;
+const SEALED = /^hidden\.(avatars|listing-images)\.([A-Za-z0-9._-]{1,100})$/;
+/** Where a hidden picture is kept in private storage, or null when this file cannot be moved safely. */
+export function sealedPath(userId: string, bucket: string, objectPath: string): string | null {
+  if (!/^[0-9a-f-]{36}$/i.test(userId) || !(PUBLIC_PICTURE_BUCKETS as readonly string[]).includes(bucket)) return null;
+  const name = objectPath.startsWith(`${userId}/`) ? objectPath.slice(userId.length + 1) : '';
+  return /^[A-Za-z0-9._-]{1,100}$/.test(name) && !name.includes('..') ? `${userId}/hidden.${bucket}.${name}` : null;
+}
+/** The public place a hidden picture came from, or null when the path is not a hidden picture of this member. */
+export function sealedOrigin(userId: string, objectPath: string): { bucket: string; path: string } | null {
+  if (!objectPath.startsWith(`${userId}/`)) return null;
+  const m = objectPath.slice(userId.length + 1).match(SEALED);
+  return m && !m[2]!.includes('..') ? { bucket: m[1]!, path: `${userId}/${m[2]!}` } : null;
+}
+
 export type DeleteCheck = { ok: true; removeFile: boolean } | { ok: false; reason: string };
 /** Whether the owner may delete one album picture, and whether its file goes too. */
 export function albumDeleteCheck(row: { user_id: string; bucket: string; object_path: string; is_current: boolean; kind?: string } | null, userId: string, inUse: boolean, inCommunityPost: boolean): DeleteCheck {
   if (!row || row.user_id !== userId) return { ok: false, reason: 'Picture not found.' };
   const earlierCover = row.bucket === PRIVATE_PICTURE_BUCKET && row.kind === 'cover_photo';
-  if (row.bucket !== 'avatars' && row.bucket !== 'listing-images' && !earlierCover) return { ok: false, reason: 'This picture is managed from its own editor.' };
+  const hidden = row.bucket === PRIVATE_PICTURE_BUCKET && !!sealedOrigin(userId, row.object_path);
+  if (row.bucket !== 'avatars' && row.bucket !== 'listing-images' && !earlierCover && !hidden) return { ok: false, reason: 'This picture is managed from its own editor.' };
   if (row.is_current || inUse) return { ok: false, reason: 'This picture is in use now. Change or remove it first, then delete it here.' };
   // A file is removed only from the member's own folder, and never while one of their Community posts still shows it.
   return { ok: true, removeFile: row.object_path.startsWith(`${userId}/`) && !row.object_path.includes('..') && !inCommunityPost };

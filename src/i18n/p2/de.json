@@ -3276,5 +3276,9 @@
   "Uploaded Photos": "Hochgeladene Fotos",
   "View picture": "Bild ansehen",
   "Who can see this": "Wer kann das sehen",
-  "Working…": "Wird ausgeführt…"
+  "Working…": "Wird ausgeführt…",
+  "Hidden from your Photos. It still shows where you use it elsewhere.": "In deinen Fotos ausgeblendet. Es ist weiterhin dort sichtbar, wo du es sonst verwendest.",
+  "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "In deinen Fotos ausgeblendet, aber die direkte Adresse konnte noch nicht geschlossen werden. Bitte versuche es erneut.",
+  "This picture is in use now. Change or remove it first.": "Dieses Bild wird gerade verwendet. Ändere oder entferne es zuerst.",
+  "Picture not found.": "Bild nicht gefunden."
 }

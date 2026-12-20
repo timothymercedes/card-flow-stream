@@ -3672,5 +3672,9 @@
   "Uploaded Photos": "上传的照片",
   "View picture": "查看图片",
   "Who can see this": "谁可以看到",
-  "Working…": "处理中…"
+  "Working…": "处理中…",
+  "Hidden from your Photos. It still shows where you use it elsewhere.": "已在你的照片中隐藏。在你其他使用它的地方仍会显示。",
+  "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "已在你的照片中隐藏，但其直接地址尚未关闭。请重试。",
+  "This picture is in use now. Change or remove it first.": "此图片正在使用中。请先更换或移除。",
+  "Picture not found.": "未找到图片。"
 }

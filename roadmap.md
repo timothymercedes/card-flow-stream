@@ -1,3 +1,17 @@
+# Live Auction & Flex Live corrections — Owner requests Dec 20 2026 22:09 / 22:15 UTC (preview only; nothing published)
+- [ ] Private Team Chat on phones for host and promoted moderators; access given and removed at once; server-enforced; no platform staff rights
+- [ ] "Message mods…" box moved out of the auction controls into the Private Team Chat panel
+- [ ] More than one camera: Camera Manager wrongly says every camera is added; at least three cameras; add during a broadcast; real reason on failure; no "Live" on a black picture
+- [ ] Blue selection outline matches the selected camera exactly, stays on the stage, host only
+- [ ] Unwanted blurred strip across the top of the camera picture: find the cause, remove it
+- [ ] Camera stability while using Camera Manager, moderators, chat tabs and layouts
+- [ ] Camera cropping: whole picture by default (Fit), original shape kept, Fill only when chosen, no cut-off at stage edges; Solo, Split and Grid; buyers see the full layout on every device
+- [ ] One consolidated report; physical-device tests stay listed as not done until performed
+
+# Photos privacy and deletion protection — Owner request Dec 20 2026 22:09 UTC (preview only; nothing published)
+- [x] Hidden pictures leave public storage so their direct address stops working (no database change); tested with stand-in storage, not yet on a real picture
+- [ ] Permanent deletion records: prepared and rehearsed in release-candidates/photo-deletion-records; waits on the Owner's approval to apply
+
 # Live streaming and platform speed — Owner requests Dec 20 2026 15:57 UTC (preview only; nothing published)
 Report: docs/verification/live-streaming-performance-2026-12-20.md
 - [x] Viewers' video asks sooner and looks up both ways of playing at once; outside-encoder viewers return to the live point after buffering

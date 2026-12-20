@@ -3306,5 +3306,9 @@
   "Uploaded Photos": "アップロードした写真",
   "View picture": "画像を見る",
   "Who can see this": "公開範囲",
-  "Working…": "処理中…"
+  "Working…": "処理中…",
+  "Hidden from your Photos. It still shows where you use it elsewhere.": "写真では非表示にしました。ほかで使用している場所では引き続き表示されます。",
+  "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "写真では非表示にしましたが、直接のアドレスはまだ閉じられませんでした。もう一度お試しください。",
+  "This picture is in use now. Change or remove it first.": "この画像は現在使用中です。先に変更または削除してください。",
+  "Picture not found.": "画像が見つかりません。"
 }
