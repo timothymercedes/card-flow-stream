@@ -24,6 +24,3 @@ export function audioPlaylistUrl(mainPlaylist: string, mainUrl: string): string 
 export function playbackHasSound(media: Pick<HTMLMediaElement, 'readyState' | 'paused'>): boolean {
   return media.readyState >= 2 && !media.paused;
 }
-
-/** How Audio-Only is being delivered: sound alone, or (when a show cannot send sound alone) the smallest picture, hidden. */
-export type AudioOnlyDelivery = 'sound' | 'smallest-picture';

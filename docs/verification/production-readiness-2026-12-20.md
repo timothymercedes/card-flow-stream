@@ -48,7 +48,7 @@ so the cost is NOT confirmed. The app holds about 295 resizable pictures today. 
 only in previews; the published site always receives originals (browser and server both enforce it, tested).
 To confirm: More → Usage, Storage and Network lines, after a few days of preview use.
 
-## 5. Regression
+## 5. Regression (rerun after the review fixes)
 Full automated suite: 4,148 passed, 0 failed, 9 skipped. Build OK. Independent review: see the closing message.
 
 ## Temporary provider resources

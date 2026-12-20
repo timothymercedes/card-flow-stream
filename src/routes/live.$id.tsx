@@ -385,6 +385,8 @@ function LiveDetail() {
   // Audio-Only: this buyer listens without loading the picture. It is their own view only; nothing about the
   // broadcast, other viewers, bids or the auction changes, and the switch back is always offered.
   const [audioOnly, setAudioOnly] = useState(() => liveSession.get().session?.streamId === id && liveSession.get().audioOnly);
+  // Another show (swiping) always starts with video; the same show keeps the choice made in the floating window.
+  useEffect(() => { setAudioOnly(liveSession.get().session?.streamId === id && liveSession.get().audioOnly); }, [id]);
   const changeAudioOnly = useCallback((on: boolean, reason?: 'unavailable') => {
     setAudioOnly(on);
     if (on) setAudioUnmuted(true);

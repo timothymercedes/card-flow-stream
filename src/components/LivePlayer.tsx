@@ -3,7 +3,7 @@ import { Headphones, Loader2, RefreshCw, Video, WifiOff, Radio } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { HlsPlayer, type HlsVideoMetrics } from '@/components/HlsPlayer';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
-import { playbackHasSound, type AudioOnlyDelivery } from '@/lib/audioOnly';
+import { playbackHasSound } from '@/lib/audioOnly';
 import { readReceiveSample, receiveLines, summarizeReceive, type ReceiveSample } from '@/lib/liveStats';
 import { legacyPlaybackState, livePlaybackStatus, liveRetryDelayMs, whepUrlFromHls, type LivePlaybackStatus, type LiveSource } from '@/lib/whepPlayback';
 
@@ -39,7 +39,6 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
 }>(function LivePlayer({ hlsUrl, hlsOnly = false, className, style, muted = false, preview = false, onVideoMetrics, onPlaybackState, onStatus, onSoundBlocked, audioOnly = false, onAudioOnlyChange }, externalRef) {
   const audioOnlyChange = useRef(onAudioOnlyChange);
   audioOnlyChange.current = onAudioOnlyChange;
-  const [audioDelivery, setAudioDelivery] = useState<AudioOnlyDelivery>('sound');
   // Audio-Only is offered only on a show that last played over HLS; a browser-camera show cannot send sound alone.
   const lastSource = useRef<LiveSource | null>(null);
   const rtcVideo = useRef<HTMLVideoElement>(null);
@@ -255,7 +254,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       document.removeEventListener('visibilitychange', foreground);
     };
   }, [hlsUrl, hlsOnly, attempt, audioOnly]);
-  useEffect(() => { if (source) lastSource.current = source; if (source !== 'hls' || !audioOnly) setAudioDelivery('sound'); }, [source, audioOnly]);
+  useEffect(() => { if (source) lastSource.current = source; }, [source]);
 
   // Nobody is left on a spinner: after 12 seconds of connecting, Reconnect and Return to Live Shows appear.
   const [slow, setSlow] = useState(false);
@@ -274,7 +273,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   };
   return <div className="relative h-full w-full bg-black" data-live-source={source ?? 'none'} data-live-status={status}>
     <video ref={rtcVideo} playsInline autoPlay muted={muted} className={`${className ?? 'h-full w-full'} ${source === 'hls' ? 'hidden' : ''} ${audioOnly ? 'opacity-0' : ''}`} style={style} />
-    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(audioOnly ? { className: `${className ?? 'h-full w-full'} opacity-0` } : className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay audioOnly={audioOnly} onAudioOnlyDelivery={setAudioDelivery} {...(onSoundBlocked ? { onSoundBlocked } : {})}
+    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(audioOnly ? { className: `${className ?? 'h-full w-full'} opacity-0` } : className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay audioOnly={audioOnly} onAudioOnlyUnavailable={() => audioOnlyChange.current?.(false, 'unavailable')} {...(onSoundBlocked ? { onSoundBlocked } : {})}
       {...(onVideoMetrics ? { onVideoMetrics } : {})}
       onPlaybackState={(state) => { if (state === 'live') hlsLive.current(); else if (state === 'failed') hlsFailed.current(); else setStatus((current) => (current === 'live' ? 'reconnecting' : current)); }} />}
     {showStats && statLines.length > 0 && <div data-testid="live-stats" className="pointer-events-none absolute left-2 top-2 z-30 max-w-[92%] rounded-md bg-black/75 p-2 font-mono text-[10px] leading-tight text-white">{statLines.map((line) => <p key={line}>{line}</p>)}</div>}
@@ -283,9 +282,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       : <div data-testid="audio-only-panel" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center text-foreground">
           <Headphones className="h-8 w-8" aria-hidden />
           <p className="font-semibold">Audio-Only mode</p>
-          <p className="max-w-sm text-sm text-muted-foreground">{audioDelivery === 'sound'
-            ? 'You are hearing the show without its picture, which uses far less data. Chat, bidding and the auction work as usual, but you cannot see the item until you switch back.'
-            : 'This show cannot send its sound alone, so its smallest picture is loaded and kept hidden. Chat, bidding and the auction work as usual, but you cannot see the item until you switch back.'}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">You are hearing the show without its picture, which uses far less data. Chat, bidding and the auction work as usual, but you cannot see the item until you switch back.</p>
           <Button onClick={() => onAudioOnlyChange?.(false)} data-testid="audio-only-off"><Video className="h-4 w-4" /> Show video</Button>
         </div>)}
     {status !== 'live' && (preview

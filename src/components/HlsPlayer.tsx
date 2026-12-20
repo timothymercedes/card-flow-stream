@@ -3,7 +3,7 @@ import type HlsLibrary from "hls.js";
 import { Button } from '@/components/ui/button';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { hlsLiveConfig } from '@/lib/hlsLiveConfig';
-import { audioPlaylistUrl, playbackHasSound, type AudioOnlyDelivery } from '@/lib/audioOnly';
+import { audioPlaylistUrl, playbackHasSound } from '@/lib/audioOnly';
 import { playbackHasFrames, playbackRetryDelay, PLAYBACK_MAX_RECOVERIES, PLAYBACK_STALL_MS, type PlaybackState } from '@/lib/playbackState';
 
 export type HlsVideoMetrics = {
@@ -124,11 +124,11 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
   onSoundBlocked?: () => void;
   /** Play the show's sound without loading its picture (the viewer's own choice on a weak connection). */
   audioOnly?: boolean;
-  /** How Audio-Only is really being delivered, so the viewer is told the truth. */
-  onAudioOnlyDelivery?: (delivery: AudioOnlyDelivery) => void;
-}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState, bare = false, onSoundBlocked, audioOnly = false, onAudioOnlyDelivery }, externalRef) {
-  const audioDelivery = useRef(onAudioOnlyDelivery);
-  audioDelivery.current = onAudioOnlyDelivery;
+  /** This show does not send its sound separately: the parent switches back to normal video and tells the viewer. */
+  onAudioOnlyUnavailable?: () => void;
+}>(function HlsPlayer({ src, className, muted = false, autoPlay = true, controls = false, style, onVideoMetrics, onPlaybackState, bare = false, onSoundBlocked, audioOnly = false, onAudioOnlyUnavailable }, externalRef) {
+  const audioUnavailable = useRef(onAudioOnlyUnavailable);
+  audioUnavailable.current = onAudioOnlyUnavailable;
   const soundBlocked = useRef(onSoundBlocked);
   soundBlocked.current = onSoundBlocked;
   const ref = useRef<HTMLVideoElement>(null);
@@ -210,7 +210,6 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
 
     // What is actually loaded: the show itself, or in Audio-Only its sound-only playlist when the show has one.
     let source = src;
-    let smallestPicture = false;
     const startNative = () => {
       video.src = source;
       video.load();
@@ -231,26 +230,22 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
         if (!data.fatal || destroyed || !hls) return;
         recover();
       });
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        // A show that cannot send sound alone: keep to its smallest picture, which stays hidden.
-        if (smallestPicture && hls) { try { hls.autoLevelCapping = 0; hls.nextLoadLevel = 0; } catch { /* the player picks for itself */ } }
-        attemptPlay();
-      });
+      hls.on(Hls.Events.MANIFEST_PARSED, attemptPlay);
       hls.loadSource(source);
       hls.attachMedia(video);
     };
 
     /** The show's playlists change address over time, so the sound-only one is looked up afresh at every start. */
     const chooseSource = async () => {
-      source = src; smallestPicture = false;
+      source = src;
       if (!audioOnly) return;
       let found: string | null = null;
       try {
         const response = await fetch(src, { cache: 'no-store' });
         if (response.ok) found = audioPlaylistUrl(await response.text(), response.url || src);
       } catch { /* the normal start below reports a show that cannot be reached */ }
-      if (found) source = found; else smallestPicture = true;
-      if (!destroyed) audioDelivery.current?.(found ? 'sound' : 'smallest-picture');
+      // No separate sound: the show plays normally and the parent leaves Audio-Only, so nothing is hidden for nothing.
+      if (found) source = found; else if (!destroyed) audioUnavailable.current?.();
     };
     const start = (after?: () => void) => {
       const play = () => { if (destroyed) return; if (Hls && !useNative) startHls(); else startNative(); after?.(); };
