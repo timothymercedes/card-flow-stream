@@ -13,7 +13,9 @@ function existingBackLinks(root: Element) {
 /** Declarative slot: never insert DOM nodes into a still-hydrating route. */
 export function PageBack({ standalone = false }: { standalone?: boolean }) {
   const location = useLocation();
-  const [visible, setVisible] = useState(false);
+  // The page's own Back row is drawn from the first moment. It used to appear only after the page had loaded and
+  // pushed everything down; it is still removed when the page turns out to have its own Back link.
+  const [visible, setVisible] = useState(!standalone);
   useEffect(() => {
     const root = document.querySelector('[data-navigation-root]');
     if (!root) return;

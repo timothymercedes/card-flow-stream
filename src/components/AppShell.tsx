@@ -506,7 +506,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
       <main
         id="main-content"
         tabIndex={-1}
-        className={`mx-auto w-full flex-1 ${showFooter ? "pb-8" : "pb-24 lg:pb-8"} ${fullBleed ? "" : "max-w-7xl"}`}
+        className={`mx-auto w-full flex-1 ${showFooter ? "min-h-dvh pb-8" : "pb-24 lg:pb-8"} ${fullBleed ? "" : "max-w-7xl"}`}
       >
         <PageBack />
         {children}

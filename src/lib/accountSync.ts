@@ -30,29 +30,35 @@ export type SyncWrite = "ok" | "unavailable" | "error";
 const outcome = (error: Failure): SyncWrite => (!error ? "ok" : syncUnavailable(error) ? "unavailable" : "error");
 
 /** The member's saved copy of one kind: null when they have none yet. */
-export function readSynced(client: SyncClient, userId: string, kind: SyncKind, fresh = false): Promise<SyncRead> {
-  // Several parts of every page ask for the same saved copy at once; they share one read for a few seconds.
-  // A deliberate refresh (fresh) always asks the account again, so another device's change is never missed.
-  if (fresh) forgetRecent(`synced:${userId}:${kind}`);
-  return recentRead(`synced:${userId}:${kind}`, 20_000, () => readSyncedNow(client, userId, kind));
+export async function readSynced(client: SyncClient, userId: string, kind: SyncKind, fresh = false): Promise<SyncRead> {
+  // Every page's frame asks for several kinds (menu layout, home layout, appearance, tours, …). They used to be
+  // eight separate requests, one after another; all of a member's saved copies are now read together once and
+  // shared for a few seconds. A deliberate refresh (fresh) always asks the account again, so another device's
+  // change is never missed.
+  if (fresh) forgetRecent(`synced:${userId}`);
+  const all = await recentRead(`synced:${userId}`, 20_000, () => readAllSyncedNow(client, userId));
+  if (all.status !== "ok") return all;
+  return { status: "ok", payload: all.payloads[kind] ?? null };
 }
-async function readSyncedNow(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncRead> {
-  const { data, error } = await (client.from("member_synced_state").select("payload").eq("user_id", userId).eq("kind", kind).maybeSingle() as Answer);
+type AllSynced = { status: "ok"; payloads: Record<string, unknown> } | { status: "unavailable" } | { status: "error" };
+async function readAllSyncedNow(client: SyncClient, userId: string): Promise<AllSynced> {
+  const { data, error } = await (client.from("member_synced_state").select("kind,payload").eq("user_id", userId) as Answer);
   if (error) return syncUnavailable(error) ? { status: "unavailable" } : { status: "error" };
-  const row = data as { payload?: unknown } | null;
-  return { status: "ok", payload: row?.payload ?? null };
+  const payloads: Record<string, unknown> = {};
+  for (const row of (data ?? []) as { kind?: string; payload?: unknown }[]) if (typeof row.kind === "string") payloads[row.kind] = row.payload ?? null;
+  return { status: "ok", payloads };
 }
 
 export async function writeSynced(client: SyncClient, userId: string, kind: SyncKind, payload: unknown): Promise<SyncWrite> {
   if (payload === null || typeof payload !== "object" || JSON.stringify(payload).length > MAX_SYNC_BYTES) return "error";
   const { error } = await (client.from("member_synced_state").upsert({ user_id: userId, kind, payload }, { onConflict: "user_id,kind" }) as Answer);
-  forgetRecent(`synced:${userId}:${kind}`);
+  forgetRecent(`synced:${userId}`);
   return outcome(error);
 }
 
 export async function eraseSynced(client: SyncClient, userId: string, kind: SyncKind): Promise<SyncWrite> {
   const { error } = await (client.from("member_synced_state").delete().eq("user_id", userId).eq("kind", kind) as Answer);
-  forgetRecent(`synced:${userId}:${kind}`);
+  forgetRecent(`synced:${userId}`);
   return outcome(error);
 }
 

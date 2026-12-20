@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from "react";
-import Hls from "hls.js";
+import type HlsLibrary from "hls.js";
 import { Button } from '@/components/ui/button';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { playbackHasFrames, playbackRetryDelay, PLAYBACK_MAX_RECOVERIES, PLAYBACK_STALL_MS, type PlaybackState } from '@/lib/playbackState';
@@ -139,7 +139,7 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
     const video = ref.current;
     if (!video || !src) return;
 
-    let hls: Hls | null = null;
+    let hls: HlsLibrary | null = null;
     let destroyed = false;
     let recoverTimer: ReturnType<typeof setTimeout> | null = null;
     let recoverAttempts = 0;
@@ -149,7 +149,9 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
     let hasPlayed = false;
     // Chromium may advertise HLS support but still reject live manifests.
     // Use hls.js whenever MediaSource is available; iOS falls back to native HLS.
-    const useNative = !Hls.isSupported();
+    // The player library is fetched the first time a show actually plays, instead of with every page of the app.
+    let Hls: typeof HlsLibrary | null = null;
+    let useNative = false;
     setState('connecting');
 
     const attemptPlay = () => {
@@ -174,9 +176,7 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
         lastProgress = Date.now();
         hls?.destroy();
         hls = null;
-        if (!useNative) startHls();
-        else startNative();
-        attemptPlay();
+        start(attemptPlay);
       }, playbackRetryDelay(recoverAttempts));
     };
     const progress = () => {
@@ -205,6 +205,9 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
     };
 
     const startHls = () => {
+      if (!Hls) return;
+      // Never two players on one video: a recovery that ran while the library was still arriving ends here too.
+      hls?.destroy();
       // Detect weak connections (2g/3g/save-data) and degrade gracefully:
       // cap bitrate, increase buffer headroom so the player rides out blips.
       const conn: any = typeof navigator !== "undefined" ? (navigator as any).connection : null;
@@ -234,11 +237,13 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
       hls.attachMedia(video);
     };
 
-    if (!useNative) {
-      startHls();
-    } else {
-      startNative();
-    }
+    const start = (after?: () => void) => {
+      const run = () => { if (destroyed) return; if (Hls && !useNative) startHls(); else startNative(); after?.(); };
+      if (Hls) { run(); return; }
+      // If the library cannot be fetched, the browser's own player is tried and the next recovery asks for it again.
+      void import("hls.js").then((library) => { Hls = library.default; useNative = !Hls.isSupported(); }, () => { useNative = true; }).then(run);
+    };
+    start();
 
     video.addEventListener("loadedmetadata", reportMetrics);
     video.addEventListener("loadeddata", reportMetrics);

@@ -7,6 +7,7 @@ import { Heart, MessageCircle, Plus, Reply, Send, Pencil, Trash2, X } from 'luci
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useReturnTo } from '@/hooks/useReturnTo';
+import { useElementNear, useElementOnScreen } from '@/hooks/useNearViewport';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -24,9 +25,15 @@ function useEngagement(source: SocialSource, postId: string) {
   const get = useServerFn(getSocialThread);
   const client = useQueryClient();
   const prefix = ['social-engagement', user?.id, source, postId];
-  const query = useQuery({ queryKey: [...prefix, limit], queryFn: () => get({ data: { source, postId, limit } }), enabled: !!user, retry: false, staleTime: 10_000, refetchInterval: 15_000 });
+  // A long page of posts used to ask for every post's reactions and comments at once and again every 15 seconds.
+  // Each post now asks when it comes near the screen and keeps itself current only while it is on screen.
+  // The element is kept in state: the loading line and the loaded block are different elements, and a member whose
+  // sign-in arrives after the first draw gets an element only then.
+  const [element, anchor] = useState<HTMLDivElement | null>(null);
+  const near = useElementNear(element), onScreen = useElementOnScreen(element);
+  const query = useQuery({ queryKey: [...prefix, limit], queryFn: () => get({ data: { source, postId, limit } }), enabled: !!user && near, retry: false, staleTime: 10_000, refetchInterval: onScreen ? 15_000 : false });
   const refresh = () => client.invalidateQueries({ queryKey: prefix });
-  return { user, query, refresh, limit, setLimit };
+  return { user, query, refresh, limit, setLimit, anchor };
 }
 
 function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: ReactionSummary[]; kind: 'post' | 'comment' | 'photo'; targetId: string; busy: boolean; choose: (reaction: ReactionKey | null) => void }) {
@@ -42,17 +49,17 @@ function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: Reactio
 }
 
 export function PhotoHeart({ source, postId, photoId }: { source: SocialSource; postId: string; photoId: string }) {
-  const { user, query, refresh } = useEngagement(source, postId);
+  const { user, query, refresh, anchor } = useEngagement(source, postId);
   const set = useServerFn(setSocialReaction);
   const [busy, setBusy] = useState(false);
   const returnTo = useReturnTo();
   if (!user) return <Button asChild size="sm" variant="ghost"><Link to="/auth" search={{ returnTo }}><Heart className="size-4" />Sign in to heart</Link></Button>;
-  if (!query.data) return <Button variant="ghost" size="sm" disabled={query.isPending} onClick={() => void query.refetch()}><Heart className="size-4" />{query.isError ? 'Retry hearts' : '…'}</Button>;
-  return <ReactionControl rows={query.data.reactions} kind="photo" targetId={photoId} busy={busy} choose={async reaction => { setBusy(true); try { await set({ data: { source, postId, kind: 'photo', targetId: photoId, reaction } }); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Heart could not be saved.'); } finally { setBusy(false); } }} />;
+  if (!query.data) return <div ref={anchor} className="inline-flex"><Button variant="ghost" size="sm" disabled={query.isPending} onClick={() => void query.refetch()}><Heart className="size-4" />{query.isError ? 'Retry hearts' : '…'}</Button></div>;
+  return <div ref={anchor} className="inline-flex"><ReactionControl rows={query.data.reactions} kind="photo" targetId={photoId} busy={busy} choose={async reaction => { setBusy(true); try { await set({ data: { source, postId, kind: 'photo', targetId: photoId, reaction } }); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Heart could not be saved.'); } finally { setBusy(false); } }} /></div>;
 }
 
 export function SocialEngagement({ source, postId, allowComments = true, defaultOpen = false }: { source: SocialSource; postId: string; allowComments?: boolean; defaultOpen?: boolean }) {
-  const { user, query, refresh, limit, setLimit } = useEngagement(source, postId);
+  const { user, query, refresh, limit, setLimit, anchor } = useEngagement(source, postId);
   const react = useServerFn(setSocialReaction), add = useServerFn(addSocialComment), change = useServerFn(changeSocialComment);
   const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState('');
@@ -79,8 +86,8 @@ export function SocialEngagement({ source, postId, allowComments = true, default
   }, [postId, query.data]);
   const run = async (fn: () => Promise<unknown>) => { const actor = user?.id; setBusy(true); try { await fn(); if (viewer.current === actor) await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not save.'); } finally { if (viewer.current === actor) setBusy(false); } };
   if (!user) return <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2"><Button asChild variant="ghost" size="sm"><Link to="/auth" search={{ returnTo }}><Heart className="size-4" />Sign in to react or reply</Link></Button>{source !== 'community' && <PostShareButton source={source} postId={postId} />}</div>;
-  if (query.isError) return <div className="mt-3 text-xs" role="alert">Reactions and comments unavailable. <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>Retry</Button></div>;
-  if (!query.data) return <p className="mt-3 text-xs text-muted-foreground" role="status">Loading reactions…</p>;
+  if (query.isError) return <div ref={anchor} className="mt-3 text-xs" role="alert">Reactions and comments unavailable. <Button size="sm" variant="ghost" onClick={() => void query.refetch()}>Retry</Button></div>;
+  if (!query.data) return <div ref={anchor} className="mt-3 text-xs text-muted-foreground" role="status">Loading reactions…</div>;
   const { comments, reactions } = query.data;
   const tree = threadComments(comments);
   const choose = (kind: 'post' | 'comment', targetId: string, reaction: ReactionKey | null) => void run(() => react({ data: { source, postId, kind, targetId, reaction } }));
@@ -90,7 +97,7 @@ export function SocialEngagement({ source, postId, allowComments = true, default
     <div className="mt-1 flex flex-wrap items-center gap-1"><ReactionControl rows={reactions} kind="comment" targetId={c.id} busy={busy} choose={r => choose('comment', c.id, r)} /><Button type="button" size="sm" variant="ghost" disabled={!allowComments || busy} onClick={() => { setReplyTo(c); setEditing(null); setText(''); input.current?.focus(); }}><Reply className="size-3.5" />Reply</Button>{c.user_id === user.id && <>{!gifIdFromMessage(c.content) && <Button variant="ghost" size="icon" className="size-8" aria-label="Edit comment" title="Edit comment" disabled={busy} onClick={() => { setEditing(c.id); setReplyTo(null); setText(c.content); input.current?.focus(); }}><Pencil className="size-3.5" /></Button>}<Button variant="ghost" size="icon" className="size-8" aria-label="Delete comment" title="Delete comment" disabled={busy} onClick={() => { if (confirm('Delete your comment?')) void run(() => change({ data: { source, postId, id: c.id, action: 'delete_comment' } })); }}><Trash2 className="size-3.5" /></Button></>}</div>
     {(tree.replies.get(c.id) ?? []).map(r => renderComment(r, depth < 3 ? depth + 1 : 0))}
   </div>;
-  return <div className="mt-3 min-w-0 border-t border-border pt-2" data-social-post={postId}>
+  return <div ref={anchor} className="mt-3 min-w-0 border-t border-border pt-2" data-social-post={postId}>
     <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} /><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button>{source !== 'community' && <><PostRepostButton source={source} postId={postId} /><PostShareButton source={source} postId={postId} /></>}<SaveItemButton source="post" itemId={postId} /></div>
     {open && <div className="min-w-0">{tree.roots.map(c => renderComment(c))}{!comments.length && <p className="py-3 text-xs text-muted-foreground">No comments yet.</p>}{query.data.hasMore && <Button size="sm" variant="ghost" disabled={limit >= 2000} onClick={() => setLimit(Math.min(2000, limit + 100))}>More comments</Button>}
       {(allowComments || editing) ? <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); if (!text.trim()) return; const content = text; void run(async () => { if (editing) await change({ data: { source, postId, id: editing, action: 'edit_comment', content } }); else await add({ data: { source, postId, content, parentId: replyTo?.id ?? null } }); if (viewer.current === user.id) { setText(''); setReplyTo(null); setEditing(null); } }); }}>

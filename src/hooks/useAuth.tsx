@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { TUTORIAL_DEMO_USER, useTutorialMode } from "@/lib/tutorialMode";
 import type { Session, User } from "@supabase/supabase-js";
 import { forgetSharedReads } from "@/lib/sharedRead";
+import { readOwnProfile } from "@/lib/ownProfile";
 
 type Profile = { id: string; username: string; is_seller: boolean; avatar_url: string | null; interests?: string[]; onboarding_reasons?: string[]; collector_goals?: string[]; onboarding_completed?: boolean; created_at?: string; current_streak?: number; longest_streak?: number; last_login_date?: string | null };
 
@@ -41,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => {
           // Bump daily login streak (no-op if already today); the profile does not wait for it.
           void Promise.resolve((supabase.rpc as any)("bump_login_streak")).then(() => {}, () => {});
-          void supabase.from("profiles").select("*").eq("id", id).maybeSingle().then(({ data }) => { if (loadedFor === id) setProfile(data as Profile | null); });
+          void readOwnProfile(id).then(({ data }) => { if (loadedFor === id) setProfile(data as Profile | null); });
         }, 0);
       } else {
         setProfile(null);
@@ -55,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const reload = async () => {
       const { data: current } = await supabase.auth.getSession();
       const id = current.session?.user.id; if (!id) return;
-      const { data } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+      const { data } = await readOwnProfile(id, true);
       if (data) setProfile(data as Profile);
     };
     // The same signal reaches this tab, the member's other tabs and (through ProfileChangeSync) their other devices.

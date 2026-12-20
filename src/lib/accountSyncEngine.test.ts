@@ -13,7 +13,8 @@ function account(rows: Record<string, unknown> = {}, missing = false) {
   const writes: { kind: string; payload: unknown }[] = [];
   const failure = missing ? { code: "PGRST205", message: "not found" } : null;
   const client = { from: () => ({
-    select: () => ({ eq: () => ({ eq: (_: string, kind: string) => ({ maybeSingle: async () => ({ data: failure || !(kind in rows) ? null : { payload: rows[kind] }, error: failure }) }) }) }),
+    // The app reads all of a member's saved kinds together in one request.
+    select: () => ({ eq: async () => ({ data: failure ? null : Object.entries(rows).map(([kind, payload]) => ({ kind, payload })), error: failure }) }),
     upsert: async (row: { kind: string; payload: unknown }) => { if (!failure) { rows[row.kind] = row.payload; writes.push(row); } return { error: failure }; },
   }) };
   return { client, rows, writes };
@@ -87,7 +88,7 @@ describe("account sync engine", () => {
   });
   it('does not report account saving as on after a refused initial read', async () => {
     const seen: AccountSyncStatus[] = [];
-    const client = { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { code: '503', message: 'Read refused' } }) }) }) }) }) };
+    const client = { from: () => ({ select: () => ({ eq: async () => ({ data: null, error: { code: '503', message: 'Read refused' } }) }) }) };
     const sync = startAccountSync({ client, userId: U, storage: device(), events: new EventTarget(), onStatus: value => seen.push(value) });
     await sync.ready; sync.stop();
     expect(seen.at(-1)).toBe('error'); expect(seen).not.toContain('on');

@@ -3,23 +3,9 @@
 // src/test/phase2Text.test.ts fails when a sentence used with tx() lacks any of the six translations.
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
-import { DISCOVERY_TEXT } from "./discoveryText";
+import { isKnownSentence } from "./knownSentences";
 
-import es from "@/i18n/p2/es.json";
-import fr from "@/i18n/p2/fr.json";
-import de from "@/i18n/p2/de.json";
-import pt from "@/i18n/p2/pt.json";
-import ja from "@/i18n/p2/ja.json";
-import zh from "@/i18n/p2/zh.json";
-
-const languages = ["es", "fr", "de", "pt", "ja", "zh"] as const;
-/** Page wording per language (src/i18n/p2); DISCOVERY_TEXT entries are added on top and win. */
-const PAGE_TEXT: Record<(typeof languages)[number], Record<string, string>> = { es, fr, de, pt, ja, zh };
-for (const [index, language] of languages.entries()) {
-  i18n.addResourceBundle(language, "p2", PAGE_TEXT[language], true, false);
-  i18n.addResourceBundle(language, "p2", Object.fromEntries(Object.entries(DISCOVERY_TEXT).map(([key, values]) => [key, values[index]])), true, true);
-}
-i18n.addResourceBundle("en", "p2", Object.fromEntries(Object.keys(DISCOVERY_TEXT).map(key => [key, key])), true, false);
+// Each language's wording (src/i18n/p2 plus DISCOVERY_TEXT on top) is loaded by src/i18n when that language is used.
 
 export function tx(text: string, vars?: Record<string, string | number>): string {
   return i18n.t(text, { ns: "p2", keySeparator: false, nsSeparator: false, defaultValue: text, ...vars });
@@ -31,7 +17,7 @@ export function tx(text: string, vars?: Record<string, string | number>): string
  */
 export function memberErrorText(reason: unknown, fallback = "Please try again."): string {
   const message = reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "";
-  const known = !!message && (Object.hasOwn(es, message) || Object.hasOwn(DISCOVERY_TEXT, message));
+  const known = !!message && isKnownSentence(message);
   return tx(known ? message : fallback);
 }
 

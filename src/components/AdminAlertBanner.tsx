@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { forgetRecent, recentRead } from "@/lib/recentRead";
+import { coreAlertCounts } from "@/lib/adminAlertCounts";
 
 type Counts = {
   reports: number;
@@ -43,11 +44,9 @@ export function AdminAlertBanner() {
   const lastTotalRef = useRef(0);
 
   const refresh = useCallback(async (fresh = true) => {
-    if (fresh) forgetRecent("admin-alert-banner");
+    if (fresh) forgetRecent("admin-alert");
     const [reports, disputes, verifications, shipping, payments] = await recentRead("admin-alert-banner", 15_000, () => Promise.all([
-      supabase.from("user_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
-      supabase.from("disputes").select("id", { count: "exact", head: true }).in("status", ["open", "investigating"]),
-      supabase.from("profiles").select("id", { count: "exact", head: true }).in("verification_status", ["pending", "reverify_required"]),
+      ...coreAlertCounts(),
       // Only count shipping issues still unresolved (not yet delivered/cancelled/refunded)
       supabase.from("orders").select("id", { count: "exact", head: true })
         .eq("is_late_shipment", true)

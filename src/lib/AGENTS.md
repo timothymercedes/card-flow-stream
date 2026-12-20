@@ -401,3 +401,6 @@
 - Seller-owed postage is decided only by sellerPostageOwed (src/lib/sellerPostage.ts) and recorded only through sellerPostage.server.ts: free shipping counts only from the seller's own choice written at checkout (shipping_seller_funded / shipping_profile_discount), never from a zero shipping line or a Live show's stored price, because one order of a combined package pays for all of them; anything unexplained goes to the Owner for review.
 - EasyPost tracking notices act on real postage only after the Owner's release and record a delivery only when EasyPost's own shipment record confirms it, because delivery starts the payout wait.
 - Letter envelopes have no card-count limit (Owner rule Dec 19 2026): estimates use expected weight and thickness, and the seller's measurements of the finished envelope decide at printing.
+
+- Only English wording ships in the app bundle; src/i18n loads other languages on demand and memberErrorText uses src/i18n/p2/known-sentences.json (regenerate: `bun scripts/i18n/known-sentences.ts`), because six languages were over half of every page's first download.
+- Code and requests a page may never need load when used (hls.js inside HlsPlayer; per-post reactions near the screen; author pictures batched in authorPictures.ts), never from the app root, because per-post polling slowed every page.

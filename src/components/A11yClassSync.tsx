@@ -1,3 +1,4 @@
+import { readOwnProfile } from "@/lib/ownProfile";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -36,8 +37,7 @@ export function A11yClassSync() {
     supabase.auth.getSession().then(async ({ data: found }) => {
       const data = { user: found.session?.user ?? null };
       if (!data.user) return;
-      const { data: prof } = await supabase
-        .from("profiles").select("a11y_settings").eq("id", data.user.id).maybeSingle();
+      const { data: prof } = await readOwnProfile(data.user.id);
       const s = ((prof as any)?.a11y_settings || {}) as A11ySettings;
       writeA11yLocal(s);
     });

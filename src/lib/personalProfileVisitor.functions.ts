@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
+import type { AuthorPicture } from './personalProfileVisitor.server';
 
 // Public endpoint: the caller is identified only from a verified bearer token,
 // and every permission is re-derived on the server for each request.
@@ -13,6 +14,24 @@ export const loadPersonalVisitor = createServerFn({ method: 'POST' })
     try { s.assertIsolatedPersonalProfile(request); } catch { return s.UNAVAILABLE; }
     const db = await s.admin();
     return s.loadVisitorProfile(db, await s.optionalViewer(db, request), data.username, data.cursor);
+  });
+
+// The small author pictures of a page of posts, asked for together. Public like the profile read above: the viewer
+// comes only from a verified bearer token and each picture's permission is re-derived on the server.
+export const loadAuthorPictures = createServerFn({ method: 'POST' })
+  .inputValidator((input: { usernames: string[] }) => z.object({ usernames: z.array(z.string().min(1).max(40)).min(1).max(40) }).parse(input))
+  .handler(async ({ data }) => {
+    const request = getRequest();
+    const s = await import('./personalProfileVisitor.server');
+    // Where the personal-profile release is closed, the member's own gated picture is not named; the profile photo
+    // the rest of the app already shows is still returned, with the same hidden and blocked checks.
+    let released = true;
+    try { s.assertIsolatedPersonalProfile(request); } catch { released = false; }
+    const db = await s.admin();
+    const viewer = await s.optionalViewer(db, request);
+    const names = [...new Set(data.usernames)];
+    const found = await Promise.all(names.map((name) => s.loadAuthorPicture(db, viewer, name).catch(() => ({ avatar_url: null, mediaId: null }))));
+    return Object.fromEntries(names.map((name, index) => [name, released ? found[index]! : { avatar_url: found[index]!.avatar_url, mediaId: null }])) as Record<string, AuthorPicture>;
   });
 
 export const interactPersonalVisitor = createServerFn({ method: 'POST' })

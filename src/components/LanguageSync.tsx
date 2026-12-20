@@ -2,6 +2,7 @@ import { preferredInterfaceLanguage } from "@/lib/languagePreference";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/integrations/supabase/client";
+import { readOwnProfile } from "@/lib/ownProfile";
 
 /** Loads the user's preferred_language from their profile and applies it to i18n. */
 export function LanguageSync() {
@@ -22,11 +23,7 @@ export function LanguageSync() {
     supabase.auth.getSession().then(async ({ data: found }) => {
       const data = { user: found.session?.user ?? null };
       if (cancel || !data.user) return;
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("preferred_language")
-        .eq("id", data.user.id)
-        .maybeSingle();
+      const { data: prof } = await readOwnProfile(data.user.id);
       const lang = (prof as any)?.preferred_language;
       if (lang && typeof lang === "string" && lang !== i18n.language) {
         i18n.changeLanguage(lang);

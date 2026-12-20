@@ -75,6 +75,26 @@ async function profileExtras(db: Admin, userId: string) {
   return { profile_id: userId, avatar_url: (d.avatar_url as string | null) ?? null, has_personal: !!ident.data, has_store: d.is_seller === true || (listings.count ?? 0) > 0, shop_name: (d.shop_name as string | null) ?? null, followers: fers.count ?? 0, following: fing.count ?? 0, joined: (d.created_at as string | null) ?? null, cover_position: (d.profile_cover_position as number | null) ?? 50, layout: ((d.profile_layout as string | null) ?? 'classic') as 'classic' | 'centered' | 'compact' };
 }
 
+export type AuthorPicture = { avatar_url: string | null; mediaId: string | null };
+const NO_PICTURE: AuthorPicture = { avatar_url: null, mediaId: null };
+/**
+ * Only what a post's small author picture needs: the same answer the full profile read gives for the picture
+ * (hidden testers and blocked relationships get nothing; otherwise the profile photo is visible to everyone), without
+ * reading the member's posts, comments, albums and counts. The picture's bytes are still authorized per request.
+ */
+export async function loadAuthorPicture(db: Admin, viewerId: string | null, username: string): Promise<AuthorPicture> {
+  const identity = await findOwner(db, username);
+  if (!identity) return NO_PICTURE;
+  const [hidden, tier, profile, avatar] = await Promise.all([
+    testerHiddenFrom(db, viewerId, identity.user_id),
+    relationship(db, viewerId, identity.user_id),
+    db.from('profiles').select('avatar_url').eq('id', identity.user_id).maybeSingle(),
+    db.from('personal_social_media').select('id').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1),
+  ]);
+  if (hidden || !canSeeProfilePhoto(tier)) return NO_PICTURE;
+  return { avatar_url: ((profile.data as { avatar_url?: string | null } | null)?.avatar_url) ?? null, mediaId: ((avatar.data ?? [])[0] as { id?: string } | undefined)?.id ?? null };
+}
+
 /**
  * The Staff Portal names its access in this header on media requests. Returns a check that the access belongs to the
  * caller, is for a private profile of that member and is still open; undefined when the request carries no access.
