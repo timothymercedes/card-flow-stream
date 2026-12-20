@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ImgHTMLAttributes, type Ref, type Vid
 import { createMediaDelivery } from '@/lib/mediaDelivery';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { pictureWidthFor, sizedReference, storageDeliveryReference } from '@/lib/storageMedia';
+import { pictureWidthFor, sizedReference, smallerPicturesAllowed, storageDeliveryReference } from '@/lib/storageMedia';
 const listeners=new Set<()=>void>();
 let channel:ReturnType<typeof supabase.channel>|null=null;
 function subscribeMediaChanges(listener:()=>void){
@@ -70,7 +70,7 @@ export function StorageImage({src,fullSize,...props}:ImgHTMLAttributes<HTMLImage
  useEffect(()=>{
   if(!wanted||width!==undefined)return;
   const el=holder.current;
-  const measure=()=>{const box=el?.getBoundingClientRect();setWidth(box?pictureWidthFor(box.width,box.height,window.devicePixelRatio||1):null);};
+  const measure=()=>{const box=el?.getBoundingClientRect();setWidth(box&&smallerPicturesAllowed(window.location.hostname)?pictureWidthFor(box.width,box.height,window.devicePixelRatio||1):null);};
   // A place that is not drawn at all (a closed menu, the layout for another screen size) has no size to measure and
   // nobody can see it, so its picture waits until the place is drawn; it is then measured like any other.
   if(el&&el.getClientRects().length===0&&typeof IntersectionObserver!=="undefined"){

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { storageRef, orderParticipant, requestedRange, sizedWidth, sizablePath, SIZED_PICTURES } from './storageMedia';
+import { storageRef, orderParticipant, requestedRange, sizedWidth, sizablePath, smallerPicturesAllowed, SIZED_PICTURES } from './storageMedia';
 import { storageObjectPath } from './securityMediaPolicy';
 export const STORAGE_MEDIA_HEADERS = {'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vary':'Authorization','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"};
 const denied=()=>new Response('Media unavailable.',{status:404,headers:STORAGE_MEDIA_HEADERS});
@@ -74,7 +74,9 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
    if(authorization){if(!authorization.startsWith('Bearer '))return denied();const u=await caller.auth.getUser(authorization.slice(7));if(u.error||!u.data.user)return denied();viewer=u.data.user.id;}
    const active=async()=>{if(!viewer)return true;const [a,r]=await Promise.all([caller.rpc('security_actor_active'),caller.from('user_roles').select('role').eq('user_id',viewer)]);if(a.error||a.data!==true||r.error)return false;roles.splice(0,roles.length,...(r.data??[]).map(x=>x.role));return true;};
    if(!await active())return denied();
-   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');d={admin:supabaseAdmin,caller,viewer,roles,origin,active,sized:(ref,width)=>sizedCopy(origin,ref,width)};
+   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');// Smaller copies are made only where they are switched on (previews); the published site serves originals.
+   const smaller=smallerPicturesAllowed(new URL(request.url).hostname);
+   d={admin:supabaseAdmin,caller,viewer,roles,origin,active,...(smaller?{sized:(ref:{bucket:string;path:string},width:number)=>sizedCopy(origin,ref,width)}:{})};
   }
   const p=new URL(request.url).searchParams,kind=p.get('kind'),id=p.get('id'),slot=p.get('slot')??'image_url';
   let value:string|null=null,ref:{bucket:string;path:string}|null=null,parent:{table:string;id:string}|null=null,unattachedPreview=false,history=false,passed=false;

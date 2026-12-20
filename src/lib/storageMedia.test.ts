@@ -17,8 +17,13 @@ describe('private media reference boundaries',()=>{
  it('sharing uses record identifiers without a stored signed URL',()=>expect(recordMediaReference('vault','card')).toBe('/api/storage-media?kind=vault&id=card&slot=image_url'));
 });
 
-import { pictureWidthFor, sizedReference, sizedWidth, sizablePath } from './storageMedia';
+import { pictureWidthFor, sizedReference, sizedWidth, sizablePath, smallerPicturesAllowed } from './storageMedia';
 describe('smaller picture copies', () => {
+  it('stay off on the published site until the resizing cost is confirmed, and on in previews', () => {
+    for (const host of ['pullbidlive.com', 'www.pullbidlive.com', 'card-flow-stream.lovable.app', 'project--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app', '', 'id-preview--x.evil.example']) expect(smallerPicturesAllowed(host)).toBe(false);
+    for (const host of ['id-preview--c81c8301-d89c-4830-8ab7-06f678968bc1.lovable.app', 'project--c81c8301-d89c-4830-8ab7-06f678968bc1-dev.lovable.app', 'localhost']) expect(smallerPicturesAllowed(host)).toBe(true);
+    expect(smallerPicturesAllowed(null)).toBe(false);
+  });
   it('picks the smallest offered width that stays sharp, and the original for large places', () => {
     expect(pictureWidthFor(40, 40, 1)).toBe(96);
     expect(pictureWidthFor(40, 40, 3)).toBe(240);

@@ -11,7 +11,7 @@ import type { LivePlaybackStatus, LiveSource } from "@/lib/whepPlayback";
 import { focusTransform, type Rect } from "@/lib/liveCameraView";
 import { backgroundAudioAllowed, livePageHandlers, liveSession, liveVideoElement, miniPlayerAllowed, miniPlayerCompactOn, type LiveSessionState } from "@/lib/liveSession";
 
-const serverState: LiveSessionState = { session: null, onPage: false, muted: true, focus: null, pageStyle: null, pageClassName: null };
+const serverState: LiveSessionState = { session: null, onPage: false, muted: true, audioOnly: false, focus: null, pageStyle: null, pageClassName: null };
 export const useLiveSession = () => useSyncExternalStore(liveSession.subscribe, liveSession.get, () => serverState);
 
 /** The element the one player is drawn into. It is moved between the show page and the mini-player, never recreated. */
@@ -34,12 +34,15 @@ function showStageIn(slot: HTMLElement | null) {
  * Show-page slot for the shared player. Same props the page used to give LivePlayer; `keepWhenLeaving` says whether
  * the show may continue in the floating window after the buyer goes to another page.
  */
-export function LiveVideoSlot({ streamId, title, hlsUrl, keepWhenLeaving, muted, focus, className, style, onVideoMetrics, onPlaybackState, onStatus }: {
+export function LiveVideoSlot({ streamId, title, hlsUrl, keepWhenLeaving, muted, audioOnly = false, onAudioOnlyChange, focus, className, style, onVideoMetrics, onPlaybackState, onStatus }: {
   streamId: string;
   title: string;
   hlsUrl: string;
   keepWhenLeaving: boolean;
   muted: boolean;
+  /** Listen without the picture; the buyer can switch back at any time. */
+  audioOnly?: boolean;
+  onAudioOnlyChange?: (on: boolean, reason?: 'unavailable') => void;
   focus: Rect | null;
   className?: string;
   style?: CSSProperties;
@@ -50,9 +53,9 @@ export function LiveVideoSlot({ streamId, title, hlsUrl, keepWhenLeaving, muted,
   const slot = useRef<HTMLDivElement>(null);
   const keep = useRef(keepWhenLeaving);
   keep.current = keepWhenLeaving;
-  livePageHandlers.current = { ...(onVideoMetrics ? { onVideoMetrics } : {}), ...(onPlaybackState ? { onPlaybackState } : {}), ...(onStatus ? { onStatus } : {}) };
+  livePageHandlers.current = { ...(onVideoMetrics ? { onVideoMetrics } : {}), ...(onPlaybackState ? { onPlaybackState } : {}), ...(onStatus ? { onStatus } : {}), ...(onAudioOnlyChange ? { onAudioOnlyChange } : {}) };
   useLayoutEffect(() => { liveSession.open({ streamId, hlsUrl, title }); showStageIn(slot.current); }, [streamId, hlsUrl, title]);
-  useEffect(() => { liveSession.setPage({ muted, focus, pageStyle: style ?? null, pageClassName: className ?? null }); }, [muted, focus, style, className]);
+  useEffect(() => { liveSession.setPage({ muted, audioOnly, focus, pageStyle: style ?? null, pageClassName: className ?? null }); }, [muted, audioOnly, focus, style, className]);
   useEffect(() => () => {
     // Still on the show's own address means the picture was taken away (ended, paused, access removed), not a page change.
     const samePage = typeof window !== "undefined" && window.location.pathname === `/live/${streamId}`;
@@ -166,6 +169,8 @@ export function LiveSessionHost() {
   const onMetrics = useCallback((m: HlsVideoMetrics) => livePageHandlers.current.onVideoMetrics?.(m), []);
   const onPlayback = useCallback((s: PlaybackState) => livePageHandlers.current.onPlaybackState?.(s), []);
   const onStatus = useCallback((status: LivePlaybackStatus, source: LiveSource | null) => livePageHandlers.current.onStatus?.(status, source), []);
+  // The switch back to video lives inside the player, so it works on the show page and in the floating window alike.
+  const onAudioOnly = useCallback((on: boolean, reason?: 'unavailable') => { liveSession.setAudioOnly(on); livePageHandlers.current.onAudioOnlyChange?.(on, reason); }, []);
   const setVideo = useCallback((video: HTMLVideoElement | null) => { liveVideoElement.current = video; }, []);
 
   if (!ready || !session) return null;
@@ -179,7 +184,7 @@ export function LiveSessionHost() {
 
   return <>
     {createPortal(
-      <LivePlayer ref={setVideo} hlsUrl={session.hlsUrl} muted={state.muted || hiddenMute} className={state.onPage ? state.pageClassName ?? "h-full w-full" : "h-full w-full"} {...(style ? { style } : {})} preview={!state.onPage}
+      <LivePlayer ref={setVideo} hlsUrl={session.hlsUrl} muted={state.muted || hiddenMute} className={state.onPage ? state.pageClassName ?? "h-full w-full" : "h-full w-full"} {...(style ? { style } : {})} preview={!state.onPage} audioOnly={state.audioOnly} onAudioOnlyChange={onAudioOnly}
         onVideoMetrics={onMetrics} onPlaybackState={onPlayback} onStatus={onStatus} />,
       stageElement(),
     )}

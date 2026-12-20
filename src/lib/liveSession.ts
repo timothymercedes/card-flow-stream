@@ -12,12 +12,15 @@ export type LivePageHandlers = {
   onVideoMetrics?: (metrics: HlsVideoMetrics) => void;
   onPlaybackState?: (state: PlaybackState) => void;
   onStatus?: (status: LivePlaybackStatus, source: LiveSource | null) => void;
+  onAudioOnlyChange?: (on: boolean, reason?: 'unavailable') => void;
 };
 export type LiveSessionState = {
   session: LiveSession | null;
   /** Where the player is shown: on the show page, or floating while the buyer browses. */
   onPage: boolean;
   muted: boolean;
+  /** The buyer chose to listen without the picture (weak connection). Video is the default for every new show. */
+  audioOnly: boolean;
   /** The camera the buyer enlarged, as an area of the combined picture; null shows the seller's layout. */
   focus: Rect | null;
   pageStyle: CSSProperties | null;
@@ -25,7 +28,7 @@ export type LiveSessionState = {
 };
 
 export const BACKGROUND_AUDIO_KEY = "pb-live-background-audio";
-const initial: LiveSessionState = { session: null, onPage: false, muted: true, focus: null, pageStyle: null, pageClassName: null };
+const initial: LiveSessionState = { session: null, onPage: false, muted: true, audioOnly: false, focus: null, pageStyle: null, pageClassName: null };
 let state = initial;
 const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
@@ -62,12 +65,13 @@ export const liveSession = {
   /** The show page starts (or re-joins) the session. The same show keeps its connection, sound choice and camera. */
   open(session: LiveSession) {
     const same = state.session?.streamId === session.streamId && state.session.hlsUrl === session.hlsUrl;
-    set(same ? { session: state.session?.title === session.title ? state.session : session, onPage: true } : { session, onPage: true, muted: true, focus: null });
+    set(same ? { session: state.session?.title === session.title ? state.session : session, onPage: true } : { session, onPage: true, muted: true, audioOnly: false, focus: null });
   },
-  setPage(patch: { muted?: boolean; focus?: Rect | null; pageStyle?: CSSProperties | null; pageClassName?: string | null }) { set(patch); },
+  setPage(patch: { muted?: boolean; audioOnly?: boolean; focus?: Rect | null; pageStyle?: CSSProperties | null; pageClassName?: string | null }) { set(patch); },
   /** The buyer went to another page: keep playing in the floating window. */
   leavePage() { livePageHandlers.current = {}; set({ onPage: false, pageStyle: null, pageClassName: null }); },
   setMuted(muted: boolean) { set({ muted }); },
+  setAudioOnly(audioOnly: boolean) { set({ audioOnly }); },
   /** The buyer closed it, left the show on purpose, or the show ended. */
   close() { livePageHandlers.current = {}; liveVideoElement.current = null; if (state.session || state.onPage) { state = initial; emit(); } },
 };

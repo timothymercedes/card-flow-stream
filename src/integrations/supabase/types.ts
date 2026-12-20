@@ -21905,6 +21905,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      bazaar_search_product_ids: {
+        Args: {
+          _department?: string
+          _limit?: number
+          _offset?: number
+          _term: string
+        }
+        Returns: string[]
+      }
       bazaar_settle_order: {
         Args: {
           _amount: number

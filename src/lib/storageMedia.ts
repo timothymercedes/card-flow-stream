@@ -1,3 +1,4 @@
+import { personalPreviewEnabled } from './personalProfilePreview';
 import { storageObjectPath } from './securityMediaPolicy';
 export const DELIVERY_BUCKETS = ['avatars','listing-images','personal-profile-media','order-snapshots','review-photos','show-banners','tutorials','tutorial-videos','vault-images'] as const;
 export type StorageRef = { bucket: string; path: string };
@@ -39,6 +40,14 @@ export function requestedRange(header: string|null, size: number): {start:number
  * Set to false to hand out originals everywhere again.
  */
 export const SIZED_PICTURES = true;
+/**
+ * Where smaller copies may be handed out. They stay off on the published site until the Owner confirms what
+ * resizing costs (Dec 20 2026); previews and local development use them. The published site keeps originals.
+ */
+export function smallerPicturesAllowed(hostname: string | null | undefined): boolean {
+ const host = (hostname ?? '').toLowerCase();
+ return SIZED_PICTURES && (host === 'localhost' || host === '127.0.0.1' || personalPreviewEnabled(false, host));
+}
 export const PICTURE_WIDTHS = [96, 240, 480] as const;
 /** The requested width when it is one of the offered ones, else null (the original is served). */
 export function sizedWidth(value: string | null | undefined): number | null {

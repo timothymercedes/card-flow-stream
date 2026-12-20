@@ -26,6 +26,23 @@ describe("one playback session for a show", () => {
     expect(liveSession.get().session?.streamId).toBe("s2");
   });
 
+  it("keeps Audio-Only for the same show while browsing, and starts every other show with video", () => {
+    liveSession.open(show);
+    expect(liveSession.get().audioOnly).toBe(false); // video is the default
+    liveSession.setAudioOnly(true);
+    liveSession.leavePage();
+    liveSession.open({ ...show });
+    expect(liveSession.get().audioOnly).toBe(true);
+    liveSession.setAudioOnly(false); // the viewer can switch back at any time
+    expect(liveSession.get().audioOnly).toBe(false);
+    liveSession.setAudioOnly(true);
+    liveSession.open({ ...show, streamId: "s2" });
+    expect(liveSession.get().audioOnly).toBe(false);
+    liveSession.setAudioOnly(true);
+    liveSession.close();
+    expect(liveSession.get().audioOnly).toBe(false);
+  });
+
   it("stops completely when closed", () => {
     liveSession.open(show);
     liveSession.close();

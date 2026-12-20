@@ -63,6 +63,7 @@ import {
   Globe,
   VolumeX,
   Volume2,
+  Headphones,
   Ban,
   Clock as ClockIcon,
   RotateCw,
@@ -381,6 +382,14 @@ function LiveDetail() {
   // Coming back from the floating window keeps the sound the buyer already switched on.
   const [audioUnmuted, setAudioUnmuted] = useState(() => liveSession.get().session?.streamId === id && !liveSession.get().muted);
   const checkBroadcastReadyFn = useServerFn(checkBroadcastReady);
+  // Audio-Only: this buyer listens without loading the picture. It is their own view only; nothing about the
+  // broadcast, other viewers, bids or the auction changes, and the switch back is always offered.
+  const [audioOnly, setAudioOnly] = useState(() => liveSession.get().session?.streamId === id && liveSession.get().audioOnly);
+  const changeAudioOnly = useCallback((on: boolean, reason?: 'unavailable') => {
+    setAudioOnly(on);
+    if (on) setAudioUnmuted(true);
+    if (reason === 'unavailable') toast.message("Audio-Only is not available for this show right now. Video continues as normal.");
+  }, []);
   const onLiveStatus = useCallback((_status: unknown, source: any) => setLiveSource(source), []);
 
   // Mods, mod-chat, announcements, AI hype overlay
@@ -4729,6 +4738,8 @@ function LiveDetail() {
               onPlaybackState={setPlaybackState}
               onStatus={onLiveStatus}
               muted={!audioUnmuted}
+              audioOnly={audioOnly}
+              onAudioOnlyChange={changeAudioOnly}
             />
           ) : (
           <LivePlayer
@@ -5521,6 +5532,15 @@ function LiveDetail() {
           )}
           {!ended && isSeller && usingCompositor && hostStudioCameras.length > 0 && hostStudio.publishing && (
             <HostSoundStatus issue={hostStudio.audioIssue} muted={hostMicMuted} getLevel={hostStudio.getMicLevel} onFix={hostStudio.fixAudio} />
+          )}
+          {/* Audio-Only for a weak connection: public shows sent from an outside encoder (the video service cannot send a browser-camera show's sound alone). Private rooms keep video. */}
+          {!ended && !paused && !isSeller && authorizedHlsUrl && stream.is_private !== true && !(shouldUseRealtimeStagePreview && hostRealtimeStagePreview) && (audioOnly || liveSource === "hls") && (
+            <button onClick={() => changeAudioOnly(!audioOnly)} aria-pressed={audioOnly} data-testid="viewer-audio-only"
+              className={`rounded-full p-2 backdrop-blur ${audioOnly ? "bg-primary text-primary-foreground" : "bg-black/55"}`}
+              title={audioOnly ? "Show video again" : "Audio-Only mode: listen without video on a weak connection"}
+              aria-label={audioOnly ? "Turn off Audio-Only mode and show video" : "Turn on Audio-Only mode"}>
+              <Headphones className="h-4 w-4" />
+            </button>
           )}
           {/* Viewers keep one sound button for the whole show, so sound can be turned off and on again at any time. */}
           {!ended && !paused && !isSeller && (authorizedHlsUrl || hostRealtimeStagePreview) && audioUnmuted && (

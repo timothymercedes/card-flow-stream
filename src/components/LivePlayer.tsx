@@ -1,8 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
-import { Loader2, RefreshCw, WifiOff, Radio } from 'lucide-react';
+import { Headphones, Loader2, RefreshCw, Video, WifiOff, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HlsPlayer, type HlsVideoMetrics } from '@/components/HlsPlayer';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
+import { playbackHasSound, type AudioOnlyDelivery } from '@/lib/audioOnly';
 import { readReceiveSample, receiveLines, summarizeReceive, type ReceiveSample } from '@/lib/liveStats';
 import { legacyPlaybackState, livePlaybackStatus, liveRetryDelayMs, whepUrlFromHls, type LivePlaybackStatus, type LiveSource } from '@/lib/whepPlayback';
 
@@ -28,7 +29,19 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   onStatus?: (status: LivePlaybackStatus, source: LiveSource | null) => void;
   /** The browser refused to start playback with sound, so the video is playing silently: the page must offer its "tap for sound" control again. */
   onSoundBlocked?: () => void;
-}>(function LivePlayer({ hlsUrl, hlsOnly = false, className, style, muted = false, preview = false, onVideoMetrics, onPlaybackState, onStatus, onSoundBlocked }, externalRef) {
+  /**
+   * Audio-Only: the viewer listens without loading the picture (their own choice on a weak connection). Video is
+   * the default, and the switch back is always offered. It never changes the broadcast or any other viewer.
+   */
+  audioOnly?: boolean;
+  /** Asked to turn Audio-Only on or off. `unavailable` means this show cannot send sound alone, so video carries on. */
+  onAudioOnlyChange?: (on: boolean, reason?: 'unavailable') => void;
+}>(function LivePlayer({ hlsUrl, hlsOnly = false, className, style, muted = false, preview = false, onVideoMetrics, onPlaybackState, onStatus, onSoundBlocked, audioOnly = false, onAudioOnlyChange }, externalRef) {
+  const audioOnlyChange = useRef(onAudioOnlyChange);
+  audioOnlyChange.current = onAudioOnlyChange;
+  const [audioDelivery, setAudioDelivery] = useState<AudioOnlyDelivery>('sound');
+  // Audio-Only is offered only on a show that last played over HLS; a browser-camera show cannot send sound alone.
+  const lastSource = useRef<LiveSource | null>(null);
   const rtcVideo = useRef<HTMLVideoElement>(null);
   const hlsVideo = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState<LiveSource | null>(null);
@@ -104,15 +117,17 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
     const startedAt = performance.now();
     const firstPicture = () => { if (!everPlayed) firstFrameMs.current = Math.round(performance.now() - startedAt); else reconnects.current += 1; };
     const pause = (ms: number) => new Promise<void>((resolve) => { wake = resolve; timer = setTimeout(resolve, ms); });
+    // In Audio-Only no picture is requested, so "playing" means sound is running rather than frames on screen.
+    const playing = (video: HTMLVideoElement, withVideo: boolean) => (withVideo ? playbackHasFrames(video) : playbackHasSound(video) && video.currentTime > 0);
 
     /** Resolves true once video frames are on screen; false when WebRTC playback is not available right now. */
-    const playWebRtc = async (): Promise<boolean> => {
+    const playWebRtc = async (withVideo = !audioOnly): Promise<boolean> => {
       const video = rtcVideo.current;
       if (!whepUrl || !video || typeof RTCPeerConnection === 'undefined') return false;
       const peer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' });
       pc = peer;
       const media = new MediaStream();
-      peer.addTransceiver('video', { direction: 'recvonly' });
+      if (withVideo) peer.addTransceiver('video', { direction: 'recvonly' });
       peer.addTransceiver('audio', { direction: 'recvonly' });
       peer.ontrack = (event) => {
         if (!media.getTracks().some((t) => t.id === event.track.id)) media.addTrack(event.track);
@@ -144,7 +159,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       } catch { return false; }
       const started = Date.now();
       while (!stopped && pc === peer && Date.now() - started < FIRST_FRAME_MS) {
-        if (playbackHasFrames(video)) return true;
+        if (playing(video, withVideo)) return true;
         if (peer.connectionState === 'failed' || peer.connectionState === 'closed') return false;
         if (video.paused && video.srcObject) void video.play().catch(() => { const wanted = !video.muted; video.muted = true; if (wanted) soundBlocked.current?.(); void video.play().catch(() => {}); });
         await new Promise((resolve) => setTimeout(resolve, 250));
@@ -161,7 +176,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       let lastProgress = Date.now();
       watch = setInterval(() => {
         if (stopped || pc !== peer) { resolve(); return; }
-        if (video.currentTime !== lastTime && playbackHasFrames(video)) { lastTime = video.currentTime; lastProgress = Date.now(); report(true); }
+        if (video.currentTime !== lastTime && playing(video, !audioOnly)) { lastTime = video.currentTime; lastProgress = Date.now(); report(true); }
         else if (video.paused && video.srcObject) void video.play().catch(() => {});
         const dead = peer.connectionState === 'failed' || peer.connectionState === 'closed';
         if (dead || Date.now() - lastProgress > STALL_MS) resolve();
@@ -189,7 +204,9 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
         // Both ways of playing are asked at the same moment, so a show sent from an outside encoder does not wait
         // for the WebRTC answer before its own playback is even looked up.
         const hlsReady = hlsAvailable();
-        if (await playWebRtc()) {
+        // The video service refuses a sound-only WebRTC request (measured Dec 20 2026: answer 406), so Audio-Only
+        // goes straight to the show's sound-only HLS playlist, which only outside-encoder shows have.
+        if (!audioOnly && await playWebRtc()) {
           firstPicture();
           everPlayed = true; cycles = 0;
           rtcPeer.current = pc; lastSample.current = null;
@@ -209,6 +226,13 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
           await watchHls();
           if (stopped) return;
           setSource(null); report(false);
+        } else if (audioOnly && whepUrl && audioOnlyChange.current && await playWebRtc(true)) {
+          // Sound alone was refused but the show itself plays: Audio-Only is not available here, so the viewer is
+          // told and normal video carries on instead of leaving them waiting.
+          closeRtc();
+          if (stopped) return;
+          audioOnlyChange.current(false, 'unavailable');
+          return;
         }
         cycles += 1;
         report(false);
@@ -230,7 +254,8 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       window.removeEventListener('offline', nudge);
       document.removeEventListener('visibilitychange', foreground);
     };
-  }, [hlsUrl, hlsOnly, attempt]);
+  }, [hlsUrl, hlsOnly, attempt, audioOnly]);
+  useEffect(() => { if (source) lastSource.current = source; if (source !== 'hls' || !audioOnly) setAudioDelivery('sound'); }, [source, audioOnly]);
 
   // Nobody is left on a spinner: after 12 seconds of connecting, Reconnect and Return to Live Shows appear.
   const [slow, setSlow] = useState(false);
@@ -248,11 +273,21 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
     offline: { title: 'You are offline', note: 'Check your internet connection. Playback restarts by itself when you are back online.' },
   };
   return <div className="relative h-full w-full bg-black" data-live-source={source ?? 'none'} data-live-status={status}>
-    <video ref={rtcVideo} playsInline autoPlay muted={muted} className={`${className ?? 'h-full w-full'} ${source === 'hls' ? 'hidden' : ''}`} style={style} />
-    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay {...(onSoundBlocked ? { onSoundBlocked } : {})}
+    <video ref={rtcVideo} playsInline autoPlay muted={muted} className={`${className ?? 'h-full w-full'} ${source === 'hls' ? 'hidden' : ''} ${audioOnly ? 'opacity-0' : ''}`} style={style} />
+    {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(audioOnly ? { className: `${className ?? 'h-full w-full'} opacity-0` } : className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay audioOnly={audioOnly} onAudioOnlyDelivery={setAudioDelivery} {...(onSoundBlocked ? { onSoundBlocked } : {})}
       {...(onVideoMetrics ? { onVideoMetrics } : {})}
       onPlaybackState={(state) => { if (state === 'live') hlsLive.current(); else if (state === 'failed') hlsFailed.current(); else setStatus((current) => (current === 'live' ? 'reconnecting' : current)); }} />}
     {showStats && statLines.length > 0 && <div data-testid="live-stats" className="pointer-events-none absolute left-2 top-2 z-30 max-w-[92%] rounded-md bg-black/75 p-2 font-mono text-[10px] leading-tight text-white">{statLines.map((line) => <p key={line}>{line}</p>)}</div>}
+    {audioOnly && status === 'live' && (preview
+      ? <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-1 bg-black text-[10px] font-semibold text-white"><Headphones className="h-4 w-4" aria-hidden /> Audio only</div>
+      : <div data-testid="audio-only-panel" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center text-foreground">
+          <Headphones className="h-8 w-8" aria-hidden />
+          <p className="font-semibold">Audio-Only mode</p>
+          <p className="max-w-sm text-sm text-muted-foreground">{audioDelivery === 'sound'
+            ? 'You are hearing the show without its picture, which uses far less data. Chat, bidding and the auction work as usual, but you cannot see the item until you switch back.'
+            : 'This show cannot send its sound alone, so its smallest picture is loaded and kept hidden. Chat, bidding and the auction work as usual, but you cannot see the item until you switch back.'}</p>
+          <Button onClick={() => onAudioOnlyChange?.(false)} data-testid="audio-only-off"><Video className="h-4 w-4" /> Show video</Button>
+        </div>)}
     {status !== 'live' && (preview
       ? null
       : <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/90 p-6 text-center text-foreground">
@@ -263,6 +298,9 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
             <Button onClick={() => { setSlow(false); setAttempt((value) => value + 1); }}><RefreshCw className="h-4 w-4" /> {status === 'connecting' ? 'Reconnect to Live' : 'Retry now'}</Button>
             <Button asChild variant="outline"><a href="/live">Return to Live Shows</a></Button>
           </div>}
+          {onAudioOnlyChange && (audioOnly
+            ? <Button variant="outline" onClick={() => onAudioOnlyChange(false)}><Video className="h-4 w-4" /> Show video</Button>
+            : (status === 'reconnecting' || slow) && !hlsOnly && lastSource.current === 'hls' && <Button variant="outline" onClick={() => onAudioOnlyChange(true)} data-testid="audio-only-offer"><Headphones className="h-4 w-4" /> Listen without video</Button>)}
           {slow && status === 'connecting' && <p className="max-w-sm text-xs text-muted-foreground">This is taking longer than usual. It keeps trying by itself; you can also reconnect or go back.</p>}
         </div>)}
   </div>;

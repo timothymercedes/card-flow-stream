@@ -1756,3 +1756,5 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] Independent full-quality camera tracks remain unapproved: existing publishing is one composite; architecture and actual provider-cost decision required before separate streams.
 - [ ] Publication remains Owner-controlled. Orders, financial transactions, shipping and email were not modified by these final review fixes.
 - [x] Final regression suite Dec 20 14:55 UTC: 4,091 passed, 0 failed, 9 previously skipped; 484 test files passed, one skipped. The existing playback test now flips a full signature byte instead of potentially changing only unused base64 bits; security expectations unchanged. Latest compilation entry build OK.
+
+- Dec 20 2026 evening: PB Bazaar search applied live (0272); Audio-Only built for OBS-style public shows (provider refuses sound-only on browser-camera shows); provider low-delay mode measured and NOT switched on (stalls, per-input change, beta) — waits on a real OBS test and the Owner; smaller pictures preview-only until the resizing cost is confirmed. Report: docs/verification/production-readiness-2026-12-20.md.

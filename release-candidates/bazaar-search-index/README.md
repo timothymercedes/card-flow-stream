@@ -1,4 +1,4 @@
-# PB Bazaar search step (candidate, NOT applied)
+# PB Bazaar search step (APPLIED LIVE Dec 20 2026, migration 0272, owner-approved)
 
 Prepared Dec 20 2026. Rehearsed with `bash run.sh` on a throwaway local database built from the structure-only
 copy of the live one: 24 of 24 checks pass. Nothing here has touched the shared database.
@@ -32,3 +32,6 @@ and 5.9 s averages for these reads on Dec 11 2026.
 ## Not covered
 - Timing on the live database (needs the Owner's approval to apply).
 - The staff catalogue list on /admin/bazaar-suppliers (see ../bazaar-catalog-speed).
+
+## Applied Dec 20 2026
+Owner approval 19:11 UTC. Before applying: rehearsal rerun (24 of 24), the four visibility steps matched the live database, no search step or lookup of these names existed, nobody was writing to the table. After applying: product fingerprint identical (no record changed), three lookups valid, a visitor's search through the step returned the same 12 products in the same order as the old search, and the database's own timing for the word search fell from 42.2 ms (reads every product) to 2.1 ms (uses the lookups). Undo: rollback.sql.
