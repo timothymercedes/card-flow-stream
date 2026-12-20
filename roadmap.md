@@ -1,3 +1,7 @@
+# Live Dashboard audience sizing — Dec 20 2026 (preview only)
+- [x] Enlarge existing audience tabs, full identities and 44px+ touch targets, retain collapse/expand and bottom chat space; stacked statistics/weekly boost use one Stats tab
+- [x] Read-only browser checks for Regular Live and simulated Flex on desktop/short desktop/tablet both orientations/mobile: scroll, four full desktop users, consistent tab heights, collapse, no chat overlap. 39 targeted tests pass; physical-device checks remain unverified
+
 # Live Dashboard chat consolidation — Dec 20 2026 22:54 UTC (preview only)
 - [x] Remove upper duplicate chat and moderator-chat popup; preserve historical moderator messages in Private Team Chat
 - [x] Move slow mode and audience selection into existing bottom Chat tools; preserve dashboard statistics, weekly boost and participant/order tabs

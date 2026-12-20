@@ -2802,7 +2802,8 @@ function LiveDetail() {
   const device = roomDevice(viewportW, viewportH);
   const stacked = stackedRoom(device);
   const hostTools = (isStaff || !!isSeller) && device === "phone";
-  const chatStripH = boxed ? chatStripHeight({ mode: chatMode, device, viewportH, panelH: bottomPanelHeight }) : 0;
+  const requestedChatStripH = boxed ? chatStripHeight({ mode: chatMode, device, viewportH, panelH: bottomPanelHeight }) : 0;
+  const chatStripH = isSeller && stacked && dashboardHeight > 80 ? Math.min(requestedChatStripH, 128) : requestedChatStripH;
   const sideOn = !stacked && (showChat || hostSections) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
   const sideW = sideOn ? sideWidth({ mode: showChat ? chatMode : "expanded", device, viewportW, preferred: chatWidthPref }) : 0;
   const videoBoxStyle: React.CSSProperties = videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
@@ -6834,9 +6835,10 @@ function LiveDetail() {
 
       {/* 🆕 Live Seller Dashboard — docked to the right edge, independent from auction card. */}
       {!ended && isSeller && (
-        <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: showChat ? "calc(42% - 56px)" : "calc(100% - 64px)" } : { top: 56, right: 0 }}>
+        <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: Math.max(120, viewportH - (showChat ? 260 : 72)) } : { top: 56, right: 0, maxHeight: Math.max(120, viewportH - bottomPanelHeight - (chatStripH || (!boxed && showChat ? 128 : 0)) - 64) }}>
           <LiveSellerDashboard
             fill={sideOn}
+            compact={stacked || viewportH < 600}
             startHidden={stacked}
             streamId={stream.id}
             hostId={stream.seller_id}
@@ -6901,11 +6903,12 @@ function LiveDetail() {
 
       {/* Phone, host and Flex rooms: chat above the controls, scrollable, never over the controls */}
       {!boxed && stacked && showChat && !(stream.mode === "show_off" && flexImmersive) && (
-        <div className="absolute left-2 right-16 z-10" style={{ bottom: bottomPanelHeight + 8 }}>
+        <div data-live-section="chat-floating" className="pointer-events-none absolute left-2 right-16 z-10 flex items-end" style={{ bottom: bottomPanelHeight + 8, ...(isSeller ? { top: 64 + dashboardHeight } : {}) }}>
           <div
             ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef}
             onScroll={onChatScroll}
-            className={`chat-scroll overflow-y-auto overscroll-contain rounded-xl ${isSeller ? (chatBig ? "max-h-[46dvh] bg-black/55 p-1.5 backdrop-blur" : "max-h-[24dvh]") : "max-h-[40dvh]"}`}
+            className={`chat-scroll pointer-events-auto w-full overflow-y-auto overscroll-contain rounded-xl ${isSeller ? (chatBig ? "max-h-full bg-black/55 p-1.5 backdrop-blur" : "max-h-full") : "max-h-[40dvh]"}`}
+            style={isSeller ? { maxHeight: chatBig ? "100%" : "min(100%, 24dvh)" } : undefined}
           >
             <div className="flex flex-col items-start gap-1.5 pr-1">
               {activeChatTab === "public" && <LivePinnedComment extras={chatExtras} isStaff={isStaff} />}

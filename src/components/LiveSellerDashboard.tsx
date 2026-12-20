@@ -22,6 +22,7 @@ import {
 import { BuyerOrderPopover } from "@/components/BuyerOrderPopover";
 import { useStreamPresence } from "@/hooks/useStreamPresence";
 import { toast } from "sonner";
+import { UserAvatar } from "@/components/UserAvatar";
 import { FreeLiveShowBoost } from "@/components/FreeLiveShowBoost";
 
 type Stats = {
@@ -95,7 +96,7 @@ async function applyMod(streamId: string, targetId: string, targetUsername: stri
 
 export function LiveSellerDashboard({
   streamId, hostId, startedAt, viewerCount, scheduledShowId, isFlex = false,
-  fill, startHidden,
+  fill, startHidden, compact = false,
   currentUserId, currentUsername, currentAvatarUrl,
 }: {
   streamId: string;
@@ -109,6 +110,8 @@ export function LiveSellerDashboard({
   currentAvatarUrl?: string | null;
   /** Fill the seller-tools column instead of floating at a fixed width. */
   fill?: boolean;
+  /** Move existing statistics into the same tab area on stacked or short screens. */
+  compact?: boolean;
   /** Start folded to its tab (phones and upright tablets), so it never covers the video. */
   startHidden?: boolean;
 }) {
@@ -314,6 +317,19 @@ export function LiveSellerDashboard({
     </button>
   );
 
+  const AudienceIdentity = ({ id, username, detail }: { id: string; username: string; detail?: string }) => {
+    const person = viewers.find((v) => v.user_id === id);
+    const role = id === hostId ? "Host" : mods.some((m) => m.mod_user_id === id) ? "Mod" : null;
+    return <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span aria-hidden="true" className="shrink-0"><UserAvatar username={username} avatarUrl={person?.avatar_url} noLink size="sm" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block break-all text-xs font-bold leading-4">@{username}</span>
+        {detail && <span className="block break-words text-[10px] leading-3 text-white/60">{detail}</span>}
+        {role && <span className="mt-0.5 inline-block rounded-full bg-primary/30 px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">{role}</span>}
+      </span>
+    </span>;
+  };
+
   const TabBtn = ({ id, icon: Icon, label, count }: { id: Tab; icon: any; label: string; count?: number }) => (
     <button
       type="button"
@@ -331,29 +347,8 @@ export function LiveSellerDashboard({
     </button>
   );
 
-  return (
-    <div className={`pointer-events-auto flex flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-[inherit] w-full overflow-y-auto" : "max-h-[80dvh] w-56 sm:w-64"}`}>
-      <div className="mb-2 flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.15em] text-white">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-live" />
-          </span>
-          Live Dashboard
-
-        </p>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setCollapsed((v) => !v)} className="rounded-full p-1 text-white/70 hover:bg-white/10" title={collapsed ? "Expand" : "Collapse"}>
-            {collapsed ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
-          </button>
-          <button onClick={() => setHidden(true)} className="rounded-full p-1 text-white/70 hover:bg-white/10" title="Hide">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-
-      <div className={`grid gap-1 ${isFlex ? "grid-cols-3" : "grid-cols-4"}`}>
+  const summary = <>
+<div className={`grid shrink-0 gap-1 ${isFlex ? "grid-cols-3" : "grid-cols-4"}`}>
         {!isFlex && <StatTile icon={DollarSign} label="Gross" value={fmtMoney(stats.grossSales)} accent="ring-emerald-500/20" onClick={() => { setCollapsed(false); setOpenStat("gross"); }} />}
         {!isFlex && <StatTile icon={ShoppingBag} label="Orders" value={String(stats.orderCount)} onClick={() => { setCollapsed(false); setTab("buyers"); }} />}
         <StatTile icon={Users} label="Watching" value={String(livePresenceCount)} accent="ring-primary/20" onClick={() => { setCollapsed(false); setTab("watchers"); }} />
@@ -364,11 +359,37 @@ export function LiveSellerDashboard({
         <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />
       </div>
 
-      <FreeLiveShowBoost streamId={streamId} />
+      <div className="h-28 shrink-0 overflow-y-auto"><FreeLiveShowBoost streamId={streamId} /></div>
+  </>;
+
+  return (
+    <div data-testid="audience-dashboard" className={`pointer-events-auto flex min-h-0 flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-[inherit] w-full overflow-hidden" : "max-h-[inherit] w-72 max-w-[calc(100vw-16px)] overflow-hidden sm:w-80"}`}>
+      <div className="mb-2 flex shrink-0 items-center justify-between">
+        <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.15em] text-white">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-live" />
+          </span>
+          Live Dashboard
+
+        </p>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setCollapsed((v) => !v)} type="button" aria-expanded={!collapsed} aria-controls="live-audience-list" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/70 hover:bg-white/10" title={collapsed ? "Expand" : "Collapse"}>
+            {collapsed ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+          </button>
+          <button onClick={() => setHidden(true)} type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/70 hover:bg-white/10" title="Hide">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+
+      {!collapsed && !compact && summary}
 
       {!collapsed && (
         <>
-          <div role="tablist" aria-label="Live Dashboard sections" className="mt-1.5 flex gap-0.5 overflow-x-auto border-b border-white/10">
+          <div role="tablist" aria-label="Live Dashboard sections" className="mt-1.5 flex shrink-0 gap-0.5 overflow-x-auto border-b border-white/10">
+            {compact && <TabBtn id="stats" icon={Activity} label="Stats" />}
             <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
             <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />
             <TabBtn id="pending" icon={CreditCard} label="Pending" count={pendingOrders.length} />
@@ -377,23 +398,20 @@ export function LiveSellerDashboard({
             <TabBtn id="activity" icon={Activity} label="Activity" />
           </div>
 
-          <div className="mt-1 flex-1 overflow-y-auto rounded-lg bg-black/40 p-1 ring-1 ring-white/5" style={{ minHeight: 0 }}>
+          <div id="live-audience-list" role="tabpanel" aria-label="Live audience list" data-testid="live-audience-list" className="mt-1 h-[280px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg bg-black/40 p-1 ring-1 ring-white/5">
+            {tab === "stats" && summary}
             {tab === "watchers" && (
               livePresenceCount === 0 ? (
                 <p className="p-3 text-center text-[11px] text-white/50">No live viewers right now. Share your stream to bring people in.</p>
               ) : (
                 viewers.map((v) => {
-                  const isMod = mods.some((m) => m.mod_user_id === v.user_id);
-                  const isHost = v.user_id === hostId;
                   return (
                     <button
                       key={v.user_id}
                       onClick={() => setOpenUser({ id: v.user_id, username: v.username })}
-                      className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[11px] text-white/90 hover:bg-white/5"
+                      className="flex min-h-14 w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-white/90 hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      <span className="min-w-0 flex-1 truncate font-bold">@{v.username}</span>
-                      {isHost && <span className="ml-1 rounded-full bg-primary/30 px-1.5 py-0.5 text-[8px] font-bold uppercase text-primary-foreground">Host</span>}
-                      {isMod && !isHost && <span className="ml-1 rounded-full bg-blue-500/30 px-1.5 py-0.5 text-[8px] font-bold uppercase text-blue-200">Mod</span>}
+                      <AudienceIdentity id={v.user_id} username={v.username} />
                     </button>
                   );
                 })
@@ -411,12 +429,10 @@ export function LiveSellerDashboard({
                       const firstOrder = orders.find((o) => o.buyer_id === b.buyer_id);
                       if (firstOrder) setOpenOrderId(firstOrder.id);
                     }}
-                    className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[11px] hover:bg-white/5"
+                    className="flex min-h-14 w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-bold text-primary">@{b.buyer_username}</span>
-                      <span className="text-white/60"> · {b.count} item{b.count === 1 ? "" : "s"}</span>
-                    </span>
+                    <AudienceIdentity id={b.buyer_id} username={b.buyer_username} />
+                    <span className="shrink-0 text-white/60">{b.count} item{b.count === 1 ? "" : "s"}</span>
                     <span className="font-bold tabular-nums text-emerald-300">{fmtMoney(b.total)}</span>
                   </button>
                 ))
@@ -437,12 +453,9 @@ export function LiveSellerDashboard({
                     <button
                       key={o.id}
                       onClick={() => setOpenOrderId(o.id)}
-                      className="flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left text-[11px] hover:bg-white/5"
+                      className="flex min-h-14 w-full flex-wrap items-center gap-2 rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      <span className="min-w-0 flex-1 truncate">
-                        <span className="font-bold text-primary">@{o.buyer_username}</span>
-                        <span className="text-white/70"> · {o.title}</span>
-                      </span>
+                      <AudienceIdentity id={o.buyer_id} username={o.buyer_username} detail={o.title} />
                       <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${cls}`}>{lbl}</span>
                       <span className="font-bold tabular-nums text-emerald-300">{fmtMoney(o.amount)}</span>
                     </button>
@@ -459,13 +472,9 @@ export function LiveSellerDashboard({
                   <button
                     key={o.id}
                     onClick={() => setOpenOrderId(o.id)}
-                    className="flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[11px] hover:bg-white/5"
+                    className="flex min-h-14 w-full flex-wrap items-center gap-2 rounded-lg px-2 py-2 text-left text-xs hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      <Trophy className="mr-1 inline h-2.5 w-2.5 text-yellow-300" />
-                      <span className="font-bold text-primary">@{o.buyer_username}</span>
-                      <span className="text-white/70"> · {o.title}</span>
-                    </span>
+                    <AudienceIdentity id={o.buyer_id} username={o.buyer_username} detail={o.title} />
                     <span className="font-bold tabular-nums text-emerald-300">{fmtMoney(o.amount)}</span>
                   </button>
                 ))
