@@ -12,6 +12,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import type { StudioSource, FreeformLayout } from "@/hooks/useStudio";
+import { shownPictureBox } from "@/lib/studioSources";
 
 type Props = {
   sources: StudioSource[];
@@ -29,7 +30,16 @@ type Props = {
   /** The camera the host has selected: it alone shows the thin outline and its resize handle. */
   activeId?: string | null;
   onSelect?: (id: string) => void;
+  /** Where the host's preview is drawn on the page. Without it the overlay covers its whole parent. */
+  box?: React.CSSProperties;
 };
+
+/** The shape (width / height) of the picture a camera is sending right now, when the browser reports it. */
+function pictureAspect(source: StudioSource): number | null {
+  const s = source.stream.getVideoTracks()[0]?.getSettings?.();
+  if (s?.width && s.height) return s.width / s.height;
+  return s?.aspectRatio && s.aspectRatio > 0 ? s.aspectRatio : null;
+}
 
 type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
@@ -61,7 +71,12 @@ export function FreeformOverlay({
   onRename,
   activeId,
   onSelect,
+  box,
 }: Props) {
+  const place: React.CSSProperties = box ?? { inset: 0 };
+  // A camera reports its picture size a moment after it starts, and again when it changes; the outline follows.
+  const [, retick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => retick((n) => n + 1), 1000); return () => window.clearInterval(t); }, []);
   const containerRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -122,16 +137,17 @@ export function FreeformOverlay({
           y: Math.min(1 - start.h, Math.max(0, start.y + dy)),
         });
       } else {
+        // A window stops at the edge of the stage: it never grows past it, so no part of the picture is cut off.
         const patch: Partial<FreeformLayout> = {};
-        if (handle.includes("e")) patch.w = Math.max(0.1, start.w + dx);
-        if (handle.includes("s")) patch.h = Math.max(0.1, start.h + dy);
+        if (handle.includes("e")) patch.w = Math.min(1 - start.x, Math.max(0.1, start.w + dx));
+        if (handle.includes("s")) patch.h = Math.min(1 - start.y, Math.max(0.1, start.h + dy));
         if (handle.includes("w")) {
-          const nextW = Math.max(0.1, start.w - dx);
+          const nextW = Math.min(start.x + start.w, Math.max(0.1, start.w - dx));
           patch.x = start.x + start.w - nextW;
           patch.w = nextW;
         }
         if (handle.includes("n")) {
-          const nextH = Math.max(0.1, start.h - dy);
+          const nextH = Math.min(start.y + start.h, Math.max(0.1, start.h - dy));
           patch.y = start.y + start.h - nextH;
           patch.h = nextH;
         }
@@ -152,7 +168,7 @@ export function FreeformOverlay({
   if (expandedId) {
     const s = sources.find((x) => x.id === expandedId);
     return (
-      <div ref={containerRef} className="pointer-events-none absolute inset-0 z-40">
+      <div ref={containerRef} className="pointer-events-none absolute z-40" style={place}>
         <div className="pointer-events-auto absolute right-2 top-2 flex gap-1 rounded-lg bg-black/70 p-1 text-white shadow-lg">
           <button
             onClick={() => onExpand(expandedId)}
@@ -178,7 +194,9 @@ export function FreeformOverlay({
   return (
     <div
       ref={containerRef}
-      className="pointer-events-none absolute inset-0 z-40 touch-none overflow-hidden"
+      className="pointer-events-none absolute z-40 touch-none overflow-hidden"
+      style={place}
+      data-testid="camera-stage-overlay"
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
       onTouchMove={(e) => e.stopPropagation()}
@@ -199,6 +217,9 @@ export function FreeformOverlay({
           // One thin outline, on the selected camera only (others show it while pointed at). This overlay sits on
           // top of the host's own preview and is never drawn into the picture viewers receive.
           const selected = activeId === s.id;
+          // The outline is drawn around the picture itself. In Fit mode a picture of another shape than its window
+          // leaves empty bands, and those are not part of the camera.
+          const shown = shownPictureBox(l.w * surface.width, l.h * surface.height, pictureAspect(s), s.fit);
           return (
             <div
               key={s.id}
@@ -206,10 +227,10 @@ export function FreeformOverlay({
               data-testid="camera-outline" data-selected={selected ? "true" : "false"}
               className={`group pointer-events-auto absolute rounded-md border ${locked ? "border-amber-400/40 cursor-not-allowed" : selected ? "border-selection cursor-move" : "border-transparent hover:border-selection/60 cursor-move"} bg-transparent transition-colors`}
               style={{
-                left: `${l.x * 100}%`,
-                top: `${l.y * 100}%`,
-                width: `${l.w * 100}%`,
-                height: `${l.h * 100}%`,
+                left: `${(l.x + shown.x * l.w) * 100}%`,
+                top: `${(l.y + shown.y * l.h) * 100}%`,
+                width: `${l.w * shown.w * 100}%`,
+                height: `${l.h * shown.h * 100}%`,
                 zIndex: l.z,
                 touchAction: "none",
               }}

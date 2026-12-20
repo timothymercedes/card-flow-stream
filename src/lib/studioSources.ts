@@ -13,8 +13,18 @@ export function cameraRequestKey(deviceId?: string) {
   return deviceId ? `device:${deviceId}` : 'default';
 }
 
+/** The hardware id the browser reports for the camera a source is showing right now, when it reports one. */
+export function hardwareIdOf(source: CameraSourceLike): string | undefined {
+  const reported = source.stream.getVideoTracks()[0]?.getSettings?.().deviceId;
+  return reported || undefined;
+}
+
 export function matchesCameraDevice(source: CameraSourceLike, devices: MediaDeviceInfo[], deviceId?: string) {
   if (source.kind !== 'camera' || !hasLiveVideoTrack(source.stream) || !deviceId) return false;
+  // What the browser reports for the running picture comes first: a camera handed over from the pre-live check can
+  // carry another identifier, and opening its device a second time blanks the picture already on air.
+  const hardware = hardwareIdOf(source);
+  if (hardware) return hardware === deviceId;
   if (source.deviceId) return source.deviceId === deviceId;
   const device = devices.find(candidate => candidate.deviceId === deviceId);
   const trackLabel = source.stream.getVideoTracks()[0]?.label;
@@ -57,9 +67,42 @@ export function defaultTileLayout(index: number): TileLayout {
  */
 export function nextFreeCamera<D extends { deviceId: string; label?: string }>(sources: CameraSourceLike[], devices: readonly D[]): D | null {
   const cameras = sources.filter(source => source.kind === 'camera');
-  const usedIds = new Set(cameras.flatMap(source => [source.deviceId, source.stream.getVideoTracks()[0]?.getSettings?.().deviceId]).filter((id): id is string => !!id));
-  const usedLabels = new Set(cameras.map(source => source.stream.getVideoTracks()[0]?.label).filter((label): label is string => !!label));
-  return devices.find(device => !!device.deviceId && !usedIds.has(device.deviceId) && !(device.label && usedLabels.has(device.label))) ?? null;
+  const usedIds = new Set(cameras.flatMap(source => [source.deviceId, hardwareIdOf(source)]).filter((id): id is string => !!id));
+  // Two cameras of the same model carry the same name, so a name alone never proves a camera is in the show. Names
+  // are used only for a camera in the show whose identifier the browser did not report, and each such camera
+  // accounts for one device of that name, not for all of them.
+  const known = new Set(devices.map(device => device.deviceId));
+  const unidentified = new Map<string, number>();
+  for (const source of cameras) {
+    if ([source.deviceId, hardwareIdOf(source)].some(id => !!id && known.has(id))) continue;
+    const label = source.stream.getVideoTracks()[0]?.label;
+    if (label) unidentified.set(label, (unidentified.get(label) ?? 0) + 1);
+  }
+  for (const device of devices) {
+    if (!device.deviceId || usedIds.has(device.deviceId)) continue;
+    const taken = device.label ? unidentified.get(device.label) ?? 0 : 0;
+    if (taken > 0) { unidentified.set(device.label!, taken - 1); continue; }
+    return device;
+  }
+  return null;
+}
+
+/** Keeps a camera window inside the picture sent to viewers, so no part of it is cut off at an edge. */
+export function keepTileOnStage<T extends { x: number; y: number; w: number; h: number }>(tile: T, minimum = 0.1): T {
+  const w = Math.min(1, Math.max(minimum, tile.w)), h = Math.min(1, Math.max(minimum, tile.h));
+  return { ...tile, w, h, x: Math.min(1 - w, Math.max(0, tile.x)), y: Math.min(1 - h, Math.max(0, tile.y)) };
+}
+
+/**
+ * The part of a camera window its picture really covers (fractions of the window). In Fit mode the whole picture is
+ * shown, so a picture of another shape leaves empty bands; in Fill mode it covers the whole window.
+ */
+export function shownPictureBox(windowW: number, windowH: number, pictureAspect: number | null | undefined, fit: 'cover' | 'contain') {
+  if (fit === 'cover' || !pictureAspect || !(pictureAspect > 0) || !(windowW > 0) || !(windowH > 0)) return { x: 0, y: 0, w: 1, h: 1 };
+  const windowAspect = windowW / windowH;
+  if (pictureAspect >= windowAspect) { const h = windowAspect / pictureAspect; return { x: 0, y: (1 - h) / 2, w: 1, h }; }
+  const w = pictureAspect / windowAspect;
+  return { x: (1 - w) / 2, y: 0, w, h: 1 };
 }
 
 /** Sizes tried, largest first, for a second or third camera that will not start at full size on a shared connection. */

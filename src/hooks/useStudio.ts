@@ -368,10 +368,17 @@ export function useStudio(opts: {
         // device twice restarts it on many systems and blanks the picture already on air. The first free camera
         // of this device is opened instead.
         if (!deviceId && sourcesRef.current.some((s) => s.kind === "camera")) {
-          if (!devices.some((d) => d.deviceId)) devices = await refreshDevices();
+          // The list is read again every time: a camera plugged in a moment ago is not in the earlier list.
+          const fresh = await refreshDevices();
+          if (fresh.length > 0) devices = fresh;
           const free = nextFreeCamera(sourcesRef.current, devices);
           if (!free) {
-            setError("Every camera this device offers is already in your show. Connect another camera, then add it here. Your other cameras keep running.");
+            const offered = devices.filter((d) => d.deviceId).length;
+            const inShow = sourcesRef.current.filter((s) => s.kind === "camera").length;
+            setError(offered === 0
+              ? "Your browser is not listing any camera right now. Check that the camera is plugged in and allowed for this browser, then tap Add camera again. Your other cameras keep running."
+              : `Your browser lists ${offered} camera${offered === 1 ? "" : "s"} on this device and ${inShow === 1 ? "it is" : "all are"} already in your show. Plug in another camera (or close the program that is holding it), then tap Add camera again. Your other cameras keep running.`);
+            setErrorDetail(`cameras listed: ${devices.map((d) => d.label || "unnamed").join(", ") || "none"}`);
             return null;
           }
           deviceId = free.deviceId;
@@ -623,7 +630,8 @@ export function useStudio(opts: {
         visible: true,
         muted: false,
         locked: false,
-        fit: "cover",
+        // The whole picture is shown unless the host chooses Fill for this camera.
+        fit: (kind === "camera" ? loadPersistedCameraSettings(metadata?.deviceId)?.fit : undefined) ?? "contain",
       };
       setSources((prev) => {
         const next = [...prev, src];

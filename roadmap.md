@@ -1,12 +1,14 @@
 # Live Auction & Flex Live corrections — Owner requests Dec 20 2026 22:09 / 22:15 UTC (preview only; nothing published)
-- [ ] Private Team Chat on phones for host and promoted moderators; access given and removed at once; server-enforced; no platform staff rights
-- [ ] "Message mods…" box moved out of the auction controls into the Private Team Chat panel
-- [ ] More than one camera: Camera Manager wrongly says every camera is added; at least three cameras; add during a broadcast; real reason on failure; no "Live" on a black picture
-- [ ] Blue selection outline matches the selected camera exactly, stays on the stage, host only
-- [ ] Unwanted blurred strip across the top of the camera picture: find the cause, remove it
-- [ ] Camera stability while using Camera Manager, moderators, chat tabs and layouts
-- [ ] Camera cropping: whole picture by default (Fit), original shape kept, Fill only when chosen, no cut-off at stage edges; Solo, Split and Grid; buyers see the full layout on every device
-- [ ] One consolidated report; physical-device tests stay listed as not done until performed
+Built and covered by automated tests only. None of it is verified on real cameras or two devices.
+- [x] "Message mods…" floating box removed; the Team button opens the Private Team Chat tab (and shows the chat if it was hidden)
+- [x] Phone: Team button and "Private Team" tab for host and moderators; a removal now rechecks access at once (server rules unchanged, no platform staff rights)
+- [x] More cameras: a second camera of the same model was treated as already added (matched by name); list re-read on every Add; real count and names shown when none is free
+- [x] A connected camera sending no frames shows "No picture" with Reconnect, never "Live" (bid rule unchanged)
+- [x] Blue outline: drawn on the video box and around the picture itself; host preview always shows the whole mixed picture
+- [x] Cropping: handed-over cameras start in Fit; windows stop at the stage edge when resized
+- [x] Likely blurred strip: the full-width blurred title bar over the top of the stage is now a small solid label (found by reading the page, not confirmed against the Owner's recording)
+- [ ] Needs the Owner on real devices: three physical cameras, add/remove while live, outline accuracy, no strip, phone moderator promoted/demoted, buyer view on phone/tablet/desktop
+- [ ] Not changed: camera going black while using Camera Manager beyond the reopen fix; Solo/Split/Grid tile shapes (they already follow each camera's Fit/Fill)
 
 # Photos privacy and deletion protection — Owner request Dec 20 2026 22:09 UTC (preview only; nothing published)
 - [x] Hidden pictures leave public storage so their direct address stops working (no database change); tested with stand-in storage, not yet on a real picture

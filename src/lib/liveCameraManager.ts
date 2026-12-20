@@ -1,8 +1,10 @@
 // The seller's Camera Manager: what each camera's state is, what the seller can do about it, and what a camera
 // error really means. Pure, so the wording and the rules are tested without a camera.
 
-export type CameraState = "live" | "reconnecting" | "paused" | "disconnected" | "hidden";
-export type CameraRowInput = { id: string; kind: "camera" | "screen" | "phone"; label: string; deviceId?: string; visible: boolean; hasVideo: boolean; ownsStream?: boolean };
+export type CameraState = "live" | "reconnecting" | "paused" | "disconnected" | "hidden" | "no_picture";
+export type CameraRowInput = { id: string; kind: "camera" | "screen" | "phone"; label: string; deviceId?: string; visible: boolean; hasVideo: boolean; ownsStream?: boolean;
+  /** The camera is connected but is sending no picture right now (the device or the system has stopped its frames). */
+  noPicture?: boolean };
 export type CameraRow = {
   id: string; name: string; kind: CameraRowInput["kind"];
   /** Shown to the seller only. Buyers never see device names. */
@@ -11,11 +13,13 @@ export type CameraRow = {
   canReconnect: boolean; canReplace: boolean; canRemove: boolean;
 };
 
-const STATE_LABEL: Record<CameraState, string> = { live: "Live", reconnecting: "Reconnecting…", paused: "Paused", disconnected: "Disconnected", hidden: "Off screen" };
+const STATE_LABEL: Record<CameraState, string> = { live: "Live", reconnecting: "Reconnecting…", paused: "Paused", disconnected: "Disconnected", hidden: "Off screen", no_picture: "No picture" };
 
-export function cameraState(row: Pick<CameraRowInput, "visible" | "hasVideo">, lost: boolean, recovering: boolean, paused: boolean): CameraState {
+export function cameraState(row: Pick<CameraRowInput, "visible" | "hasVideo" | "noPicture">, lost: boolean, recovering: boolean, paused: boolean): CameraState {
   if (lost || !row.hasVideo) return recovering ? "reconnecting" : "disconnected";
   if (paused) return "paused";
+  // Connected but sending nothing is never called Live. It does not count as a lost feed: the bid rules are unchanged.
+  if (row.noPicture && row.visible) return "no_picture";
   return row.visible ? "live" : "hidden";
 }
 
@@ -25,7 +29,7 @@ export function cameraRows(input: { sources: readonly CameraRowInput[]; devices:
     const known = input.devices.find((d) => d.deviceId === s.deviceId)?.label?.trim();
     const device = s.kind === "screen" ? "Screen share" : s.kind === "phone" ? "Phone camera (linked device)" : known || (s.deviceId ? "This device's camera" : "Camera on this device");
     const own = s.ownsStream !== false && s.kind === "camera";
-    return { id: s.id, name: s.label, kind: s.kind, device, state, stateLabel: STATE_LABEL[state], canReconnect: own && (state === "disconnected" || state === "reconnecting"), canReplace: own, canRemove: true };
+    return { id: s.id, name: s.label, kind: s.kind, device, state, stateLabel: STATE_LABEL[state], canReconnect: own && (state === "disconnected" || state === "reconnecting" || state === "no_picture"), canReplace: own, canRemove: true };
   });
 }
 

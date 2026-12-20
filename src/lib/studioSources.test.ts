@@ -79,3 +79,49 @@ describe('adding a second and third camera', () => {
     expect(canAddCamera([camera('a'), camera('b'), camera('c')])).toBe(false);
   });
 });
+
+describe('adding more cameras (Owner corrections, Dec 20 2026)', () => {
+  const live = (label: string, id?: string) => ({ getVideoTracks: () => [{ label, readyState: 'live', getSettings: () => ({ deviceId: id }) }] }) as unknown as MediaStream;
+  const cam = (label: string, opts: { deviceId?: string; hardware?: string } = {}) => ({ kind: 'camera' as const, label, stream: live(label, opts.hardware), deviceId: opts.deviceId });
+  it('a second camera of the same model is offered: the same name never means the same camera', async () => {
+    const { nextFreeCamera } = await import('./studioSources');
+    const devices = [device('a', 'HD Webcam'), device('b', 'HD Webcam'), device('c', 'HD Webcam')];
+    expect(nextFreeCamera([cam('HD Webcam', { deviceId: 'a', hardware: 'a' })], devices)?.deviceId).toBe('b');
+    expect(nextFreeCamera([cam('HD Webcam', { hardware: 'a' }), cam('HD Webcam', { hardware: 'b' })], devices)?.deviceId).toBe('c');
+    expect(nextFreeCamera([cam('HD Webcam', { hardware: 'a' }), cam('HD Webcam', { hardware: 'b' }), cam('HD Webcam', { hardware: 'c' })], devices)).toBeNull();
+  });
+  it('a camera in the show whose identifier is unknown takes one device of its name, not all of them', async () => {
+    const { nextFreeCamera } = await import('./studioSources');
+    const devices = [device('a', 'HD Webcam'), device('b', 'HD Webcam')];
+    expect(nextFreeCamera([cam('HD Webcam')], devices)?.deviceId).toBe('b');
+    expect(nextFreeCamera([cam('HD Webcam', { deviceId: 'handoff-key' })], devices)?.deviceId).toBe('b');
+    expect(nextFreeCamera([cam('HD Webcam'), cam('HD Webcam')], devices)).toBeNull();
+  });
+  it('a camera handed over from the pre-live check is recognised by the device it is really using', async () => {
+    const { matchesCameraDevice: match } = await import('./studioSources');
+    expect(match(cam('HD Webcam', { deviceId: 'handoff-key', hardware: 'a' }), [device('a', 'HD Webcam')], 'a')).toBe(true);
+    expect(match(cam('HD Webcam', { deviceId: 'handoff-key', hardware: 'a' }), [device('b', 'HD Webcam')], 'b')).toBe(false);
+  });
+});
+
+describe('camera windows on the stage', () => {
+  it('Fit shows the whole picture: a 4:3 camera in a 16:9 window is outlined at its own shape, centred', async () => {
+    const { shownPictureBox } = await import('./studioSources');
+    const box = shownPictureBox(1600, 900, 4 / 3, 'contain');
+    expect(box.h).toBe(1); expect(box.w).toBeCloseTo(0.75, 5); expect(box.x).toBeCloseTo(0.125, 5);
+    const tall = shownPictureBox(400, 900, 16 / 9, 'contain');
+    expect(tall.w).toBe(1); expect(tall.h).toBeCloseTo(0.25, 5); expect(tall.y).toBeCloseTo(0.375, 5);
+  });
+  it('a picture of the same shape as its window, Fill mode and an unknown size use the whole window', async () => {
+    const { shownPictureBox } = await import('./studioSources');
+    const whole = { x: 0, y: 0, w: 1, h: 1 };
+    expect(shownPictureBox(1600, 900, 16 / 9, 'contain').w).toBeCloseTo(1, 5);
+    expect(shownPictureBox(1600, 900, 4 / 3, 'cover')).toEqual(whole);
+    expect(shownPictureBox(1600, 900, null, 'contain')).toEqual(whole);
+  });
+  it('a window never leaves the stage', async () => {
+    const { keepTileOnStage } = await import('./studioSources');
+    expect(keepTileOnStage({ x: 0.9, y: -0.2, w: 0.3, h: 0.3 })).toEqual({ x: 0.7, y: 0, w: 0.3, h: 0.3 });
+    expect(keepTileOnStage({ x: 0.5, y: 0.5, w: 2, h: 0.01 })).toEqual({ x: 0, y: 0.5, w: 1, h: 0.1 });
+  });
+});

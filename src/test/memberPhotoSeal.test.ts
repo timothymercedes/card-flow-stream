@@ -20,6 +20,7 @@ function world(opts: { rpc?: boolean } = {}) {
     const q: any = {
       select: () => q, update: (p: Row) => { op = 'update'; patch = p; return q; }, delete: () => { op = 'delete'; return q; },
       eq: (k: string, v: any) => { filters.push((r) => r[k] === v); return q; }, is: (k: string, v: any) => { filters.push((r) => (r[k] ?? null) === v); return q; },
+      like: (k: string, v: string) => { filters.push((r) => String(r[k] ?? '').startsWith(v.replace(/%$/, ''))); return q; },
       in: (k: string, v: any[]) => { filters.push((r) => v.includes(r[k])); return q; }, limit: () => q,
       maybeSingle: async () => { const r = run(); return { data: r.data[0] ?? null, error: null }; },
       then: (f: any, g: any) => Promise.resolve(run()).then(f, g),
@@ -78,6 +79,17 @@ describe('a hidden picture leaves public storage', () => {
     expect(await setAlbumPictureVisibility(w.db, U, 'p1', 'private')).toEqual({ ok: true, address: 'in_use' });
     expect(w.files.has(`avatars/${U}/avatar-1.jpg`)).toBe(true);
     expect(w.row()).toMatchObject({ bucket: 'avatars', visibility: 'private' });
+  });
+  it("a store-opening or store-design post that still shows the picture keeps the file where it is; the picture's own announcement does not", async () => {
+    const w = world(); w.add({ kind: 'store_logo', bucket: 'listing-images', object_path: `${U}/store-logo-1.jpg` });
+    process.env['SUPABASE_URL'] = 'https://x.example';
+    const shown = `https://x.example/storage/v1/object/public/listing-images/${U}/store-logo-1.jpg`;
+    w.tables['posts']!.push({ id: 'own', user_id: U, image_url: shown, deleted_at: null, activity_kind: 'store_logo' });
+    w.tables['posts']!.push({ id: 'design', user_id: U, image_url: `${shown}?v=3`, deleted_at: null, activity_kind: 'store_design' });
+    expect((await setAlbumPictureVisibility(w.db, U, 'p1', 'private')).address).toBe('in_use');
+    expect(w.files.has(`listing-images/${U}/store-logo-1.jpg`)).toBe(true);
+    w.tables['posts'] = w.tables['posts']!.filter((p) => p.id !== 'design');
+    expect((await setAlbumPictureVisibility(w.db, U, 'p1', 'private')).address).toBe('closed');
   });
   it('a picture attached to another record (a listing) is left where it is', async () => {
     const w = world(); w.add();

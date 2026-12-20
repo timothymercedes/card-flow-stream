@@ -5,7 +5,7 @@ import { Camera, Plus, RefreshCw, Repeat, Trash2, Loader2 } from "lucide-react";
 import type { CameraRow } from "@/lib/liveCameraManager";
 import { tx } from "@/lib/phase2Text";
 
-const DOT: Record<CameraRow["state"], string> = { live: "bg-emerald-500", reconnecting: "bg-amber-400 animate-pulse", paused: "bg-sky-400", disconnected: "bg-destructive", hidden: "bg-muted-foreground" };
+const DOT: Record<CameraRow["state"], string> = { live: "bg-emerald-500", reconnecting: "bg-amber-400 animate-pulse", paused: "bg-sky-400", disconnected: "bg-destructive", hidden: "bg-muted-foreground", no_picture: "bg-amber-400" };
 
 export function CameraManager(props: {
   rows: CameraRow[];

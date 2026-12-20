@@ -109,6 +109,7 @@ export async function forgetDeletedPicture(db: Admin, userId: string, objectPath
 
 type HistoryRow = { id: string; user_id: string; kind: string; bucket: string; object_path: string; is_current: boolean; visibility: string };
 const ROW = 'id,user_id,kind,bucket,object_path,is_current,visibility';
+const OWN_ANNOUNCEMENTS = ['profile_picture', 'cover_photo', 'store_logo', 'store_banner'];
 
 /**
  * Where else one stored picture is shown: as one of the account's three pictures, placed on the profile, in a
@@ -119,14 +120,15 @@ async function pictureUse(db: Admin, userId: string, bucket: string, objectPath:
   const url = historyPublicUrl(base(), bucket, objectPath);
   const [profile, posts, slot, bound] = await Promise.all([
     db.from('profiles').select('avatar_url,store_logo_url,banner_url').eq('id', userId).maybeSingle(),
-    // Only a post the member made themselves keeps the file; the automatic picture post disappears with the picture.
-    db.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('image_url', url).is('deleted_at', null).is('activity_kind', null),
+    db.from('posts').select('image_url,activity_kind').eq('user_id', userId).like('image_url', `${url}%`).is('deleted_at', null).limit(100),
     db.from('personal_social_media').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('object_path', objectPath),
     db.from('storage_media_bindings').select('parent_table,parent_id').eq('bucket_id', bucket).eq('object_path', objectPath).limit(50),
   ]);
   if (profile.error || posts.error || slot.error || bound.error) throw new Error('Your picture could not be checked. Please try again.');
   const inUse = [profile.data?.avatar_url, profile.data?.store_logo_url, profile.data?.banner_url].some((u) => typeof u === 'string' && u.split('?')[0] === url) || (slot.count ?? 0) > 0;
-  const inCommunityPost = (posts.count ?? 0) > 0;
+  // Its own announcement (profile picture, cover, store logo or banner update) follows the picture. Any other post
+  // that shows this file, written by hand or made for the store's opening or design, still needs it where it is.
+  const inCommunityPost = (posts.data ?? []).some((p) => (p.image_url ?? '').split('?')[0] === url && !OWN_ANNOUNCEMENTS.includes(p.activity_kind ?? ''));
   const elsewhere = (bound.data ?? []).some((b) => b.parent_table !== 'posts' && b.parent_table !== 'profiles');
   return { inUse, inCommunityPost, elsewhere };
 }

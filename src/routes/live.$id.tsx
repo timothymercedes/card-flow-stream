@@ -404,8 +404,6 @@ function LiveDetail() {
   const [modUnread, setModUnread] = useState(0);
   const [showCollabPanel, setShowCollabPanel] = useState(false);
   const [showViewerList, setShowViewerList] = useState(false);
-  const [showQuickMod, setShowQuickMod] = useState(false);
-  const [quickModInput, setQuickModInput] = useState("");
   const [showViewerPreview, setShowViewerPreview] = useState(true);
   const loadBox = (key: string, fallback: FloatingBoxRect): FloatingBoxRect => {
     if (typeof window === "undefined") return fallback;
@@ -430,14 +428,6 @@ function LiveDetail() {
       h: 32,
     }),
   );
-  const [quickModBox, setQuickModBox] = useState<FloatingBoxRect>(() =>
-    loadBox("live.quickModBox", {
-      x: 124,
-      y: typeof window === "undefined" ? 520 : Math.max(200, window.innerHeight - 180),
-      w: 84,
-      h: 28,
-    }),
-  );
   useEffect(() => {
     try {
       window.localStorage.setItem("live.paymentBtnBox", JSON.stringify(paymentButtonBox));
@@ -445,13 +435,6 @@ function LiveDetail() {
       /* ignore */
     }
   }, [paymentButtonBox]);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("live.quickModBox", JSON.stringify(quickModBox));
-    } catch {
-      /* ignore */
-    }
-  }, [quickModBox]);
   const [viewerPreviewBox, setViewerPreviewBox] = useState<FloatingBoxRect>(() => ({
     x: typeof window === "undefined" ? 280 : Math.max(4, window.innerWidth - 236),
     y: 64,
@@ -1414,6 +1397,8 @@ function LiveDetail() {
       channel.on("postgres_changes" as any, { event: "*", schema: "public", table, filter: `stream_id=eq.${id}` } as any, () => { void refresh(); });
     }
     if (user) channel.on("postgres_changes" as any, { event: "*", schema: "public", table: "user_roles", filter: `user_id=eq.${user.id}` } as any, () => { void refresh(); });
+    // A removal carries only the record's own id, so it cannot be matched to this show: any removal rechecks at once.
+    channel.on("postgres_changes" as any, { event: "DELETE", schema: "public", table: "stream_moderators" } as any, () => { void refresh(); });
     channel.subscribe();
     const timer = window.setInterval(() => { void refresh(); }, 15000);
     const onFocus = () => { void refresh(); };
@@ -1450,6 +1435,8 @@ function LiveDetail() {
     for (const table of ["stream_collab_invites", "stream_collab_join_requests", "stream_collab_participants", "stream_moderators"]) {
       channel.on("postgres_changes" as any, { event: "*", schema: "public", table, filter: `stream_id=eq.${id}` } as any, () => { void refresh(); });
     }
+    // A removal carries only the record's own id, so it cannot be matched to this show: any removal rechecks at once.
+    channel.on("postgres_changes" as any, { event: "DELETE", schema: "public", table: "stream_moderators" } as any, () => { void refresh(); });
     channel.subscribe();
     const timer = window.setInterval(() => { void refresh(); }, 15000);
     const onFocus = () => { void refresh(); };
@@ -4463,7 +4450,7 @@ function LiveDetail() {
   const pauseMsLeft = Math.max(0, pauseExpiresAt - now);
   const bidDisabled = isSeller || ended || paused || !auctionLive;
   const hostStudioCameras = hostStudio.sources.filter((s) => s.kind === "camera");
-  const hostCameraRows = cameraRows({ sources: hostStudio.sources.map((s) => ({ id: s.id, kind: s.kind, label: s.label, deviceId: s.deviceId, visible: s.visible, ownsStream: s.ownsStream, hasVideo: hasLiveVideoTrack(s.stream) })), devices: hostStudio.cameraDevices, lostIds: hostStudio.lostSourceIds, recoveringIds: hostStudio.recoveringIds, paused: hostStudio.cameraPaused });
+  const hostCameraRows = cameraRows({ sources: hostStudio.sources.map((s) => ({ id: s.id, kind: s.kind, label: s.label, deviceId: s.deviceId, visible: s.visible, ownsStream: s.ownsStream, hasVideo: hasLiveVideoTrack(s.stream), noPicture: s.stream.getVideoTracks().some((t) => t.readyState === "live" && t.muted) })), devices: hostStudio.cameraDevices, lostIds: hostStudio.lostSourceIds, recoveringIds: hostStudio.recoveringIds, paused: hostStudio.cameraPaused });
   const hostSpareCameras = hostStudio.cameraDevices.filter((d) => d.deviceId && !hostStudio.sources.some((s) => s.kind === "camera" && s.deviceId === d.deviceId)).map((d) => ({ deviceId: d.deviceId, label: d.label }));
   const hostFeedsDown = allFeedsDown(hostCameraRows);
   hostFeedsDownRef.current = hostFeedsDown;
@@ -4710,7 +4697,9 @@ function LiveDetail() {
             ref={videoRef}
             playsInline
             muted
-            className={`h-full w-full ${cameraFit === "fit" ? "object-contain" : "object-cover"}`} />
+            // The mixed picture viewers receive is always shown whole to the host, so nothing they see is cut off
+            // here and the camera outlines sit exactly on their cameras.
+            className={`h-full w-full ${usingCompositor || cameraFit === "fit" ? "object-contain" : "object-cover"}`} />
         ) : shouldUseRealtimeStagePreview && hostRealtimeStagePreview ? (
           // Real-time host stage preview: this is the host's composited canvas
           // published through Calls, so viewers/co-hosts see the same production
@@ -4918,6 +4907,7 @@ function LiveDetail() {
             onRename={hostStudio.renameSource}
             activeId={hostStudio.activeId}
             onSelect={hostStudio.setActiveId}
+            box={videoBoxStyle}
           />}
           {hostCameraPanelCollapsed ? null : (
             <div className="absolute inset-x-3 top-16 z-50 max-h-[min(46dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80">
@@ -5500,18 +5490,15 @@ function LiveDetail() {
           )}
           {isStaff && !hostFocus && !ended && stream.mode !== "show_off" && (
             <button
-              onClick={() => { setShowQuickMod(true); setModUnread(0); }}
+              onClick={() => { if (!showChat) chooseChatMode("compact"); switchChatTab("team"); }}
+              data-testid="team-chat-button"
               className="flex items-center gap-1 rounded-full bg-primary/90 px-2 py-1 text-[10px] font-bold text-primary-foreground shadow ring-1 ring-white/20 backdrop-blur hover:bg-primary"
-              aria-label="Open quick mod chat"
+              aria-label="Open Private Team Chat"
             >
-              <Shield className="h-3 w-3" /> Mods
-              {modUnread > 0 ? (
+              <Shield className="h-3 w-3" /> Team
+              {teamUnread > 0 ? (
                 <span className="rounded-full bg-live px-1 text-[8px] font-bold text-live-foreground animate-pulse">
-                  {modUnread > 9 ? "9+" : modUnread} new
-                </span>
-              ) : modChat.length > 0 ? (
-                <span className="rounded-full bg-live/70 px-1 text-[8px] text-live-foreground">
-                  {modChat.length}
+                  {teamUnread > 9 ? "9+" : teamUnread} new
                 </span>
               ) : null}
             </button>
@@ -5853,9 +5840,12 @@ function LiveDetail() {
       {/* Title / auction notification overlay (pinnable) */}
       {pinned && (
         <div
-          className={`absolute left-3 z-10 ${auctionLive ? "top-28" : "top-14"}`} style={{ right: sideW + 12 }}
+          // Only as wide as its words and never blurring the picture behind it: as a full-width blurred bar it
+          // covered the merchandise across the top of the camera.
+          data-testid="stage-title-card"
+          className={`pointer-events-none absolute left-3 z-10 flex flex-col items-start ${auctionLive ? "top-28" : "top-14"}`} style={{ right: sideW + 12 }}
         >
-          <div className="flex items-center gap-2 rounded-lg bg-black/40 px-3 py-1.5 backdrop-blur">
+          <div className="pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-lg bg-black/70 px-3 py-1.5">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{stream.title}</p>
               {stream.is_demo && <p className="text-xs font-semibold text-primary">Demo show · not a real broadcast</p>}
@@ -5898,12 +5888,12 @@ function LiveDetail() {
             </div>
           )}
           {stream.item_description && !sectioned && (
-            <p className="mt-1 line-clamp-2 rounded-lg bg-black/30 px-3 py-1 text-[11px] backdrop-blur">
+            <p className="pointer-events-auto mt-1 line-clamp-2 w-fit max-w-full rounded-lg bg-black/70 px-3 py-1 text-[11px]">
               {stream.item_description}
             </p>
           )}
           {stream.mode !== "show_off" && !sectioned ? (
-            <p className="mt-1 inline-block rounded-lg bg-black/30 px-3 py-1 text-[10px] backdrop-blur">
+            <p className="pointer-events-auto mt-1 inline-block rounded-lg bg-black/70 px-3 py-1 text-[10px]">
               📦 {stream.shipping_method || "Shipping"} —{" "}
               {shownShipCents > 0 ? (
                 <span className="font-bold text-emerald-300">
@@ -5926,7 +5916,7 @@ function LiveDetail() {
             </p>
           )}
           {/* 🆕 Currency selector */}
-          <div className="mt-1 flex items-center gap-1">
+          <div className="pointer-events-auto mt-1 flex items-center gap-1">
             <Globe className="h-3 w-3 opacity-60" />
             <select
               value={viewerCurrency}
@@ -7001,7 +6991,7 @@ function LiveDetail() {
             {isStaff ? (
               <div role="tablist" aria-label="Chat" className="flex min-w-0 gap-1 text-[11px] font-bold">
                 <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "public" ? "bg-white/15 text-white" : "text-white/60"}`}>Public{publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread > 99 ? "99+" : publicUnread}</span>}</button>
-                <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "team" ? "bg-fuchsia-500/30 text-white" : "text-white/60"}`}><Lock className="h-3 w-3" /> Team{teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white">{teamUnread > 99 ? "99+" : teamUnread}</span>}</button>
+                <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "team" ? "bg-fuchsia-500/30 text-white" : "text-white/60"}`}><Lock className="h-3 w-3" /> Private Team{teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white">{teamUnread > 99 ? "99+" : teamUnread}</span>}</button>
               </div>
             ) : <p className="truncate px-1 text-[11px] font-bold uppercase tracking-wide text-white/70">Public Chat</p>}
             <span className="flex shrink-0 items-center gap-0.5">
@@ -9055,79 +9045,7 @@ function LiveDetail() {
 
           {/* Mods pill is now inline in the header; expanded panel below */}
 
-          {showQuickMod && (
-            <FloatingBox
-              box={{ ...quickModBox, w: Math.max(quickModBox.w, 256), h: quickModBox.h || 260 }}
-              onChange={setQuickModBox}
-              minW={220}
-              minH={180}
-              resize
-              className="z-40 max-w-[90vw] overflow-hidden rounded-2xl bg-card/95 text-foreground shadow-2xl ring-1 ring-white/15 backdrop-blur"
-            >
-              {({ dragHandleProps }) => (
-                <>
-                  <div
-                    {...dragHandleProps}
-                    className="flex cursor-move items-center justify-between bg-primary/20 px-3 py-1.5 select-none"
-                  >
-                    <p className="flex items-center gap-1 text-[11px] font-bold">
-                      <Shield className="h-3 w-3" /> Mod chat
-                    </p>
-                    <button
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setShowQuickMod(false)}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="max-h-[calc(100%-74px)] space-y-1 overflow-y-auto px-2 py-2">
-                    {modChat.length === 0 && (
-                      <p className="text-center text-[10px] text-muted-foreground">
-                        No mod messages yet
-                      </p>
-                    )}
-                    {modChat.slice(-30).map((m) => (
-                      <div key={m.id} className="text-[11px] leading-snug">
-                        <span className="font-bold text-primary">@{m.username}:</span>{" "}
-                        <span className="break-words">{gifIdFromMessage(String(m.content)) ? <GifMessage compact content={String(m.content)} /> : m.content}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const t = quickModInput.trim();
-                      if (!t || !user || !profile) return;
-                      await supabase.from("stream_mod_messages").insert({
-                        stream_id: id,
-                        user_id: user.id,
-                        username: profile.username,
-                        content: t,
-                      });
-                      setQuickModInput("");
-                    }}
-                    className="absolute inset-x-0 bottom-0 flex gap-1 border-t border-white/10 bg-card/95 p-1.5"
-                  >
-                    <input
-                      value={quickModInput}
-                      onChange={(e) => setQuickModInput(e.target.value)}
-                      placeholder="Message mods…"
-                      maxLength={200}
-                      className="min-w-0 flex-1 rounded-md bg-muted px-2 py-1 text-[11px] outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!quickModInput.trim()}
-                      className="rounded-md bg-primary px-2 text-[11px] font-bold text-primary-foreground disabled:opacity-50"
-                    >
-                      <Send className="h-3 w-3" />
-                    </button>
-                  </form>
-                </>
-              )}
-            </FloatingBox>
-          )}
+          {/* Team messages are written in the Private Team Chat tab of the chat panel, never in a box over the controls. */}
         </>
       )}
 
