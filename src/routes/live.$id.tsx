@@ -450,6 +450,7 @@ function LiveDetail() {
     "auto",
   );
   const [obsMetrics, setObsMetrics] = useState<HlsVideoMetrics | null>(null);
+  const [liveSource, setLiveSource] = useState<"webrtc" | "hls" | null>(null);
   const [cameraFit, setCameraFit] = useState<"fit" | "fill">(() => {
     if (typeof window === "undefined") return "fit";
     return (localStorage.getItem("live-camera-fit") as "fit" | "fill") || "fit";
@@ -1680,24 +1681,27 @@ function LiveDetail() {
     stopLegacyCameraPreview();
     if (stream?.status === 'ended') setCallJoined(false);
   }, [stream?.status, hostStudio.stopPublish, stopLegacyCameraPreview]);
+  // The automatic crop exists for outside encoders (OBS), which reach viewers over HLS. A browser broadcast arrives
+  // over WebRTC already composed by the seller, so it is always shown centred and at its own size.
+  const cropMetrics = liveSource === "hls" ? obsMetrics : null;
   const obsTinyFeed =
-    !!obsMetrics &&
-    (obsMetrics.hasLargeBlackBorders ||
-      (!!obsMetrics.activeWidthRatio && obsMetrics.activeWidthRatio < 0.72) ||
-      (!!obsMetrics.activeHeightRatio && obsMetrics.activeHeightRatio < 0.72));
+    !!cropMetrics &&
+    (cropMetrics.hasLargeBlackBorders ||
+      (!!cropMetrics.activeWidthRatio && cropMetrics.activeWidthRatio < 0.72) ||
+      (!!cropMetrics.activeHeightRatio && cropMetrics.activeHeightRatio < 0.72));
   const obsScale =
     obsDisplayMode === "horizontal"
       ? 1
       : obsDisplayMode === "vertical"
         ? Math.max(
-            obsMetrics?.recommendedZoom ?? 1,
-            obsMetrics?.orientation === "horizontal" ? 1.35 : 1,
+            cropMetrics?.recommendedZoom ?? 1,
+            cropMetrics?.orientation === "horizontal" ? 1.35 : 1,
           )
         : obsDisplayMode === "fit" || obsTinyFeed
-          ? (obsMetrics?.recommendedZoom ?? 1)
+          ? (cropMetrics?.recommendedZoom ?? 1)
           : 1;
-  const obsPositionX = obsMetrics?.activeCenterX ?? 50;
-  const obsPositionY = obsMetrics?.activeCenterY ?? 50;
+  const obsPositionX = cropMetrics?.activeCenterX ?? 50;
+  const obsPositionY = cropMetrics?.activeCenterY ?? 50;
   const hlsLooksBlank = !!obsMetrics?.canAnalyzeFrame && (obsMetrics.activeAreaRatio ?? 0) < 0.03;
   const obsVideoStyle = {
     objectFit: (cameraFit === "fit" ? "contain" : "cover") as "contain" | "cover",
@@ -2322,7 +2326,6 @@ function LiveDetail() {
   // viewers must not open invisible Calls sessions or they can hit stale 410s.
   // A show playing over WebRTC is a browser broadcast: every camera, co-hosts included, is already inside that
   // picture, so a plain viewer opens no second video connection (it only cost battery and data).
-  const [liveSource, setLiveSource] = useState<"webrtc" | "hls" | null>(null);
   const viewerCall = useCloudflareCalls({
     enabled:
       // Signed-out viewers cannot open a co-host video connection (it needs an account), so they do not try.
@@ -2723,7 +2726,8 @@ function LiveDetail() {
     if (isSeller) return;
     try {
       const saved = window.sessionStorage.getItem(viewKey) ?? window.localStorage.getItem(viewKey);
-      if (saved) setRawView({ ...SELLER_VIEW, ...JSON.parse(saved) });
+      // The camera choice comes back; zoom and its position always start again centred when a buyer joins.
+      if (saved) setRawView({ ...SELLER_VIEW, ...JSON.parse(saved), zoom: 1, panX: 0, panY: 0 });
     } catch { /* nothing saved */ }
   }, [viewKey, isSeller]);
   const setView = (next: ViewerView) => {
@@ -2735,7 +2739,7 @@ function LiveDetail() {
     } catch { /* private browsing */ }
   };
   const resetView = () => setView(SELLER_VIEW);
-  const setFocusKey = (key: string | null) => setView(key ? { ...view, mode: view.mode === "seller" ? "single" : view.mode, main: key, second: view.second === key ? view.main : view.second } : { ...view, mode: "seller", main: null, second: null, pinned: false });
+  const setFocusKey = (key: string | null) => setView(key ? { ...view, zoom: 1, panX: 0, panY: 0, mode: view.mode === "seller" ? "single" : view.mode, main: key, second: view.second === key ? view.main : view.second } : { ...view, zoom: 1, panX: 0, panY: 0, mode: "seller", main: null, second: null, pinned: false });
   const focusTile = view.mode === "seller" ? null : viewerCameras.find((t) => t.key === view.main) ?? null;
   const secondTile = view.mode === "split" || view.mode === "pip" ? viewerCameras.find((t) => t.key === view.second) ?? null : null;
   const videoAreaRef = useRef<HTMLDivElement>(null);
@@ -4907,7 +4911,7 @@ function LiveDetail() {
                   <PanelRightClose className="h-4 w-4" />
                 </button>
               </div>
-              <CameraManager rows={hostCameraRows} spare={hostSpareCameras} error={hostStudio.error} allDown={hostFeedsDown} micNote={hostStudio.micNote}
+              <CameraManager rows={hostCameraRows} spare={hostSpareCameras} error={hostStudio.error} errorDetail={hostStudio.errorDetail} allDown={hostFeedsDown} micNote={hostStudio.micNote}
                 {...(typeof window !== "undefined" && window.self === window.top ? { detected: hostStudio.cameraDevices.length } : {})}
                 onReconnect={hostStudio.reconnectSource} onReplace={hostStudio.replaceCamera} onRemove={(sid) => hostStudio.removeSource(sid)}
                 onAdd={(deviceId) => hostStudio.addCamera(deviceId)} onDismissError={hostStudio.clearError} />

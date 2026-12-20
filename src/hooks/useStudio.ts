@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraHelpText, cameraProblem, type CameraProblemContext } from '@/lib/liveCameraManager';
-import { micHelpText, micProblem, openCameraWithOptionalMic } from '@/lib/cameraOpen';
-import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
+import { cameraFailureDetail, micHelpText, micProblem, openCameraWithOptionalMic } from '@/lib/cameraOpen';
+import { cameraRequestKey, canAddCamera, defaultTileLayout, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
 
 /**
  * Browser-native streaming studio.
@@ -197,6 +197,12 @@ export function useStudio(opts: {
   const [error, setError] = useState<string | null>(null);
   // Why there is no sound although the camera is on. Kept apart from camera errors so starting another camera never wipes it.
   const [micNote, setMicNote] = useState<string | null>(null);
+  // The browser's own answer for the last camera that would not open (error, permission, devices offered).
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const noteCameraFailure = useCallback((e: unknown) => {
+    setErrorDetail(null);
+    void cameraFailureDetail(e, { permissions: navigator.permissions as never, mediaDevices: navigator.mediaDevices }).then(setErrorDetail, () => {});
+  }, []);
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
   const [micDeviceId, setMicDeviceIdState] = useState<string | null>(() => {
@@ -283,9 +289,10 @@ export function useStudio(opts: {
       return await refreshDevices();
     } catch (e: any) {
       setError(cameraErrorMessage(e, { requestedDevice: false }));
+      noteCameraFailure(e);
       return [];
     }
-  }, [refreshDevices]);
+  }, [refreshDevices, noteCameraFailure]);
 
   useEffect(() => {
     refreshDevices();
@@ -294,18 +301,8 @@ export function useStudio(opts: {
   }, [refreshDevices]);
 
   // ─── Default freeform layout for a new source ──────────────────────────
-  const makeDefaultLayout = useCallback((index: number): FreeformLayout => {
-    // Stagger new tiles in a 3-col grid so they don't fully overlap.
-    const col = index % 3;
-    const row = Math.floor(index / 3) % 3;
-    return {
-      x: 0.05 + col * 0.3,
-      y: 0.1 + row * 0.3,
-      w: 0.35,
-      h: 0.45,
-      z: index + 1,
-    };
-  }, []);
+  // The first picture fills the frame viewers receive; later ones are small corner windows (studioSources.ts).
+  const makeDefaultLayout = useCallback((index: number): FreeformLayout => defaultTileLayout(index), []);
 
   useEffect(() => {
     const missing = sources.filter((s) => !layouts[s.id]);
@@ -328,6 +325,7 @@ export function useStudio(opts: {
       let requestKey: string | null = null;
       try {
         setError(null);
+        setErrorDetail(null);
         // A camera that lost its picture stays listed with its name, position and settings until the seller removes
         // it. Adding its device again reconnects that same camera; adding another device never removes it.
         const lostCamera = disconnectedCameraFor(sourcesRef.current, deviceId);
@@ -480,6 +478,7 @@ export function useStudio(opts: {
         return id;
       } catch (e: any) {
         setError(cameraErrorMessage(e, { requestedDevice: !!deviceId && e?.pbAnyCamera !== true }));
+        noteCameraFailure(e);
         // Show what the device really offers now, so the list never keeps a camera that is gone.
         void refreshDevices();
         return null;
@@ -487,7 +486,7 @@ export function useStudio(opts: {
         if (requestKey) openingCameraKeysRef.current.delete(requestKey);
       }
     },
-    [refreshDevices, makeDefaultLayout],
+    [refreshDevices, makeDefaultLayout, noteCameraFailure],
   );
 
   const addScreen = useCallback(async () => {
@@ -609,7 +608,10 @@ export function useStudio(opts: {
     });
     setLayouts((prev) => {
       const { [id]: _, ...rest } = prev;
-      return rest;
+      // The one picture left fills the frame again, so viewers are never left with a small window in a black picture.
+      const left = Object.keys(rest);
+      const only = left.length === 1 ? left[0] : undefined;
+      return only !== undefined ? { [only]: defaultTileLayout(0) } : rest;
     });
     setExpandedId((cur) => (cur === id ? null : cur));
   }, []);
@@ -1475,6 +1477,7 @@ export function useStudio(opts: {
     reconnectSource,
     replaceCamera,
     error,
+    errorDetail,
     micNote,
     cameraDevices,
     audioDevices,
@@ -1514,7 +1517,7 @@ export function useStudio(opts: {
     deletePreset,
     startPublish,
     stopPublish,
-    clearError: () => setError(null),
+    clearError: () => { setError(null); setErrorDetail(null); },
   };
 }
 

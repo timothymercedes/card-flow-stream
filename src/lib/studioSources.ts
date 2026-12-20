@@ -35,3 +35,16 @@ export function disconnectedCameraFor<S extends CameraSourceLike & { id: string 
 export function shouldReleaseReplacedStream(current: MediaStream, next: MediaStream, ownsStream = true) {
   return ownsStream && current !== next;
 }
+
+export type TileLayout = { x: number; y: number; w: number; h: number; z: number };
+const INSET_CORNERS: readonly (readonly [number, number])[] = [[0.68, 0.66], [0.02, 0.66], [0.68, 0.04], [0.02, 0.04]];
+/**
+ * Where a newly added picture goes in the frame sent to viewers (fractions of the frame). The first one fills the
+ * whole frame, so a one-camera show is never a small tile in a black picture; later ones are small windows in the
+ * corners, drawn on top, which the seller can move and resize.
+ */
+export function defaultTileLayout(index: number): TileLayout {
+  if (!(index > 0)) return { x: 0, y: 0, w: 1, h: 1, z: 1 };
+  const corner = INSET_CORNERS[(Math.floor(index) - 1) % INSET_CORNERS.length] ?? [0.68, 0.66];
+  return { x: corner[0], y: corner[1], w: 0.3, h: 0.3, z: Math.floor(index) + 1 };
+}

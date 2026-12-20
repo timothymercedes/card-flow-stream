@@ -12,6 +12,8 @@ export function CameraManager(props: {
   /** Cameras on this device that are not in the show yet. */
   spare: { deviceId: string; label: string }[];
   error: string | null;
+  /** What the browser itself reported for that failure (error, permission, devices offered). */
+  errorDetail?: string | null;
   /** The camera is on but there is no sound, and why. */
   micNote?: string | null;
   allDown: boolean;
@@ -43,7 +45,7 @@ export function CameraManager(props: {
       {props.micNote && <p role="alert" data-testid="mic-note" className="rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-[11px]">{props.micNote}</p>}
       {props.error && (
         <div role="alert" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-[11px]">
-          <p>{props.error}</p>
+          <div className="min-w-0"><p>{props.error}</p>{props.errorDetail && <p data-testid="camera-error-detail" className="mt-1 break-words text-[10px] text-muted-foreground">{tx("Details from your browser")}: {props.errorDetail}</p>}</div>
           <button type="button" onClick={props.onDismissError} className="rounded-full px-2 font-bold hover:bg-muted">{tx("OK")}</button>
         </div>
       )}

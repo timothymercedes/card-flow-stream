@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { micProblem, openCameraWithOptionalMic } from "@/lib/cameraOpen";
+import { cameraFailureDetail, micProblem, openCameraWithOptionalMic } from "@/lib/cameraOpen";
 import { broadcastBlockReason, cameraHelp, cameraProblem } from "@/lib/liveCameraManager";
 
 const fail = (name: string, message = "") => Object.assign(new Error(message), { name });
@@ -85,5 +85,22 @@ describe("why a round cannot start (the rule itself is unchanged)", () => {
     expect(broadcastBlockReason({ ...base, publishState: "reconnecting" })).toMatch(/has not been able to connect to the video service/);
     expect(broadcastBlockReason({ ...base, publishState: "reconnecting", everConnected: true })).toMatch(/not reaching viewers right now/);
     expect(broadcastBlockReason({ ...base, publishState: "connecting" })).toMatch(/still connecting/);
+  });
+});
+
+describe("what the browser itself reported for a camera that would not open", () => {
+  const devices = [{ kind: "videoinput", label: "Private Cam Model X" }, { kind: "videoinput", label: "" }, { kind: "audioinput", label: "Mic" }];
+  it("gives the error, this site's permission and the devices offered, without device names", async () => {
+    const detail = await cameraFailureDetail(fail("NotReadableError", "Could not start video source"), {
+      permissions: { query: async () => ({ state: "granted" }) }, mediaDevices: { enumerateDevices: async () => devices },
+    });
+    expect(detail).toBe("NotReadableError: Could not start video source · camera permission for this site: granted · cameras offered: 2 (1 readable), microphones offered: 1");
+    expect(detail).not.toContain("Private Cam");
+  });
+  it("still answers when the browser reports neither permission nor devices", async () => {
+    const detail = await cameraFailureDetail(fail("NotAllowedError", "Permission denied"), {
+      permissions: { query: async () => { throw new TypeError("unsupported"); } }, mediaDevices: { enumerateDevices: async () => { throw new Error("refused"); } },
+    });
+    expect(detail).toBe("NotAllowedError: Permission denied · camera permission for this site: not reported · not reported");
   });
 });

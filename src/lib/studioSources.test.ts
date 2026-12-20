@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { canAddCamera, cameraRequestKey, disconnectedCameraFor, matchesCameraDevice, shouldReleaseReplacedStream } from './studioSources';
+import { canAddCamera, cameraRequestKey, defaultTileLayout, disconnectedCameraFor, matchesCameraDevice, shouldReleaseReplacedStream } from './studioSources';
 
 const stream = (label: string, readyState: 'live' | 'ended' = 'live') => ({
   getVideoTracks: () => [{ label, readyState }],
@@ -39,5 +39,20 @@ describe('studio camera sources', () => {
     expect(shouldReleaseReplacedStream(oldStream, newStream, false)).toBe(false);
     if (shouldReleaseReplacedStream(oldStream, newStream)) stop();
     expect(stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe('where a new picture goes in the frame viewers receive', () => {
+  it('the first camera fills the whole frame, so a one-camera show is centred on every screen', () => {
+    expect(defaultTileLayout(0)).toEqual({ x: 0, y: 0, w: 1, h: 1, z: 1 });
+  });
+  it('later cameras are small windows inside the frame, drawn on top, each in a different corner', () => {
+    const tiles = [1, 2, 3, 4].map(defaultTileLayout);
+    for (const t of tiles) {
+      expect(t.x).toBeGreaterThanOrEqual(0); expect(t.y).toBeGreaterThanOrEqual(0);
+      expect(t.x + t.w).toBeLessThanOrEqual(1); expect(t.y + t.h).toBeLessThanOrEqual(1);
+      expect(t.z).toBeGreaterThan(1);
+    }
+    expect(new Set(tiles.map((t) => `${t.x},${t.y}`)).size).toBe(4);
   });
 });

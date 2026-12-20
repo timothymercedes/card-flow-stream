@@ -54,3 +54,27 @@ export function micHelpText(problem: MicProblem): string {
     default: return "Your camera is on, but the microphone could not be opened. Choose one under Microphone. Viewers hear no sound until then.";
   }
 }
+
+type PermissionReader = { query(descriptor: { name: string }): Promise<{ state: string }> };
+type DeviceLister = { enumerateDevices(): Promise<readonly { kind: string; label: string }[]> };
+/**
+ * What the browser itself says about a camera that would not open: its error, this site's camera permission and how
+ * many cameras and microphones it offers. Shown to the seller beside the help text so the real refusal is known.
+ * Device names are never included.
+ */
+export async function cameraFailureDetail(error: unknown, env: { permissions?: PermissionReader | undefined; mediaDevices?: DeviceLister | undefined }): Promise<string> {
+  const e = error as { name?: unknown; message?: unknown } | null;
+  const name = typeof e?.name === "string" && e.name ? e.name : "Error";
+  const message = typeof e?.message === "string" ? e.message.replace(/\s+/g, " ").trim().slice(0, 100) : "";
+  let permission = "not reported";
+  try { if (env.permissions) permission = (await env.permissions.query({ name: "camera" })).state; } catch { /* this browser does not report it */ }
+  let devices = "not reported";
+  try {
+    if (env.mediaDevices) {
+      const all = await env.mediaDevices.enumerateDevices();
+      const cameras = all.filter((d) => d.kind === "videoinput"), mics = all.filter((d) => d.kind === "audioinput");
+      devices = `cameras offered: ${cameras.length} (${cameras.filter((d) => d.label).length} readable), microphones offered: ${mics.length}`;
+    }
+  } catch { /* listing refused */ }
+  return `${name}${message && message !== name ? `: ${message}` : ""} · camera permission for this site: ${permission} · ${devices}`;
+}

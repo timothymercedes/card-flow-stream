@@ -1726,3 +1726,9 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] Waits on real devices: iPhone, Android, tablet, USB camera unplug and replug, several cameras, OBS, Companion Mode on two devices, buyer and seller at the same time.
 - [ ] Waits on the Owner: apply the unpaid-win recovery package; approve a card-processor check tested in the payment test environment; then the expiry setting.
 - [ ] Not built: camera transfer between seller devices, extending a round when cameras fail, pinch zoom, Companion camera management from the second device, saved shipping profiles in the live picker (needs the Smart Shipping database change).
+
+## Live streaming retest after publishing (Owner report Dec 20 2026, 13:12 and 13:16 UTC)
+- [x] Viewer picture off-screen on phones: the first camera now fills the picture sent to viewers (it was a small window in the upper-left of a black picture), the automatic crop applies only to outside encoders, and zoom and camera choice reset on joining and on switching camera. Checked with a test camera in the auction room and by tests; not yet seen on a real phone.
+- [x] Regular Live Auction camera: the auction room and Flex Live use the same camera code; the auction room opened a test camera here. The failed attempts were Edge on pullbidlive.com, the working Flex one was a phone in the preview. Camera Manager now shows the browser's own answer (error, permission, cameras offered) under the message.
+- [x] Live Now: a show appears only after video is confirmed, by design; the two failed shows never sent video. Round start is still refused without a working broadcast (checked).
+- [ ] Waits on the Owner: publish, then the real two-device test (seller on computer in Edge, buyer on phone); if the camera fails, send the "Details from your browser" line.
