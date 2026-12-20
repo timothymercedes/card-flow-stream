@@ -204,16 +204,22 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
  * re-checked before a never-checked draft, on a "draft" turn the other way round. Neither kind can starve
  * the other, and nothing is removed or unpublished by the ordering itself.
  */
-async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn): Promise<string | null> {
+async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn, empty: { draft: boolean; published: boolean }): Promise<string | null> {
   const { db } = ctx;
   const excl = skip.size ? `(${[...skip].join(",")})` : "(00000000-0000-0000-0000-000000000000)";
+  // A kind that had nothing left is not asked again in the same run: with no draft waiting, that question reads
+  // every unchecked link (tens of thousands) and was being repeated for each product checked.
   const draft = async () => {
+    if (empty.draft) return null;
     const { data } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "pending").eq("sync_status", "unverified").is("last_synced_at", null).eq("bazaar_products.status", "draft").not("product_id", "in", excl).order("created_at").limit(1);
+    if (data && data.length === 0) empty.draft = true;
     return data?.[0]?.product_id ?? null;
   };
   const published = async () => {
+    if (empty.published) return null;
     const cutoff = new Date(Date.now() - REQUALIFY_AFTER_HOURS * 3600_000).toISOString();
     const { data } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "approved").lt("last_synced_at", cutoff).eq("bazaar_products.status", "published").not("product_id", "in", excl).order("last_synced_at").limit(1);
+    if (data && data.length === 0) empty.published = true;
     return data?.[0]?.product_id ?? null;
   };
   return turn === "published" ? (await published()) ?? (await draft()) : (await draft()) ?? (await published());
@@ -259,9 +265,10 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
   const tried = new Set<string>();
   // Stage 2 runs first for ~half the slice so a slow or empty CJ search can never starve qualification.
   let turns = 0;
+  const empty = { draft: false, published: false };
   const qualify = async (until: number) => {
     while (!quota && Date.now() < until) {
-      const id = await nextToQualify(ctx, tried, qualifyTurn(turns++));
+      const id = await nextToQualify(ctx, tried, qualifyTurn(turns++), empty);
       if (!id) break;
       tried.add(id);
       try { const r = await qualifyOne(ctx, id); if (r === "published") published++; else if (r === "hidden") hidden++; }
@@ -282,7 +289,7 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
         // A refused call is not this product's outcome: stop here so the same product is read again after the pause.
         try { res = await importFast(ctx, item, cat); } catch (e) { if (isCjRefusedCall(e)) throw e; res = { r: "error", productId: null }; }
         await record(ctx, item.ref, cat, res.r, res.productId);
-        if (res.r === "imported") imported++;
+        if (res.r === "imported") { imported++; empty.draft = false; } // a new draft is waiting to be checked
         processed++; s.cursor.offset = i + 1;
         const { data: kept } = await save(false, processed, null);
         if (!kept) { lost = true; break outer; } // lease lost: stop without overwriting another worker

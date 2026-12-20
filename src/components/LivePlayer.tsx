@@ -3,6 +3,7 @@ import { Loader2, RefreshCw, WifiOff, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HlsPlayer, type HlsVideoMetrics } from '@/components/HlsPlayer';
 import { playbackHasFrames, type PlaybackState } from '@/lib/playbackState';
+import { readReceiveSample, receiveLines, summarizeReceive, type ReceiveSample } from '@/lib/liveStats';
 import { legacyPlaybackState, livePlaybackStatus, liveRetryDelayMs, whepUrlFromHls, type LivePlaybackStatus, type LiveSource } from '@/lib/whepPlayback';
 
 const FIRST_FRAME_MS = 12_000;
@@ -35,6 +36,39 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
   const [attempt, setAttempt] = useState(0);
   const hlsFailed = useRef<() => void>(() => {});
   const hlsLive = useRef<() => void>(() => {});
+  const rtcPeer = useRef<RTCPeerConnection | null>(null);
+  const lastSample = useRef<ReceiveSample | null>(null);
+  const firstFrameMs = useRef<number | null>(null);
+  const reconnects = useRef(0);
+  // Measurements are shown only when the address ends with ?stats=1, for testing a show on a second device.
+  const [showStats, setShowStats] = useState(false);
+  const [statLines, setStatLines] = useState<string[]>([]);
+  useEffect(() => { try { setShowStats(!preview && new URLSearchParams(window.location.search).get('stats') === '1'); } catch { /* no address to read */ } }, [preview]);
+  useEffect(() => {
+    if (!showStats) return;
+    const read = async () => {
+      if (source === 'webrtc' && rtcPeer.current) {
+        const sample = await readReceiveSample(rtcPeer.current).catch(() => null);
+        if (!sample) return;
+        const summary = summarizeReceive(lastSample.current, sample);
+        lastSample.current = sample;
+        if (summary) setStatLines(['Playing over WebRTC (lowest delay)', ...receiveLines(summary, firstFrameMs.current, reconnects.current)]);
+      } else if (source === 'hls' && hlsVideo.current) {
+        const video = hlsVideo.current;
+        const quality = video.getVideoPlaybackQuality?.();
+        const behind = video.dataset['liveDelay'];
+        setStatLines([
+          'Playing over HLS (show sent from an outside encoder)',
+          `Behind the host: ${behind ? `about ${behind} s` : '—'}`,
+          `Dropped frames: ${quality && quality.totalVideoFrames > 0 ? `${Math.round((quality.droppedVideoFrames / quality.totalVideoFrames) * 1000) / 10}%` : '—'} · ${video.videoWidth}x${video.videoHeight}`,
+          `First picture after: ${firstFrameMs.current === null ? '—' : `${firstFrameMs.current} ms`} · Reconnections: ${reconnects.current}`,
+        ]);
+      } else setStatLines(['No picture yet']);
+    };
+    void read();
+    const timer = setInterval(() => { void read(); }, 2000);
+    return () => clearInterval(timer);
+  }, [showStats, source]);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const soundBlocked = useRef(onSoundBlocked);
@@ -67,6 +101,8 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       const video = rtcVideo.current;
       if (video) { try { video.pause(); } catch { /* not playing */ } video.srcObject = null; }
     };
+    const startedAt = performance.now();
+    const firstPicture = () => { if (!everPlayed) firstFrameMs.current = Math.round(performance.now() - startedAt); else reconnects.current += 1; };
     const pause = (ms: number) => new Promise<void>((resolve) => { wake = resolve; timer = setTimeout(resolve, ms); });
 
     /** Resolves true once video frames are on screen; false when WebRTC playback is not available right now. */
@@ -88,12 +124,16 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
       };
       try {
         await peer.setLocalDescription(await peer.createOffer());
-        // Give the browser a moment to collect its network routes so one request is enough.
+        // Send the request as soon as the browser knows its public route. Waiting for every route (which often ran
+        // into the full 1.5 seconds on devices with several network adapters) only delayed the first picture.
         await new Promise<void>((resolve) => {
           if (peer.iceGatheringState === 'complete') return resolve();
-          const done = () => { if (peer.iceGatheringState === 'complete') { peer.removeEventListener('icegatheringstatechange', done); resolve(); } };
+          const finish = () => { peer.removeEventListener('icegatheringstatechange', done); peer.removeEventListener('icecandidate', found); resolve(); };
+          const done = () => { if (peer.iceGatheringState === 'complete') finish(); };
+          const found = (event: RTCPeerConnectionIceEvent) => { if (!event.candidate || event.candidate.type === 'srflx') finish(); };
           peer.addEventListener('icegatheringstatechange', done);
-          setTimeout(resolve, 1500);
+          peer.addEventListener('icecandidate', found);
+          setTimeout(finish, 1500);
         });
         if (stopped || pc !== peer) return false;
         const response = await fetch(whepUrl, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: peer.localDescription?.sdp ?? '', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -138,17 +178,24 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
     };
     /** Resolves when HLS playback gives up, so the loop can try WebRTC again. */
     const watchHls = () => new Promise<void>((resolve) => {
+      let hlsCounted = false;
       hlsFailed.current = resolve;
-      hlsLive.current = () => { everPlayed = true; cycles = 0; report(true); };
+      hlsLive.current = () => { if (!hlsCounted) { hlsCounted = true; firstPicture(); } everPlayed = true; cycles = 0; report(true); };
     });
 
     void (async () => {
       report(false);
       while (!stopped) {
+        // Both ways of playing are asked at the same moment, so a show sent from an outside encoder does not wait
+        // for the WebRTC answer before its own playback is even looked up.
+        const hlsReady = hlsAvailable();
         if (await playWebRtc()) {
+          firstPicture();
           everPlayed = true; cycles = 0;
+          rtcPeer.current = pc; lastSample.current = null;
           setSource('webrtc'); report(true);
           await watchWebRtc();
+          rtcPeer.current = null;
           closeRtc();
           if (stopped) return;
           report(false);
@@ -156,7 +203,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
         }
         closeRtc();
         if (stopped) return;
-        if (await hlsAvailable()) {
+        if (await hlsReady) {
           if (stopped) return;
           setSource('hls');
           await watchHls();
@@ -205,6 +252,7 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
     {source === 'hls' && <HlsPlayer ref={hlsVideo} bare src={hlsUrl} {...(className ? { className } : {})} {...(style ? { style } : {})} muted={muted} autoPlay {...(onSoundBlocked ? { onSoundBlocked } : {})}
       {...(onVideoMetrics ? { onVideoMetrics } : {})}
       onPlaybackState={(state) => { if (state === 'live') hlsLive.current(); else if (state === 'failed') hlsFailed.current(); else setStatus((current) => (current === 'live' ? 'reconnecting' : current)); }} />}
+    {showStats && statLines.length > 0 && <div data-testid="live-stats" className="pointer-events-none absolute left-2 top-2 z-30 max-w-[92%] rounded-md bg-black/75 p-2 font-mono text-[10px] leading-tight text-white">{statLines.map((line) => <p key={line}>{line}</p>)}</div>}
     {status !== 'live' && (preview
       ? null
       : <div role="status" aria-live="polite" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/90 p-6 text-center text-foreground">

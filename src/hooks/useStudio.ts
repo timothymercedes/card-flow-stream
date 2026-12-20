@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createFramePacer, readSendSample, sendLines, summarizeSend, type SendSample } from "@/lib/liveStats";
 import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraHelpText, cameraProblem, type CameraProblemContext } from '@/lib/liveCameraManager';
@@ -14,6 +15,14 @@ import { EXTRA_CAMERA_SIZES, cameraRequestKey, canAddCamera, defaultTileLayout, 
  *
  * Think: a tiny in-browser OBS. No external software required.
  */
+
+/** True only when the browser states that this site may already use the camera; unknown counts as no. */
+async function cameraAlreadyAllowed(): Promise<boolean> {
+  try {
+    const status = await navigator.permissions?.query({ name: "camera" as PermissionName });
+    return status?.state === "granted";
+  } catch { return false; }
+}
 
 const CANVAS_W = 1280;
 const CANVAS_H = 720;
@@ -285,6 +294,12 @@ export function useStudio(opts: {
       if (sourcesRef.current.some((s) => s.kind === "camera" && hasLiveVideoTrack(s.stream))) {
         return await refreshDevices();
       }
+      // When the browser already allows the camera, listing the cameras needs no test opening: opening and closing
+      // a camera just to ask costs its whole start-up time and can leave it busy for the real opening that follows.
+      if (await cameraAlreadyAllowed()) {
+        const known = await refreshDevices();
+        if (known.some((d) => d.deviceId)) return known;
+      }
       const permissionProbe = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: false,
@@ -324,9 +339,11 @@ export function useStudio(opts: {
 
   // ─── Add / remove sources ───────────────────────────────────────────────
   const reconnectRef = useRef<((id: string) => Promise<boolean>) | null>(null);
+  const cameraStartMsRef = useRef<number | null>(null);
   const addCamera = useCallback(
     async (deviceId?: string) => {
       let requestKey: string | null = null;
+      const cameraAskedAt = performance.now();
       try {
         setError(null);
         setErrorDetail(null);
@@ -460,6 +477,7 @@ export function useStudio(opts: {
         }
         if (!opened) throw Object.assign(lastError ?? new Error("Could not access camera"), { pbAnyCamera: triedAnyCamera });
         const stream = opened.stream;
+        cameraStartMsRef.current = Math.round(performance.now() - cameraAskedAt);
         if (firstCamera) setMicNote(opened.micError ? micHelpText(micProblem(opened.micError)) : null);
         const track = stream.getVideoTracks()[0];
         const settings = track?.getSettings();
@@ -900,8 +918,11 @@ export function useStudio(opts: {
 
     // Browsers stop animation frames when the tab is hidden, the phone locks or another app comes forward,
     // which froze the picture viewers received. While hidden, a background timer keeps drawing at a lower rate.
-    function frame() {
-      draw();
+    // A 120 or 144 Hz screen asks for four or five times more frames than the broadcast carries; drawing only the
+    // frames that are sent leaves the processor for the cameras and the encoder.
+    const pace = createFramePacer(FPS);
+    function frame(now: number) {
+      if (pace(now)) draw();
       rafRef.current = document.hidden ? null : requestAnimationFrame(frame);
     }
     let worker: Worker | null = null;
@@ -928,6 +949,9 @@ export function useStudio(opts: {
 
   // ─── WHIP publish ───────────────────────────────────────────────────────
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  const sendSampleRef = useRef<SendSample | null>(null);
+  const connectMsRef = useRef<number | null>(null);
+  const reconnectCountRef = useRef(0);
   const whipResRef = useRef<string | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -987,6 +1011,7 @@ export function useStudio(opts: {
   const startPublish = useCallback(async () => {
     if (!whipUrl || !canvasRef.current || pcRef.current) return;
     intentionalStopRef.current = false;
+    const publishStartedAt = performance.now();
     try {
       const audioCtx = new AudioContext();
       audioCtxRef.current = audioCtx;
@@ -1066,6 +1091,9 @@ export function useStudio(opts: {
       }
       setPublishing(true);
       setPublishState("live");
+      connectMsRef.current = Math.round(performance.now() - publishStartedAt);
+      if (everConnectedRef.current) reconnectCountRef.current += 1;
+      sendSampleRef.current = null;
       everConnectedRef.current = true;
       setEverConnected(true);
       // A note about the microphone stays; a connection warning is over.
@@ -1514,6 +1542,17 @@ export function useStudio(opts: {
   }, [sources.length]);
 
 
+  /** What this device really sent in the last few seconds, or null while the broadcast is not connected. */
+  const readBroadcastStats = useCallback(async (): Promise<string[] | null> => {
+    const pc = pcRef.current;
+    if (!pc || pc.connectionState !== "connected") return null;
+    const sample = await readSendSample(pc).catch(() => null);
+    if (!sample) return null;
+    const summary = summarizeSend(sendSampleRef.current, sample, FPS);
+    sendSampleRef.current = sample;
+    return summary ? sendLines(summary, { cameraStartMs: cameraStartMsRef.current, connectMs: connectMsRef.current, reconnects: reconnectCountRef.current }) : [];
+  }, []);
+
   return {
     sources,
     scene,
@@ -1550,6 +1589,7 @@ export function useStudio(opts: {
     setSnapEnabled,
     refreshDevices,
     requestCameraPermission,
+    readBroadcastStats,
     addCamera,
     addScreen,
     addExternalStream,

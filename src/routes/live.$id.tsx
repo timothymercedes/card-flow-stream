@@ -104,6 +104,7 @@ import { chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, st
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
 import { CameraManager } from "@/components/live/CameraManager";
+import { BroadcastMeasurements } from "@/components/live/BroadcastMeasurements";
 import { allFeedsDown, broadcastBlockReason, cameraRows } from "@/lib/liveCameraManager";
 import { openCameraWithOptionalMic } from "@/lib/cameraOpen";
 import { hasLiveVideoTrack } from "@/lib/studioSources";
@@ -4923,6 +4924,7 @@ function LiveDetail() {
                 {...(typeof window !== "undefined" && window.self === window.top ? { detected: hostStudio.cameraDevices.length } : {})}
                 onReconnect={hostStudio.reconnectSource} onReplace={hostStudio.replaceCamera} onRemove={(sid) => hostStudio.removeSource(sid)}
                 onAdd={(deviceId) => hostStudio.addCamera(deviceId)} onDismissError={hostStudio.clearError} />
+              <BroadcastMeasurements read={hostStudio.readBroadcastStats} />
               <div className="mb-2 grid grid-cols-4 gap-1">
                 {hostStudioScenes.map(({ id: sceneId, label, Icon }) => (
                   <button

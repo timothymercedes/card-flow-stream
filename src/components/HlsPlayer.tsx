@@ -220,6 +220,10 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
         backBufferLength: 30,    // smoother seek/recovery without ballooning memory
         maxBufferLength: isWeak ? 20 : 12,
         maxMaxBufferLength: isWeak ? 60 : 30,
+        // A viewer who buffered once must not stay behind for the rest of the show: playback speeds up slightly
+        // (not audibly) until it is back at the normal distance from the host, and jumps forward when far behind.
+        maxLiveSyncPlaybackRate: isWeak ? 1 : 1.08,
+        liveMaxLatencyDurationCount: isWeak ? 12 : 8,
         capLevelToPlayerSize: true,
         capLevelOnFPSDrop: true,
         // Aggressive retry: tolerate brief network blips
@@ -258,6 +262,9 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
     document.addEventListener('visibilitychange', foreground);
     metricsTimer = setInterval(() => {
       reportMetrics();
+      // How far behind the host this viewer is playing, as the player itself measures it.
+      const behind = hls?.latency;
+      if (typeof behind === 'number' && Number.isFinite(behind) && behind > 0) video.dataset['liveDelay'] = behind.toFixed(1); else delete video.dataset['liveDelay'];
       if (Date.now() - lastProgress > PLAYBACK_STALL_MS && recoverAttempts <= PLAYBACK_MAX_RECOVERIES) recover();
     }, 2000);
 

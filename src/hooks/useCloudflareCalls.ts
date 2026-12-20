@@ -264,6 +264,17 @@ export function useCloudflareCalls(opts: {
           const transceivers = publishTracks.map((t) =>
             pc.addTransceiver(t, { direction: "sendonly" }),
           );
+          // Up to eight people share a Flex room, and every phone in it receives all of them. A capped rate that
+          // keeps motion smooth stops one strong connection from flooding the weaker ones and keeps sound in step.
+          for (const tr of transceivers) {
+            if (tr.sender.track?.kind !== "video") continue;
+            try {
+              const params = tr.sender.getParameters();
+              params.degradationPreference = "maintain-framerate";
+              if (params.encodings?.[0]) params.encodings[0].maxBitrate = 900_000;
+              void tr.sender.setParameters(params).catch(() => {});
+            } catch { /* the browser's defaults apply */ }
+          }
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
           const pubBody = {

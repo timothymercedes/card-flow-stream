@@ -1,3 +1,13 @@
+# Live streaming and platform speed — Owner requests Dec 20 2026 15:57 UTC (preview only; nothing published)
+Report: docs/verification/live-streaming-performance-2026-12-20.md
+- [x] Viewers' video asks sooner and looks up both ways of playing at once; outside-encoder viewers return to the live point after buffering
+- [x] Host picture mixed at 30 frames/s instead of the screen's rate; no test opening of an already allowed camera; Flex Live video capped
+- [x] Measurements on screen: host under Camera Manager, viewer with ?stats=1 (English only)
+- [x] PB Bazaar background check no longer repeats its heaviest read for every product (no database change)
+- [ ] Needs the Owner: publish, then the separate-device test with the readouts and the stopwatch method. Live streaming stays unverified until it passes
+- [ ] Owner decision (architecture/cost): per-viewer quality for browser broadcasts; lower delay for outside-encoder shows
+- [ ] Not started from the authorization file: sized picture versions, page-by-page cached returns, server start-up time, Bazaar title search lookup (database change, needs rehearsal and approval)
+
 # My Purchases & Orders and label prices — Owner requests Dec 20 2026 02:02 / 02:10 UTC (preview only; nothing published)
 ## Live streaming camera failure (Dec 20 2026)
 - Done: camera opens without a microphone, cause-specific camera messages, pre-live check releases the camera, saved/default camera fallbacks, accurate round-refusal wording (bid safety rule unchanged). 4,061 tests pass; simulated-camera browser checks pass.
