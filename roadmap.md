@@ -1732,3 +1732,17 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Regular Live Auction camera: the auction room and Flex Live use the same camera code; the auction room opened a test camera here. The failed attempts were Edge on pullbidlive.com, the working Flex one was a phone in the preview. Camera Manager now shows the browser's own answer (error, permission, cameras offered) under the message.
 - [x] Live Now: a show appears only after video is confirmed, by design; the two failed shows never sent video. Round start is still refused without a working broadcast (checked).
 - [ ] Waits on the Owner: publish, then the real two-device test (seller on computer in Edge, buyer on phone); if the camera fails, send the "Details from your browser" line.
+
+## Four recurring repairs — Dec 20 2026 final review
+- [x] Account-backed tour dismissal and reset; tour merge tests pass. Real second-device persistence is still an acceptance check.
+- [x] Picture activity migration 0270 and tour preference migration 0271 applied; historical backfill added 15 posts without notifications; isolated picture rehearsal passed 57 checks.
+- [x] Independent review corrected: profile Posts and picture engagement now use the existing anonymous, policy-enforced public projection for automatic post IDs; hidden/deleted/opted-out activity fails closed. Ordinary posts remain untouched. Two focused tests pass.
+- [x] Store About and Sold no longer represent pending/failed reads as zero sales or an empty order history. Checked on desktop and phone layouts.
+- [x] Camera selection, additional-camera retries, last-frame preservation and camera-safe viewer Fill implemented and regression-tested; no bidding safeguards bypassed.
+- [x] Content measurements in local preview: MeekM visitor identity 5.44s desktop / 5.31s phone, owner identity 1.26s / 1.21s, actual store tabs 3.31s / 3.18s. Earlier visitor baseline was about 7.4s; not a controlled benchmark or a measurement of all images loading. No instant-loading claim.
+- [ ] Acceptance: close a tour and verify another real device; verify public picture change, shared engagement and hide/delete revocation with separate accounts.
+- [ ] Real cameras and separate buyer device: Regular Live and Flex, USB removal/reconnection, front/rear selection and discovery without refresh. Not production-ready until this passes.
+- [ ] Store redesign announcements retain the existing 24-hour limit; cover updates are text-only announcements. These limitations are not represented as fully completed visual redesign sharing.
+- [ ] Independent full-quality camera tracks remain unapproved: existing publishing is one composite; architecture and actual provider-cost decision required before separate streams.
+- [ ] Publication remains Owner-controlled. Orders, financial transactions, shipping and email were not modified by these final review fixes.
+- [x] Final regression suite Dec 20 14:55 UTC: 4,091 passed, 0 failed, 9 previously skipped; 484 test files passed, one skipped. The existing playback test now flips a full signature byte instead of potentially changing only unused base64 bits; security expectations unchanged. Latest compilation entry build OK.

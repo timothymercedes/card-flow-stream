@@ -148,7 +148,10 @@ describe('Cloudflare signed manifest format and direct local manifest enforcemen
       expect((await fetch(`${base}/${subject}/manifest/video.m3u8`)).status).toBe(403);
       expect((await fetch(`${base}/${valid.token}/manifest/video.m3u8`)).status).toBe(200);
       expect((await fetch(`${base}/${expired.token}/manifest/video.m3u8`)).status).toBe(401);
-      expect((await fetch(`${base}/${valid.token.slice(0, -2)}aa/manifest/video.m3u8`)).status).toBe(401);
+      // Change a full signature byte, not the final base64 padding bits (which can decode identically).
+      const signatureStart = valid.token.lastIndexOf('.') + 1;
+      const tampered = valid.token.slice(0, signatureStart) + (valid.token[signatureStart] === 'A' ? 'B' : 'A') + valid.token.slice(signatureStart + 1);
+      expect((await fetch(`${base}/${tampered}/manifest/video.m3u8`)).status).toBe(401);
     } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
   });
 

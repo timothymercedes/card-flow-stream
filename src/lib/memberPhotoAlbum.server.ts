@@ -1,3 +1,4 @@
+import { publicActivityRows } from './publicActivityPosts.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { ACCOUNT_PICTURES, ALBUM_BUCKET, PRIVATE_PICTURE_BUCKET, STORE_PICTURE_BUCKET, albumChanges, albumDeleteCheck, historyPictureViewable, ownedPicturePath, storeIsPublic, type AlbumKind, type AlbumPicture } from './memberPhotoAlbum';
@@ -16,10 +17,11 @@ export async function publicPictureAlbum(db: Admin, userId: string): Promise<Alb
     db.from('member_media_history').select('id,kind,bucket,object_path,uploaded_at').eq('user_id', userId).eq('visibility', 'public').eq('is_current', false).in('kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).order('uploaded_at', { ascending: false, nullsFirst: false }).order('id').limit(120),
     db.from('profiles').select('is_seller,seller_status').eq('id', userId).maybeSingle(),
     // Each picture's own Community post, read together with the pictures.
-    db.from('posts').select('id,activity_source_id').eq('user_id', userId).in('activity_kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).is('deleted_at', null).limit(300),
+    db.from('posts').select('id,activity_source_id,activity_kind').eq('user_id', userId).in('activity_kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).is('deleted_at', null).limit(300),
   ]);
   if (rows.error) return [];
-  const postOf = new Map((made.error ? [] : made.data ?? []).map((p) => [p.activity_source_id, p.id]));
+  const visiblePosts = await publicActivityRows(made.error ? [] : made.data ?? []);
+  const postOf = new Map(visiblePosts.map((p) => [p.activity_source_id, p.id]));
   const store = !seller.error && storeIsPublic(seller.data);
   const out: AlbumPicture[] = [];
   for (const r of rows.data ?? []) {
@@ -36,11 +38,11 @@ export async function publicPictureAlbum(db: Admin, userId: string): Promise<Alb
 export async function currentPicturePost(db: Admin, userId: string): Promise<string | null> {
   const [row, posts] = await Promise.all([
     db.from('member_media_history').select('id').eq('user_id', userId).eq('kind', 'profile_picture').eq('bucket', ALBUM_BUCKET).eq('is_current', true).eq('visibility', 'public').limit(1).maybeSingle(),
-    db.from('posts').select('id,activity_source_id').eq('user_id', userId).eq('activity_kind', 'profile_picture').is('deleted_at', null).order('created_at', { ascending: false }).limit(20),
+    db.from('posts').select('id,activity_source_id,activity_kind').eq('user_id', userId).eq('activity_kind', 'profile_picture').is('deleted_at', null).order('created_at', { ascending: false }).limit(20),
   ]);
   const current = row.error ? null : row.data?.id ?? null;
   if (!current || posts.error) return null;
-  return (posts.data ?? []).find((p) => p.activity_source_id === current)?.id ?? null;
+  return (await publicActivityRows(posts.data ?? [])).find((p) => p.activity_source_id === current)?.id ?? null;
 }
 
 /**

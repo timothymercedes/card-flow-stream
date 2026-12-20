@@ -104,6 +104,8 @@ function StoreContent() {
   const [storeLogo, setStoreLogo] = useState<string | null>(null);
   const [listings, setListings] = useState<any[]>([]);
   const [soldOrders, setSoldOrders] = useState<any[]>([]);
+  const [soldReady, setSoldReady] = useState(false);
+  const [soldFailed, setSoldFailed] = useState(false);
   const [reviews, setReviews] = useState<any[]>([]);
   const [followers, setFollowers] = useState(0);
   const [following, setFollowing] = useState(0);
@@ -212,8 +214,8 @@ function StoreContent() {
     // What the store needs to appear (its listings, reviews and follower figures) is awaited; everything else
     // (trade items, statistics, sold items, the live-show link) arrives by itself and never holds the store back.
     const current = () => version === readVersion.current;
-    setVaultLoading(true); setCompletedReady(false);
-    void Promise.resolve((user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] }))).then((o: any) => { if (current()) setSoldOrders(o.data || []); }, () => {});
+    setVaultLoading(true); setCompletedReady(false); setSoldReady(false); setSoldFailed(false); setSoldOrders([]);
+    void Promise.resolve((user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] }))).then((o: any) => { if (current()) { setSoldOrders(o.data || []); setSoldFailed(!!o.error); setSoldReady(true); } }, () => { if (current()) { setSoldFailed(true); setSoldReady(true); } });
     void Promise.all([(supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }), (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id })]).then(([sc, bc]: any[]) => { if (current() && !sc?.error && !bc?.error) { setSellerCompleted(Number(sc?.data ?? 0)); setBuyerCompleted(Number(bc?.data ?? 0)); setCompletedReady(true); } }, () => {});
     void getVaultDiscovery({ data: { owner: prof.username, full: true } }).then((vc) => {
       if (!current()) return;
@@ -620,13 +622,13 @@ function StoreContent() {
           <div className="store-about space-y-3 py-6 text-sm">
             <h2 className="font-bold">About @{seller.username}</h2>
             {shown.bio ? <p className="whitespace-pre-wrap">{shown.bio}</p> : <p className="text-muted-foreground">This seller hasn't added a store description yet.</p>}
-            <p className="text-xs text-muted-foreground">{sellerCompleted} completed sales{seller.created_at ? ` · member since ${new Date(seller.created_at).toLocaleDateString()}` : ""}</p>
+            <p className="text-xs text-muted-foreground">{completedReady ? `${sellerCompleted} completed sales` : "Sales count unavailable"}{seller.created_at ? ` · member since ${new Date(seller.created_at).toLocaleDateString()}` : ""}</p>
           </div>
         )}
 
         {tab === "sold" && (
           <>
-            {(user?.id !== seller.id || buyerView) ? <div className="store-empty"><Package /><h2>Sold history is private.</h2><p>Public sold-item history is unavailable.</p></div> : soldOrders.length === 0 && <div className="store-empty"><Package /><h2>A new chapter for your shop.</h2><p>No sold items yet.</p></div>}
+            {(user?.id !== seller.id || buyerView) ? <div className="store-empty"><Package /><h2>Sold history is private.</h2><p>Public sold-item history is unavailable.</p></div> : !soldReady ? <p role="status">Loading sold items…</p> : soldFailed ? <p role="status">Sold items could not be loaded. Please try again.</p> : soldOrders.length === 0 && <div className="store-empty"><Package /><h2>A new chapter for your shop.</h2><p>No sold items yet.</p></div>}
             <div className="space-y-2">
               {(user?.id === seller.id && !buyerView ? soldOrders : []).map((o) => (
                 <div key={o.id} className="flex gap-3 pb-panel p-2">

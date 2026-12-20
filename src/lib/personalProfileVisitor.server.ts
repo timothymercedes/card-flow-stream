@@ -1,3 +1,4 @@
+import { publicActivityRows } from './publicActivityPosts.server';
 import { normalizePersonalLinks } from './personalSocialLinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { testerHiddenFrom } from './testerScope.server';
@@ -126,7 +127,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     ]);
     const uname = base.data?.username ?? identity.username;
     return { unavailable: false as const, restricted: true, staff_gate, locked: false, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
-      posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
+      posts: (await publicActivityRows<any>(legacy.data ?? [])).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
       media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts, pictureAlbum: [] as AlbumPicture[], avatarPostId: null as string | null, nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
@@ -151,7 +152,7 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   if (postsRes.error) throw new Error('Profile unavailable.');
   const posts: any[] = postsRes.data ?? [];
   if (!cursor) {
-    for (const l of legacy.data ?? []) posts.push({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed' as const, image_url: l.image_url ?? null, allow_comments: l.allow_comments, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null });
+    for (const l of await publicActivityRows<any>(legacy.data ?? [])) posts.push({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed' as const, image_url: l.image_url ?? null, allow_comments: l.allow_comments, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null });
     posts.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
   }
   const ids = posts.map(p => p.id);
