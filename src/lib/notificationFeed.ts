@@ -9,8 +9,9 @@ export type NoticePage = { items: Notice[]; unreadCount: number; hasMore: boolea
 type ReadPage = (offset: number, size: number) => Promise<NoticePage>;
 
 /** One account/session per instance. Disposal invalidates every outstanding read. */
-export function createNotificationFeed(readPage: ReadPage, pageSize: number, changed: (state: NoticeFeedState) => void) {
-  let state: NoticeFeedState = { items: [], unreadCount: 0, loading: true, loadingMore: false, error: null, hasMore: false };
+/** `shown` is what this member was last shown; it stays on screen while the first read runs and is then replaced. */
+export function createNotificationFeed(readPage: ReadPage, pageSize: number, changed: (state: NoticeFeedState) => void, shown?: NoticeFeedState | null) {
+  let state: NoticeFeedState = shown ? { ...shown, loading: false, loadingMore: false, error: null } : { items: [], unreadCount: 0, loading: true, loadingMore: false, error: null, hasMore: false };
   let version = 0;
   let disposed = false;
   let pages = 1;

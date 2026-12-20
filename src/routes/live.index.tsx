@@ -4,7 +4,8 @@ import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
 import { PromoCountdown, useExpiryTick } from "@/components/PromoCountdown";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
+import { recallPage, rememberPage } from "@/lib/pageMemory";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -66,12 +67,19 @@ function LiveList() {
   const { user, profile } = useAuth();
   const { preferences } = useDiscoveryPreferences();
   const [tab, setTab] = useState<"live" | "scheduled" | "following" | "popular">("live");
-  const [streams, setStreams] = useState<Stream[]>([]);
-  const [liveLoading, setLiveLoading] = useState(true);
+  // The list this member was shown in this tab within the last two minutes stays on screen while it is read again.
+  // It is kept per member (blocks and test accounts give each viewer a different list) and an older one is not
+  // shown, because a show that has since ended must not look live. Visitors always load it fresh.
+  const shownBefore = useRef(recallPage<{ streams: Stream[]; shows: Show[]; counts: Record<string, number> }>(user?.id, "live-list", 120_000)).current;
+  const hasList = useRef(!!shownBefore);
+  // The list is read by a function created on the first draw, before the account is known; this always holds the current member.
+  const viewerId = useRef(user?.id); viewerId.current = user?.id;
+  const [streams, setStreams] = useState<Stream[]>(shownBefore?.streams ?? []);
+  const [liveLoading, setLiveLoading] = useState(!shownBefore);
   const [liveError, setLiveError] = useState(false);
   const promotionNow = useExpiryTick(streams.flatMap(s => [s.promotion_active_until, s.free_promotion_until]));
-  const [viewerCounts, setViewerCounts] = useState<Record<string, number>>({});
-  const [shows, setShows] = useState<Show[]>([]);
+  const [viewerCounts, setViewerCounts] = useState<Record<string, number>>(shownBefore?.counts ?? {});
+  const [shows, setShows] = useState<Show[]>(shownBefore?.shows ?? []);
   const [composeOpen, setComposeOpen] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", category: "", thumbnail_url: "", date: "", time: "" });
   const [recurring, setRecurring] = useState(false);
@@ -86,7 +94,8 @@ function LiveList() {
   const [shareTarget, setShareTarget] = useState<Stream | null>(null);
 
   async function load() {
-    setLiveLoading(true);
+    // A list already on screen stays there while it is refreshed; "Checking live shows…" is only for an empty page.
+    if (!hasList.current) setLiveLoading(true);
     const [{ data: s, error: streamError }, { data: sh }] = await Promise.all([
       supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("status", "live").eq('is_demo',false).eq('is_private',false).neq("mode", "show_off").order("created_at", { ascending: false }),
       supabase.from("scheduled_shows").select("*").gte("scheduled_for", new Date().toISOString()).order("scheduled_for", { ascending: true }),
@@ -94,6 +103,7 @@ function LiveList() {
     setStreams((s as Stream[]) || []);
     setLiveError(!!streamError);
     setLiveLoading(false);
+    hasList.current = !streamError;
     setShows((sh as Show[]) || []);
 
     // Viewer counts: presence rows seen in last 90s
@@ -104,6 +114,7 @@ function LiveList() {
     const counts: Record<string, number> = {};
     (pres || []).forEach((r: any) => { counts[r.stream_id] = r.viewers; });
     setViewerCounts(counts);
+    if (!streamError) rememberPage(viewerId.current, "live-list", { streams: (s as Stream[]) || [], shows: (sh as Show[]) || [], counts });
   }
 
   // Categories actually present in current live streams (so the filter only shows useful options)

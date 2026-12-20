@@ -57,7 +57,9 @@ function DefaultErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const getRouter = () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } } });
+  // Content a page has read stays for ten minutes after the page is left, so coming back shows it at once while it is
+  // read again in the background (anything older than 30 seconds is refreshed). One client per browser tab or request.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false } } });
   const router = createRouter({
     routeTree,
     context: { queryClient },

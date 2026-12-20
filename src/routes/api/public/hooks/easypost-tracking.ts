@@ -12,8 +12,6 @@ import { easyPostKey, getShipment, verifyEasyPostWebhook } from "@/lib/easypost.
 import { runCarrierEvent, supabaseClaimStore } from "@/lib/carrierEventClaim.server";
 import { notifyCarrierEvent, type CarrierEntry } from "@/lib/teamLiveTracking.server";
 import { easyPostPackageStep, letterScanNote } from "@/lib/shippingProviders";
-import { recordEasyPostRefundConfirmed, SRC } from "@/lib/shippingProviders.server";
-import { recordLabelRefund } from "@/lib/shippingMargin.server";
 import { scanAlreadyRecorded } from "@/lib/trackingRecovery.server";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -47,6 +45,8 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
         // Until the Owner releases real postage this app buys none, so a real-postage notice cannot be about its orders.
         if (!simulated && easyPostKey(process.env)?.mode !== "production") return json({ ok: true, ignored: "real postage is not released" });
         const db = supabaseAdmin as any;
+        // Loaded only once a notice is verified, so every other page does not carry the postage ledger at start-up.
+        const [{ recordEasyPostRefundConfirmed, SRC }, { recordLabelRefund }] = await Promise.all([import("@/lib/shippingProviders.server"), import("@/lib/shippingMargin.server")]);
 
         if (kind === "refund.successful") {
           // A simulated refund must never clear a production label or seller obligation.

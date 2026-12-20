@@ -54,13 +54,43 @@ export async function fetchActiveStores() {
   return data ?? [];
 }
 
+/** True once the database has said it has no search step, so later searches in this tab do not ask again. */
+let searchStepMissing = false;
+/** For tests. */
+export function resetBazaarSearchStep() { searchStepMissing = false; }
+/**
+ * Ids of the matching published products, newest first, from the database's search step
+ * (release-candidates/bazaar-search-index). It returns only products the caller may already read. Null when the
+ * step is not installed: the caller then searches the way it always has, so results are the same either way.
+ */
+async function searchProductIds(term: string, dept: string | undefined, limit: number, offset: number): Promise<string[] | null> {
+  const clean = term.replace(/[%,()*_"\\]/g, " ").trim();
+  const rpc = (supabase as { rpc?: unknown }).rpc;
+  if (!clean || searchStepMissing || typeof rpc !== "function") return null;
+  const { data, error } = await (supabase.rpc as any)("bazaar_search_product_ids", { _term: clean, _department: dept ?? null, _limit: limit, _offset: offset });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") { searchStepMissing = true; return null; }
+    throw error;
+  }
+  return ((data ?? []) as unknown[]).map(String);
+}
+/** The products for ids found by the search step, in the order found; the product row rules still apply to this read. */
+async function productsInOrder(ids: string[]) {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published").in("id", ids);
+  if (error) throw error;
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  return withVariants(((data ?? []) as ProductHead[]).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)));
+}
+
 /** One page of published products, newest first; `page` is a zero-based batch of BAZAAR_PAGE_SIZE. */
 export async function fetchNewProducts(dept?: string, page = 0, search = "") {
   const from = Math.max(0, Math.trunc(page)) * BAZAAR_PAGE_SIZE;
+  const filter = bazaarSearchFilter(search);
+  if (filter) { const ids = await searchProductIds(search, dept, BAZAAR_PAGE_SIZE, from); if (ids) return productsInOrder(ids); }
   let q = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
     .order("published_at", { ascending: false }).range(from, from + BAZAAR_PAGE_SIZE - 1);
   if (dept) q = q.eq("department", dept);
-  const filter = bazaarSearchFilter(search);
   if (filter) q = q.or(filter);
   const { data, error } = await q;
   if (error) throw error;
@@ -124,6 +154,8 @@ export function bazaarSearchFilter(term: string): string | null {
 export async function searchBazaarProducts(term: string, limit = 12) {
   const filter = bazaarSearchFilter(term);
   if (!filter) return [];
+  const ids = await searchProductIds(term, undefined, Math.min(Math.max(limit, 1), 60), 0);
+  if (ids) return productsInOrder(ids);
   const { data, error } = await supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published")
     .or(filter).order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;

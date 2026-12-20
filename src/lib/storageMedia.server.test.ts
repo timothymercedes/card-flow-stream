@@ -45,3 +45,17 @@ describe('earlier pictures kept in a member\'s Photos',()=>{
  it('a deactivated member\'s earlier pictures are refused',async()=>{const f=history({});f.rows['account_deactivations']=[{user_id:OWNER}];expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
  it('a picture recorded under another member\'s folder is refused',async()=>{const f=history({object_path:'33333333-3333-4333-8333-333333333333/avatar-1.jpg'});expect((await serveStorageMedia(f.req,f.deps)).status).toBe(404);});
 });
+
+describe('smaller copies for small places',()=>{
+ const small=()=>new Blob(['small'],{type:'image/webp'});
+ const sizedReq=(q='w=240')=>new Request(`https://app.test/api/storage-media?bucket=vault-images&path=owner%2Ffront.jpg&${q}`,{method:'POST'});
+ it('an allowed viewer receives the smaller copy and the original is not downloaded',async()=>{const f=fixture();const asked:number[]=[];const r=await serveStorageMedia(sizedReq(),{...f.deps,sized:async(_ref,w)=>{asked.push(w);return small();}});expect(r.status).toBe(200);expect(await r.text()).toBe('small');expect(r.headers.get('content-type')).toBe('image/webp');expect(r.headers.get('cache-control')).toContain('no-store');expect(asked).toEqual([240]);expect(f.downloaded()).toBe(0);});
+ it('a refused viewer is refused before any copy is made',async()=>{const f=fixture();f.setVisible(false);let made=0;const r=await serveStorageMedia(sizedReq(),{...f.deps,sized:async()=>{made++;return small();}});expect(r.status).toBe(404);expect(made).toBe(0);});
+ it('permission lost while the copy is being made refuses delivery',async()=>{const f=fixture();const r=await serveStorageMedia(sizedReq(),{...f.deps,sized:async()=>{f.setVisible(false);return small();}});expect(r.status).toBe(404);});
+ it('an inactive account receives nothing',async()=>{const f=fixture();f.setActive(false);let made=0;expect((await serveStorageMedia(sizedReq(),{...f.deps,sized:async()=>{made++;return small();}})).status).toBe(404);expect(made).toBe(0);});
+ it('the original is sent when the copy cannot be made',async()=>{const f=fixture();const r=await serveStorageMedia(sizedReq(),{...f.deps,sized:async()=>null});expect(r.status).toBe(200);expect(await r.text()).toBe('private');});
+ it.each(['w=241','w=9999','w=abc','w='])('a width that is not offered (%s) gets the original',async(q)=>{const f=fixture();let made=0;const r=await serveStorageMedia(sizedReq(q),{...f.deps,sized:async()=>{made++;return small();}});expect(await r.text()).toBe('private');expect(made).toBe(0);});
+ it('part of a file is always taken from the original',async()=>{const f=fixture();let made=0;const req=new Request(sizedReq().url,{method:'POST',headers:{range:'bytes=0-2'}});const r=await serveStorageMedia(req,{...f.deps,sized:async()=>{made++;return small();}});expect(r.status).toBe(206);expect(made).toBe(0);});
+ it('videos and animations are never resized',async()=>{const f=fixture();f.rows['storage_media_bindings']![0]!.object_path='owner/clip.mp4';let made=0;const req=new Request('https://app.test/api/storage-media?bucket=vault-images&path=owner%2Fclip.mp4&w=240',{method:'POST'});await serveStorageMedia(req,{...f.deps,sized:async()=>{made++;return small();}});expect(made).toBe(0);});
+});
+

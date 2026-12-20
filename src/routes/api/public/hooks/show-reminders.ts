@@ -14,7 +14,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendPushToUsers } from "@/server/push.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
 
 type Bookmark = {
@@ -87,7 +86,7 @@ async function dispatchReminders(window: "24h" | "1h") {
     // Push (skip in quiet hours)
     const pushIds = targets.filter((t) => t.notify_push && !quiet.get(t.user_id)).map((t) => t.user_id);
     if (pushIds.length) {
-      const r = await sendPushToUsers(pushIds, { title, body, url, tag: `show-${window}-${show.id}` }, "live");
+      const r = await (await import("@/server/push.server")).sendPushToUsers(pushIds, { title, body, url, tag: `show-${window}-${show.id}` }, "live");
       pushCount += r.sent || 0;
     }
 

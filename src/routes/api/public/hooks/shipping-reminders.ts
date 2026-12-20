@@ -4,8 +4,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronSecret } from "@/lib/cron-auth.server";
-import { syncPendingLabelRefunds } from "@/lib/shippingMargin.server";
-import { getShippoRefund } from "@/lib/shippoClient.server";
 
 export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
   server: {
@@ -121,7 +119,7 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
 
         // Label refunds waiting on the carrier: a label cost only comes back once the carrier confirms.
         let label_refunds: unknown = null;
-        try { label_refunds = await syncPendingLabelRefunds(supabaseAdmin as any, getShippoRefund); }
+        try { const [{ syncPendingLabelRefunds }, { getShippoRefund }] = await Promise.all([import("@/lib/shippingMargin.server"), import("@/lib/shippoClient.server")]); label_refunds = await syncPendingLabelRefunds(supabaseAdmin as any, getShippoRefund); }
         catch (e: any) { out.errors.push(`label refunds: ${e?.message ?? String(e)}`); }
 
         return new Response(JSON.stringify({ ok: true, ...out, label_refunds }), {

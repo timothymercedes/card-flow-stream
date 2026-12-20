@@ -16,3 +16,31 @@ describe('private media reference boundaries',()=>{
  });
  it('sharing uses record identifiers without a stored signed URL',()=>expect(recordMediaReference('vault','card')).toBe('/api/storage-media?kind=vault&id=card&slot=image_url'));
 });
+
+import { pictureWidthFor, sizedReference, sizedWidth, sizablePath } from './storageMedia';
+describe('smaller picture copies', () => {
+  it('picks the smallest offered width that stays sharp, and the original for large places', () => {
+    expect(pictureWidthFor(40, 40, 1)).toBe(96);
+    expect(pictureWidthFor(40, 40, 3)).toBe(240);
+    expect(pictureWidthFor(160, 213, 2)).toBeNull();
+    expect(pictureWidthFor(160, 213, 1)).toBe(480);
+    expect(pictureWidthFor(600, 400, 1)).toBeNull();
+  });
+  it('gives the original when the place has no size of its own', () => {
+    expect(pictureWidthFor(0, 0, 2)).toBeNull();
+    expect(pictureWidthFor(Number.NaN, 0, 2)).toBeNull();
+  });
+  it('uses the longer side so a cropped wide picture stays sharp', () => { expect(pictureWidthFor(20, 120, 1)).toBe(240); });
+  it('accepts only the offered widths', () => {
+    expect(sizedWidth('240')).toBe(240); expect(sizedWidth('241')).toBeNull(); expect(sizedWidth(null)).toBeNull(); expect(sizedWidth('')).toBeNull();
+  });
+  it('asks for a copy only of stored still pictures', () => {
+    expect(sizedReference('/api/storage-media?bucket=avatars&path=u%2Fa.jpg', 96)).toBe('/api/storage-media?bucket=avatars&path=u%2Fa.jpg&w=96');
+    expect(sizedReference('/api/storage-media?bucket=avatars&path=u%2Fa.gif', 96)).toBe('/api/storage-media?bucket=avatars&path=u%2Fa.gif');
+    expect(sizedReference('/api/storage-media?kind=archive&id=x&slot=0', 96)).toBe('/api/storage-media?kind=archive&id=x&slot=0');
+    expect(sizedReference('/api/storage-media?kind=vault&id=x&slot=image_url', 240)).toBe('/api/storage-media?kind=vault&id=x&slot=image_url&w=240');
+    expect(sizedReference('https://images.example/a.jpg', 96)).toBe('https://images.example/a.jpg');
+    expect(sizedReference('/api/storage-media?bucket=avatars&path=u%2Fa.jpg', null)).toBe('/api/storage-media?bucket=avatars&path=u%2Fa.jpg');
+    expect(sizablePath('u/a.PNG')).toBe(true); expect(sizablePath('u/a.mp4')).toBe(false);
+  });
+});

@@ -20,6 +20,7 @@ import { LanguageSync } from "@/components/LanguageSync";
 import { A11yClassSync } from "@/components/A11yClassSync";
 import { TutorialModeBootstrap } from "@/components/TutorialModeBootstrap";
 import { PerfMonitorBootstrap } from "@/components/PerfMonitorBootstrap";
+import { NavPreloader } from "@/components/NavPreloader";
 import { RealtimeStatusBadge } from "@/components/RealtimeStatusBadge";
 import { BetaGate, BETA_MODE_ENABLED } from "@/components/BetaGate";
 import { SessionSignalRecorder } from "@/components/SessionSignalRecorder";
@@ -147,6 +148,7 @@ function RootComponent() {
             <A11yClassSync />
             <TutorialModeBootstrap />
             <PerfMonitorBootstrap />
+            <NavPreloader />
             <CapacitorBootstrap />
             <ViewportVars />
             <EarlyMemberClaim />

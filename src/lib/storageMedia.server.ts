@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { storageRef, orderParticipant, requestedRange } from './storageMedia';
+import { storageRef, orderParticipant, requestedRange, sizedWidth, sizablePath, SIZED_PICTURES } from './storageMedia';
 import { storageObjectPath } from './securityMediaPolicy';
 export const STORAGE_MEDIA_HEADERS = {'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vary':'Authorization','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"};
 const denied=()=>new Response('Media unavailable.',{status:404,headers:STORAGE_MEDIA_HEADERS});
@@ -33,18 +33,37 @@ export async function mediaParentAllowed(admin:any,caller:any,viewer:string|null
   return !allowed.error&&allowed.data===true;
  }
  if(table==='profiles') {
-  const p=await admin.from(table).select('id,avatar_url,store_logo_url,banner_url,is_seller,seller_status').eq('id',id).maybeSingle();
+  // The three questions do not depend on each other, so they are asked together; every one must still pass.
+  const [p,inactive,b]=await Promise.all([
+   admin.from(table).select('id,avatar_url,store_logo_url,banner_url,is_seller,seller_status').eq('id',id).maybeSingle(),
+   admin.from('account_deactivations').select('user_id').eq('user_id',id).limit(1),
+   viewer&&viewer!==id?admin.from('user_blocks').select('blocker_id').or(`and(blocker_id.eq.${id},blocked_id.eq.${viewer}),and(blocker_id.eq.${viewer},blocked_id.eq.${id})`).limit(1):Promise.resolve(null),
+  ]);
   if(p.error||!p.data)return false;
-  const inactive=await admin.from('account_deactivations').select('user_id').eq('user_id',id).limit(1);
   if(inactive.error||inactive.data?.length)return false;
-  if(viewer&&viewer!==id){const b=await admin.from('user_blocks').select('blocker_id').or(`and(blocker_id.eq.${id},blocked_id.eq.${viewer}),and(blocker_id.eq.${viewer},blocked_id.eq.${id})`).limit(1);if(b.error||b.data?.length)return false;}
+  if(b&&(b.error||b.data?.length))return false;
   return true;
  }
  // The caller's current RLS authorizes the parent, never a service identity.
  const result=await caller.from(table).select('id').eq('id',id).maybeSingle();
  return !result.error&&!!result.data;
 }
-export async function serveStorageMedia(request:Request, deps?:{admin:any;caller:any;viewer:string|null;roles:string[];origin:string;active:()=>Promise<boolean>}) {
+/**
+ * A smaller copy of a stored picture, made by the storage service from the original. Called only after the request
+ * was authorized for the original, with the server's own access, so it can show nothing the original would not.
+ * Null on any problem: the caller then sends the original.
+ */
+async function sizedCopy(origin:string,ref:{bucket:string;path:string},width:number):Promise<Blob|null> {
+ try {
+  const key=process.env['SUPABASE_SERVICE_ROLE_KEY'];if(!key)return null;
+  const path=ref.path.split('/').map(encodeURIComponent).join('/');
+  const r=await fetch(`${origin.replace(/\/$/,'')}/storage/v1/render/image/authenticated/${ref.bucket}/${path}?width=${width}&quality=78`,{headers:{Authorization:`Bearer ${key}`,apikey:key,Accept:'image/webp'},signal:AbortSignal.timeout(6000)});
+  if(!r.ok)return null;
+  const blob=await r.blob();
+  return blob.size>0&&/^image\/(?:jpeg|png|webp)$/.test(blob.type)?blob:null;
+ }catch{return null;}
+}
+export async function serveStorageMedia(request:Request, deps?:{admin:any;caller:any;viewer:string|null;roles:string[];origin:string;active:()=>Promise<boolean>;sized?:(ref:{bucket:string;path:string},width:number)=>Promise<Blob|null>}) {
  try {
   let d=deps;
   if(!d){
@@ -53,12 +72,12 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
    const caller=createClient(origin,key,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>{const h=new Headers(init?.headers);h.set('apikey',key);if(authorization)h.set('Authorization',authorization);else if(key.startsWith('sb_'))h.delete('Authorization');return fetch(input,{...init,headers:h});}}});
    let viewer:string|null=null,roles:string[]=[];
    if(authorization){if(!authorization.startsWith('Bearer '))return denied();const u=await caller.auth.getUser(authorization.slice(7));if(u.error||!u.data.user)return denied();viewer=u.data.user.id;}
-   const active=async()=>{if(!viewer)return true;const a=await caller.rpc('security_actor_active');const r=await caller.from('user_roles').select('role').eq('user_id',viewer);if(a.error||a.data!==true||r.error)return false;roles.splice(0,roles.length,...(r.data??[]).map(x=>x.role));return true;};
+   const active=async()=>{if(!viewer)return true;const [a,r]=await Promise.all([caller.rpc('security_actor_active'),caller.from('user_roles').select('role').eq('user_id',viewer)]);if(a.error||a.data!==true||r.error)return false;roles.splice(0,roles.length,...(r.data??[]).map(x=>x.role));return true;};
    if(!await active())return denied();
-   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');d={admin:supabaseAdmin,caller,viewer,roles,origin,active};
+   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');d={admin:supabaseAdmin,caller,viewer,roles,origin,active,sized:(ref,width)=>sizedCopy(origin,ref,width)};
   }
   const p=new URL(request.url).searchParams,kind=p.get('kind'),id=p.get('id'),slot=p.get('slot')??'image_url';
-  let value:string|null=null,ref:{bucket:string;path:string}|null=null,parent:{table:string;id:string}|null=null,unattachedPreview=false,history=false;
+  let value:string|null=null,ref:{bucket:string;path:string}|null=null,parent:{table:string;id:string}|null=null,unattachedPreview=false,history=false,passed=false;
   const authorized=async()=>{
    if(!await d!.active())return false;
    // An earlier profile picture, cover, store logo or banner kept in the member's Photos: its own record decides, read
@@ -73,22 +92,28 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
     const bound=await d!.admin.from('storage_media_bindings').select('parent_id').eq('bucket_id',ref.bucket).eq('object_path',ref.path).limit(1);
     return !bound.error&&!bound.data?.length;
    }
-   if(parent?.table==='profiles'&&ref){
-    const p=await d!.admin.from('profiles').select('avatar_url,store_logo_url,banner_url,is_seller,seller_status').eq('id',parent.id).maybeSingle();if(p.error||!p.data)return false;
-    const avatar=storageRef(p.data.avatar_url??'',d!.origin);
-    if(!(avatar?.bucket===ref.bucket&&avatar.path===ref.path)&&d!.viewer!==parent.id&&!(p.data.is_seller&&p.data.seller_status==='approved'))return false;
-   }
    if(kind==='archive')return !!d!.viewer&&d!.roles.some(r=>r==='owner'||r==='admin');
-   if(parent&&ref){
+   if(!parent)return false;
+   const at=parent,file=ref;
+   // The remaining questions do not depend on each other, so they are asked together. Every one must pass, exactly
+   // as when they were asked one after another; a question that fails to get an answer counts as a refusal.
+   const ownSlot=async()=>{
+    if(at.table!=='profiles'||!file)return true;
+    const p=await d!.admin.from('profiles').select('avatar_url,store_logo_url,banner_url,is_seller,seller_status').eq('id',at.id).maybeSingle();if(p.error||!p.data)return false;
+    const avatar=storageRef(p.data.avatar_url??'',d!.origin);
+    return (avatar?.bucket===file.bucket&&avatar.path===file.path)||d!.viewer===at.id||!!(p.data.is_seller&&p.data.seller_status==='approved');
+   };
+   const current=async()=>{
+    if(!file)return true;
     if(kind==='vault'||kind==='order'){
-      const current=await d!.admin.from(parent.table).select(slot).eq('id',parent.id).maybeSingle();
-      if(current.error||current.data?.[slot]!==value)return false;
-    }else if(!kind){
-      const current=await d!.admin.from('storage_media_bindings').select('parent_id').eq('parent_table',parent.table).eq('parent_id',parent.id).eq('bucket_id',ref.bucket).eq('object_path',ref.path).maybeSingle();
-      if(current.error||!current.data)return false;
+      const row=await d!.admin.from(at.table).select(slot).eq('id',at.id).maybeSingle();
+      return !row.error&&row.data?.[slot]===value;
     }
-   }
-   return !!parent&&await mediaParentAllowed(d!.admin,d!.caller,d!.viewer,d!.roles,parent.table,parent.id);
+    const row=await d!.admin.from('storage_media_bindings').select('parent_id').eq('parent_table',at.table).eq('parent_id',at.id).eq('bucket_id',file.bucket).eq('object_path',file.path).maybeSingle();
+    return !row.error&&!!row.data;
+   };
+   const answers=await Promise.all([ownSlot(),current(),mediaParentAllowed(d!.admin,d!.caller,d!.viewer,d!.roles,at.table,at.id)].map(q=>q.catch(()=>false)));
+   return answers.every(a=>a===true);
   };
   if(kind){
    if(!id||!UUID.test(id))return denied();
@@ -116,12 +141,19 @@ export async function serveStorageMedia(request:Request, deps?:{admin:any;caller
    if(bindings.error)return denied();
    // Owner-only staging preview ends as soon as any record binds this original.
    unattachedPreview=bindings.data?.length===0&&ref.bucket==='vault-images'&&!!d.viewer&&ref.path.startsWith(`${d.viewer}/`);
-   for(const b of bindings.data??[]){if(ref.bucket==='vault-images'&&b.parent_table!=='vault_cards')continue;if(ref.bucket==='order-snapshots'&&b.parent_table!=='orders')continue;parent={table:b.parent_table,id:b.parent_id};if(await authorized())break;parent=null;}
+   for(const b of bindings.data??[]){if(ref.bucket==='vault-images'&&b.parent_table!=='vault_cards')continue;if(ref.bucket==='order-snapshots'&&b.parent_table!=='orders')continue;parent={table:b.parent_table,id:b.parent_id};if(await authorized()){passed=true;break;}parent=null;}
    if(!parent&&!unattachedPreview&&['avatars','listing-images','personal-profile-media'].includes(ref.bucket))history=true;
   }
-  if(!await authorized())return denied();
+  // A record found just above was authorized a moment ago with nothing in between, so it is not asked twice here;
+  // it is asked again after the file is fetched, as before.
+  if(!passed&&!await authorized())return denied();
   let blob:Blob;
-  if(ref){const f=await d.admin.storage.from(ref.bucket).download(ref.path);if(f.error||!f.data)return denied();blob=f.data;}
+  // A small place on the page may ask for a smaller copy. It is fetched only now, after the checks above passed for
+  // the original, and never for part of a file, a removed-post archive, an animation or a video.
+  const width=SIZED_PICTURES&&ref&&d.sized&&kind!=='archive'&&!request.headers.get('range')&&sizablePath(ref.path)?sizedWidth(p.get('w')):null;
+  const smaller=width&&ref?await d.sized!(ref,width):null;
+  if(smaller)blob=smaller;
+  else if(ref){const f=await d.admin.storage.from(ref.bucket).download(ref.path);if(f.error||!f.data)return denied();blob=f.data;}
   else if(value?.startsWith('data:image/')&&value.length<12_000_000){const m=value.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);if(!m)return denied();blob=new Blob([Uint8Array.from(atob(m[2]!),c=>c.charCodeAt(0))],{type:m[1]});}
   else if(value&&kind){ // External catalog imagery is not private Storage. Fetch only fixed catalog hosts.
    const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port||!/(?:^|\.)(?:pokemontcg\.io|scryfall\.io|scryfall\.com|yugipedia\.com|tcgplayer\.com|pokemon\.com)$/.test(u.hostname))return denied();

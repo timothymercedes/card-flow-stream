@@ -1,4 +1,5 @@
 import { wireProfileChanged } from "@/lib/profileChanged";
+import { forgetPages } from "@/lib/pageMemory";
 import { setActivityViewer } from "@/lib/memberActivityStore";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // member goes offline at once unless another device is still active.
       try { await (supabase.rpc as any)("activity_sign_out"); } catch { /* not applied yet, or offline: sign out anyway */ }
       await supabase.auth.signOut({ scope: "local" });
+      forgetPages();
     } }}>
       {children}
     </AuthContext.Provider>

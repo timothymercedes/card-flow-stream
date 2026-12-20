@@ -7,7 +7,8 @@ import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Package as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
-import { useEffect, useState } from "react";
+import { useRef, useEffect, useState } from "react";
+import { recallPage, rememberPage } from "@/lib/pageMemory";
 import { supabase } from "@/integrations/supabase/client";
 import { ORDER_MEMBER_COLUMNS, attachOrderAddresses } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
@@ -86,7 +87,9 @@ function Orders() {
   useTxLanguage();
   const { user, profile } = useAuth();
   const notifyActivity = useServerFn(notifyActivityFn);
-  const [orders, setOrders] = useState<any[]>([]);
+  // The member's own order list as last shown in this tab stays on screen while it is read again.
+  const shownBefore = useRef(recallPage<{ orders: any[]; reviews: Record<string, any> }>(user?.id, "orders")).current;
+  const [orders, setOrders] = useState<any[]>(shownBefore?.orders ?? []);
   const [paying, setPaying] = useState<string | null>(null);
   const pickups = usePickupHandoffs(orders.map((o) => String(o.id)));
   const pickupCards = usePickupSummaries(Object.keys(pickups).length > 0);
@@ -94,7 +97,7 @@ function Orders() {
   // Pickup notices open the exact order here: /orders?pickup=<order id>
   const [focusPickup, setFocusPickup] = useState<string | null>(null);
   useEffect(() => { setFocusPickup(new URLSearchParams(window.location.search).get("pickup")); }, []);
-  const [reviews, setReviews] = useState<Record<string, any>>({});
+  const [reviews, setReviews] = useState<Record<string, any>>(shownBefore?.reviews ?? {});
   const [reviewForm, setReviewForm] = useState<Record<string, { rating: number; shipping_rating: number; comment: string; photo_urls: string[] }>>({});
   const [uploadingPhoto, setUploadingPhoto] = useState<string | null>(null);
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
@@ -157,7 +160,8 @@ function Orders() {
       const map: Record<string, any> = {};
       (revs || []).forEach((r) => { map[r.order_id] = r; });
       setReviews(map);
-    }
+      rememberPage(user.id, "orders", { orders: data || [], reviews: map });
+    } else rememberPage(user.id, "orders", { orders: [], reviews: {} });
   }
   useEffect(() => { load(); }, [user]);
 

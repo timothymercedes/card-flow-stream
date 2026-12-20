@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useRealtimeChannel } from "@/lib/realtime";
 import type { Notice } from "@/lib/notificationCenter";
 import { createNotificationFeed, type NoticeFeedState } from "@/lib/notificationFeed";
+import { recallPage, rememberPage } from "@/lib/pageMemory";
 
 // General alerts exclude private/group messages, invitations, replies and reactions by destination.
 // Chat alerts retain their independent count and history.
@@ -17,12 +18,18 @@ export function useNotifications(limit = 200) {
   const channelId = useId().replace(/[^A-Za-z0-9]/g, "");
   const userId = user?.id ?? null;
   const feed = useRef<ReturnType<typeof createNotificationFeed> | null>(null);
-  const [result, setResult] = useState<{ userId: string | null; state: NoticeFeedState }>({ userId: null, state: blank });
+  const memoryKey = `notices:${limit}`;
+  // What this member was last shown stays on screen while the list is read again.
+  const [result, setResult] = useState<{ userId: string | null; state: NoticeFeedState }>(() => {
+    const shown = userId ? recallPage<NoticeFeedState>(userId, memoryKey) : null;
+    return shown ? { userId, state: shown } : { userId: null, state: blank };
+  });
   // Hide the previous account's rows synchronously, before the account-change effect runs.
   const state = result.userId === userId ? result.state : { ...blank, loading: !!userId };
 
   useEffect(() => {
-    setResult({ userId, state: { ...blank, loading: !!userId } });
+    const shown = userId ? recallPage<NoticeFeedState>(userId, memoryKey) : null;
+    setResult({ userId, state: shown ?? { ...blank, loading: !!userId } });
     if (!userId) { feed.current = null; return; }
     const current = createNotificationFeed(async (offset, size) => {
       const [rows, unread] = await Promise.all([
@@ -36,7 +43,7 @@ export function useNotifications(limit = 200) {
       if (rows.error || unread.error) throw new Error("Notification read failed");
       const items = (rows.data ?? []) as Notice[];
       return { items: items.slice(0, size), unreadCount: unread.count ?? 0, hasMore: items.length > size };
-    }, limit, next => setResult({ userId, state: next }));
+    }, limit, next => { if (!next.loading && !next.loadingMore && !next.error) rememberPage(userId, memoryKey, next); setResult({ userId, state: next }); }, shown);
     feed.current = current;
     void current.reload();
     const refresh = () => { void current.reload(); };
@@ -49,7 +56,7 @@ export function useNotifications(limit = 200) {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [userId, limit]);
+  }, [userId, limit, memoryKey]);
 
   const reload = useCallback(async () => { await feed.current?.reload(); }, []);
   const loadMore = useCallback(async () => { await feed.current?.loadMore(); }, []);

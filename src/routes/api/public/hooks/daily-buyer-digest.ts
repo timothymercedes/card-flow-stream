@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
-import { sendTemplateEmail } from '@/lib/email-templates/send-email'
 import { EmailAPIError } from '@lovable.dev/email-js'
 import { TEMPLATES } from '@/lib/email-templates/registry'
 import { requireCronSecret } from '@/lib/cron-auth.server'
@@ -144,11 +143,11 @@ export const Route = createFileRoute('/api/public/hooks/daily-buyer-digest')({
           try {
             let result
             try {
-              result = await sendTemplateEmail('daily-orders-digest', email, { templateData, idempotencyKey })
+              result = await (await import('@/lib/email-templates/send-email')).sendTemplateEmail('daily-orders-digest', email, { templateData, idempotencyKey })
             } catch (error) {
               if (!(error instanceof EmailAPIError) || error.status !== 429) throw error
               await new Promise(resolve => setTimeout(resolve, (error.retryAfterSeconds ?? 60) * 1000))
-              result = await sendTemplateEmail('daily-orders-digest', email, { templateData, idempotencyKey })
+              result = await (await import('@/lib/email-templates/send-email')).sendTemplateEmail('daily-orders-digest', email, { templateData, idempotencyKey })
             }
             status = result.sent ? 'sent' : 'suppressed'
             if (result.sent) sent++
