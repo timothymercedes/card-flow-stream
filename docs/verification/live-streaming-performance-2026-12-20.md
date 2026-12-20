@@ -16,7 +16,7 @@ Scope: Owner request 15:57 UTC. Regular Live Auctions and Flex Live. Live stream
 Unchanged on purpose: bid pause when the host's broadcast is confirmed down; "Live" only with real frames; host camera arrangement controls; viewer layouts; 1280x720, 30 frames/s, 2.5 Mbps cap with quality lowered before delay builds; chat, bids and viewer count (one shared live channel plus presence, with a 3-second catch-up only while that channel is disconnected).
 
 ## Tests
-Full suite 16:04 UTC: 4,105 passed, 9 skipped, 0 failed. Build OK 16:03 UTC.
+Full suite 16:08 UTC after the review fixes: 4,108 passed, 9 skipped, 0 failed. Build OK 16:07 UTC. Independent review: 1 high (the player refused its new settings, so outside-encoder and private shows would not have played in most browsers) and 1 low (wrong wording in the measurements panel), both fixed; a test now builds the player with the real settings.
 
 ## Not measured (needs real devices; the workspace cannot carry video to the video service)
 - Real host-to-viewer delay, dropped frames, camera start on real webcams/USB/phone cameras, sound in step with picture, reconnection, weak networks, many viewers at once.

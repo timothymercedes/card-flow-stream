@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSP
 import type HlsLibrary from "hls.js";
 import { Button } from '@/components/ui/button';
 import { Loader2, RefreshCw } from 'lucide-react';
+import { hlsLiveConfig } from '@/lib/hlsLiveConfig';
 import { playbackHasFrames, playbackRetryDelay, PLAYBACK_MAX_RECOVERIES, PLAYBACK_STALL_MS, type PlaybackState } from '@/lib/playbackState';
 
 export type HlsVideoMetrics = {
@@ -214,24 +215,7 @@ export const HlsPlayer = forwardRef<HTMLVideoElement, {
       const eff: string = conn?.effectiveType || "";
       const saveData: boolean = !!conn?.saveData;
       const isWeak = saveData || eff === "2g" || eff === "slow-2g" || eff === "3g";
-      hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: !isWeak, // weak networks: prefer stability over low latency
-        backBufferLength: 30,    // smoother seek/recovery without ballooning memory
-        maxBufferLength: isWeak ? 20 : 12,
-        maxMaxBufferLength: isWeak ? 60 : 30,
-        // A viewer who buffered once must not stay behind for the rest of the show: playback speeds up slightly
-        // (not audibly) until it is back at the normal distance from the host, and jumps forward when far behind.
-        maxLiveSyncPlaybackRate: isWeak ? 1 : 1.08,
-        liveMaxLatencyDurationCount: isWeak ? 12 : 8,
-        capLevelToPlayerSize: true,
-        capLevelOnFPSDrop: true,
-        // Aggressive retry: tolerate brief network blips
-        manifestLoadingMaxRetry: 6,
-        manifestLoadingRetryDelay: 500,
-        levelLoadingMaxRetry: 6,
-        fragLoadingMaxRetry: 6,
-      });
+      hls = new Hls(hlsLiveConfig(isWeak));
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (!data.fatal || destroyed || !hls) return;
         recover();

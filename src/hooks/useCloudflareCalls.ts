@@ -224,7 +224,19 @@ export function useCloudflareCalls(opts: {
           // Reconnect by itself: at once after a failure, and after 6 seconds of a "disconnected" state that
           // does not recover (a network change or a phone waking up). No refresh is ever needed.
           if (dropTimer) { clearTimeout(dropTimer); dropTimer = null; }
-          if (pc.connectionState === "connected") { retryRef.current = 0; setError(null); }
+          if (pc.connectionState === "connected") {
+            retryRef.current = 0; setError(null);
+            // Some browsers accept the video cap only once the connection exists, so it is applied again here.
+            for (const sender of pc.getSenders()) {
+              if (sender.track?.kind !== "video") continue;
+              try {
+                const params = sender.getParameters();
+                params.degradationPreference = "maintain-framerate";
+                if (params.encodings?.[0]) params.encodings[0].maxBitrate = 900_000;
+                void sender.setParameters(params).catch(() => {});
+              } catch { /* the browser's defaults apply */ }
+            }
+          }
           if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
             const wait = pc.connectionState === "failed" ? Math.min(8000, 500 * 2 ** Math.min(retryRef.current, 4)) : 6000;
             setError("Video connection dropped — reconnecting…");

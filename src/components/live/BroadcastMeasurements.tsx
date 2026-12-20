@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 
 export function BroadcastMeasurements({ read }: { read: () => Promise<string[] | null> }) {
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<string[] | null>(null);
+  const [lines, setLines] = useState<string[] | null>([]);
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const tick = () => { void read().then((next) => { if (active && (next === null || next.length > 0)) setLines(next); }); };
+    const tick = () => { void read().then((next) => { if (active) setLines((current) => (next !== null && next.length === 0 && current && current.length > 0 ? current : next)); }); };
     tick();
     const timer = setInterval(tick, 2000);
     return () => { active = false; clearInterval(timer); };
