@@ -3267,5 +3267,10 @@
   "Open trade": "交換を開く",
   "Some orders could not be loaded": "一部の注文を読み込めませんでした",
   "Please try again in a moment.": "しばらくしてからもう一度お試しください。",
-  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "このデバイスはブラウザにカメラを表示していません。カメラが接続され電源が入っていること、プライバシーカバーが開いていることを確認してから「カメラを追加」をタップしてください。デバイスがカメラを検出すると、ここに自動的に表示されます。"
+  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "このデバイスはブラウザにカメラを表示していません。カメラが接続され電源が入っていること、プライバシーカバーが開いていることを確認してから「カメラを追加」をタップしてください。デバイスがカメラを検出すると、ここに自動的に表示されます。",
+  "View Profile": "プロフィールを見る",
+  "View Store": "ストアを見る",
+  "Open the picture to react or comment.": "画像を開くとリアクションやコメントができます。",
+  "In Community: reactions and comments": "コミュニティ：リアクションとコメント",
+  "Profile picture, cover photo, store logo and banner updates": "プロフィール画像、カバー写真、ストアのロゴとバナーの更新"
 }

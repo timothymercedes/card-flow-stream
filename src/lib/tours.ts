@@ -52,7 +52,7 @@ export const TOURS: Record<string, Tour> = {
     id: "platform-full", mascot: "buyer", audience: "any",
     steps: [
       { title: "Welcome to PullBid Live", body: "The full walkthrough. Use Previous and Next, or skip any time." },
-      { title: "Home & navigation", body: "Categories at the top, divisions below. Tap a category to pick PB Bazaar or Independent Market.", target: '[data-tour="divisions"]' },
+      { title: "Home & navigation", body: "The top bar opens Home, Live, Market, PB Hub, PB Bazaar, Community, Chat and More. Scroll Home to see each division.", target: '[data-tour="divisions"]' },
       { title: "Live shows & auctions", body: "Open Live to watch shows. Tap quick-bid chips or Buy It Now during an auction. The timer extends near the end.", target: '[data-tour="div-live"]' },
       { title: "Flex Live", body: "Flex Live is social streaming with no auctions — reactions, collabs and chat. Find it in the Live / Flex tab on Home." },
       { title: "Marketplace", body: "Customer-to-customer listings. Buy Now, Make an Offer, or bid on auctions.", target: '[data-tour="div-market"]' },
@@ -64,7 +64,7 @@ export const TOURS: Record<string, Tour> = {
       { title: "Search & discovery", body: "Use search on Marketplace and PB Bazaar. Suggestions show matching stores and items as you type." },
       { title: "Cart & checkout", body: "Marketplace and PB Bazaar each have their own cart. Prices, tax and shipping are checked again at checkout. Needs an account." },
       { title: "Messages & notifications", body: "Message sellers and get alerts when shows go live or items you want appear. Needs an account." },
-      { title: "Profile & settings", body: "After you sign in, your profile, orders and settings are in the account menu at the top right." },
+      { title: "Profile & settings", body: "After you sign in, your profile, My Purchases & Orders and settings are in the account menu at the top right." },
       { title: "All done!", body: "Replay any tour from the Help button. Happy collecting!" },
     ],
   },
@@ -95,9 +95,9 @@ export const TOURS: Record<string, Tour> = {
     steps: [
       { title: "I'm Vexa. Let's get you live.", body: "I run the Seller Hub. Auctions, shipping, payouts." },
       { title: "Title & category 📝", body: "Set the title — tags stay separate.", target: '[data-tour="stream-title"]' },
-      { title: "OBS Hub ⚙️", body: "One-tap setup, persistent stream keys, live health.", target: '[data-tour="obs-hub-link"]' },
-      { title: "Go Live 📡", body: "Hit Start Stream. We'll provision Cloudflare ingest.", target: '[data-tour="start-stream"]' },
-      { title: "Get paid 💳", body: "Stripe Connect handles payouts after delivery." },
+      { title: "OBS Hub ⚙️", body: "For outside encoders such as OBS: setup, stream keys and live health in one place.", target: '[data-tour="obs-hub-link"]' },
+      { title: "Go Live 📡", body: "Check your camera, then go live. Your show appears in Live Now once your video reaches viewers.", target: '[data-tour="start-stream"]' },
+      { title: "Get paid 💳", body: "Your earnings become available to withdraw after the carrier confirms delivery." },
     ],
   },
   "seller-first-stream": {
@@ -106,13 +106,13 @@ export const TOURS: Record<string, Tour> = {
       { title: "First stream — let's nail it.", body: "Good lighting, quiet room, cards in reach." },
       { title: "Scan to list ⚡", body: "AI IDs the card and prefills price + condition.", target: '[data-tour="scan-card"]' },
       { title: "Auction controls 🎛️", body: "Add Time, Lock Bids, End early.", target: '[data-tour="auction-controls"]' },
-      { title: "Voice triggers 🎙️", body: "Say 'sold' or 'next card' — hands-free." },
+      { title: "Voice triggers 🎙️", body: "Set an optional voice trigger word in your auction queue to run sales hands-free." },
     ],
   },
   "seller-first-order": {
     id: "seller-first-order", mascot: "seller", audience: "seller",
     steps: [
-      { title: "First sale! 🎉", body: "Hit 'Print label' in Orders — Shippo handles the rest." },
+      { title: "First sale! 🎉", body: "Open the order in your Seller Hub, print the shipping label, then pack and scan the package." },
     ],
   },
 
@@ -131,7 +131,7 @@ export const TOURS: Record<string, Tour> = {
     steps: [
       { title: "Welcome to your Flex room 🎉", body: "Quick tour — Skip any time." },
       { title: "Reactions 💜🔥", body: "Tap any emoji to send floating bursts.", target: '[data-tour="reactions"]' },
-      { title: "Collab tab 👥", body: "Up to 6 co-hosts.", target: '[data-tour="collab-tab"]' },
+      { title: "Collab tab 👥", body: "Bring up to eight people on camera.", target: '[data-tour="collab-tab"]' },
       { title: "Settings ⚙️", body: "Slow chat, manage co-hosts, toggle requests.", target: '[data-tour="flex-settings"]' },
     ],
   },
@@ -188,7 +188,7 @@ export const TOURS: Record<string, Tour> = {
       { title: "Product details", body: "Choose a size, color or other option. Items marked Coming soon can't be bought yet." },
       { title: "Cart or Buy Now", body: "Add to Cart or Buy Now. No bidding or offers in PB Bazaar." },
       { title: "Shipping", body: "Shipping is worked out from your address and cart, and shown before you pay." },
-      { title: "Your orders", body: "Track every PB Bazaar order under Bazaar orders." },
+      { title: "Your orders", body: "Track every PB Bazaar order in My Purchases & Orders." },
     ],
   },
   "guide-live": {

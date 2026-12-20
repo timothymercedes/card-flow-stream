@@ -70,4 +70,16 @@ describe("compact announcements on a profile", () => {
     const g = groupVaultActivity([post("v1", "vault_item", item)])[0]!; if (g.type !== "vault") throw new Error("expected a group");
     expect(g.group.links).toEqual([item]);
   });
+
+  it("picture updates are one family a member can switch off, and their links open the profile or store", async () => {
+    const { isPictureActivity, safeCommunityActivityHref } = await import("./communityActivity");
+    expect(communityActivityAllowed({ enabled: true, kinds: { pictures: false } }, "pictures")).toBe(false);
+    expect(communityActivityAllowed({}, "pictures")).toBe(true);
+    for (const kind of ["profile_picture", "cover_photo", "store_logo", "store_banner"]) expect(isPictureActivity(kind)).toBe(true);
+    expect(isPictureActivity("merchandise")).toBe(false);
+    expect(safeCommunityActivityHref("/@MeekM")).toBe("/@MeekM");
+    expect(safeCommunityActivityHref("/seller/MeekM")).toBe("/seller/MeekM");
+    expect(safeCommunityActivityHref("/@MeekM/../admin")).toBeNull();
+    expect(safeCommunityActivityHref("//evil.example")).toBeNull();
+  });
 });

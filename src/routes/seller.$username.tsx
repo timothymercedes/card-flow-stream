@@ -109,6 +109,8 @@ function StoreContent() {
   const [following, setFollowing] = useState(0);
   const [sellerCompleted, setSellerCompleted] = useState(0);
   const [buyerCompleted, setBuyerCompleted] = useState(0);
+  // The owner's progress figure appears only once the real count has arrived, never as a placeholder zero.
+  const [completedReady, setCompletedReady] = useState(false);
   const [followersList, setFollowersList] = useState<any[] | null>(null);
   const [followingList, setFollowingList] = useState<any[] | null>(null);
   const [listOpen, setListOpen] = useState<null | "followers" | "following">(null);
@@ -119,6 +121,7 @@ function StoreContent() {
 
   const [vaultCards, setVaultCards] = useState<any[]>([]);
   const [vaultReadFailed, setVaultReadFailed] = useState(false);
+  const [vaultLoading, setVaultLoading] = useState(true);
   const [sellerStats, setSellerStats] = useState<any>(null);
   const [liveStreamId, setLiveStreamId] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
@@ -206,36 +209,32 @@ function StoreContent() {
     setSeller(prof);
     recordViewed(user?.id, { kind: "store", id: String(prof.username), title: String(prof.shop_name || prof.username), image: null });
     void getProfileLook({ data: { userId: prof.id } }).then(l => { if (version === readVersion.current) { setStoreLogo(l.store_logo_url); setPublishedLook(l.look); } }).catch(() => {});
-    // Statistics and the live-show lookup depend only on the seller, so they load with everything else.
-    const [l, o, r, fr, fg, sc, bc, vc, statsRes, liveRes] = await Promise.all([
+    // What the store needs to appear (its listings, reviews and follower figures) is awaited; everything else
+    // (trade items, statistics, sold items, the live-show link) arrives by itself and never holds the store back.
+    const current = () => version === readVersion.current;
+    setVaultLoading(true); setCompletedReady(false);
+    void Promise.resolve((user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] }))).then((o: any) => { if (current()) setSoldOrders(o.data || []); }, () => {});
+    void Promise.all([(supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }), (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id })]).then(([sc, bc]: any[]) => { if (current() && !sc?.error && !bc?.error) { setSellerCompleted(Number(sc?.data ?? 0)); setBuyerCompleted(Number(bc?.data ?? 0)); setCompletedReady(true); } }, () => {});
+    void getVaultDiscovery({ data: { owner: prof.username, full: true } }).then((vc) => {
+      if (!current()) return;
+      const publicItems = [...vc.discovery.recent, ...vc.discovery.acceptingOffers];
+      setVaultCards([...new Map(publicItems.map(item => [item.id, item])).values()].filter(item => item.acceptsTrades));
+      setVaultReadFailed(!vc.ok);
+    }, () => { if (current()) setVaultReadFailed(true); }).finally(() => { if (current()) setVaultLoading(false); });
+    void Promise.resolve((supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id })).then((statsRes: any) => { if (!current()) return; const ss = statsRes?.data; setSellerStats(Array.isArray(ss) ? ss[0] : ss); }, () => {});
+    void Promise.resolve(supabase.from("live_streams").select("id").eq("seller_id", prof.id).eq("status", "live").order("started_at", { ascending: false }).limit(1).maybeSingle()).then((liveRes: any) => { if (current()) setLiveStreamId(liveRes.data?.id ?? null); }, () => {});
+    const [l, r, fr] = await Promise.all([
       supabase.from("listings").select("id,title,description,image_url,category,department,product_details,price,buy_now_price,current_bid,starting_bid,is_auction,listing_type,accepts_offers,accepts_trades,condition,auction_ends_at,created_at,expires_at,quantity,sold_count,closed_by,closed_winner_id,closed_at,auction_status").eq("seller_id", prof.id).eq("visibility", "public").eq("channel", "marketplace").eq("is_demo", false).is("closed_at", null).gt("expires_at", new Date().toISOString()).not("auction_status", "in", "(draft,private,cancelled)").order("created_at", { ascending: false }).limit(200),
-      (user?.id === prof.id ? supabase.from("orders").select("id,title,amount,item_image_url,created_at,status").eq("seller_id", prof.id).in("status", ["shipped", "delivered"]).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] as any[] })),
       supabase.from("seller_reviews").select("*").eq("seller_id", prof.id).order("created_at", { ascending: false }),
       supabase.rpc("get_follow_counts", { _user: prof.id }),
-      Promise.resolve({ error: null }),
-      (supabase.rpc as any)("get_seller_completed_count", { _user: prof.id }),
-      (supabase.rpc as any)("get_buyer_completed_count", { _user: prof.id }),
-      getVaultDiscovery({ data: { owner: prof.username, full: true } }),
-      (supabase.rpc as any)("get_seller_stats", { _seller_id: prof.id }),
-      supabase.from("live_streams").select("id").eq("seller_id", prof.id).eq("status", "live").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    if (version !== readVersion.current) return;
-    if (l.error || r.error || fr.error || fg.error) throw new Error("Store details could not load. Please try again.");
+    if (!current()) return;
+    if (l.error || r.error || fr.error) throw new Error("Store details could not load. Please try again.");
     setListings((l.data || []).filter((item: any) => isPublicListingVisible(item) && (!item.expires_at || new Date(item.expires_at).getTime() > Date.now()) && (!(item.is_auction || item.listing_type === "auction") || !item.auction_ends_at || new Date(item.auction_ends_at).getTime() > Date.now())));
-    setSoldOrders(o.data || []);
     setReviews(r.data || []);
     const fc: any = Array.isArray(fr.data) ? fr.data[0] : fr.data;
     setFollowers(Number(fc?.followers ?? 0));
     setFollowing(Number(fc?.following ?? 0));
-    setSellerCompleted(Number(sc?.data ?? 0));
-    setBuyerCompleted(Number(bc?.data ?? 0));
-
-    const publicItems = [...vc.discovery.recent, ...vc.discovery.acceptingOffers];
-    setVaultCards([...new Map(publicItems.map(item => [item.id, item])).values()].filter(item => item.acceptsTrades));
-    setVaultReadFailed(!vc.ok);
-    const ss = (statsRes as any)?.data;
-    setSellerStats(Array.isArray(ss) ? ss[0] : ss);
-    setLiveStreamId((liveRes.data as any)?.id ?? null);
     } catch { if (version === readVersion.current) setLoadError("Store details could not load. Please try again."); }
     finally { if (version === readVersion.current) setLoading(false); }
   }
@@ -467,7 +466,7 @@ function StoreContent() {
                 <p className="mt-0.5 text-[10px] text-muted-foreground">📦 Shipping rating <span className="font-semibold text-foreground">{stats.ship.toFixed(1)}</span> / 5</p>
               )}
 
-              {sellerCompleted < 100 && user && seller.id === user.id && !buyerView && (
+              {completedReady && sellerCompleted < 100 && user && seller.id === user.id && !buyerView && (
                 <div className="mt-2">
                   <div className="mb-0.5 flex justify-between text-[10px] text-muted-foreground">
                     <span>Verified Seller progress (only you see this)</span>
@@ -607,7 +606,8 @@ function StoreContent() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {vaultCards.map(c => <StorefrontTradeItem key={`vault:${c.id}`} ownerId={seller.id} ownerName={seller.username} viewerId={user?.id} item={{ id: c.id, name: c.name, image: c.imageUrl, category: c.category, condition: c.condition, description: c.description, details: { tcg_set: c.set, tcg_number: c.number, tcg_year: c.year, rarity: c.rarity }, listingId: c.listingId, vaultId: c.id, available: c.acceptsTrades }} />)}
             {listings.filter(l => l.accepts_trades && listingBuyable(l) && !vaultCards.some(c => c.listingId === l.id)).map(l => <StorefrontTradeItem key={`listing:${l.id}`} ownerId={seller.id} ownerName={seller.username} viewerId={user?.id} item={{ id: l.id, name: l.title, image: l.image_url, category: l.department ?? l.category, condition: l.condition, description: l.description, details: l.product_details, listingId: l.id, vaultId: null, available: true }} />)}
-            {!vaultReadFailed && !vaultCards.length && !listings.some(l => l.accepts_trades && listingBuyable(l)) && <div className="col-span-full"><div className="store-empty"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>{(!user || user.id !== seller.id) && <EmptyStoreSuggestions excludeSellerId={seller.id} mode="trade" />}</div>}
+            {vaultLoading && !vaultCards.length && <p role="status" className="col-span-full py-6 text-center text-sm text-muted-foreground">Loading trade items…</p>}
+            {!vaultLoading && !vaultReadFailed && !vaultCards.length && !listings.some(l => l.accepts_trades && listingBuyable(l)) && <div className="col-span-full"><div className="store-empty"><ArrowLeftRight /><h2>Nothing open to trade.</h2><p>No items open to trade right now.</p></div>{(!user || user.id !== seller.id) && <EmptyStoreSuggestions excludeSellerId={seller.id} mode="trade" />}</div>}
           </div>
         )}
         {tab === "live" && seller?.id && (

@@ -56,3 +56,26 @@ describe('where a new picture goes in the frame viewers receive', () => {
     expect(new Set(tiles.map((t) => `${t.x},${t.y}`)).size).toBe(4);
   });
 });
+
+describe('adding a second and third camera', () => {
+  it('"Add camera" without a chosen device opens a camera that is not already on air', async () => {
+    const { nextFreeCamera } = await import('./studioSources');
+    const onAir = [camera('cam-a', stream('Webcam A')), camera('cam-b', stream('Webcam B'))];
+    const devices = [device('cam-a', 'Webcam A'), device('cam-b', 'Webcam B'), device('cam-c', 'Webcam C')];
+    expect(nextFreeCamera(onAir, devices)?.deviceId).toBe('cam-c');
+  });
+  it('a camera waiting to reconnect is not opened a second time', async () => {
+    const { nextFreeCamera } = await import('./studioSources');
+    const sources = [camera('cam-a', stream('Webcam A')), camera('cam-b', stream('Webcam B', 'ended'))];
+    expect(nextFreeCamera(sources, [device('cam-a', 'Webcam A'), device('cam-b', 'Webcam B')])).toBeNull();
+  });
+  it('a camera recognised only by its name is not opened twice', async () => {
+    const { nextFreeCamera } = await import('./studioSources');
+    const sources = [camera(undefined, stream('Webcam A'))];
+    expect(nextFreeCamera(sources, [device('new-id-for-a', 'Webcam A'), device('cam-b', 'Webcam B')])?.deviceId).toBe('cam-b');
+  });
+  it('the show allows three cameras and refuses a fourth', () => {
+    expect(canAddCamera([camera('a'), camera('b')])).toBe(true);
+    expect(canAddCamera([camera('a'), camera('b'), camera('c')])).toBe(false);
+  });
+});

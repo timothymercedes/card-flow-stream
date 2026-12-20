@@ -1,12 +1,12 @@
 // Automatic Community activity (P2-06). These choices live inside the existing account-synced activity record.
 // Public activity rows reuse ordinary posts; the database, not these labels, decides whether a row is visible.
-export const COMMUNITY_ACTIVITY_KINDS = ["vault", "show", "seller", "achievement", "trade", "merchandise", "store_design"] as const;
+export const COMMUNITY_ACTIVITY_KINDS = ["vault", "show", "seller", "achievement", "trade", "merchandise", "store_design", "pictures"] as const;
 export type CommunityActivityKind = (typeof COMMUNITY_ACTIVITY_KINDS)[number];
 export type CommunityActivityPreferences = { enabled: boolean; kinds: Record<CommunityActivityKind, boolean> };
 
 export const DEFAULT_COMMUNITY_ACTIVITY: CommunityActivityPreferences = {
   enabled: true,
-  kinds: { vault: true, show: true, seller: true, achievement: true, trade: true, merchandise: true, store_design: true },
+  kinds: { vault: true, show: true, seller: true, achievement: true, trade: true, merchandise: true, store_design: true, pictures: true },
 };
 
 export function normalizeCommunityActivity(value: unknown): CommunityActivityPreferences {
@@ -31,7 +31,12 @@ export const COMMUNITY_ACTIVITY_LABELS: Record<CommunityActivityKind, string> = 
   trade: "Items available for trade",
   merchandise: "Newly shared public merchandise",
   store_design: "Store design announcements",
+  pictures: "Profile picture, cover photo, store logo and banner updates",
 };
+
+/** Automatic posts about a picture the member changed; the database shows each one only while that picture is public. */
+export const PICTURE_ACTIVITY_KINDS = ["profile_picture", "cover_photo", "store_logo", "store_banner"] as const;
+export const isPictureActivity = (kind: string | null | undefined): boolean => !!kind && (PICTURE_ACTIVITY_KINDS as readonly string[]).includes(kind);
 
 export type CommunityActivityPost = {
   activity_kind?: string | null;
@@ -43,7 +48,7 @@ export type CommunityActivityPost = {
 /** Only server-generated local destinations are rendered as activity links. */
 export function safeCommunityActivityHref(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 500) return null;
-  if (/^\/(vault\/discover\?owner=[A-Za-z0-9._-]+(?:&item=[0-9a-fA-F-]{36})?|shows\/[0-9a-fA-F-]{36}|seller\/[A-Za-z0-9._-]+|rewards|market\/[0-9a-fA-F-]{36})$/.test(value)) return value;
+  if (/^\/(vault\/discover\?owner=[A-Za-z0-9._-]+(?:&item=[0-9a-fA-F-]{36})?|shows\/[0-9a-fA-F-]{36}|seller\/[A-Za-z0-9._-]+|@[A-Za-z0-9._-]+|rewards|market\/[0-9a-fA-F-]{36})$/.test(value)) return value;
   return null;
 }
 

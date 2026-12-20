@@ -523,6 +523,8 @@ function Studio() {
                     onExpand={studio.expandSource}
                     onRemove={studio.removeSource}
                     onToggleLock={studio.toggleLock}
+                    activeId={studio.activeId}
+                    onSelect={studio.setActiveId}
                     onToggleVisible={studio.toggleVisible}
                     onRename={studio.renameSource}
                   />

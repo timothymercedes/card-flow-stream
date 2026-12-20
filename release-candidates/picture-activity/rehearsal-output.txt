@@ -1,0 +1,58 @@
+PASS   1  the four replaced steps match the live database before the change
+PASS   2  before: a new public profile picture creates no Community post (the reported fault)
+PASS   3  before: a redesign without the opt-in tick is not announced (the reported fault)
+PASS   4  before: an existing kind of automatic post is visible to another member
+PASS   5  an existing kind of automatic post is still visible after the change
+PASS   6  an ordinary post is unaffected by the visibility step
+PASS   7  a new public profile picture creates exactly one post
+PASS   8  the post carries the picture, the sentence and the profile link
+PASS   9  another member sees the picture post
+PASS  10  a signed-out visitor sees the picture post
+PASS  11  the owner hides the picture in Photos
+PASS  12  hiding the picture hides its post at once
+PASS  13  the owner still sees their own post
+PASS  14  the owner shows the picture again
+PASS  15  showing it again brings the same post back
+PASS  16  announcing the same picture twice creates no duplicate
+PASS  17  a second change within thirty minutes keeps one post
+PASS  18  that post now shows the newest picture
+PASS  19  and keeps its comment
+PASS  20  a change more than thirty minutes later is a new post
+PASS  21  the earlier picture stays public in Photos and its post stays visible
+PASS  22  deleting a picture from Photos hides its post
+PASS  23  and the post with its comment is kept, not erased
+PASS  24  recovered, private, unused, other kinds and files outside the member's folder are not announced
+PASS  25  a picture whose announcement cannot be made is still saved
+PASS  26  a new store logo creates a post that opens the store
+PASS  27  an approved store's logo post is visible
+PASS  28  a store that is not approved yet has no visible logo post
+PASS  29  a store losing approval hides its logo post
+PASS  30  a new cover photo creates a post without exposing the private file
+PASS  31  a cover post stays hidden while the profile is not public
+PASS  32  and is visible once the profile is public
+PASS  33  switching picture updates off hides every picture post
+PASS  34  other automatic posts of that member stay visible
+PASS  35  while switched off, a new picture creates no post
+PASS  36  switching back on brings the earlier posts back
+PASS  37  a member cannot write an automatic picture post themselves
+PASS  38  a member cannot call the announcement step
+PASS  39  a member cannot point their picture post at another picture
+PASS  40  a member cannot add picture history rows
+PASS  41  a first store design is announced
+PASS  42  a second redesign the same day is not announced again
+PASS  43  a redesign a day later is announced without the seller asking
+PASS  44  saving a draft announces nothing
+PASS  45  followers who asked are told once per announcement
+PASS  46  recovery adds nothing for a member whose pictures were announced as they were saved
+PASS  47  recovery: one post per picture, bursts folded, private, undated and private-storage pictures left out
+PASS  48  recovered posts keep the picture, owner and original date
+PASS  49  a recovered post is visible to another member
+PASS  50  recovery notifies nobody
+PASS  51  running the recovery again changes nothing
+PASS  52  the switch-off puts back exactly the four live steps
+PASS  53  after the switch-off no post, comment, picture record or store event is lost
+PASS  54  after the switch-off picture posts are hidden from other members
+PASS  55  after the switch-off other automatic posts are still visible
+PASS  56  after the switch-off a new picture is saved and not announced
+PASS  57  switching back on shows the picture posts again
+ALL 57 CHECKS PASSED

@@ -93,7 +93,7 @@ import { LiveVideoSlot } from "@/components/live/LiveSessionHost";
 import { liveSession } from "@/lib/liveSession";
 import { checkBroadcastReady } from "@/lib/broadcastReady.functions";
 import { launchQueuedAuction, reserveReadyAuctionStart } from "@/lib/liveAuctionStart";
-import { cameraAt, cameraTiles, clampZoom, focusTransform, mainArea, pointInPicture, publicCameraName, sanitizeView, stageRects, zoomTransform, SELLER_VIEW, type ViewerView } from "@/lib/liveCameraView";
+import { cameraAt, cameraTiles, clampZoom, contentRect, fillTransform, focusTransform, mainArea, needsCameraSafeFill, pointInPicture, publicCameraName, sanitizeView, stageRects, zoomTransform, SELLER_VIEW, type ViewerView } from "@/lib/liveCameraView";
 import { Maximize2 as IconFull, Minimize2 as IconExitFull, LayoutGrid as IconAllCameras, PictureInPicture2 as IconPip, PictureInPicture as IconPopOut, ChevronDown as IconCollapse } from "lucide-react";
 import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastReport } from "@/lib/broadcastHealth";
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
@@ -2777,7 +2777,7 @@ function LiveDetail() {
     return () => observer.disconnect();
   }, [stream?.id]);
   useEffect(() => {
-    if (viewerCameras.length === 0) return;
+    if (isSeller) return;
     const read = () => {
       const v = videoAreaRef.current?.querySelector<HTMLVideoElement>("video:not(.hidden)");
       if (v && v.videoWidth > 0 && v.videoHeight > 0) setPictureSize((cur) => (cur.w === v.videoWidth && cur.h === v.videoHeight ? cur : { w: v.videoWidth, h: v.videoHeight }));
@@ -2785,9 +2785,15 @@ function LiveDetail() {
     read();
     const timer = window.setInterval(read, 1500);
     return () => window.clearInterval(timer);
-  }, [viewerCameras.length]);
+  }, [viewerCameras.length, isSeller]);
   const focusStyle = focusTile && videoArea.w > 0
     ? (() => { const t = focusTransform(mainArea(videoArea, secondTile ? view.mode : "single"), pictureSize, focusTile); return { objectFit: "contain" as const, transform: `translate(${t.x}px, ${t.y}px) scale(${t.scale})`, transformOrigin: "0 0", transition: "transform 220ms ease" }; })()
+    : null;
+  // Fill on a browser broadcast enlarges the picture only as far as every camera of the seller stays whole, centred
+  // on those cameras, so a camera the seller placed at one side is never cut off on an upright phone. Outside
+  // encoders (HLS) keep their own automatic crop.
+  const fillStyle = !isSeller && !focusTile && cameraFit === "fill" && liveSource !== "hls" && videoArea.w > 0 && needsCameraSafeFill(stageRows)
+    ? (() => { const t = fillTransform(videoArea, pictureSize, contentRect(stageRows)); return { objectFit: "contain" as const, transform: `translate(${t.x}px, ${t.y}px) scale(${t.scale})`, transformOrigin: "0 0", transition: "transform 220ms ease" }; })()
     : null;
   // Zoom enlarges the whole video inside its own box (the box clips it), so it can never reach the chat or the controls.
   const zoomed = !isSeller && view.zoom > 1 ? zoomTransform(videoArea, view.zoom, view.panX, view.panY) : null;
@@ -4702,7 +4708,7 @@ function LiveDetail() {
             onPlaybackState={setPlaybackState}
             muted={!audioUnmuted}
             className="h-full w-full bg-black object-contain"
-            style={focusStyle ?? undefined}
+            style={focusStyle ?? fillStyle ?? undefined}
           />
         ) : authorizedHlsUrl ? (
           // Public rooms use their manifest directly. Private Flex reaches this branch
@@ -4717,7 +4723,7 @@ function LiveDetail() {
               keepWhenLeaving
               focus={focusTile ? { x: focusTile.x, y: focusTile.y, w: focusTile.w, h: focusTile.h } : null}
               className="h-full w-full"
-              style={focusStyle ?? obsVideoStyle}
+              style={focusStyle ?? fillStyle ?? obsVideoStyle}
               onVideoMetrics={setObsMetrics}
               onPlaybackState={setPlaybackState}
               onStatus={onLiveStatus}
@@ -4729,7 +4735,7 @@ function LiveDetail() {
             hlsUrl={authorizedHlsUrl}
             hlsOnly={stream.is_private === true}
             className="h-full w-full"
-            style={focusStyle ?? obsVideoStyle}
+            style={focusStyle ?? fillStyle ?? obsVideoStyle}
             onVideoMetrics={setObsMetrics}
             onPlaybackState={setPlaybackState}
             onStatus={onLiveStatus}
@@ -4896,6 +4902,8 @@ function LiveDetail() {
             onToggleLock={hostStudio.toggleLock}
             onToggleVisible={undefined}
             onRename={hostStudio.renameSource}
+            activeId={hostStudio.activeId}
+            onSelect={hostStudio.setActiveId}
           />}
           {hostCameraPanelCollapsed ? null : (
             <div className="absolute inset-x-3 top-16 z-50 max-h-[min(46dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80">

@@ -85,6 +85,59 @@ export function focusTransform(area: Box, picture: Box, tile: Rect): { scale: nu
   return { scale, x: area.w / 2 - scale * cx, y: area.h / 2 - scale * cy };
 }
 
+/**
+ * The part of the picture the seller's cameras occupy (0..1), from the layout the seller's page publishes. The whole
+ * picture when nothing is published or the cameras already reach its edges.
+ */
+export function contentRect(rows: readonly StageRow[] | null | undefined): Rect {
+  let left = 1, top = 1, right = 0, bottom = 0;
+  for (const row of rows ?? []) {
+    if (row.hidden === true) continue;
+    const x = unit(row.x), y = unit(row.y), w = unit(row.w), h = unit(row.h);
+    if (x === null || y === null || w === null || h === null || w < 0.05 || h < 0.05) continue;
+    left = Math.min(left, x); top = Math.min(top, y); right = Math.max(right, Math.min(1, x + w)); bottom = Math.max(bottom, Math.min(1, y + h));
+  }
+  return right > left && bottom > top ? { x: left, y: top, w: right - left, h: bottom - top } : { x: 0, y: 0, w: 1, h: 1 };
+}
+
+/**
+ * Whether Fill must protect the seller's cameras: yes when there are several cameras or the cameras do not reach the
+ * edges of the picture. One camera filling the whole picture keeps the ordinary Fill the viewer asked for.
+ */
+export function needsCameraSafeFill(rows: readonly StageRow[] | null | undefined): boolean {
+  let tiles = 0;
+  for (const row of rows ?? []) {
+    if (row.hidden === true) continue;
+    const w = unit(row.w), h = unit(row.h);
+    if (unit(row.x) !== null && unit(row.y) !== null && w !== null && h !== null && w >= 0.05 && h >= 0.05) tiles += 1;
+  }
+  const c = contentRect(rows);
+  return tiles >= 2 || (tiles === 1 && (c.w < 0.98 || c.h < 0.98));
+}
+
+/**
+ * "Fill" on a viewer's screen without losing a camera. The complete picture (shown letterboxed, origin top-left) is
+ * enlarged towards filling the screen, but only as far as every camera of the seller stays whole, and it is moved so
+ * the cameras are centred. A seller who placed a camera at the left or right edge on a computer is therefore never
+ * cut off on an upright phone; when the cameras span the whole picture the result is the complete picture.
+ */
+export function fillTransform(area: Box, picture: Box, content: Rect): { scale: number; x: number; y: number } {
+  const box = pictureBox(area, picture);
+  const cw = content.w * box.w, ch = content.h * box.h;
+  if (box.w <= 0 || box.h <= 0 || cw <= 0 || ch <= 0) return { scale: 1, x: 0, y: 0 };
+  const cover = Math.max(area.w / box.w, area.h / box.h);
+  const keep = Math.min(area.w / cw, area.h / ch);
+  const scale = Math.max(1, Math.min(cover, keep));
+  const place = (areaSize: number, boxStart: number, boxSize: number, contentStart: number, contentSize: number) => {
+    const centred = areaSize / 2 - scale * (boxStart + (contentStart + contentSize / 2) * boxSize);
+    const scaled = scale * boxSize;
+    // A picture smaller than the screen in this direction is centred; a larger one never shows a gap at an edge.
+    if (scaled <= areaSize) return (areaSize - scaled) / 2 - scale * boxStart;
+    return Math.min(-scale * boxStart, Math.max(areaSize - scale * (boxStart + boxSize), centred));
+  };
+  return { scale, x: place(area.w, box.x, box.w, content.x, content.w), y: place(area.h, box.y, box.h, content.y, content.h) };
+}
+
 export type StageScene = "solo" | "split" | "grid" | "freeform";
 /**
  * Where each camera is really drawn in the combined picture (0..1), matching the broadcast's own drawing rules.

@@ -12,11 +12,14 @@ const base = () => process.env['SUPABASE_URL'] ?? '';
  * media route when it is opened (historyPictureAllowed).
  */
 export async function publicPictureAlbum(db: Admin, userId: string): Promise<AlbumPicture[]> {
-  const [rows, seller] = await Promise.all([
+  const [rows, seller, made] = await Promise.all([
     db.from('member_media_history').select('id,kind,bucket,object_path,uploaded_at').eq('user_id', userId).eq('visibility', 'public').eq('is_current', false).in('kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).order('uploaded_at', { ascending: false, nullsFirst: false }).order('id').limit(120),
     db.from('profiles').select('is_seller,seller_status').eq('id', userId).maybeSingle(),
+    // Each picture's own Community post, read together with the pictures.
+    db.from('posts').select('id,activity_source_id').eq('user_id', userId).in('activity_kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).is('deleted_at', null).limit(300),
   ]);
   if (rows.error) return [];
+  const postOf = new Map((made.error ? [] : made.data ?? []).map((p) => [p.activity_source_id, p.id]));
   const store = !seller.error && storeIsPublic(seller.data);
   const out: AlbumPicture[] = [];
   for (const r of rows.data ?? []) {
@@ -26,7 +29,34 @@ export async function publicPictureAlbum(db: Admin, userId: string): Promise<Alb
     // An earlier cover photo is in private storage: its address is only a reference, checked again when the picture is opened.
     else if (kind === 'cover_photo' && r.bucket === PRIVATE_PICTURE_BUCKET && r.object_path.startsWith(`${userId}/`)) out.push({ id: r.id, url: historyPublicUrl(base(), r.bucket, r.object_path), uploaded_at: r.uploaded_at, kind });
   }
-  return out;
+  return out.map((p) => ({ ...p, post_id: postOf.get(p.id) ?? null }));
+}
+
+/** The Community post of the profile picture in use now, or null (one read). */
+export async function currentPicturePost(db: Admin, userId: string): Promise<string | null> {
+  const [row, posts] = await Promise.all([
+    db.from('member_media_history').select('id').eq('user_id', userId).eq('kind', 'profile_picture').eq('bucket', ALBUM_BUCKET).eq('is_current', true).eq('visibility', 'public').limit(1).maybeSingle(),
+    db.from('posts').select('id,activity_source_id').eq('user_id', userId).eq('activity_kind', 'profile_picture').is('deleted_at', null).order('created_at', { ascending: false }).limit(20),
+  ]);
+  const current = row.error ? null : row.data?.id ?? null;
+  if (!current || posts.error) return null;
+  return (posts.data ?? []).find((p) => p.activity_source_id === current)?.id ?? null;
+}
+
+/**
+ * A new cover photo is recorded as the cover in use, so it is announced in Community like the other pictures (as a
+ * sentence only: cover files stay in private storage). Visitors are still served the cover in use by the profile
+ * itself; this record becomes an earlier picture when the cover is replaced.
+ */
+export async function recordNewCover(db: Admin, userId: string, objectPath: string) {
+  if (!objectPath.startsWith(`${userId}/`) || objectPath.includes('..')) return false;
+  // Only a cover that is really stored is recorded, with the date the file itself was stored.
+  const name = objectPath.slice(userId.length + 1);
+  const found = await db.storage.from(PRIVATE_PICTURE_BUCKET).list(userId, { search: name, limit: 5 });
+  const file = found.error ? null : (found.data ?? []).find((f) => f.name === name);
+  if (!file?.created_at) return false;
+  const { error } = await db.from('member_media_history').upsert({ user_id: userId, kind: 'cover_photo', bucket: PRIVATE_PICTURE_BUCKET, object_path: objectPath, uploaded_at: file.created_at, is_current: true, visibility: 'public', source: 'upload' }, { onConflict: 'bucket,object_path', ignoreDuplicates: true });
+  return !error;
 }
 
 /**
@@ -82,7 +112,8 @@ export async function removeAlbumPicture(db: Admin, userId: string, id: string) 
   const url = row ? historyPublicUrl(base(), row.bucket, row.object_path) : '';
   const [profile, posts, slot] = row ? await Promise.all([
     db.from('profiles').select('avatar_url,store_logo_url,banner_url').eq('id', userId).maybeSingle(),
-    db.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('image_url', url).is('deleted_at', null),
+    // Only a post the member made themselves keeps the file; the automatic picture post disappears with the picture.
+    db.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('image_url', url).is('deleted_at', null).is('activity_kind', null),
     db.from('personal_social_media').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('object_path', row.object_path),
   ]) : [null, null, null];
   if (row && (profile?.error || posts?.error || slot?.error)) throw new Error('Your picture could not be checked. Please try again.');

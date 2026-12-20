@@ -1,0 +1,8 @@
+select chk('after the switch-off no post, comment, picture record or store event is lost', $$select ((select count(*) from posts) = k.p and (select count(*) from post_comments) = k.c and (select count(*) from member_media_history) = k.m and (select count(*) from store_events) = k.e)::text from keep0 k$$, 'true');
+select t('after the switch-off picture posts are hidden from other members', '00000000-0000-0000-0000-0000000000a3', $$select count(*) filter (where public.social_post_visible(id))::text from posts where activity_kind in ('profile_picture','store_logo','cover_photo')$$, '0');
+select t('after the switch-off other automatic posts are still visible', '00000000-0000-0000-0000-0000000000a3', $$select public.social_post_visible(id)::text from posts where activity_kind='seller'$$, 'true');
+update public.profiles set avatar_url = 'https://x.test/storage/v1/object/public/avatars/00000000-0000-0000-0000-0000000000a1/avatar-5.jpg' where id = '00000000-0000-0000-0000-0000000000a1';
+insert into public.member_media_history (user_id, kind, bucket, object_path, uploaded_at, is_current, visibility, source) values ('00000000-0000-0000-0000-0000000000a1', 'profile_picture', 'avatars', '00000000-0000-0000-0000-0000000000a1/avatar-5.jpg', now(), true, 'public', 'upload');
+select chk('after the switch-off a new picture is saved and not announced', $$select ((select count(*) from posts) = k.p and (select count(*) from member_media_history) = k.m + 1)::text from keep0 k$$, 'true');
+\i schema.sql
+select t('switching back on shows the picture posts again', '00000000-0000-0000-0000-0000000000a3', $$select (count(*) filter (where public.social_post_visible(id)) > 0)::text from posts where activity_kind in ('profile_picture','store_logo','cover_photo')$$, 'true');

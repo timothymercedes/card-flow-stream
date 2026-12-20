@@ -1,7 +1,7 @@
 import { normalizePersonalLinks } from './personalSocialLinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { testerHiddenFrom } from './testerScope.server';
-import { publicPictureAlbum } from './memberPhotoAlbum.server';
+import { currentPicturePost, publicPictureAlbum } from './memberPhotoAlbum.server';
 import type { AlbumPicture } from './memberPhotoAlbum';
 import { resolveViewerTier, allowedAudiences, projectForTier, canSeeIdentity, pageBounds, PUBLIC_MEDIA_SLOTS, canSee, canSeePhoto, canSeeProfilePhoto, type ViewerTier, mediaIdentityAudience } from './personalProfileAudience';
 
@@ -44,10 +44,13 @@ export async function relationship(db: Admin, viewerId: string | null, ownerId: 
 async function findOwner(db: Admin, username: string) {
   const uuid = /^[0-9a-f-]{36}$/i;
   if (!/^[a-z0-9_.-]{1,40}$/i.test(username) || uuid.test(username)) return null;
-  const direct = await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('username', username.toLowerCase()).maybeSingle();
+  // Both names are looked up together; the social identity still wins when it matches.
+  const [direct, profile] = await Promise.all([
+    db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('username', username.toLowerCase()).maybeSingle(),
+    // Platform usernames (feeds, comments, search) map to the same person's social identity.
+    db.from('profiles').select('id,username,bio').ilike('username', username).maybeSingle(),
+  ]);
   if (direct.data) return direct.data;
-  // Platform usernames (feeds, comments, search) map to the same person's social identity.
-  const profile = await db.from('profiles').select('id,username,bio').ilike('username', username).maybeSingle();
   if (!profile.data) return null;
   const linked = (await db.from('personal_social_identities').select('user_id,username,display_name,bio,audience,activity_audience,social_links').eq('user_id', profile.data.id).maybeSingle()).data;
   if (linked) return linked;
@@ -56,7 +59,7 @@ async function findOwner(db: Admin, username: string) {
 }
 const text = (v: unknown) => typeof v === 'string' ? v : null;
 type VisitorPost = { id: string; caption: string; audience: string; source: 'feed' | 'personal'; image_url: string | null; allow_comments: boolean; pinned: boolean; collectible_id: string | null; created_at: string; activity_kind: string | null; activity_source_id: string | null; activity_href: string | null };
-export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, locked: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], pictureAlbum: [] as AlbumPicture[], nextCursor: null as number | null };
+export const UNAVAILABLE = { unavailable: true as const, restricted: false, staff_gate: false, locked: false, activity_visible: false, tier: null, extras: null, identity: null, wallpaper: null, look: null as PersonalLook | null, posts: [] as VisitorPost[], media: [], comments: [], reactions: [], cards: [], communityPosts: [] as CommunityProfilePost[], pictureAlbum: [] as AlbumPicture[], avatarPostId: null as string | null, nextCursor: null as number | null };
 
 /** Public-safe header extras: photo, store presence, follow counts, join date. */
 async function profileExtras(db: Admin, userId: string) {
@@ -101,8 +104,10 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const identity = await findOwner(db, username);
   if (!identity) return UNAVAILABLE;
   // Private testing program: a tester's profile exists only for testers and staff.
-  if (await testerHiddenFrom(db, viewerId, identity.user_id)) return UNAVAILABLE;
-  let tier = await relationship(db, viewerId, identity.user_id);
+  // Asked together: each answer is one trip to the database, and a profile used to make them one after another.
+  const [hidden, related] = await Promise.all([testerHiddenFrom(db, viewerId, identity.user_id), relationship(db, viewerId, identity.user_id)]);
+  if (hidden) return UNAVAILABLE;
+  let tier = related;
   if (staffAccess && tier !== 'owner') tier = 'friend';
   if (tier === 'blocked') return UNAVAILABLE;
   const activity_visible = canSee(tier, (identity as { activity_audience?: string }).activity_audience ?? 'public');
@@ -112,31 +117,44 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     const staff_gate = false;
     // Private social profile: show only the basics already public on the storefront
     // plus approved public feed posts. No private social posts, media or comments.
-    const base = await db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle();
-    const legacy = cursor ? { data: [] as any[] } : await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
+    const [base, legacy, extras, avatar, communityPosts] = await Promise.all([
+      db.from('profiles').select('username,bio').eq('id', identity.user_id).maybeSingle(),
+      cursor ? Promise.resolve({ data: [] as any[] }) : db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50),
+      profileExtras(db, identity.user_id),
+      db.from('personal_social_media').select('id,post_id,kind,slot,created_at').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1),
+      cursor ? Promise.resolve([]) : loadCommunityPostsFor(db, identity.user_id),
+    ]);
     const uname = base.data?.username ?? identity.username;
-    const [extras, avatar] = await Promise.all([profileExtras(db, identity.user_id), db.from('personal_social_media').select('id,post_id,kind,slot,created_at').eq('user_id', identity.user_id).eq('slot', 'avatar').order('created_at', { ascending: false }).limit(1)]);
     return { unavailable: false as const, restricted: true, staff_gate, locked: false, activity_visible, tier, extras, wallpaper: null, look: null as PersonalLook | null, identity: { username: uname, display_name: uname, bio: base.data?.bio ?? null, social_links: normalizePersonalLinks([]) },
       posts: (legacy.data ?? []).map((l: any): VisitorPost => ({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed', image_url: l.image_url ?? null, allow_comments: l.allow_comments !== false, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null })),
-      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id), pictureAlbum: [] as AlbumPicture[], nextCursor: null as number | null };
+      media: (avatar.data ?? []).map((m: any) => ({ id: m.id as string, post_id: null as string | null, kind: m.kind as string, slot: m.slot as string, created_at: (m.created_at ?? null) as string | null })), comments: [], reactions: [], cards: [], communityPosts, pictureAlbum: [] as AlbumPicture[], avatarPostId: null as string | null, nextCursor: null as number | null };
   }
   const audiences = allowedAudiences(tier);
   const { from, to } = pageBounds(cursor);
   // The query itself filters by audience; projectForTier re-checks every row.
-  const postsRes = await db.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', identity.user_id).in('audience', audiences).order('created_at', { ascending: false }).range(from, to);
+  // Everything that depends only on who is looking is asked for at once; the answers used to be fetched one after
+  // another, which made a profile several times slower than it needs to be.
+  const settled = <T,>(work: Promise<T>) => work.then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error }));
+  const extrasPromise = settled(profileExtras(db, identity.user_id));
+  const wallpaperPromise = db.from('personal_wallpapers').select('design').eq('user_id', identity.user_id).maybeSingle();
+  // Only the published look is ever read for a visitor; the owner's draft never leaves the owner's own studio.
+  const lookPromise = db.from('personal_appearance').select('look').eq('user_id', identity.user_id).maybeSingle();
+  const showPictures = !cursor && canSeeProfilePhoto(tier);
+  const communityPromise = settled(cursor ? Promise.resolve([]) : loadCommunityPostsFor(db, identity.user_id));
+  const albumPromise = settled(showPictures ? publicPictureAlbum(db, identity.user_id) : Promise.resolve([] as AlbumPicture[]));
+  const avatarPostPromise = settled(showPictures ? currentPicturePost(db, identity.user_id) : Promise.resolve(null));
+  const [postsRes, legacy] = await Promise.all([
+    db.from('personal_social_posts').select('id,caption,audience,allow_comments,pinned,collectible_id,created_at').eq('user_id', identity.user_id).in('audience', audiences).order('created_at', { ascending: false }).range(from, to),
+    // Older public feed posts appear on the first page (read-only, already public in the feed).
+    cursor ? Promise.resolve({ data: [] as any[] }) : db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50),
+  ]);
   if (postsRes.error) throw new Error('Profile unavailable.');
   const posts: any[] = postsRes.data ?? [];
-  // Older public feed posts appear on the first page (read-only, already public in the feed).
   if (!cursor) {
-    const legacy = await db.from('posts').select('id,caption,image_url,allow_comments,created_at,activity_kind,activity_source_id,activity_href').eq('user_id', identity.user_id).is('deleted_at', null).eq('visibility', 'public').eq('moderation_status', 'approved').order('created_at', { ascending: false }).limit(50);
     for (const l of legacy.data ?? []) posts.push({ id: l.id, caption: l.caption ?? '', audience: 'public', source: 'feed' as const, image_url: l.image_url ?? null, allow_comments: l.allow_comments, pinned: false, collectible_id: null, created_at: l.created_at, activity_kind: l.activity_kind ?? null, activity_source_id: l.activity_source_id ?? null, activity_href: l.activity_href ?? null });
     posts.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
   }
   const ids = posts.map(p => p.id);
-  const extrasPromise = profileExtras(db, identity.user_id);
-  const wallpaperPromise = db.from('personal_wallpapers').select('design').eq('user_id', identity.user_id).maybeSingle();
-  // Only the published look is ever read for a visitor; the owner's draft never leaves the owner's own studio.
-  const lookPromise = db.from('personal_appearance').select('look').eq('user_id', identity.user_id).maybeSingle();
   const [mediaRes, commentsRes, reactionsRes] = await Promise.all([
     db.from('personal_social_media').select('*').eq('user_id', identity.user_id).or(ids.length ? `post_id.in.(${ids.join(',')}),slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})` : `slot.in.(${PUBLIC_MEDIA_SLOTS.join(',')})`).limit(500),
     ids.length ? db.from('personal_social_comments').select('id,post_id,content,created_at').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
@@ -155,7 +173,9 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
   const cardIds = [...new Set(projected.posts.map(p => p.collectible_id).filter((v): v is string => !!v))];
   const cardsRes = cardIds.length ? await db.from('vault_cards').select('id,name,visibility').in('id', cardIds).eq('user_id', identity.user_id) : { data: [], error: null };
   const cards = (cardsRes.data ?? []).filter(c => c.visibility === 'public').map(c => ({ id: c.id, name: c.name }));
-  const extras = await extrasPromise;
+  const unwrap = <T,>(r: { ok: true; value: T } | { ok: false; error: unknown }): T => { if (!r.ok) throw r.error; return r.value; };
+  const extras = unwrap(await extrasPromise);
+  const [communityPosts, pictureAlbum, avatarPostId] = [unwrap(await communityPromise), unwrap(await albumPromise), unwrap(await avatarPostPromise)];
   const wallpaperRow = await wallpaperPromise;
   const wallpaper = wallpaperRow.error ? null : normalizePageWallpaper(wallpaperRow.data?.design, wallpaperUploadPrefix(process.env['SUPABASE_URL']!, 'personal-profile-media', identity.user_id));
   const lookRow = await lookPromise;
@@ -169,9 +189,11 @@ export async function loadVisitorProfile(db: Admin, viewerId: string | null, use
     comments: projected.comments.map(c => ({ id: c.id, post_id: c.post_id, content: c.content, created_at: c.created_at })),
     // Viewers learn counts and their own reaction, not who reacted.
     reactions: projected.reactions.map(r => ({ post_id: r.post_id, mine: !!viewerId && r.user_id === viewerId })),
-    cards, communityPosts: cursor ? [] : await loadCommunityPostsFor(db, identity.user_id),
+    cards, communityPosts,
     // Earlier profile pictures the member replaced and has not deleted or hidden; only for viewers who may see the profile picture.
-    pictureAlbum: cursor || !canSeeProfilePhoto(tier) ? [] as AlbumPicture[] : await publicPictureAlbum(db, identity.user_id),
+    pictureAlbum,
+    // The Community post of the profile picture in use, so reactions and comments on it are the same as in the feed.
+    avatarPostId,
     nextCursor: posts.length > to - from ? to + 1 : null,
   };
 }

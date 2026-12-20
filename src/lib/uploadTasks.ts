@@ -1,7 +1,7 @@
 // What each kind of background upload does, start to finish. Every step that stores a file or
 // saves a record runs once per task, so retrying or reopening the app never posts twice.
 import { supabase } from "@/integrations/supabase/client";
-import { preparePersonalMedia, removePersonalMedia } from "./personalProfileCandidate.functions";
+import { confirmPersonalCover, preparePersonalMedia, removePersonalMedia } from "./personalProfileCandidate.functions";
 import { savePersonalLook } from "./personalCustomization.functions";
 import { publishStory } from "./storyPublish.functions";
 import { publishFeedPhoto } from "./feedPhoto.functions";
@@ -40,6 +40,7 @@ async function storeProfileSlot(ctx: UploadContext, image: Blob, from: number, t
     await uploadObject({ bucket: "personal-profile-media", path: binding.object_path, blob: image, contentType: "image/jpeg", cacheControl: "0", signal: ctx.signal, onProgress: (f) => ctx.setProgress(from + f * (to - from)) });
     return true;
   });
+  if (p.slot.startsWith("cover")) await ctx.step("announced", async () => { await confirmPersonalCover({ data: { id: binding.id } }).catch(() => {}); return true; });
   ctx.setStatus("saving", to);
   for (const id of p.replaceIds) await ctx.step(`removed:${id}`, async () => { await removePersonalMedia({ data: { id, keep: p.slot.startsWith("cover") } }); return true; });
 }

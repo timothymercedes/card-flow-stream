@@ -4,6 +4,10 @@ import { MASCOTS, TOURS, type Tour, type TourAudience } from "@/lib/tours";
 import { useAuth } from "@/hooks/useAuth";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { readSynced, writeSynced } from "@/lib/accountSync";
+import { EMPTY_TOUR_STATE, clearLegacyTours, legacyTourState, mergeTourState, normalizeTourState, readDeviceTours, sameTourState, tourSeen, withTourSeen, withToursReset, writeDeviceTours, type TourState } from "@/lib/tourState";
 
 const LS_PREFIX = "pbl_tour_v3_";
 /** key per (user, tour). We ALSO write a stable "any" key so dismissals
@@ -45,19 +49,58 @@ export function MascotTourProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<Tour | null>(null);
   const [step, setStep] = useState(0);
   const [minimized, setMinimized] = useState(false);
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const pathRef = useRef(pathname); pathRef.current = pathname;
+
+  // A signed-in member's dismissals live on their account. Nothing starts by itself until the account has
+  // answered, so a tour dismissed on another device never flashes up here first.
+  const [tours, setTours] = useState<TourState>(EMPTY_TOUR_STATE);
+  const toursRef = useRef(tours); toursRef.current = tours;
+  const [accountReady, setAccountReady] = useState(false);
+  const waiting = useRef<string | null>(null);
+  /** Tours closed with "Skip for now": not started again by themselves until the page is opened afresh. */
+  const skipped = useRef(new Set<string>());
+  const saveAccount = useCallback((userId: string, next: TourState) => {
+    toursRef.current = next; setTours(next);
+    writeDeviceTours(localStorage, userId, next);
+    // A failed save is repeated the next time the member opens the app: the device copy still holds it.
+    void writeSynced(supabase, userId, "tours", next).catch(() => "error" as const);
+  }, []);
+  useEffect(() => {
+    if (!uid) { setTours(EMPTY_TOUR_STATE); setAccountReady(false); return; }
+    let cancelled = false;
+    setAccountReady(false);
+    const device = mergeTourState(readDeviceTours(localStorage, uid), legacyTourState(localStorage, uid));
+    toursRef.current = device; setTours(device);
+    void readSynced(supabase, uid, "tours", true).catch(() => ({ status: "error" as const })).then((answer) => {
+      if (cancelled) return;
+      if (answer.status === "ok") {
+        const account = normalizeTourState(answer.payload);
+        const merged = mergeTourState(toursRef.current, account);
+        toursRef.current = merged; setTours(merged);
+        writeDeviceTours(localStorage, uid, merged);
+        if (!sameTourState(merged, account)) void writeSynced(supabase, uid, "tours", merged).catch(() => "error" as const);
+      }
+      setAccountReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [uid]);
 
   const hasSeen = useCallback((id: string) => {
     if (typeof window === "undefined") return false;
+    if (uid) return tourSeen(toursRef.current, id);
     return !!localStorage.getItem(userKey(uid, id)) || !!localStorage.getItem(anyKey(id));
-  }, [uid]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, tours]);
 
   const markSeen = useCallback((id: string) => {
     if (typeof window === "undefined") return;
+    if (uid) { saveAccount(uid, withTourSeen(toursRef.current, id, Date.now())); return; }
     try {
       localStorage.setItem(userKey(uid, id), "1");
       localStorage.setItem(anyKey(id), "1");
     } catch {}
-  }, [uid]);
+  }, [uid, saveAccount]);
 
   const startTour = useCallback((id: string, force = false) => {
     if (tutorial) return;
@@ -67,24 +110,32 @@ export function MascotTourProvider({ children }: { children: ReactNode }) {
     const tour = TOURS[id]; if (!tour) return;
     if (!audienceMatches(tour, role)) return;
     if (!force && hasSeen(id)) return;
-    setActive(tour); setStep(0); setMinimized(false);
+    // A tour that starts by itself inside a live room waits as a small button, so it never covers the cameras,
+    // the bidding controls or the broadcast; one the member asked for opens fully.
+    setActive(tour); setStep(0); setMinimized(!force && pathRef.current.startsWith("/live/"));
   }, [hasSeen, role, tutorial, loading]);
 
   const triggerOnce = useCallback((id: string) => {
     if (loading) return;
-    if (hasSeen(id)) return;
+    if (uid && !accountReady) { waiting.current = id; return; }
+    if (hasSeen(id) || skipped.current.has(id)) return;
     startTour(id);
-  }, [hasSeen, startTour, loading]);
+  }, [hasSeen, startTour, loading, uid, accountReady]);
+  useEffect(() => {
+    if (!accountReady || !waiting.current) return;
+    const id = waiting.current; waiting.current = null;
+    triggerOnce(id);
+  }, [accountReady, triggerOnce]);
 
   const resetAllSeen = useCallback(() => {
     if (typeof window === "undefined") return;
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith(LS_PREFIX))
-      .forEach((k) => localStorage.removeItem(k));
-  }, []);
+    clearLegacyTours(localStorage);
+    skipped.current.clear();
+    if (uid) saveAccount(uid, withToursReset(toursRef.current, Date.now()));
+  }, [uid, saveAccount]);
 
   const close = useCallback((persist: boolean) => {
-    if (persist && active) markSeen(active.id);
+    if (active) { if (persist) markSeen(active.id); else skipped.current.add(active.id); }
     setActive(null); setStep(0); setMinimized(false);
   }, [active, markSeen]);
 
@@ -174,7 +225,7 @@ function MascotBubble({
     return (
       <button
         onClick={onMaximize}
-        aria-label={`Reopen ${m.name}'s tour`}
+        aria-label={`Reopen ${m.name}'s tour`} data-testid="tour-guide-minimized"
         className={`fixed bottom-24 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br ${m.glow} shadow-xl ring-2 ring-white/20 backdrop-blur transition hover:scale-110 animate-bounce`}
         style={{ animationDuration: "2.4s" }}
       >
@@ -221,8 +272,8 @@ function MascotBubble({
         )}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-24 pt-6 sm:items-center sm:pb-6 animate-fade-in" style={{ pointerEvents: "none" }}>
-        <div className="relative w-full max-w-sm" style={{ pointerEvents: "auto" }}>
+      <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:items-center sm:pb-6 animate-fade-in" style={{ pointerEvents: "none" }}>
+        <div role="dialog" aria-label={`${m.name} tour`} data-testid="tour-guide" className="relative w-full max-w-sm" style={{ pointerEvents: "auto" }}>
           <div className={`absolute -inset-1 rounded-3xl bg-gradient-to-br ${m.glow} opacity-60 blur-xl`} />
           <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-card shadow-2xl animate-scale-in">
             <div className="flex items-center justify-between border-b border-border/50 bg-background/40 px-3 py-2 backdrop-blur">
@@ -234,18 +285,18 @@ function MascotBubble({
                 <button onClick={onMinimize} aria-label="Minimize" className="rounded-full p-1 text-muted-foreground hover:bg-muted">
                   <Minimize2 className="h-3.5 w-3.5" />
                 </button>
-                <button onClick={onSkipTemp} aria-label="Close" className="rounded-full p-1 text-muted-foreground hover:bg-muted">
+                <button onClick={onDontShow} aria-label="Close and don't show this again" title="Close and don't show this again" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted">
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
 
-            <div className="px-5 pb-4 pt-5">
+            <div className="max-h-[55dvh] overflow-y-auto px-4 pb-3 pt-4 sm:px-5 sm:pb-4 sm:pt-5">
               <div className="flex items-end gap-3">
                 <div className={`relative flex-shrink-0 rounded-2xl bg-gradient-to-br ${m.glow} p-1`}>
                   <img
                     src={m.image} alt={m.name} width={120} height={120} loading="lazy"
-                    className="h-28 w-28 object-contain drop-shadow-2xl"
+                    className="h-16 w-16 object-contain drop-shadow-2xl sm:h-28 sm:w-28"
                     style={{ animation: "mascot-float 3s ease-in-out infinite" }}
                   />
                 </div>
@@ -277,7 +328,7 @@ function MascotBubble({
 
               <div className="mt-2 flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>{step + 1} / {tour.steps.length}</span>
-                <button onClick={onDontShow} className="font-semibold underline-offset-2 hover:underline">
+                <button onClick={onDontShow} className="min-h-8 px-1 text-[11px] font-semibold underline underline-offset-2">
                   {t("tours.ui.dont_show", "Don't show this again")}
                 </button>
               </div>

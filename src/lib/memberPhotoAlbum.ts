@@ -7,7 +7,8 @@ export const ALBUM_BUCKET = 'avatars';
 export const STORE_PICTURE_BUCKET = 'listing-images';
 export const PRIVATE_PICTURE_BUCKET = 'personal-profile-media';
 export type AlbumKind = 'profile_picture' | 'cover_photo' | 'store_logo' | 'store_banner';
-export type AlbumPicture = { id: string; url: string; uploaded_at: string | null; kind: AlbumKind };
+/** post_id: the picture's own Community post, when it has one; reactions and comments there are the same everywhere. */
+export type AlbumPicture = { id: string; url: string; uploaded_at: string | null; kind: AlbumKind; post_id?: string | null };
 /** The three pictures kept on the account itself, with the storage each one lives in. */
 export const ACCOUNT_PICTURES = [
   { kind: 'profile_picture', bucket: ALBUM_BUCKET, column: 'avatar_url' },

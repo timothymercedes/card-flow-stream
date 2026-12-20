@@ -3275,5 +3275,10 @@
   "Open trade": "Ouvrir l'échange",
   "Some orders could not be loaded": "Certaines commandes n'ont pas pu être chargées",
   "Please try again in a moment.": "Veuillez réessayer dans un instant.",
-  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "Cet appareil ne présente aucune caméra au navigateur. Vérifiez que la caméra est branchée et allumée et que son cache de confidentialité est ouvert, puis touchez Ajouter une caméra. Elle apparaîtra ici d'elle-même dès que l'appareil la détectera."
+  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "Cet appareil ne présente aucune caméra au navigateur. Vérifiez que la caméra est branchée et allumée et que son cache de confidentialité est ouvert, puis touchez Ajouter une caméra. Elle apparaîtra ici d'elle-même dès que l'appareil la détectera.",
+  "View Profile": "Voir le profil",
+  "View Store": "Voir la boutique",
+  "Open the picture to react or comment.": "Ouvrez l'image pour réagir ou commenter.",
+  "In Community: reactions and comments": "Dans la Communauté : réactions et commentaires",
+  "Profile picture, cover photo, store logo and banner updates": "Changements de photo de profil, de couverture, de logo et de bannière de boutique"
 }

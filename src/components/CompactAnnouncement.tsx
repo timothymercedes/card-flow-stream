@@ -116,7 +116,7 @@ export function PbHubBadge() {
   return <span data-testid="pb-hub-badge" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold ring-1 ring-gold/25"><Store className="h-3 w-3" aria-hidden="true" />PB Store</span>;
 }
 
-const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"], [/^\/shows\//, "View Show"], [/^\/seller\//, "View Store"], [/^\/vault\//, "View Vault"], [/^\/rewards/, "View Rewards"]];
+const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"], [/^\/shows\//, "View Show"], [/^\/seller\//, "View Store"], [/^\/@/, "View Profile"], [/^\/vault\//, "View Vault"], [/^\/rewards/, "View Rewards"]];
 
 /**
  * Any other automatic announcement (shared merchandise, a scheduled show, a new store, an achievement, a trade

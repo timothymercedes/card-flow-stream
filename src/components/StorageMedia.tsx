@@ -1,5 +1,6 @@
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type Ref, type VideoHTMLAttributes } from 'react';
+import { createMediaDelivery } from '@/lib/mediaDelivery';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { storageDeliveryReference } from '@/lib/storageMedia';
@@ -16,40 +17,45 @@ function subscribeMediaChanges(listener:()=>void){
  }
  return()=>{listeners.delete(listener);if(!listeners.size&&channel){void supabase.removeChannel(channel);channel=null;}};
 }
+/**
+ * One shared, server-authorized copy per picture and viewer (src/lib/mediaDelivery.ts). Every place that shows the
+ * same picture uses the same request; the server still authorizes each request, and a refusal removes it everywhere.
+ */
+const delivery=createMediaDelivery({
+ load:async(reference,identity,signal)=>{
+  const {data}=await supabase.auth.getSession();
+  if((data.session?.user.id??'guest')!==identity)throw new Error('Viewer changed');
+  const response=await fetch(reference,{method:'POST',cache:'no-store',signal,headers:data.session?{Authorization:`Bearer ${data.session.access_token}`}:{}});
+  if(!response.ok)throw new Error('Media unavailable');const blob=await response.blob();
+  const latest=await supabase.auth.getSession();if((latest.data.session?.user.id??'guest')!==identity)throw new Error('Viewer changed');
+  return URL.createObjectURL(blob);
+ },
+ revoke:url=>URL.revokeObjectURL(url),
+});
+let watchers=0,stopGlobal:(()=>void)|null=null,lastFocus=0;
+/** Permission changes, a return to the tab and a hidden page are handled once for the whole page, not per picture. */
+function startGlobal(){
+ const recheck=()=>delivery.recheck();
+ // Coming back to the window rechecks at most twice a minute; permission changes and a hidden page act at once.
+ const focus=()=>{const now=Date.now();if(now-lastFocus<30_000)return;lastFocus=now;delivery.recheck();};
+ const visible=()=>{if(document.visibilityState==='visible'){lastFocus=Date.now();delivery.resume();delivery.recheck();}else delivery.dropAll();};
+ window.addEventListener('pb:media-permissions-changed',recheck);window.addEventListener('focus',focus);document.addEventListener('visibilitychange',visible);
+ const off=subscribeMediaChanges(recheck);
+ return()=>{window.removeEventListener('pb:media-permissions-changed',recheck);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',visible);off();};
+}
 /** Direct artwork stays direct; member Storage originals always use current authorization. */
 function useDeliveredMedia(src:string|undefined,enabled=true) {
  const {session}=useAuth();const identity=session?.user.id??'guest';
  const reference=src?.startsWith('/api/storage-media?')?src:src?storageDeliveryReference(src,import.meta.env.VITE_SUPABASE_URL):null;
- const [state,setState]=useState<{ref:string;identity:string;url:string}|null>(null);
- const [revision,setRevision]=useState(0);
- // The picture on screen and who it was authorized for. It stays up while access is rechecked, so a recheck never
- // blanks it; it is dropped at once when the recheck is refused, the viewer changes or the page is hidden.
- const shown=useRef<{key:string;url:string}|null>(null);
- const drop=()=>{if(shown.current){URL.revokeObjectURL(shown.current.url);shown.current=null;}setState(null);};
- useEffect(()=>()=>{if(shown.current){URL.revokeObjectURL(shown.current.url);shown.current=null;}},[]);
+ const [,redraw]=useState(0);
  useEffect(()=>{
-  if(!reference)return;
-  const refresh=()=>{setRevision(n=>n+1);};
-  const visible=()=>{if(document.visibilityState==='visible')refresh();else drop();};
-  window.addEventListener('pb:media-permissions-changed',refresh);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);
-  const off=subscribeMediaChanges(refresh);
-  return()=>{window.removeEventListener('pb:media-permissions-changed',refresh);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);off();};
- },[reference]);
- useEffect(()=>{
-  const key=`${reference}|${identity}`;
-  if(shown.current&&shown.current.key!==key)drop();
-  if(!reference||!enabled){if(!reference)drop();return;}
-  const controller=new AbortController();
-  void (async()=>{
-   const response=await fetch(reference,{method:'POST',cache:'no-store',signal:controller.signal,headers:session?{Authorization:`Bearer ${session.access_token}`}:{}});
-   if(!response.ok)throw new Error('Media unavailable');const blob=await response.blob();
-   const latest=await supabase.auth.getSession();if((latest.data.session?.user.id??'guest')!==identity||controller.signal.aborted)return;
-   const url=URL.createObjectURL(blob),old=shown.current;shown.current={key,url};setState({ref:reference,identity,url});
-   if(old)URL.revokeObjectURL(old.url);
-  })().catch(()=>{if(!controller.signal.aborted)drop();});
-  return()=>{controller.abort();};
- },[reference,identity,session?.access_token,revision,enabled]);
- return reference?(state?.ref===reference&&state.identity===identity?state.url:undefined):src;
+  if(!reference||!enabled)return;
+  if(watchers++===0)stopGlobal=startGlobal();
+  const stop=delivery.watch(reference,identity,()=>redraw(n=>n+1));
+  redraw(n=>n+1);
+  return()=>{stop();if(--watchers===0){stopGlobal?.();stopGlobal=null;}};
+ },[reference,identity,enabled]);
+ return reference?(enabled?delivery.url(reference,identity):undefined):src;
 }
 export function StorageImage({src,...props}:ImgHTMLAttributes<HTMLImageElement>) {
  const holder=useRef<HTMLImageElement>(null);const near=useNearViewport(holder);

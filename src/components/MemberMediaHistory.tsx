@@ -10,6 +10,7 @@ import { shareMemberMediaUpdate } from '@/lib/memberMediaShare.functions';
 import { deleteAlbumPicture, syncProfilePictureAlbum } from '@/lib/memberPhotoAlbum.functions';
 import { historyPublicUrl, isShareableBucket, MEDIA_KIND_LABEL, originalDateText, type MemberMediaKind } from '@/lib/memberMediaShare';
 import { tx } from '@/lib/phase2Text';
+import { SocialEngagement } from '@/components/SocialEngagement';
 
 /**
  * The owner's own pictures (profile pictures, store logos and banners) with their original dates.
@@ -30,13 +31,16 @@ export function MemberMediaHistory({ userId }: { userId: string }) {
       const { data, error } = await supabase.from('member_media_history').select('id,kind,bucket,object_path,uploaded_at,is_current,visibility').eq('user_id', userId).order('uploaded_at', { ascending: false, nullsFirst: false }).order('id').limit(200);
       if (error) throw error;
       const base = import.meta.env.VITE_SUPABASE_URL as string;
-      const out: Array<NonNullable<typeof data>[number] & { url: string; shareable: boolean }> = [];
+      // Each picture's own Community post (made automatically when the picture was saved), if it has one.
+      const made = await supabase.from('posts').select('id,activity_source_id').eq('user_id', userId).in('activity_kind', ['profile_picture', 'cover_photo', 'store_logo', 'store_banner']).is('deleted_at', null).limit(300);
+      const postOf = new Map((made.data ?? []).map((p) => [p.activity_source_id, p.id]));
+      const out: Array<NonNullable<typeof data>[number] & { url: string; shareable: boolean; post_id: string | null }> = [];
       for (const r of data ?? []) {
-        if (isShareableBucket(r.bucket)) { out.push({ ...r, url: historyPublicUrl(base, r.bucket, r.object_path), shareable: true }); continue; }
+        if (isShareableBucket(r.bucket)) { out.push({ ...r, url: historyPublicUrl(base, r.bucket, r.object_path), shareable: true, post_id: postOf.get(r.id) ?? null }); continue; }
         // An earlier cover photo is kept in private storage: the owner opens it through a short-lived link.
         if (r.kind !== 'cover_photo' || r.is_current) continue;
         const signed = await supabase.storage.from(r.bucket).createSignedUrl(r.object_path, 3600);
-        if (!signed.error && signed.data?.signedUrl) out.push({ ...r, url: signed.data.signedUrl, shareable: false });
+        if (!signed.error && signed.data?.signedUrl) out.push({ ...r, url: signed.data.signedUrl, shareable: false, post_id: postOf.get(r.id) ?? null });
       }
       return out;
     },
@@ -95,7 +99,8 @@ export function MemberMediaHistory({ userId }: { userId: string }) {
             <p className="truncate text-[11px] text-muted-foreground">{date ?? tx("Date not recorded")}</p>
             <p className="flex items-center gap-1 truncate text-[11px] font-semibold" data-testid="member-media-audience">{shown ? <><Eye className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Visitors can see it')}</> : <><EyeOff className="h-3 w-3 shrink-0" aria-hidden="true" />{tx('Only you')}</>}</p>
             {!m.is_current && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => show.mutate({ id: m.id, visibility: m.visibility === 'public' ? 'private' : 'public' })}>{m.visibility === 'public' ? tx("Hide from visitors") : tx("Show in my Photos")}</Button>}
-            {m.shareable && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => post.mutate(m.id)}>{tx("Post to Community")}</Button>}
+            {m.shareable && !m.post_id && <Button type="button" size="sm" variant="outline" className="h-8 w-full text-xs" disabled={busy} onClick={() => post.mutate(m.id)}>{tx("Post to Community")}</Button>}
+            {m.post_id && shown && <details data-testid="member-media-engagement" className="text-[11px]"><summary className="cursor-pointer py-1 font-semibold text-primary">{tx("In Community: reactions and comments")}</summary><SocialEngagement source="feed" postId={m.post_id} allowComments /></details>}
             {!m.is_current && (confirmId === m.id
               ? <div role="alertdialog" aria-label={tx("Delete this picture")} className="space-y-1 rounded-md border border-destructive/40 p-1.5">
                   <p className="text-[11px]">{tx("Delete this picture? This can't be undone.")}</p>

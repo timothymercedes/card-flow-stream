@@ -91,3 +91,45 @@ describe("the picture stays centred and inside the viewer's video area", () => {
     expect((Math.min(to, before.x + before.w) - Math.max(from, before.x)) / shown).toBeLessThan(0.25);
   });
 });
+
+describe("Fill on a viewer's screen never cuts a seller's camera off", () => {
+  const phone = { w: 390, h: 700 }, picture = { w: 1280, h: 720 };
+  const visible = (t: { scale: number; x: number; y: number }, box: { x: number; y: number; w: number; h: number }, r: { x: number; y: number; w: number; h: number }) => {
+    const left = t.x + t.scale * (box.x + r.x * box.w), right = t.x + t.scale * (box.x + (r.x + r.w) * box.w);
+    const top = t.y + t.scale * (box.y + r.y * box.h), bottom = t.y + t.scale * (box.y + (r.y + r.h) * box.h);
+    return left >= -0.5 && right <= phone.w + 0.5 && top >= -0.5 && bottom <= phone.h + 0.5;
+  };
+  it("a camera the seller moved to the right edge is shown whole on an upright phone", async () => {
+    const { contentRect, fillTransform, needsCameraSafeFill } = await import("./liveCameraView");
+    const rows = [{ source_key: "cam-11111111", x: 0.6, y: 0.1, w: 0.38, h: 0.6 }];
+    expect(needsCameraSafeFill(rows)).toBe(true);
+    const content = contentRect(rows), t = fillTransform(phone, picture, content);
+    expect(t.scale).toBeGreaterThan(1);
+    expect(visible(t, pictureBox(phone, picture), content)).toBe(true);
+  });
+  it("three cameras spread across the picture all stay whole (the complete picture is shown)", async () => {
+    const { contentRect, fillTransform, needsCameraSafeFill } = await import("./liveCameraView");
+    const rows = [{ source_key: "cam-11111111", x: 0, y: 0, w: 1, h: 1 }, { source_key: "cam-22222222", x: 0.68, y: 0.66, w: 0.3, h: 0.3 }, { source_key: "cam-33333333", x: 0.02, y: 0.66, w: 0.3, h: 0.3 }];
+    expect(needsCameraSafeFill(rows)).toBe(true);
+    const t = fillTransform(phone, picture, contentRect(rows));
+    expect(t.scale).toBe(1);
+    for (const r of rows) expect(visible(t, pictureBox(phone, picture), r)).toBe(true);
+  });
+  it("two cameras side by side in the middle are enlarged but neither is cut", async () => {
+    const { contentRect, fillTransform } = await import("./liveCameraView");
+    const rows = [{ source_key: "cam-11111111", x: 0.3, y: 0.2, w: 0.2, h: 0.6 }, { source_key: "cam-22222222", x: 0.5, y: 0.2, w: 0.2, h: 0.6 }];
+    const t = fillTransform(phone, picture, contentRect(rows));
+    expect(t.scale).toBeGreaterThan(1.5);
+    for (const r of rows) expect(visible(t, pictureBox(phone, picture), r)).toBe(true);
+  });
+  it("one camera that fills the whole picture keeps the ordinary Fill the viewer chose", async () => {
+    const { needsCameraSafeFill } = await import("./liveCameraView");
+    expect(needsCameraSafeFill([{ source_key: "cam-11111111", ...defaultTileLayout(0) }])).toBe(false);
+    expect(needsCameraSafeFill([])).toBe(false);
+  });
+  it("a hidden camera does not count", async () => {
+    const { contentRect } = await import("./liveCameraView");
+    const c = contentRect([{ x: 0.1, y: 0.1, w: 0.3, h: 0.3 }, { x: 0.6, y: 0.6, w: 0.4, h: 0.4, hidden: true }]);
+    expect([c.x, c.y]).toEqual([0.1, 0.1]); expect(c.w).toBeCloseTo(0.3); expect(c.h).toBeCloseTo(0.3);
+  });
+});

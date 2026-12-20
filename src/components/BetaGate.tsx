@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { brandHeaderLogo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
+import { brandLogo, BRAND_LOGO_SIZE } from "@/lib/brand";
 
 /**
  * Shown over the page while the server decides beta access. It stays fully opaque, so nothing of the
@@ -10,7 +10,7 @@ import { brandHeaderLogo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
 function BetaChecking() {
   return (
     <div className="fixed inset-0 z-[400] flex flex-col items-center justify-center gap-5 bg-background px-6 text-center" role="status" aria-live="polite" data-testid="beta-checking">
-      <img src={brandHeaderLogo} alt="PullBid Live" width={BRAND_HEADER_LOGO_SIZE.width} height={BRAND_HEADER_LOGO_SIZE.height} className="h-24 w-auto sm:h-28" />
+      <img src={brandLogo} alt="PullBid Live" width={BRAND_LOGO_SIZE.width} height={BRAND_LOGO_SIZE.height} className="h-24 w-auto sm:h-28" />
       <div className="h-1 w-40 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className="h-full w-1/2 rounded-full bg-gold motion-safe:animate-pulse" /></div>
       <p className="text-sm font-semibold text-foreground">Opening PullBid Live…</p>
       <p className="max-w-xs text-xs text-muted-foreground">Checking your access. This takes a moment.</p>

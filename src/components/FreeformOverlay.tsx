@@ -26,6 +26,9 @@ type Props = {
   onToggleLock?: (id: string) => void;
   onToggleVisible?: (id: string) => void;
   onRename?: (id: string, label: string) => void;
+  /** The camera the host has selected: it alone shows the thin outline and its resize handle. */
+  activeId?: string | null;
+  onSelect?: (id: string) => void;
 };
 
 type ResizeHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -56,6 +59,8 @@ export function FreeformOverlay({
   onToggleLock,
   onToggleVisible,
   onRename,
+  activeId,
+  onSelect,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -98,6 +103,7 @@ export function FreeformOverlay({
     if (!start) return;
     onInteractionStart?.();
     onBringToFront(id);
+    onSelect?.(id);
 
     const target = e.currentTarget as Element;
     if (target.hasPointerCapture?.(e.pointerId) === false) {
@@ -190,11 +196,15 @@ export function FreeformOverlay({
         {ordered.map((s) => {
           const l = layouts[s.id]!;
           const locked = s.locked;
+          // One thin outline, on the selected camera only (others show it while pointed at). This overlay sits on
+          // top of the host's own preview and is never drawn into the picture viewers receive.
+          const selected = activeId === s.id;
           return (
             <div
               key={s.id}
               onPointerDown={(e) => startDrag(e, s.id, "move")}
-              className={`group pointer-events-auto absolute rounded-md border ${locked ? "border-amber-400/40 cursor-not-allowed" : "border-primary/25 hover:border-primary/70 cursor-move"} bg-transparent transition-colors`}
+              data-testid="camera-outline" data-selected={selected ? "true" : "false"}
+              className={`group pointer-events-auto absolute rounded-md border ${locked ? "border-amber-400/40 cursor-not-allowed" : selected ? "border-selection cursor-move" : "border-transparent hover:border-selection/60 cursor-move"} bg-transparent transition-colors`}
               style={{
                 left: `${l.x * 100}%`,
                 top: `${l.y * 100}%`,
@@ -233,7 +243,7 @@ export function FreeformOverlay({
                   />
                 </>
               )}
-              <div className="pointer-events-none absolute left-1 right-1 top-1 z-30 flex items-center justify-between gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+              <div className={`pointer-events-none absolute left-1 right-1 top-1 z-30 flex items-center justify-between gap-1 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 ${selected ? "opacity-100" : "opacity-0"}`}>
                 {editing === s.id && onRename ? (
                   <input
                     autoFocus
@@ -251,7 +261,7 @@ export function FreeformOverlay({
                       }
                       if (e.key === "Escape") setEditing(null);
                     }}
-                    className="pointer-events-auto truncate rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white outline-none ring-1 ring-primary"
+                    className="pointer-events-auto truncate rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white outline-hidden ring-1 ring-selection"
                   />
                 ) : (
                   <button
@@ -328,9 +338,9 @@ export function FreeformOverlay({
               {!locked && (
                 <div
                   onPointerDown={(e) => startDrag(e, s.id, "resize", "se")}
-                  className="absolute -bottom-2 -right-2 z-30 h-7 w-7 cursor-nwse-resize touch-none rounded-sm border border-primary/40 bg-background/40 opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100"
+                  className={`absolute -bottom-3 -right-3 z-30 flex h-7 w-7 cursor-nwse-resize touch-none items-center justify-center transition-opacity duration-150 group-hover:opacity-100 ${selected ? "opacity-100" : "opacity-0"}`}
                   title="Drag to resize"
-                />
+                ><span className="h-2.5 w-2.5 rounded-full border border-selection bg-background" /></div>
               )}
             </div>
           );

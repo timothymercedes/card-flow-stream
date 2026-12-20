@@ -48,3 +48,19 @@ export function defaultTileLayout(index: number): TileLayout {
   const corner = INSET_CORNERS[(Math.floor(index) - 1) % INSET_CORNERS.length] ?? [0.68, 0.66];
   return { x: corner[0], y: corner[1], w: 0.3, h: 0.3, z: Math.floor(index) + 1 };
 }
+
+/**
+ * The camera "Add camera" opens when the seller has not picked one: the first camera of this device that is not
+ * already in the show. Opening a camera that is already on air a second time restarts it on many systems and
+ * blanks the picture viewers are watching, so a camera in the show (connected or waiting to reconnect) is never
+ * offered again. Null when every camera is in use.
+ */
+export function nextFreeCamera<D extends { deviceId: string; label?: string }>(sources: CameraSourceLike[], devices: readonly D[]): D | null {
+  const cameras = sources.filter(source => source.kind === 'camera');
+  const usedIds = new Set(cameras.flatMap(source => [source.deviceId, source.stream.getVideoTracks()[0]?.getSettings?.().deviceId]).filter((id): id is string => !!id));
+  const usedLabels = new Set(cameras.map(source => source.stream.getVideoTracks()[0]?.label).filter((label): label is string => !!label));
+  return devices.find(device => !!device.deviceId && !usedIds.has(device.deviceId) && !(device.label && usedLabels.has(device.label))) ?? null;
+}
+
+/** Sizes tried, largest first, for a second or third camera that will not start at full size on a shared connection. */
+export const EXTRA_CAMERA_SIZES = [{ w: 640, h: 360, fps: 30 }, { w: 640, h: 360, fps: 15 }, { w: 320, h: 240, fps: 15 }] as const;

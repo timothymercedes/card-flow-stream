@@ -49,6 +49,7 @@ import { loadPersonalCandidate, savePersonalSocialLinks, savePersonalIdentity, s
 import { PersonalCandidateMedia } from './PersonalCandidateMedia';
 import { ProfileReposts } from './PostShare';
 import { PersonalProfileVisitor } from './PersonalProfileVisitor';
+import { loadPersonalVisitor } from '@/lib/personalProfileVisitor.functions';
 import { PersonalDesignStudio } from './PersonalDesignStudio';
 import { PersonalImageEditor } from './PersonalImageEditor';
 import { toast } from 'sonner';
@@ -88,6 +89,14 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   const fetch = useServerFn(loadPersonalCandidate), saveIdentity = useServerFn(savePersonalIdentity), saveLinks = useServerFn(savePersonalSocialLinks), savePost = useServerFn(savePersonalPost), control = useServerFn(controlPersonalPost), commentAction = useServerFn(changePersonalComment), publishPhotos = useServerFn(publishPersonalPhotoPost), removeReel = useServerFn(deleteReelPost), savePhotoPrivacy = useServerFn(savePersonalPhotoPrivacy);
   const key = ['personal-candidate', viewer, username];
   const query = useQuery({ queryKey: key, queryFn: () => fetch({ data: { username } }), enabled: !!viewer, staleTime: 30_000 });
+  // Someone else's profile: its visitor view is requested at the same moment as the owner check, not after the
+  // check has answered. The server still decides ownership; a member opening their own page under another name
+  // simply does not use this answer.
+  const loadVisitor = useServerFn(loadPersonalVisitor);
+  useEffect(() => {
+    if (!viewer || !username || !ownName || ownName === username) return;
+    void client.prefetchInfiniteQuery({ queryKey: ['personal-visitor', viewer, username], initialPageParam: 0, queryFn: ({ pageParam }) => loadVisitor({ data: { username, cursor: pageParam } }), staleTime: 30_000 });
+  }, [viewer, username, ownName, client, loadVisitor]);
   const [tab, setTab] = useState<PersonalProfileTab>('Posts');
   const [dialog, setDialog] = useState<string | null>(null);
   const dialogRef = usePersonalDialogViewport(!!dialog);

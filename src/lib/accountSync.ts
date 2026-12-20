@@ -4,7 +4,7 @@ import { forgetRecent, recentRead } from "./recentRead";
 // The two tables are a release candidate (release-candidates/member-account-sync). Until the owner approves
 // them, every call answers "unavailable" and the app keeps the device copy; nothing is ever reported as saved
 // to the account unless the database confirmed it.
-export const SYNC_KINDS = ["home_layout", "nav_layout", "saved_collections", "recent_searches", "activity", "appearance", "mgmt_shortcuts"] as const;
+export const SYNC_KINDS = ["home_layout", "nav_layout", "saved_collections", "recent_searches", "activity", "appearance", "mgmt_shortcuts", "tours"] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 export const SAVED_ITEM_SOURCES = ["hub", "bazaar", "vault", "trade", "post", "reel"] as const;
 export type SavedItemSource = (typeof SAVED_ITEM_SOURCES)[number];

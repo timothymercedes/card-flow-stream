@@ -3,7 +3,7 @@ import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraHelpText, cameraProblem, type CameraProblemContext } from '@/lib/liveCameraManager';
 import { cameraFailureDetail, micHelpText, micProblem, openCameraWithOptionalMic } from '@/lib/cameraOpen';
-import { cameraRequestKey, canAddCamera, defaultTileLayout, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
+import { EXTRA_CAMERA_SIZES, cameraRequestKey, canAddCamera, defaultTileLayout, hasLiveVideoTrack, matchesCameraDevice, nextFreeCamera, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
 
 /**
  * Browser-native streaming studio.
@@ -217,6 +217,10 @@ export function useStudio(opts: {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoElsRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  /** The last picture each camera delivered, shown while that camera has no frame, so one camera reconnecting never
+   *  puts a black window on air or disturbs the others. */
+  const heldFramesRef = useRef<Map<string, { canvas: HTMLCanvasElement; at: number }>>(new Map());
+  const playRetryRef = useRef<Map<string, number>>(new Map());
   const openingCameraKeysRef = useRef<Set<string>>(new Set());
   const rafRef = useRef<number | null>(null);
   const sourcesRef = useRef(sources);
@@ -342,7 +346,19 @@ export function useStudio(opts: {
         if (typeof window !== "undefined" && window.isSecureContext === false) {
           throw new Error("Camera access requires HTTPS. Open the app via the secure URL.");
         }
-        const devices = cameraDevicesRef.current;
+        let devices = cameraDevicesRef.current;
+        // "Add camera" without a chosen device never reopens a camera that is already in the show: opening one
+        // device twice restarts it on many systems and blanks the picture already on air. The first free camera
+        // of this device is opened instead.
+        if (!deviceId && sourcesRef.current.some((s) => s.kind === "camera")) {
+          if (!devices.some((d) => d.deviceId)) devices = await refreshDevices();
+          const free = nextFreeCamera(sourcesRef.current, devices);
+          if (!free) {
+            setError("Every camera this device offers is already in your show. Connect another camera, then add it here. Your other cameras keep running.");
+            return null;
+          }
+          deviceId = free.deviceId;
+        }
         const existingCamera = sourcesRef.current.find((s) =>
           matchesCameraDevice(s, devices, deviceId),
         );
@@ -430,6 +446,16 @@ export function useStudio(opts: {
           for (const other of others) {
             try { opened = await tryOpen({ ...baseVideoConstraints, deviceId: { exact: other.deviceId } }); break; }
             catch (e: any) { if (!isCameraStartupError(e) && !isMissingDeviceError(e)) { lastError = e; break; } }
+          }
+        }
+        // Two or three cameras on one USB connection can exceed what it carries at full size. An extra camera that
+        // will not start at 1280x720 is opened smaller instead of failing; the cameras already on air are untouched.
+        if (!opened && !firstCamera && isCameraStartupError(lastError)) {
+          for (const size of EXTRA_CAMERA_SIZES) {
+            try {
+              opened = await tryOpen({ width: { ideal: size.w }, height: { ideal: size.h }, frameRate: { ideal: size.fps }, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) });
+              break;
+            } catch (e: any) { lastError = e; if (!isCameraStartupError(e)) break; }
           }
         }
         if (!opened) throw Object.assign(lastError ?? new Error("Could not access camera"), { pbAnyCamera: triedAnyCamera });
@@ -601,6 +627,8 @@ export function useStudio(opts: {
       if (video) detachVideoElement(video);
       video?.remove();
       videoElsRef.current.delete(id);
+      heldFramesRef.current.delete(id);
+      playRetryRef.current.delete(id);
       const next = prev.filter((s) => s.id !== id);
       sourcesRef.current = next;
       if (activeIdRef.current === id) setActiveId(next[0]?.id ?? null);
@@ -761,7 +789,8 @@ export function useStudio(opts: {
     } else {
       setCanvasEl(canvasRef.current);
     }
-    const ctx = canvasRef.current.getContext("2d");
+    // The picture sent to viewers is opaque, which lets the browser skip blending on every frame.
+    const ctx = canvasRef.current.getContext("2d", { alpha: false });
     if (!ctx) return;
 
     function ensureVideo(s: StudioSource) {
@@ -774,15 +803,39 @@ export function useStudio(opts: {
         v.srcObject = s.stream;
         v.play().catch(() => {});
         videoElsRef.current.set(s.id, v);
+      } else if (v.srcObject !== s.stream) {
+        // The camera was reconnected or replaced: its window follows the new picture without touching the others.
+        v.srcObject = s.stream;
+        v.play().catch(() => {});
+      } else if (v.paused && hasLiveVideoTrack(s.stream)) {
+        // A browser can pause a picture that is not on the page; start it again, at most once a second.
+        const now = performance.now();
+        if (now - (playRetryRef.current.get(s.id) ?? 0) > 1000) { playRetryRef.current.set(s.id, now); v.play().catch(() => {}); }
       }
       return v;
     }
 
+    function holdFrame(id: string, v: HTMLVideoElement) {
+      const now = performance.now();
+      let held = heldFramesRef.current.get(id);
+      if (held && now - held.at < 1000) return;
+      const scale = Math.min(1, 640 / v.videoWidth);
+      const w = Math.max(2, Math.round(v.videoWidth * scale)), h = Math.max(2, Math.round(v.videoHeight * scale));
+      if (!held) { held = { canvas: document.createElement("canvas"), at: 0 }; heldFramesRef.current.set(id, held); }
+      if (held.canvas.width !== w || held.canvas.height !== h) { held.canvas.width = w; held.canvas.height = h; }
+      try { held.canvas.getContext("2d")?.drawImage(v, 0, 0, w, h); held.at = now; } catch { /* keep the previous one */ }
+    }
+
     function drawTile(t: { source: StudioSource; x: number; y: number; w: number; h: number }) {
       const v = ensureVideo(t.source);
-      if (v.videoWidth > 0) drawFit(ctx!, v, t.x, t.y, t.w, t.h, t.source.fit, buildCameraFilter(t.source.settings));
-
-      else {
+      const held = heldFramesRef.current.get(t.source.id);
+      if (v.videoWidth > 0 && v.readyState >= 2) {
+        drawFit(ctx!, v, t.x, t.y, t.w, t.h, t.source.fit, buildCameraFilter(t.source.settings));
+        holdFrame(t.source.id, v);
+      } else if (held && held.at > 0) {
+        // No frame from this camera right now: its last picture stays instead of a black window.
+        drawFit(ctx!, held.canvas, t.x, t.y, t.w, t.h, t.source.fit, "none");
+      } else {
         ctx!.fillStyle = "#1a1a1a";
         ctx!.fillRect(t.x, t.y, t.w, t.h);
       }
@@ -1182,6 +1235,8 @@ export function useStudio(opts: {
         v.remove();
       });
       videoElsRef.current.clear();
+      heldFramesRef.current.clear();
+      playRetryRef.current.clear();
       stopPublish();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1617,7 +1672,7 @@ function drawCover(
 
 function drawFit(
   ctx: CanvasRenderingContext2D,
-  v: HTMLVideoElement,
+  v: HTMLVideoElement | HTMLCanvasElement,
   x: number,
   y: number,
   w: number,
@@ -1625,8 +1680,8 @@ function drawFit(
   fit: "cover" | "contain",
   filter: string = "none",
 ) {
-  const sw = v.videoWidth;
-  const sh = v.videoHeight;
+  const sw = "videoWidth" in v ? v.videoWidth : v.width;
+  const sh = "videoHeight" in v ? v.videoHeight : v.height;
   if (!sw || !sh) return;
   const scale = fit === "cover" ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh);
   const dw = sw * scale;

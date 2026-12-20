@@ -172,7 +172,7 @@
       },
       {
         "title": "Accueil et navigation",
-        "body": "Catégories en haut, divisions en dessous. Touchez une catégorie pour choisir PB Bazaar ou Independent Market."
+        "body": "La barre du haut ouvre Accueil, Live, Market, PB Hub, PB Bazaar, Communauté, Chat et Plus. Faites défiler l'Accueil pour voir chaque division."
       },
       {
         "title": "Lives et enchères",
@@ -220,7 +220,7 @@
       },
       {
         "title": "Profil et réglages",
-        "body": "Une fois connecté, profil, commandes et réglages sont dans le menu du compte en haut à droite."
+        "body": "Après connexion, votre profil, Mes achats et commandes et les réglages se trouvent dans le menu du compte en haut à droite."
       },
       {
         "title": "Terminé !",

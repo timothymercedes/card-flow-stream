@@ -3633,5 +3633,10 @@
   "Open trade": "打开交换",
   "Some orders could not be loaded": "部分订单无法加载",
   "Please try again in a moment.": "请稍后再试。",
-  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "此设备没有向浏览器提供任何摄像头。请检查摄像头是否已连接并开启、隐私盖是否打开，然后点按“添加摄像头”。设备找到摄像头后，它会自动显示在这里。"
+  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "此设备没有向浏览器提供任何摄像头。请检查摄像头是否已连接并开启、隐私盖是否打开，然后点按“添加摄像头”。设备找到摄像头后，它会自动显示在这里。",
+  "View Profile": "查看个人资料",
+  "View Store": "查看店铺",
+  "Open the picture to react or comment.": "打开图片即可互动或评论。",
+  "In Community: reactions and comments": "在社区中：互动和评论",
+  "Profile picture, cover photo, store logo and banner updates": "头像、封面、店铺标志和横幅的更新"
 }

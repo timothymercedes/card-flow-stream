@@ -1891,6 +1891,20 @@
       "when": 1797690037761,
       "tag": "0269_seller_postage_collection",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1797776434984,
+      "tag": "0270_picture_activity_feed",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1797776445862,
+      "tag": "0271_tour_preferences_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-selection: var(--selection);
   --color-live: var(--live);
   --color-activity-active: var(--activity-active);
   --color-activity-recent: var(--activity-recent);
@@ -65,6 +66,8 @@
   --border: oklch(0.3 0.03 240);
   --input: oklch(0.25 0.02 250);
   --ring: oklch(0.72 0.17 165);
+  /* The thin outline around the camera a host has selected to move or resize. Never part of the broadcast. */
+  --selection: oklch(0.72 0.15 245);
   --live: oklch(0.65 0.25 25);
   --activity-active: oklch(0.72 0.19 150);
   --activity-recent: oklch(0.83 0.16 85);

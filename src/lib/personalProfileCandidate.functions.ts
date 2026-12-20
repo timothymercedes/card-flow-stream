@@ -159,7 +159,17 @@ export const preparePersonalMedia = createServerFn({ method: 'POST' }).middlewar
     if (isOwnerImageSlot(data.slot) && !["jpg","png","webp"].includes(data.extension)) throw new Error("Choose a JPG, PNG or WebP image.");
     assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
     const object_path = `${context.userId}/${crypto.randomUUID()}.${data.extension}`;
-    return checked(await context.supabase.from('personal_social_media').insert({ user_id: context.userId, post_id: data.post_id, slot: data.slot, kind: data.kind, object_path }).select('id,object_path').single());
+    const made = checked(await context.supabase.from('personal_social_media').insert({ user_id: context.userId, post_id: data.post_id, slot: data.slot, kind: data.kind, object_path }).select('id,object_path').single());
+    return made;
+  });
+/** After a new cover photo has really been stored: it joins the member's Photos and is announced like other pictures. */
+export const confirmPersonalCover = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    assertIsolatedCandidate(process.env['SUPABASE_URL'], getRequest());
+    const item = checked(await context.supabase.from('personal_social_media').select('id,object_path,slot,kind').eq('id', data.id).eq('user_id', context.userId).single());
+    if (!item.slot.startsWith('cover') || item.kind !== 'image') return { ok: false };
+    // An announcement must never fail the upload: the cover itself is already saved.
+    try { const { supabaseAdmin } = await import('@/integrations/supabase/client.server'); const { recordNewCover } = await import('./memberPhotoAlbum.server'); return { ok: await recordNewCover(supabaseAdmin, context.userId, item.object_path) }; } catch { return { ok: false }; }
   });
 export const removePersonalMedia = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => z.object({ id: z.string().uuid(), keep: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
