@@ -1141,38 +1141,55 @@ function LiveDetail() {
   useEffect(() => { try { setHideActivity(window.localStorage.getItem(HIDE_ACTIVITY_KEY) === "1"); } catch { /* private browsing */ } }, []);
   const toggleHideActivity = () => setHideActivity((v) => { try { window.localStorage.setItem(HIDE_ACTIVITY_KEY, v ? "0" : "1"); } catch { /* private browsing */ } return !v; });
   const activityExcludedRef = useRef<Set<string>>(new Set());
+  const presenceNameRef = useRef("viewer");
+  const presenceTrackRef = useRef<((name: string) => void) | null>(null);
+  useEffect(() => {
+    presenceNameRef.current = profile?.username || "viewer";
+    presenceTrackRef.current?.(presenceNameRef.current);
+  }, [profile?.username]);
   useEffect(() => {
     if (!id) return;
     const myKey = user?.id || `guest-${Math.random().toString(36).slice(2, 10)}`;
-    const myName = profile?.username || "viewer";
     let state = newActivityState();
     setActivityNotices([]);
     let quiet = false;
+    let synced = false;
+    let subscribed = false;
+    let cancelled = false;
     const ch = supabase.channel(`presence-${id}`, { config: { presence: { key: myKey } } });
-    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.[0]?.username ?? ""), quiet: entries?.some((e: any) => e?.quiet === true) }));
+    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.find((e: any) => e?.username && e.username !== "viewer")?.username ?? ""), quiet: entries?.some((e: any) => e?.quiet === true) }));
     const step = () => {
+      if (!synced) return;
       const result = stepActivity(state, roster(), Date.now(), myKey, activityExcludedRef.current);
       state = result.state;
       if (result.notices.length > 0) setActivityNotices((cur) => [...cur, ...result.notices].slice(-30));
     };
     ch.on("presence", { event: "sync" }, () => {
+      synced = true;
       setViewerCount(Object.keys(ch.presenceState()).length);
       step();
     });
     // A member who leaves is announced only after the grace time, so the roster is rechecked on a timer.
     const timer = window.setInterval(step, 5000);
+    presenceTrackRef.current = (name) => {
+      if (subscribed && !cancelled) void ch.track({ username: name, ...(quiet ? { quiet: true } : {}) });
+    };
     ch.subscribe(async (status) => {
-      if (status !== "SUBSCRIBED") return;
+      if (status !== "SUBSCRIBED") { subscribed = false; synced = false; return; }
       // Members who chose not to show their activity to anyone are counted but never announced.
       if (user?.id) { try { const { data, error } = await (supabase.rpc as any)("my_activity_visibility"); quiet = !!error || data?.value !== "everyone"; } catch { quiet = true; } }
-      await ch.track({ username: myName, joined_at: Date.now(), ...(quiet ? { quiet: true } : {}) });
+      if (cancelled) return;
+      subscribed = true;
+      await ch.track({ username: presenceNameRef.current, ...(quiet ? { quiet: true } : {}) });
     });
     return () => {
+      cancelled = true;
+      presenceTrackRef.current = null;
       window.clearInterval(timer);
       supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user?.id, profile?.username]);
+  }, [id, user?.id]);
   useEffect(() => {
     if (!user) return;
     supabase
@@ -2846,11 +2863,11 @@ function LiveDetail() {
   const chatBoxes = (tab: "public" | "team") => (tab === "public" ? [chatScrollRef.current, chatDockPublicRef.current] : [teamScrollRef.current, chatDockTeamRef.current]);
   const newestAt = (rows: any[]) => String(rows[rows.length - 1]?.created_at ?? "");
   const unreadSince = (rows: any[], seen: string) => rows.filter((m) => String(m.created_at) > seen && m.user_id !== user?.id).length;
-  const publicUnread = unreadSince(publicChatMessages, chatSeen.public);
+  const publicUnread = unreadSince(publicChatRows, chatSeen.public);
   const teamUnread = unreadSince(teamChatMessages, chatSeen.team);
   const chatNewBelow = activeChatTab === "public" ? publicUnread : teamUnread;
   const markChatSeen = (tab: "public" | "team") => {
-    const at = newestAt(tab === "public" ? publicChatMessages : teamChatMessages);
+    const at = newestAt(tab === "public" ? publicChatRows : teamChatMessages);
     setChatSeen((seen) => (seen[tab] >= at ? seen : { ...seen, [tab]: at }));
   };
   const scrollChatToEnd = (tab: "public" | "team") => { for (const box of chatBoxes(tab)) if (box) box.scrollTop = box.scrollHeight; };
@@ -2870,7 +2887,7 @@ function LiveDetail() {
   useEffect(() => {
     if (chatAtBottom.current[activeChatTab]) { scrollChatToEnd(activeChatTab); markChatSeen(activeChatTab); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [publicChatMessages, teamChatMessages, activeChatTab]);
+  }, [publicChatRows, teamChatMessages, activeChatTab, stacked, sideOn, showChat]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -6895,7 +6912,9 @@ function LiveDetail() {
           stays in the chat history; nothing here can be tapped, so it never blocks the bid controls. */}
       {buyerSections && viewerFull && showChat && (
         <div className="pointer-events-none absolute left-2 z-10 flex max-w-[70%] flex-col items-start gap-1 md:max-w-sm" style={{ bottom: bottomPanelHeight + 56 }} aria-hidden>
-          {publicChatMessages.filter((m) => now - new Date(m.created_at).getTime() < 7000).slice(-4).map((m) => (
+          {publicChatRows.filter((m) => now - new Date(m.created_at).getTime() < 7000).slice(-4).map((m: any) => m.is_activity ? (
+            <p key={m.id} className="live-chat-fade max-w-full rounded-lg bg-black/55 px-2 py-1 text-[12px] italic text-white/70">{m.content}</p>
+          ) : (
             <p key={m.id} className="live-chat-fade max-w-full truncate rounded-lg bg-black/55 px-2 py-1 text-[12px] text-white backdrop-blur">
               <span className="mr-1 font-semibold text-live-foreground">@{m.username}</span>{gifIdFromMessage(String(m.content)) ? "GIF" : String(m.content)}
             </p>
@@ -6914,7 +6933,7 @@ function LiveDetail() {
           >
             <div className="flex flex-col items-start gap-1.5 pr-1">
               {activeChatTab === "public" && <LivePinnedComment extras={chatExtras} isStaff={isStaff} />}
-              {(activeChatTab === "public" ? publicChatMessages : teamChatMessages).slice(-30).map(renderChatRow)}
+              {(activeChatTab === "public" ? publicChatRows : teamChatMessages).slice(-30).map(renderChatRow)}
             </div>
           </div>
           <div className="mt-1 flex items-center gap-1.5">
@@ -6957,7 +6976,7 @@ function LiveDetail() {
             <div ref={chatDockPublicRef} onScroll={onChatScroll} role="tabpanel" aria-label="Public Chat" className={`chat-scroll absolute inset-0 overflow-y-auto overscroll-contain p-2 ${activeChatTab === "public" ? "" : "invisible"}`}>
               <div className="flex flex-col items-start gap-1.5">
                 <LivePinnedComment extras={chatExtras} isStaff={isStaff} />
-                {publicChatMessages.length === 0 && <p className="w-full py-6 text-center text-xs text-white/50">No messages yet. Say hello.</p>}
+                {publicChatRows.length === 0 && <p className="w-full py-6 text-center text-xs text-white/50">No messages yet. Say hello.</p>}
                 {publicChatRows.map(renderChatRow)}
               </div>
             </div>

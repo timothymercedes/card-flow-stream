@@ -84,6 +84,17 @@ describe("join and leave notices", () => {
   it("says nothing about people who were already there", () => {
     expect(run([[0, [m("a", "JohnDoe"), m("b", "Jane")]], [10_000, [m("a", "JohnDoe"), m("b", "Jane")]]])).toEqual([]);
   });
+  it("does not turn a privacy change into a departure", () => {
+    expect(run([[0, [m("a", "JohnDoe")]], [1000, [{ ...m("a", "JohnDoe"), quiet: true }]], [60000, []]])).toEqual([]);
+  });
+  it("announces a name that loads after presence connects", () => {
+    expect(run([[0, [m("a", "viewer")]], [NOTICE_WINDOW_MS, [m("a", "JohnDoe")]]])).toEqual(["JohnDoe joined the live."]);
+  });
+  it("cancels a pending departure when that member is blocked", () => {
+    let state = stepActivity(newActivityState(), [m("a", "JohnDoe")], 0, "me").state;
+    state = stepActivity(state, [], 1000, "me").state;
+    expect(stepActivity(state, [], 60000, "me", new Set(["a"])).notices).toEqual([]);
+  });
   it("announces a join and, after the grace time, a leave", () => {
     const t = NOTICE_WINDOW_MS;
     expect(run([[0, []], [t, [m("a", "JohnDoe")]], [2 * t, []], [2 * t + LEAVE_GRACE_MS + t, []]])).toEqual(["JohnDoe joined the live.", "JohnDoe left the live."]);

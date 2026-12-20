@@ -48,6 +48,20 @@ export function activityText(kind: "join" | "leave", names: readonly string[]): 
 export function stepActivity(prev: ActivityState, roster: readonly Member[], now: number, selfKey: string, excluded?: ReadonlySet<string>): { state: ActivityState; notices: ActivityNotice[] } {
   const state: ActivityState = { ...prev, present: new Map(prev.present), leaving: new Map(prev.leaving), joins: [...prev.joins], leaves: [...prev.leaves] };
   const current = new Map<string, string>();
+  for (const key of excluded ?? []) {
+    const name = state.present.get(key) ?? state.leaving.get(key)?.name;
+    state.present.delete(key);
+    state.leaving.delete(key);
+    if (name) { state.joins = state.joins.filter((n) => n !== name); state.leaves = state.leaves.filter((n) => n !== name); }
+  }
+  // A privacy change or lost name is not a departure; suppress pending notices for that account.
+  for (const m of roster) {
+    if (announceable(m, selfKey, excluded)) continue;
+    const name = state.present.get(m.key) ?? state.leaving.get(m.key)?.name;
+    state.present.delete(m.key);
+    state.leaving.delete(m.key);
+    if (name) { state.joins = state.joins.filter((n) => n !== name); state.leaves = state.leaves.filter((n) => n !== name); }
+  }
   for (const m of roster) if (announceable(m, selfKey, excluded)) current.set(m.key, cleanName(m.name));
   if (!state.ready) { state.ready = true; state.present = current; state.lastEmit = now; return { state, notices: [] }; }
   for (const [key, name] of current) {

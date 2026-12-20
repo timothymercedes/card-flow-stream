@@ -17,7 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   DollarSign, ShoppingBag, Clock, Gift, Share2, Bookmark, X, Minimize2, Maximize2,
   Users, Activity, Shield, Trophy, CreditCard, UserPlus,
-  Trash2, VolumeX, Ban, Clock4, UserX,
+  Trash2, VolumeX, Ban, Clock4, UserX, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { BuyerOrderPopover } from "@/components/BuyerOrderPopover";
 import { useStreamPresence } from "@/hooks/useStreamPresence";
@@ -126,6 +126,28 @@ export function LiveSellerDashboard({
   const foldedOnce = useRef(false);
   useEffect(() => { if (startHidden && !foldedOnce.current) { foldedOnce.current = true; setHidden(true); } }, [startHidden]);
   const [tab, setTab] = useState<Tab>("watchers");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tabEdges, setTabEdges] = useState({ left: false, right: false });
+  const updateTabEdges = () => {
+    const el = tabsRef.current;
+    if (el) setTabEdges({ left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 });
+  };
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(updateTabEdges);
+    observer.observe(el);
+    updateTabEdges();
+    return () => observer.disconnect();
+  }, [hidden, collapsed, compact]);
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    updateTabEdges();
+  }, [tab, hidden, collapsed, compact]);
+  const scrollTabs = (direction: number) => {
+    const el = tabsRef.current;
+    if (el) el.scrollBy({ left: direction * Math.max(100, el.clientWidth * 0.75), behavior: "auto" });
+  };
   const [stats, setStats] = useState<Stats>({ grossSales: 0, orderCount: 0, tipsAndPromo: 0, pendingPayments: 0, bookmarks: 0 });
   const [shareCount, setShareCount] = useState(0);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
@@ -391,7 +413,9 @@ export function LiveSellerDashboard({
 
       {!collapsed && (
         <>
-          <div role="tablist" aria-label="Live Dashboard sections" className="mt-1.5 flex shrink-0 gap-0.5 overflow-x-auto border-b border-white/10">
+          <div className="mt-1.5 flex min-w-0 shrink-0 items-center border-b border-white/10">
+          <button type="button" aria-label="Scroll dashboard tabs left" disabled={!tabEdges.left} onClick={() => scrollTabs(-1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-25"><ChevronLeft className="h-4 w-4" /></button>
+          <div ref={tabsRef} onScroll={updateTabEdges} role="tablist" aria-label="Live Dashboard sections" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {compact && <TabBtn id="stats" icon={Activity} label="Stats" />}
             <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
             <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />
@@ -400,13 +424,15 @@ export function LiveSellerDashboard({
             <TabBtn id="mods" icon={Shield} label="Mods" count={mods.length} />
             <TabBtn id="activity" icon={Activity} label="Activity" />
           </div>
+          <button type="button" aria-label="Scroll dashboard tabs right" disabled={!tabEdges.right} onClick={() => scrollTabs(1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-25"><ChevronRight className="h-4 w-4" /></button>
+          </div>
 
           <div id="live-audience-list" role="tabpanel" aria-label="Live audience list" data-testid="live-audience-list" className="mt-1 h-[280px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg bg-black/40 p-1 ring-1 ring-white/5">
             {tab === "stats" && summary}
             {tab === "watchers" && activityNotices.some((notice) => notice.kind === "leave") && (
               <div role="log" aria-label="Watcher departures" className="mb-2 border-b border-white/10 px-2 py-2">
                 {activityNotices.filter((notice) => notice.kind === "leave").slice(-10).reverse().map((notice) => (
-                  <p key={notice.id} className="break-words py-1 text-xs text-white/60">{notice.text}</p>
+                  <p key={notice.id} className="break-words py-1 text-xs text-white/60">{notice.text.replace(/left the live\.$/, "left the chat.")}</p>
                 ))}
               </div>
             )}
