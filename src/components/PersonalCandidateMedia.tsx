@@ -1,12 +1,12 @@
 import { StorageVideo } from '@/components/StorageMedia';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
 
 /** Authenticated blob delivery: no public URL, signed URL or raw-URL fallback.
  * Re-fetches after focus; revokes object URLs on unmount/viewer changes. */
-export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: string; kind: string; viewer: string; alt: string }) {
+export function PersonalCandidateMedia({ path, kind, viewer, alt, children }: { path: string; kind: string; viewer: string; alt: string; /** Draws the authorized picture itself instead of the standard enlargeable one. */ children?: (url: string, failed: () => void) => ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [decodeFailed, setDecodeFailed] = useState<string|null>(null);
@@ -34,5 +34,6 @@ export function PersonalCandidateMedia({ path, kind, viewer, alt }: { path: stri
   }, [path, viewer, near]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{failed ? 'Media unavailable' : 'Loading media…'}</div>;
   if (decodeFailed===url) return <div className="personal-empty" role="status">Media unavailable</div>;
+  if (children && kind !== 'video') return <>{children(url, () => setDecodeFailed(url))}</>;
   return kind === 'video' ? <StorageVideo src={url} onError={()=>setDecodeFailed(url)} controls playsInline preload="metadata" aria-label={alt} className="pb-video" /> : <PersonalPhotoViewer key={url} src={url} onError={()=>setDecodeFailed(url)} alt={alt} />;
 }

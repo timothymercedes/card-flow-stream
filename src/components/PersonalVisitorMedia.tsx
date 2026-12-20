@@ -1,12 +1,12 @@
 import { StorageVideo } from '@/components/StorageMedia';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNearViewport } from '@/hooks/useNearViewport';
 import { supabase } from '@/integrations/supabase/client';
 import { PersonalPhotoViewer, type PhotoMeta } from './PersonalPhotoViewer';
 import { useStaffAccessHeaders } from './security/StaffAccessGate';
 
 /** Media fetched through the server authorization route only. */
-export function PersonalVisitorMedia({ id, kind, viewer, meta }: { id: string; kind: string; viewer: string | undefined; meta?: PhotoMeta }) {
+export function PersonalVisitorMedia({ id, kind, viewer, meta, children }: { id: string; kind: string; viewer: string | undefined; meta?: PhotoMeta; /** Draws the authorized picture itself instead of the standard enlargeable one. */ children?: (url: string) => ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   // Nothing is downloaded until the picture or video is close to the screen, and a download that is
@@ -41,5 +41,6 @@ export function PersonalVisitorMedia({ id, kind, viewer, meta }: { id: string; k
     return () => { cancelled = true; ++generation; inFlight?.abort(); clear(); window.clearInterval(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, [id, viewer, near, staffSession]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{unavailable ? 'Media unavailable' : 'Loading media…'}</div>;
+  if (children && kind !== 'video') return <>{children(url)}</>;
   return kind === 'video' ? <StorageVideo src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" meta={meta} />;
 }

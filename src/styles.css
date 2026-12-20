@@ -911,6 +911,16 @@ fieldset:disabled > .studio-crop { cursor:not-allowed;opacity:.72; }
 .personal-photo-controls p,.personal-photo-controls span { font-size:12px;line-height:1.6;overflow-wrap:anywhere;color:var(--muted-foreground); }
 .personal-photo-gallery > :first-child { grid-row:auto; }
 .personal-photo-gallery > :first-child img { height:200px; }
+/* Photos gallery: square tiles, a 44px menu target on every picture, and a viewer that fills the screen. */
+.pb-photo-grid .personal-empty { display:grid;place-items:center;height:100%;padding:4px;border:0;margin:0;font-size:10px;text-align:center;color:var(--muted-foreground); }
+.pb-photo-menu { position:absolute;top:0;right:0;width:44px;height:44px;padding:0;display:grid;place-items:center;background:transparent; }
+.pb-photo-menu:hover { background:transparent; }
+.pb-photo-menu > span { display:grid;place-items:center;width:30px;height:30px;border-radius:999px;background:color-mix(in oklab,var(--background) 82%,transparent);color:var(--foreground);border:1px solid var(--border); }
+.pb-photo-viewer .pb-photo-menu { position:static;flex-shrink:0; }
+.pb-photo-badge { display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.pb-photo-stage { display:grid;place-items:center;min-height:40dvh;flex-shrink:0;background:color-mix(in oklab,var(--background) 70%,black);border-radius:8px; }
+.pb-photo-stage .pb-photo-full { display:block;max-width:100%;max-height:68dvh;width:auto;height:auto;object-fit:contain; }
+.pb-photo-stage .personal-empty { border:0;padding:24px; }
 .personal-dialog { max-height:calc(var(--personal-viewport-height,100dvh) - 32px);overscroll-behavior:contain;scroll-padding-bottom:90px;align-content:start; }
 .personal-dialog form,.personal-dialog label { min-width:0; }
 .personal-dialog input,.personal-dialog textarea,.personal-dialog select { min-width:0;max-width:100%; }
@@ -1515,6 +1525,13 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) !important;
 }
 .profile-editor-dialog > * { max-width: 1180px; margin-inline: auto; }
+/* The Photos viewer fills the screen the same way (see the note above about zeroing the Dialog's offsets). */
+.app-dialog.pb-photo-viewer {
+  display: flex; flex-direction: column; gap: 12px; width: 100vw; max-width: 100vw !important; height: var(--app-vvh, 100dvh); max-height: var(--app-vvh, 100dvh) !important;
+  top: var(--app-vv-top, 0px); left: 0; --tw-translate-x: 0px; --tw-translate-y: 0px; border-radius: 0; border: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.pb-photo-viewer > * { width: 100%; max-width: 1100px; margin-inline: auto; }
 .profile-editor-dialog > h2 { padding-right: 56px; }
 /* Close stays in the corner of the screen while the editor scrolls. */
 .profile-editor-dialog > button.absolute { position: fixed; top: calc(var(--app-vv-top, 0px) + max(10px, env(safe-area-inset-top))); right: max(10px, env(safe-area-inset-right)); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--muted); opacity: 1; z-index: 6; }

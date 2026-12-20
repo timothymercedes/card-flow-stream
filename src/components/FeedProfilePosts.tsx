@@ -10,7 +10,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { saveOwnPost } from '@/lib/postEdit.functions';
 import { Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { deleteOwnFeedPost } from '@/lib/feedPostDelete';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';
@@ -42,12 +42,7 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
     if (!confirm('Delete this post?')) return;
     setBusy(true);
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sign in again to delete.');
-      const audit = await supabase.from('post_edits').insert({ post_id: p.id, user_id: auth.user.id, prev_caption: p.caption, prev_image_url: p.image_url, action: 'delete' });
-      if (audit.error) throw audit.error;
-      const { error } = await (supabase.rpc as unknown as (fn: string, args: object) => Promise<{ error: { message: string } | null }>)('soft_delete_post', { _post_id: p.id });
-      if (error) throw new Error(error.message);
+      await deleteOwnFeedPost(p);
       toast.success('Post deleted');
       await onChanged();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not delete.'); } finally { setBusy(false); }
