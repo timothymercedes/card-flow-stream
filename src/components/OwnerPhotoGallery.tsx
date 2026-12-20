@@ -140,7 +140,7 @@ export function OwnerPhotoGallery({ userId, username, media, posts, feedPosts, a
     for (const p of feedPosts) {
       const url = p.image_url;
       if (!url || !isPersonalPhotoPost(p)) continue;
-      // Showing a hidden photo again opens the audience choice: it is never made public for the member.
+      // Showing a hidden photo again opens the audience choice still set to Only me: the member picks who sees it.
       const edit = (to: Audience) => () => { setText(p.caption ?? ''); setAudience(to); setEditing(p); };
       const now = (p.visibility in AUDIENCES ? p.visibility : 'only_me') as Audience;
       out.push({ key: photoKey({ url }), uses: ['uploaded'], inUse: [], date: p.created_at, hidden: p.visibility === 'only_me', caption: p.caption,
@@ -148,7 +148,7 @@ export function OwnerPhotoGallery({ userId, username, media, posts, feedPosts, a
         engagement: { source: 'feed', postId: p.id, photoId: p.id, allowComments: p.allow_comments },
         actions: [
           { key: 'edit', label: 'Edit caption and audience', icon: <Pencil className="h-4 w-4" />, run: edit(now) },
-          now === 'only_me' ? { key: 'show', label: 'Restore hidden picture', icon: <Eye className="h-4 w-4" />, run: edit('public') } : { key: 'hide', label: 'Hide from public profile', icon: <EyeOff className="h-4 w-4" />, run: async () => { await saveOwn({ data: { source: 'feed', id: p.id, audience: 'only_me' } }); toast.success(tx('Hidden. Only you can see it now.')); await reload(); } },
+          now === 'only_me' ? { key: 'show', label: 'Restore hidden picture', icon: <Eye className="h-4 w-4" />, run: edit('only_me') } : { key: 'hide', label: 'Hide from public profile', icon: <EyeOff className="h-4 w-4" />, run: async () => { await saveOwn({ data: { source: 'feed', id: p.id, audience: 'only_me' } }); toast.success(tx('Hidden. Only you can see it now.')); await reload(); } },
           { key: 'delete', label: 'Delete picture', icon: <Trash2 className="h-4 w-4" />, destructive: true, confirm: DELETE_CONFIRM, run: async () => { await deleteOwnFeedPost(p); toast.success(tx('Picture deleted.')); await reload(); } },
         ] });
     }
