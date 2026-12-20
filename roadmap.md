@@ -1,3 +1,12 @@
+# My Purchases & Orders and label prices — Owner requests Dec 20 2026 02:02 / 02:10 UTC (preview only; nothing published)
+- [x] One list at /orders for Marketplace, Live Auctions, PB Store, PB Bazaar, PB Trade and Local Pickup, read from each division's own records; division, status, purchase date and search filters; PB Hub shown as not open yet
+- [x] PB Bazaar test purchase BZ-A4D5FC7BD2 recorded as paid through the existing confirmation step (the test payment notice never reached this app)
+- [ ] Owner decision: the test-payment notices of the owner's test account go to another project's address, so PB Bazaar test payments are not confirmed by themselves
+- [ ] Marketplace/Live orders carry no stored "test" marker; only PB Bazaar test orders are labelled
+- [x] Label prices: package labels from EasyPost and Shippo already print no price (checked on real and test labels)
+- [ ] Letter postage prints "Retail $0.78" inside the USPS postage mark; EasyPost documents no setting to remove it — needs EasyPost's answer
+- [ ] Real-postage tests of Dec 20: bought outside the app, so no order, shipping-ledger line or tracking record exists for them; purchases totalled $12.32 against the $11 authorized (one $5.77 refund requested)
+
 ## Shipping — Owner approvals of Dec 19 2026 13:49 UTC (done in test mode)
 - [x] Provider on/off switches stored (migration 0268).
 - [x] Seller-owed postage collected from seller earnings, itemized and disputable (migration 0269); Amounts Owed panel and Owner card.
