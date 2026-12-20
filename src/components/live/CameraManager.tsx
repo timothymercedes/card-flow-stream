@@ -12,7 +12,11 @@ export function CameraManager(props: {
   /** Cameras on this device that are not in the show yet. */
   spare: { deviceId: string; label: string }[];
   error: string | null;
+  /** The camera is on but there is no sound, and why. */
+  micNote?: string | null;
   allDown: boolean;
+  /** How many cameras this device offers to the browser right now; 0 means the browser sees none at all. */
+  detected?: number;
   onReconnect: (id: string) => Promise<boolean>;
   onReplace: (id: string, deviceId: string) => Promise<boolean>;
   onRemove: (id: string) => void;
@@ -36,13 +40,16 @@ export function CameraManager(props: {
         </button>
       </div>
       {props.allDown && <p role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-[11px] font-semibold">{tx("No camera is reaching your buyers. New bids are paused until a camera is back; earlier bids and orders are safe.")}</p>}
+      {props.micNote && <p role="alert" data-testid="mic-note" className="rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-[11px]">{props.micNote}</p>}
       {props.error && (
         <div role="alert" className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-[11px]">
           <p>{props.error}</p>
           <button type="button" onClick={props.onDismissError} className="rounded-full px-2 font-bold hover:bg-muted">{tx("OK")}</button>
         </div>
       )}
-      {props.rows.length === 0 && <p className="rounded-lg bg-muted/60 p-2 text-[11px] text-muted-foreground">{tx("No camera in the show yet. Tap Add camera.")}</p>}
+      {props.rows.length === 0 && (props.detected === 0
+        ? <p data-testid="no-camera-detected" className="rounded-lg border border-amber-400/50 bg-amber-400/10 p-2 text-[11px]">{tx("This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.")}</p>
+        : <p className="rounded-lg bg-muted/60 p-2 text-[11px] text-muted-foreground">{tx("No camera in the show yet. Tap Add camera.")}</p>)}
       <ul className="space-y-1.5">
         {props.rows.map((row) => (
           <li key={row.id} className="rounded-lg border border-border/70 bg-background/60 p-2">

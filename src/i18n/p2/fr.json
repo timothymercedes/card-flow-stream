@@ -3273,5 +3273,6 @@
   "Your package": "Votre colis",
   "Open trade": "Ouvrir l'échange",
   "Some orders could not be loaded": "Certaines commandes n'ont pas pu être chargées",
-  "Please try again in a moment.": "Veuillez réessayer dans un instant."
+  "Please try again in a moment.": "Veuillez réessayer dans un instant.",
+  "This device is not showing any camera to the browser. Check that the camera is plugged in and switched on and that its privacy cover is open, then tap Add camera. It appears here by itself when the device finds it.": "Cet appareil ne présente aucune caméra au navigateur. Vérifiez que la caméra est branchée et allumée et que son cache de confidentialité est ouvert, puis touchez Ajouter une caméra. Elle apparaîtra ici d'elle-même dès que l'appareil la détectera."
 }

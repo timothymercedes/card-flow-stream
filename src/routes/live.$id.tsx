@@ -104,7 +104,8 @@ import { chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, st
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
 import { CameraManager } from "@/components/live/CameraManager";
-import { allFeedsDown, cameraRows } from "@/lib/liveCameraManager";
+import { allFeedsDown, broadcastBlockReason, cameraRows } from "@/lib/liveCameraManager";
+import { openCameraWithOptionalMic } from "@/lib/cameraOpen";
 import { hasLiveVideoTrack } from "@/lib/studioSources";
 import { LivePackagePicker, type LivePackagePick } from "@/components/live/LivePackagePicker";
 import {
@@ -1715,10 +1716,11 @@ function LiveDetail() {
     let cancelled = false;
     (async () => {
       try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: true,
-        });
+        const { stream: s } = await openCameraWithOptionalMic(
+          (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+          { facingMode: { ideal: "environment" } },
+          true,
+        );
         if (cancelled) {
           s.getTracks().forEach((t) => t.stop());
           return;
@@ -1870,7 +1872,7 @@ function LiveDetail() {
       else if (hostStudio.error) toast.error(hostStudio.error);
       else
         toast.error(
-          "Camera didn't start. Check browser permission, close other apps using the cam, and try again.",
+          "The camera did not start. The reason and what to do are shown under Cameras.",
         );
     } finally {
       setStartingHostCameras(false);
@@ -3481,9 +3483,8 @@ function LiveDetail() {
     // The same holds before the broadcast has connected for the first time: no round starts without a picture.
     if (usingCompositor && !hostStudio.publishing) {
       if (opts?.reserved) releaseAuctionStartLock();
-      toast.error(hostStudio.publishState === "reconnecting"
-        ? "Your video is not reaching viewers right now. Start the next round as soon as the broadcast reconnects."
-        : "Your broadcast has not connected yet. Start the round as soon as the badge shows LIVE.");
+      // The rule is unchanged (no round without a picture reaching buyers); the message names the real reason.
+      toast.error(broadcastBlockReason({ cameras: hostStudio.sources.length, camerasWithPicture: hostStudio.sources.filter((s) => hasLiveVideoTrack(s.stream)).length, publishState: hostStudio.publishState, everConnected: hostStudio.everConnected }));
       return;
     }
     if (!canRunAuction(stream, !!isSeller) || !obsEvidenceCleared()) {
@@ -4906,7 +4907,8 @@ function LiveDetail() {
                   <PanelRightClose className="h-4 w-4" />
                 </button>
               </div>
-              <CameraManager rows={hostCameraRows} spare={hostSpareCameras} error={hostStudio.error} allDown={hostFeedsDown}
+              <CameraManager rows={hostCameraRows} spare={hostSpareCameras} error={hostStudio.error} allDown={hostFeedsDown} micNote={hostStudio.micNote}
+                {...(typeof window !== "undefined" && window.self === window.top ? { detected: hostStudio.cameraDevices.length } : {})}
                 onReconnect={hostStudio.reconnectSource} onReplace={hostStudio.replaceCamera} onRemove={(sid) => hostStudio.removeSource(sid)}
                 onAdd={(deviceId) => hostStudio.addCamera(deviceId)} onDismissError={hostStudio.clearError} />
               <div className="mb-2 grid grid-cols-4 gap-1">
@@ -5030,11 +5032,6 @@ function LiveDetail() {
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
-              {hostStudio.error && (
-                <div className="mb-2 rounded-lg bg-destructive/15 px-2 py-1.5 text-[10px] font-semibold text-destructive">
-                  {hostStudio.error}
                 </div>
               )}
               <div className="space-y-1">

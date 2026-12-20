@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
-import { cameraHelpText, cameraProblem } from '@/lib/liveCameraManager';
+import { cameraHelpText, cameraProblem, type CameraProblemContext } from '@/lib/liveCameraManager';
+import { micHelpText, micProblem, openCameraWithOptionalMic } from '@/lib/cameraOpen';
 import { cameraRequestKey, canAddCamera, hasLiveVideoTrack, matchesCameraDevice, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
 
 /**
@@ -93,8 +94,13 @@ function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function cameraErrorMessage(e: any) {
-  const problem = cameraProblem(e);
+function isMissingDeviceError(e: any) {
+  return e?.name === "OverconstrainedError" || e?.name === "NotFoundError";
+}
+
+function cameraErrorMessage(e: any, context: CameraProblemContext = {}) {
+  const embedded = typeof window !== "undefined" && window.self !== window.top;
+  const problem = cameraProblem(e, { embedded, ...context });
   return problem === "unknown" && e?.message ? String(e.message) : cameraHelpText(problem);
 }
 
@@ -156,7 +162,9 @@ export function buildCameraFilter(s?: CameraSettings): string {
 }
 
 
-async function openCameraStream(
+// The camera is opened even when the microphone cannot be: a missing, blocked or busy microphone is returned as
+// micError instead of failing the whole request (which used to be reported as a camera problem).
+function openCameraStream(
   video: MediaTrackConstraints,
   withAudio: boolean,
   micDeviceId?: string | null,
@@ -168,20 +176,7 @@ async function openCameraStream(
         ...(micDeviceId ? { deviceId: { exact: micDeviceId } as any } : {}),
       }
     : false;
-  try {
-    return await navigator.mediaDevices.getUserMedia({ video, audio });
-  } catch (e: any) {
-    if (withAudio && micDeviceId && e?.name === "OverconstrainedError") {
-      return navigator.mediaDevices.getUserMedia({
-        video,
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
-    }
-    if (withAudio && isCameraStartupError(e)) {
-      return navigator.mediaDevices.getUserMedia({ video, audio: false });
-    }
-    throw e;
-  }
+  return openCameraWithOptionalMic((constraints) => navigator.mediaDevices.getUserMedia(constraints), video, audio);
 }
 
 export function useStudio(opts: {
@@ -200,6 +195,8 @@ export function useStudio(opts: {
   const cameraPausedRef = useRef(false);
   const [lostSourceIds, setLostSourceIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Why there is no sound although the camera is on. Kept apart from camera errors so starting another camera never wipes it.
+  const [micNote, setMicNote] = useState<string | null>(null);
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
   const [micDeviceId, setMicDeviceIdState] = useState<string | null>(() => {
@@ -285,7 +282,7 @@ export function useStudio(opts: {
       permissionProbe.getTracks().forEach((track) => track.stop());
       return await refreshDevices();
     } catch (e: any) {
-      setError(cameraErrorMessage(e));
+      setError(cameraErrorMessage(e, { requestedDevice: false }));
       return [];
     }
   }, [refreshDevices]);
@@ -406,29 +403,40 @@ export function useStudio(opts: {
         const preferredVideoConstraints: MediaTrackConstraints = deviceId
           ? exactVideoConstraints!
           : baseVideoConstraints;
-        let stream: MediaStream | null = null;
+        let opened: Awaited<ReturnType<typeof openCameraStream>> | null = null;
         let lastError: any = null;
-        for (let attempt = 0; attempt <= CAMERA_RELEASE_RETRY_DELAYS_MS.length; attempt += 1) {
+        // Set once "any camera" was asked for: a failure after that is about the device, not one chosen camera.
+        let triedAnyCamera = !deviceId;
+        const firstCamera = cameraCount === 0;
+        const tryOpen = (video: MediaTrackConstraints) => openCameraStream(video, firstCamera, micDeviceIdRef.current);
+        for (let attempt = 0; attempt <= CAMERA_RELEASE_RETRY_DELAYS_MS.length && !opened; attempt += 1) {
           try {
             try {
-              stream = await openCameraStream(preferredVideoConstraints, cameraCount === 0, micDeviceIdRef.current);
+              opened = await tryOpen(preferredVideoConstraints);
             } catch (e: any) {
-              if (deviceId && isCameraStartupError(e) && cameraCount === 0) {
-                stream = await openCameraStream(baseVideoConstraints, cameraCount === 0, micDeviceIdRef.current);
-              } else {
-                throw e;
-              }
+              // The saved or picked camera is gone or will not start: the first camera of a show falls back to
+              // whichever camera this device offers, so a stale saved camera never leaves the show without a picture.
+              if (deviceId && firstCamera && (isCameraStartupError(e) || isMissingDeviceError(e))) { triedAnyCamera = true; opened = await tryOpen(baseVideoConstraints); }
+              else throw e;
             }
-            break;
           } catch (e: any) {
             lastError = e;
-            if (!isCameraStartupError(e) || attempt === CAMERA_RELEASE_RETRY_DELAYS_MS.length) {
-              throw e;
-            }
+            if (!isCameraStartupError(e) || attempt === CAMERA_RELEASE_RETRY_DELAYS_MS.length) break;
             await wait(CAMERA_RELEASE_RETRY_DELAYS_MS[attempt]);
           }
         }
-        if (!stream) throw lastError ?? new Error("Could not access camera");
+        // The camera the browser picked by default will not start (for example a virtual camera whose program is
+        // closed, or one held by another program): try the other cameras of this device before giving up.
+        if (!opened && firstCamera && isCameraStartupError(lastError)) {
+          const others = (await refreshDevices()).filter((d) => d.deviceId && d.deviceId !== deviceId);
+          for (const other of others) {
+            try { opened = await tryOpen({ ...baseVideoConstraints, deviceId: { exact: other.deviceId } }); break; }
+            catch (e: any) { if (!isCameraStartupError(e) && !isMissingDeviceError(e)) { lastError = e; break; } }
+          }
+        }
+        if (!opened) throw Object.assign(lastError ?? new Error("Could not access camera"), { pbAnyCamera: triedAnyCamera });
+        const stream = opened.stream;
+        if (firstCamera) setMicNote(opened.micError ? micHelpText(micProblem(opened.micError)) : null);
         const track = stream.getVideoTracks()[0];
         const settings = track?.getSettings();
         const groupId = cameraDevicesRef.current.find(device => device.deviceId === (settings?.deviceId ?? deviceId))?.groupId || undefined;
@@ -471,7 +479,9 @@ export function useStudio(opts: {
         refreshDevices();
         return id;
       } catch (e: any) {
-        setError(cameraErrorMessage(e));
+        setError(cameraErrorMessage(e, { requestedDevice: !!deviceId && e?.pbAnyCamera !== true }));
+        // Show what the device really offers now, so the list never keeps a camera that is gone.
+        void refreshDevices();
         return null;
       } finally {
         if (requestKey) openingCameraKeysRef.current.delete(requestKey);
@@ -879,6 +889,10 @@ export function useStudio(opts: {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wakeLockRef = useRef<any>(null);
   const intentionalStopRef = useRef(false);
+  // Whether this page's broadcast has reached the video service at least once: "lost" and "never connected" are
+  // different problems and are worded differently.
+  const everConnectedRef = useRef(false);
+  const [everConnected, setEverConnected] = useState(false);
   // A pause/end turns autoPublish off; a later resume must be able to publish again.
   useEffect(() => { if (!autoPublish) intentionalStopRef.current = false; }, [autoPublish]);
 
@@ -997,7 +1011,10 @@ export function useStudio(opts: {
       }
       setPublishing(true);
       setPublishState("live");
-      setError(null);
+      everConnectedRef.current = true;
+      setEverConnected(true);
+      // A note about the microphone stays; a connection warning is over.
+      setError((current) => (current && /broadcast/i.test(current) ? null : current));
       reconnectAttemptsRef.current = 0;
       void requestWakeLock();
     } catch {
@@ -1015,7 +1032,9 @@ export function useStudio(opts: {
     const attempt = reconnectAttemptsRef.current + 1;
     reconnectAttemptsRef.current = attempt;
     setPublishState("reconnecting");
-    if (attempt === 3) setError("Your broadcast lost its connection. Reconnecting automatically — bids, orders and chat are safe.");
+    if (attempt === 3) setError(everConnectedRef.current
+      ? "Your broadcast lost its connection. Reconnecting automatically — bids, orders and chat are safe."
+      : "Your camera works, but the broadcast cannot reach the video service from this device yet. Check the internet connection (some office or public networks block live video). It keeps trying by itself.");
     const delay = Math.min(15000, 500 * 2 ** Math.min(attempt - 1, 5));
     if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
     reconnectTimerRef.current = setTimeout(() => { reconnectTimerRef.current = null; void startPublish(); }, delay);
@@ -1121,6 +1140,7 @@ export function useStudio(opts: {
           owner.stream.addTrack(track);
           track.enabled = !owner.muted;
           rewireAudioRef.current(owner.id);
+          setMicNote(null);
         }
       } finally { micRepairRef.current = false; }
     }
@@ -1243,7 +1263,7 @@ export function useStudio(opts: {
     } catch {/* ignore */}
     const audioOwner = sourcesRef.current.find(
       (s) => s.kind === "camera" && s.stream.getAudioTracks().length > 0,
-    );
+    ) ?? sourcesRef.current.find((s) => s.kind === "camera" && s.ownsStream !== false);
     if (!audioOwner) return;
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
@@ -1260,6 +1280,7 @@ export function useStudio(opts: {
       });
       audioOwner.stream.addTrack(newTrack);
       rewireAudio(audioOwner.id);
+      setMicNote(null);
     } catch (e: any) {
       setError(e?.message || "Could not switch microphone");
     }
@@ -1442,6 +1463,7 @@ export function useStudio(opts: {
     activeId,
     publishing,
     publishState,
+    everConnected,
     audioIssue,
     fixAudio,
     getMicLevel,
@@ -1453,6 +1475,7 @@ export function useStudio(opts: {
     reconnectSource,
     replaceCamera,
     error,
+    micNote,
     cameraDevices,
     audioDevices,
     micDeviceId,

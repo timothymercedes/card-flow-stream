@@ -1,4 +1,9 @@
 # My Purchases & Orders and label prices — Owner requests Dec 20 2026 02:02 / 02:10 UTC (preview only; nothing published)
+## Live streaming camera failure (Dec 20 2026)
+- Done: camera opens without a microphone, cause-specific camera messages, pre-live check releases the camera, saved/default camera fallbacks, accurate round-refusal wording (bid safety rule unchanged). 4,061 tests pass; simulated-camera browser checks pass.
+- Open, needs the Owner: publish, then a real host-to-viewer test on the Owner's computer (Edge) and phone. From this workspace the video service accepted the broadcast request but video could not be carried (network limit of the workspace), so end-to-end video is NOT verified. Live streaming is not marked production-ready.
+- Open, needs the Owner: on the Dec 20 test computer the browser reported a microphone but no camera; check the camera is connected and allowed for desktop apps in Windows.
+
 - [x] One list at /orders for Marketplace, Live Auctions, PB Store, PB Bazaar, PB Trade and Local Pickup, read from each division's own records; division, status, purchase date and search filters; PB Hub shown as not open yet
 - [x] PB Bazaar test purchase BZ-A4D5FC7BD2 recorded as paid through the existing confirmation step (the test payment notice never reached this app)
 - [ ] Owner decision: the test-payment notices of the owner's test account go to another project's address, so PB Bazaar test payments are not confirmed by themselves

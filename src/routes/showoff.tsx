@@ -108,6 +108,8 @@ function ShowOff() {
       return;
     }
     setBusy(true);
+    // The camera check on this page lets go of the camera before the Flex room takes it.
+    try { window.dispatchEvent(new CustomEvent("pb:release-cameras")); } catch { /* older browsers */ }
 
     // Provision Cloudflare Stream input (HLS + WHIP) so Flex Live gets the same
     // multi-camera browser compositor as auction live. Do not silently fall

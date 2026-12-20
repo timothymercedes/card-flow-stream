@@ -5,6 +5,7 @@ import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { Tag as HeroIcon } from "lucide-react";
 import { CameraCheck } from "@/components/CameraCheck";
+import { openCameraWithOptionalMic } from "@/lib/cameraOpen";
 import { createShow } from "@/lib/liveCreate";
 import { createFileRoute, useNavigate, Link, useHydrated } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -353,6 +354,8 @@ function Sell() {
       scheduledIso = d.toISOString();
     }
     const cameraHandoffStreams: StudioCameraHandoff[] = [];
+    // The camera check on this page lets go of the camera before the show takes it.
+    try { window.dispatchEvent(new CustomEvent("pb:release-cameras")); } catch { /* older browsers */ }
     if (!isScheduled && useCompositor && selectedCameraIds.length > 0) {
       // Each chosen camera gets a second try (cameras often report "busy" while they warm up), and one camera
       // that still cannot start is left out instead of stopping a show whose other cameras work.
@@ -362,10 +365,12 @@ function Sell() {
         let stream: MediaStream | null = null;
         for (let attempt = 0; attempt < 2 && !stream && !permissionBlocked; attempt++) {
           try {
-            stream = await navigator.mediaDevices.getUserMedia({
-              video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
-              audio: cameraHandoffStreams.length === 0 ? { echoCancellation: true, noiseSuppression: true } : false,
-            });
+            // A microphone problem never stops the camera; the show's sound check reports it once live.
+            stream = (await openCameraWithOptionalMic(
+              (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+              { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+              cameraHandoffStreams.length === 0 ? { echoCancellation: true, noiseSuppression: true } : false,
+            )).stream;
           } catch (error: unknown) {
             const name = (error as DOMException)?.name;
             if (name === "NotAllowedError" || name === "SecurityError") permissionBlocked = true;
