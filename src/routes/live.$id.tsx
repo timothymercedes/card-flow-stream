@@ -141,6 +141,7 @@ import { bumpCombo } from "@/lib/combo";
 import { TopSupporterBadge } from "@/components/TopSupporterBadge";
 import { AuctionQueuePanel } from "@/components/AuctionQueuePanel";
 import { PreBidPanel } from "@/components/PreBidPanel";
+import { mergeLiveTeamMessages } from "@/lib/liveTeamMessages";
 import { LiveSellerDashboard } from "@/components/LiveSellerDashboard";
 import { PinnedAuctionCard } from "@/components/PinnedAuctionCard";
 import { playSfx } from "@/lib/sfx";
@@ -400,8 +401,6 @@ function LiveDetail() {
   const [staffAccess, setStaffAccess] = useState<{ streamId: string; userId: string; allowed: boolean } | null>(null);
   const chatRequests = useRef(latestChatRequest());
   const refreshModChat = useRef<() => void>(() => {});
-  const [showModPanel, setShowModPanel] = useState(false);
-  const [modUnread, setModUnread] = useState(0);
   const [showCollabPanel, setShowCollabPanel] = useState(false);
   const [showViewerList, setShowViewerList] = useState(false);
   const [showViewerPreview, setShowViewerPreview] = useState(true);
@@ -460,9 +459,6 @@ function LiveDetail() {
   const [hostCameraPanelCollapsed, setHostCameraPanelCollapsed] = useState(false);
   const [showCohostCameraPanel, setShowCohostCameraPanel] = useState(false);
   const [showPaymentLog, setShowPaymentLog] = useState(false);
-  const [modSearchQ, setModSearchQ] = useState("");
-  const [modSearchRes, setModSearchRes] = useState<any[]>([]);
-  const [modInput, setModInput] = useState("");
   const [annOpen, setAnnOpen] = useState(false);
   const [annText, setAnnText] = useState("");
   const [hypeCard, setHypeCard] = useState<{
@@ -693,12 +689,6 @@ function LiveDetail() {
     void refreshAudienceChat.current();
     if (before && before.key === key && !before.allowed && stream?.seller_id !== user.id) toast.success("You are now a moderator of this show. Private Team Chat is open to you.");
   }, [staffAccess, id, user?.id, stream?.seller_id]);
-  const showModPanelRef = useRef(false);
-  useEffect(() => {
-    showModPanelRef.current = showModPanel;
-    if (showModPanel) setModUnread(0);
-  }, [showModPanel]);
-
   // Settings form state (seller)
   const [editDesc, setEditDesc] = useState("");
   const [editStartPrice, setEditStartPrice] = useState("");
@@ -958,7 +948,6 @@ function LiveDetail() {
             msg.user_id && msg.user_id !== user?.id &&
             isStaffRef.current
           ) {
-            setModUnread((n) => n + 1);
             // Discreet: the alert never shows the private text itself.
             toast.message("New private team message", { duration: 2500 });
           }
@@ -1433,7 +1422,7 @@ function LiveDetail() {
     let cancelled = false;
     const requests = chatRequests.current;
     requests.cancel();
-    setModChat([]); setModUnread(0); setStaffAccess(null);
+    setModChat([]); setStaffAccess(null);
     if (!user || !id) return;
     const viewerId = user.id;
     const refresh = async () => {
@@ -1445,7 +1434,6 @@ function LiveDetail() {
       if (cancelled || !requests.current(version)) return;
       setStaffAccess({ streamId: id, userId: viewerId, allowed: rows !== null });
       setModChat(rows ?? []);
-      if (rows === null) { setModUnread(0); setShowModPanel(false); }
     };
     refreshModChat.current = () => { void refresh(); };
     void refresh();
@@ -2532,45 +2520,6 @@ function LiveDetail() {
     if (!isSystem) safety.touch("chat");
   }
 
-  // ---- Mod management ----
-  async function addModBySearch(u: { id: string; username: string }) {
-    if (!isSeller || !user || !profile) return;
-    if (u.id === user.id) return toast.error("You're already the host");
-    // Send a collab invite — invitee accepts to become co-host (mod).
-    const { error } = await supabase.from("stream_collab_invites").insert({
-      stream_id: id,
-      host_id: user.id,
-      host_username: profile.username,
-      invitee_id: u.id,
-      invitee_username: u.username,
-    });
-    if (error) {
-      if (/duplicate|unique/i.test(error.message))
-        return toast.error(`@${u.username} already has a pending invite`);
-      return toast.error(error.message);
-    }
-    void notifyActivity({ data: { event: "collab_invite", streamId: id, inviteeId: u.id, variant: "cohost" } }).catch(() => {});
-    toast.success(`Invite sent to @${u.username}`);
-    setModSearchQ("");
-    setModSearchRes([]);
-  }
-  async function removeMod(modId: string) {
-    if (!isSeller) return;
-    await supabase.from("stream_moderators").delete().eq("id", modId);
-  }
-  async function sendModMsg() {
-    if (!isStaff || !user || !profile) return;
-    const t = modInput.trim();
-    if (!t) return;
-    const { error } = await supabase.from("stream_mod_messages").insert({
-      stream_id: id,
-      user_id: user.id,
-      username: profile.username,
-      content: t,
-    });
-    if (error) return toast.error(error.message);
-    setModInput("");
-  }
   async function postAnnouncement() {
     if (!isStaff || !user || !profile) return;
     const t = annText.trim();
@@ -2699,12 +2648,23 @@ function LiveDetail() {
     const rows = [...publicChatMessages, ...activityNotices.map((n) => ({ id: n.id, is_activity: true, content: n.text, created_at: new Date(n.at).toISOString() }))];
     return rows.sort((x: any, y: any) => String(x.created_at).localeCompare(String(y.created_at)));
   }, [publicChatMessages, activityNotices, hideActivity]);
-  const teamChatMessages = useMemo(() => (isStaff ? shownChatMessages.filter((m) => ((m as any).audience || "public") !== "public") : []), [shownChatMessages, isStaff]);
+  const teamChatMessages = useMemo(() => mergeLiveTeamMessages(isStaff, shownChatMessages.filter((m) => ((m as any).audience || "public") !== "public"), modChat), [shownChatMessages, modChat, isStaff]);
 
   // The phone chat sits directly above the controls, whatever their height (host controls are much taller than a
   // buyer's bid button), so it can never cover them.
   const bottomPanelRef = useRef<HTMLDivElement>(null);
   const [bottomPanelHeight, setBottomPanelHeight] = useState(128);
+  const dashboardRef = useRef<HTMLDivElement>(null);
+  const [dashboardHeight, setDashboardHeight] = useState(0);
+  useEffect(() => {
+    const panel = dashboardRef.current;
+    if (!panel || typeof ResizeObserver === "undefined") return;
+    const measure = () => setDashboardHeight(Math.ceil(panel.getBoundingClientRect().height));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [stream?.id, isSeller]);
   useEffect(() => {
     const panel = bottomPanelRef.current;
     if (!panel || typeof ResizeObserver === "undefined") return;
@@ -2902,7 +2862,6 @@ function LiveDetail() {
   function switchChatTab(tab: "public" | "team") {
     setChatTab(tab);
     setChatAudience(tab === "team" ? "host_mods" : "public");
-    if (tab === "team") setModUnread(0);
   }
   // Losing team access (assignment removed) returns the page to Public at once.
   useEffect(() => { if (!isStaff && chatTab === "team") { setChatTab("public"); setChatAudience("public"); } }, [isStaff, chatTab]);
@@ -4503,6 +4462,7 @@ function LiveDetail() {
   // One chat line, shared by the Public and Team lists on every screen size.
   const chatTime = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
   const renderChatRow = (m: any) => {
+                if (m.legacyMod) return <div key={m.id} className="max-w-full rounded-lg bg-white/10 px-2 py-1 text-xs text-white"><span className="font-bold">@{m.username}</span><time className="ml-2 text-[10px] text-white/50" dateTime={m.created_at}>{chatTime(m.created_at)}</time><p className="whitespace-pre-wrap break-words">{m.content}</p></div>;
                 if (m.is_activity) return <p key={m.id} data-testid="activity-notice" className="w-full px-1 text-center text-[10px] italic leading-tight text-white/45">{m.content}</p>;
                 const parts = String(m.content).split(/(@[A-Za-z0-9_]+)/g);
                 const isBlocked = m.user_id && chatBlockSet.has(m.user_id);
@@ -4608,7 +4568,25 @@ function LiveDetail() {
     <>
             <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
             <form onSubmit={handleSend} className="relative flex gap-2">
-              {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller} />}
+              {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller}>
+                <fieldset className="space-y-2 rounded-xl bg-muted p-3">
+                  <legend className="text-sm font-semibold">Message audience</legend>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["public", "host_mods", "mods_only"] as const).map((audience) => <button key={audience} type="button" aria-pressed={chatAudience === audience} onClick={() => { setChatAudience(audience); setChatTab(audience === "public" ? "public" : "team"); }} className={`min-h-11 rounded-lg px-2 text-xs font-bold ${chatAudience === audience ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>{audience === "public" ? "Public Chat" : audience === "host_mods" ? "Host + team" : "Moderators only"}</button>)}
+                  </div>
+                </fieldset>
+                {isSeller && <fieldset className="space-y-2 rounded-xl bg-muted p-3">
+                  <legend className="text-sm font-semibold">Slow mode</legend>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[0, 3, 5, 10, 30].map((seconds) => <button key={seconds} type="button" aria-pressed={Number(stream.chat_slow_mode_sec || 0) === seconds} onClick={async () => {
+                      const { error } = await supabase.from("live_streams").update({ chat_slow_mode_sec: seconds }).eq("id", id);
+                      if (error) { toast.error(error.message); return; }
+                      setEditSlowMode(String(seconds));
+                      await sendMsg(seconds === 0 ? "📌 Slow chat is off." : `📌 Chat is slowed by ${seconds} seconds.`, true, { isAnnouncement: true });
+                    }} className={`min-h-11 rounded-lg text-xs font-bold ${Number(stream.chat_slow_mode_sec || 0) === seconds ? "bg-primary text-primary-foreground" : "bg-background text-foreground"}`}>{seconds === 0 ? "Off" : `${seconds}s`}</button>)}
+                  </div>
+                </fieldset>}
+              </LiveChatTools>}
               {tagOpen && tagResults.length > 0 && (
                 <div className="absolute bottom-full left-0 right-12 mb-2 max-h-48 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl">
                   {tagResults.map((u) => (
@@ -5676,23 +5654,6 @@ function LiveDetail() {
               <Megaphone className="h-4 w-4" />
             </button>
           )}
-          {isStaff && !ended && stream.mode !== "show_off" && (
-            <button
-              onClick={() => setShowModPanel((v) => !v)}
-              data-label="Private mod chat"
-              className="relative rounded-full bg-primary/80 p-2 backdrop-blur"
-              title={modUnread > 0 ? `${modUnread} new mod message${modUnread === 1 ? "" : "s"}` : "Mod chat (private)"}
-            >
-              <Shield className="h-4 w-4" />
-              {modUnread > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-white ring-2 ring-background animate-pulse">
-                  {modUnread > 9 ? "9+" : modUnread}
-                </span>
-              ) : modChat.length > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-live" />
-              ) : null}
-            </button>
-          )}
           {!ended && (isSeller || (!isSeller && stream.allow_collab_requests)) && (
             <button
               onClick={() => setShowCollabPanel(true)}
@@ -6059,40 +6020,6 @@ function LiveDetail() {
             </button>
           </div>
           <div className="space-y-3">
-            <div className="rounded-lg border border-border/50 bg-muted/20 p-2.5">
-              <p className="flex items-center justify-between text-xs font-bold">
-                <span>
-                  Slow chat
-                  {Number((stream as any).chat_slow_mode_sec || 0) > 0 && (
-                    <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
-                      {(stream as any).chat_slow_mode_sec}s
-                    </span>
-                  )}
-                </span>
-              </p>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                Slow viewer chat. Host & co-hosts bypass.
-              </p>
-              <div className="mt-2 grid grid-cols-5 gap-1">
-                {[0, 3, 5, 10, 30].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={async () => {
-                      setEditSlowMode(String(s));
-                      await supabase
-                        .from("live_streams")
-                        .update({ chat_slow_mode_sec: s })
-                        .eq("id", id);
-                      sendMsg(s === 0 ? "Slow chat OFF" : `Slow chat ON — ${s}s`, true);
-                    }}
-                    className={`rounded-md py-1.5 text-[11px] font-bold ${Number(editSlowMode) === s ? "bg-amber-500 text-white" : "bg-muted text-muted-foreground"}`}
-                  >
-                    {s === 0 ? "Off" : `${s}s`}
-                  </button>
-                ))}
-            </div>
-            </div>
 
             <button
               onClick={() => {
@@ -6302,34 +6229,7 @@ function LiveDetail() {
                   <option value="60">60s</option>
                 </select>
               </label>
-              <label className="block text-[11px] text-muted-foreground">
-                Slow chat
-                <select
-                  value={editSlowMode}
-                  onChange={async (e) => {
-                    const s = Number(e.target.value);
-                    setEditSlowMode(String(s));
-                    await supabase
-                      .from("live_streams")
-                      .update({ chat_slow_mode_sec: s })
-                      .eq("id", id);
-                    await sendMsg(
-                      s === 0
-                        ? "📌 Slow chat is off."
-                        : `📌 Chat is slowed by ${s} second${s === 1 ? "" : "s"}.`,
-                      true,
-                      { isAnnouncement: true },
-                    );
-                  }}
-                  className="mt-1 w-full rounded-lg bg-input px-3 py-2 text-xs text-foreground outline-none"
-                >
-                  <option value="0">Off</option>
-                  <option value="3">3s</option>
-                  <option value="5">5s</option>
-                  <option value="10">10s</option>
-                  <option value="30">30s</option>
-                </select>
-              </label>
+
             </div>
 
             {/* 📦 Shipping — Shippo-guideline based: weight + preset auto-prices */}
@@ -6491,34 +6391,6 @@ function LiveDetail() {
                               );
                             },
                           )}
-                        </select>
-                        <span className="text-[10px] font-bold text-muted-foreground ml-1">
-                          Slow chat
-                        </span>
-                        <select
-                          value={editSlowMode}
-                          onChange={async (e) => {
-                            const s = Number(e.target.value);
-                            setEditSlowMode(String(s));
-                            await supabase
-                              .from("live_streams")
-                              .update({ chat_slow_mode_sec: s })
-                              .eq("id", id);
-                            await sendMsg(
-                              s === 0
-                                ? "📌 Slow chat is off."
-                                : `📌 Chat is slowed by ${s} second${s === 1 ? "" : "s"}.`,
-                              true,
-                              { isAnnouncement: true },
-                            );
-                          }}
-                          className="rounded-md bg-input px-2 py-1 text-[10px] font-bold text-foreground outline-none w-16"
-                        >
-                          <option value="0">Off</option>
-                          <option value="3">3s</option>
-                          <option value="5">5s</option>
-                          <option value="10">10s</option>
-                          <option value="30">30s</option>
                         </select>
                         <span className="ml-auto rounded-md bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-300">
                           Ship ${sellerShipUsd.toFixed(2)} auto
@@ -6962,7 +6834,7 @@ function LiveDetail() {
 
       {/* 🆕 Live Seller Dashboard — docked to the right edge, independent from auction card. */}
       {!ended && isSeller && (
-        <div className={`pointer-events-none absolute z-20 flex justify-end ${sideOn ? "overflow-hidden" : ""}`} style={sideOn ? { top: 56, right: 8, width: sideW - 16, bottom: showChat ? "50%" : 8 } : { top: 56, right: 0 }}>
+        <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: showChat ? "calc(42% - 56px)" : "calc(100% - 64px)" } : { top: 56, right: 0 }}>
           <LiveSellerDashboard
             fill={sideOn}
             startHidden={stacked}
@@ -6970,33 +6842,9 @@ function LiveDetail() {
             hostId={stream.seller_id}
             startedAt={stream.started_at || null}
             viewerCount={viewerCount || 0}
-            chatMessages={messages
-              .filter((m) => !m.is_system && !m.is_announcement)
-              .map((m) => ({
-                id: m.id,
-                user_id: m.user_id,
-                username: m.username,
-                content: m.content,
-                created_at: m.created_at,
-              }))}
             scheduledShowId={(stream as any).scheduled_show_id || null}
             isFlex={stream.mode === "show_off"}
-            chatAudience={chatAudience}
-            onChangeChatAudience={setChatAudience}
-            onOpenModPanel={() => setShowModPanel(true)}
-            modUnread={modUnread}
-            slowModeSec={Number(editSlowMode) || 0}
-            onChangeSlowMode={async (s) => {
-              setEditSlowMode(String(s));
-              await supabase.from("live_streams").update({ chat_slow_mode_sec: s }).eq("id", id);
-              await sendMsg(
-                s === 0
-                  ? "📌 Slow chat is off."
-                  : `📌 Chat is slowed by ${s} second${s === 1 ? "" : "s"}.`,
-                true,
-                { isAnnouncement: true },
-              );
-            }}
+
           />
         </div>
       )}
@@ -7078,7 +6926,7 @@ function LiveDetail() {
           data-live-section="chat-dock"
           data-chat-mode={chatMode}
           className="absolute z-30 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-black/80 shadow-2xl backdrop-blur-xl"
-          style={{ right: 8, bottom: 8, width: sideW - 16, top: hostSections ? "50%" : 64 }}
+          style={{ right: 8, bottom: 8, width: sideW - 16, top: isSeller ? 64 + dashboardHeight : 64 }}
         >
           {device !== "phone-landscape" && <div role="separator" aria-orientation="vertical" aria-label="Drag to resize the chat" title="Drag to resize the chat" onPointerDown={dragChatWidth} className="absolute inset-y-0 left-0 z-20 w-2 cursor-col-resize touch-none hover:bg-white/20" />}
           <div className="flex shrink-0 items-center justify-between gap-1 border-b border-white/10 px-2 py-0.5 text-[11px] font-bold text-white/70">
@@ -8146,130 +7994,6 @@ function LiveDetail() {
               className="w-full rounded-lg bg-accent py-2.5 text-sm font-bold text-accent-foreground disabled:opacity-50"
             >
               Post Announcement
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Mod panel — host adds/removes mods, host+mods chat privately */}
-      {showModPanel && isStaff && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
-          onClick={() => setShowModPanel(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-sm flex-col rounded-2xl bg-card text-foreground shadow-2xl"
-            style={{ maxHeight: "85vh" }}
-          >
-            <div className="flex items-center justify-between border-b border-border p-3">
-              <p className="flex items-center gap-1.5 text-sm font-bold">
-                <Shield className="h-4 w-4 text-primary" /> Mod Channel
-              </p>
-              <button onClick={() => setShowModPanel(false)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Host-only: add mods */}
-            {isSeller && (
-              <div className="border-b border-border p-3">
-                <p className="mb-1.5 text-[11px] font-semibold text-muted-foreground">
-                  Add a moderator
-                </p>
-                <input
-                  value={modSearchQ}
-                  onChange={(e) => {
-                    setModSearchQ(e.target.value);
-                    searchUsers(e.target.value, setModSearchRes);
-                  }}
-                  placeholder="Search by username"
-                  className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none"
-                />
-                {modSearchRes.length > 0 && (
-                  <div className="mt-1 max-h-32 overflow-y-auto rounded-lg border border-border">
-                    {modSearchRes.map((u) => (
-                      <button
-                        key={u.id}
-                        onClick={() => addModBySearch(u)}
-                        className="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-muted"
-                      >
-                        <span>@{u.username}</span>
-                        <ShieldPlus className="h-3.5 w-3.5 text-primary" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {mods.length > 0 && (
-                  <div className="mt-2">
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Active mods
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {mods.map((m) => (
-                        <span
-                          key={m.id}
-                          className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px]"
-                        >
-                          @{m.mod_username}
-                          <button
-                            onClick={() => removeMod(m.id)}
-                            className="opacity-60 hover:opacity-100"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Private mod chat */}
-            <div className="flex-1 overflow-y-auto p-3">
-              <p className="mb-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                Private — host & mods only
-              </p>
-              {modChat.length === 0 && (
-                <p className="text-center text-[11px] text-muted-foreground">
-                  No messages yet. Coordinate with your mods here.
-                </p>
-              )}
-              <div className="space-y-1.5">
-                {modChat.map((m) => (
-                  <div key={m.id} className="rounded-lg bg-muted px-2.5 py-1.5 text-xs">
-                    <span className="mr-1 font-semibold text-primary">@{m.username}:</span>
-                    {m.content}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendModMsg();
-              }}
-              className="flex gap-1.5 border-t border-border p-2"
-            >
-              <input
-                value={modInput}
-                onChange={(e) => setModInput(e.target.value)}
-                placeholder="Message your mod team..."
-                className="flex-1 rounded-full bg-input px-3 py-1.5 text-xs outline-none"
-              />
-              <button type="submit" className="rounded-full bg-primary p-2 text-primary-foreground">
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </form>
-            <button
-              onClick={() => {
-                setShowModPanel(false);
-                setAnnOpen(true);
-              }}
-              className="m-2 mt-0 rounded-lg bg-accent py-2 text-xs font-bold text-accent-foreground"
-            >
-              <Megaphone className="mr-1 inline h-3.5 w-3.5" /> Post public announcement
             </button>
           </div>
         </div>

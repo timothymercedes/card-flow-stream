@@ -1,6 +1,6 @@
 // Live chat additions kept in one place so the show page's auction code stays untouched:
 // reactions, replies, pinned comment, comment removal, photo sharing, searchable history and the moderation log.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CornerUpLeft, ImagePlus, Pin, PinOff, Search, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
@@ -172,7 +172,7 @@ export function LiveComposerExtras({ extras, isStaff, signedIn }: { extras: Live
 }
 
 /** Host and moderator tools: search the show's chat, pin or remove comments, photo sharing switch and the moderation log. */
-export function LiveChatTools({ streamId, extras, isHost }: { streamId: string; extras: LiveChatExtras; isHost: boolean }) {
+export function LiveChatTools({ streamId, extras, isHost, children }: { streamId: string; extras: LiveChatExtras; isHost: boolean; children?: ReactNode }) {
   const db = supabase as any;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"history" | "log">("history");
@@ -202,6 +202,7 @@ export function LiveChatTools({ streamId, extras, isHost }: { streamId: string; 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" /> Chat tools</DialogTitle></DialogHeader>
+          {children}
           {isHost && (
             <button type="button" role="switch" aria-checked={extras.photosEnabled} onClick={() => extras.setPhotosEnabled(!extras.photosEnabled)} className="flex w-full items-start justify-between gap-3 rounded-xl bg-muted p-3 text-left">
               <span><span className="block text-sm font-semibold">Viewers can share photos</span><span className="block text-[11px] text-muted-foreground">Off by default. You and your moderators can always share and can remove any photo.</span></span>

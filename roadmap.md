@@ -1,3 +1,9 @@
+# Live Dashboard chat consolidation — Dec 20 2026 22:54 UTC (preview only)
+- [x] Remove upper duplicate chat and moderator-chat popup; preserve historical moderator messages in Private Team Chat
+- [x] Move slow mode and audience selection into existing bottom Chat tools; preserve dashboard statistics, weekly boost and participant/order tabs
+- [x] Signed-in browser checks: Regular Live and read-only simulated Flex at desktop/tablet/phone/short-desktop sizes; one visible chat composer, retained dashboard sections, settings audience selection. Full suite: 4,296 passed, 9 skipped; build OK. No messages sent or shows started.
+- Physical-device and actual Flex broadcasting checks remain unverified; independent review running.
+
 # Live Auction & Flex Live corrections — Owner requests Dec 20 2026 22:09 / 22:15 UTC (preview only; nothing published)
 Built and covered by automated tests only. None of it is verified on real cameras or two devices.
 - [x] "Message mods…" floating box removed; the Team button opens the Private Team Chat tab (and shows the chat if it was hidden)

@@ -8,7 +8,6 @@
  *  - Winners   → recent paid orders. Click → BuyerOrderPopover.
  *  - Mods      → stream_moderators with add/remove.
  *  - Activity  → unified feed of orders, tips, promo, mod actions, joins.
- *  - Chat      → moderation controls (audience + slow mode).
  *
  * Top stats strip: Gross, Orders, Show time, Tips+Promo, Shares, Bookmarks, Watchers.
  * Everything subscribes to `dash-${streamId}` so the badges flip in real time.
@@ -17,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
   DollarSign, ShoppingBag, Clock, Gift, Share2, Bookmark, X, Minimize2, Maximize2,
-  MessageCircle, Users, Activity, Shield, Trophy, CreditCard, UserPlus,
+  Users, Activity, Shield, Trophy, CreditCard, UserPlus,
   Trash2, VolumeX, Ban, Clock4, UserX,
 } from "lucide-react";
 import { BuyerOrderPopover } from "@/components/BuyerOrderPopover";
@@ -52,8 +51,7 @@ type OrderRow = {
 };
 
 type ModRow = { mod_user_id: string; mod_username: string };
-type ChatMsg = { id: string; user_id: string | null; username: string; content: string; created_at: string };
-type Tab = "stats" | "watchers" | "buyers" | "pending" | "winners" | "mods" | "activity" | "chat";
+type Tab = "stats" | "watchers" | "buyers" | "pending" | "winners" | "mods" | "activity";
 
 function fmtMoney(n: number) {
   const v = Number(n) || 0;
@@ -96,27 +94,19 @@ async function applyMod(streamId: string, targetId: string, targetUsername: stri
 }
 
 export function LiveSellerDashboard({
-  streamId, hostId, startedAt, viewerCount, chatMessages, scheduledShowId, isFlex = false,
-  chatAudience, onChangeChatAudience, slowModeSec, onChangeSlowMode, fill, startHidden,
+  streamId, hostId, startedAt, viewerCount, scheduledShowId, isFlex = false,
+  fill, startHidden,
   currentUserId, currentUsername, currentAvatarUrl,
-  onOpenModPanel, modUnread = 0,
 }: {
   streamId: string;
   hostId: string;
   startedAt: string | null;
   viewerCount: number;
-  chatMessages: ChatMsg[];
   scheduledShowId?: string | null;
   isFlex?: boolean;
-  chatAudience?: "public" | "mods_only" | "host_mods";
-  onChangeChatAudience?: (a: "public" | "mods_only" | "host_mods") => void;
-  slowModeSec?: number;
-  onChangeSlowMode?: (s: number) => void;
   currentUserId?: string | null;
   currentUsername?: string | null;
   currentAvatarUrl?: string | null;
-  onOpenModPanel?: () => void;
-  modUnread?: number;
   /** Fill the seller-tools column instead of floating at a fixed width. */
   fill?: boolean;
   /** Start folded to its tab (phones and upright tablets), so it never covers the video. */
@@ -129,7 +119,7 @@ export function LiveSellerDashboard({
   useEffect(() => { if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) setHidden(true); }, []);
   const foldedOnce = useRef(false);
   useEffect(() => { if (startHidden && !foldedOnce.current) { foldedOnce.current = true; setHidden(true); } }, [startHidden]);
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<Tab>("watchers");
   const [stats, setStats] = useState<Stats>({ grossSales: 0, orderCount: 0, tipsAndPromo: 0, pendingPayments: 0, bookmarks: 0 });
   const [shareCount, setShareCount] = useState(0);
   const [activity, setActivity] = useState<ActivityRow[]>([]);
@@ -326,6 +316,9 @@ export function LiveSellerDashboard({
 
   const TabBtn = ({ id, icon: Icon, label, count }: { id: Tab; icon: any; label: string; count?: number }) => (
     <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
       onClick={() => setTab(id)}
       className={`flex shrink-0 items-center gap-1 rounded-t-md border-b-2 px-2 py-1.5 text-[11px] font-bold transition ${
         tab === id ? "border-primary bg-white/5 text-white" : "border-transparent text-white/55 hover:text-white"
@@ -339,7 +332,7 @@ export function LiveSellerDashboard({
   );
 
   return (
-    <div className={`pointer-events-auto flex flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-full w-full overflow-y-auto" : "max-h-[80dvh] w-56 sm:w-64"}`}>
+    <div className={`pointer-events-auto flex flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-[inherit] w-full overflow-y-auto" : "max-h-[80dvh] w-56 sm:w-64"}`}>
       <div className="mb-2 flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.15em] text-white">
           <span className="relative flex h-2 w-2">
@@ -375,8 +368,7 @@ export function LiveSellerDashboard({
 
       {!collapsed && (
         <>
-          <div className="mt-1.5 flex gap-0.5 overflow-x-auto border-b border-white/10">
-            <TabBtn id="chat" icon={MessageCircle} label="Chat" />
+          <div role="tablist" aria-label="Live Dashboard sections" className="mt-1.5 flex gap-0.5 overflow-x-auto border-b border-white/10">
             <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
             <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />
             <TabBtn id="pending" icon={CreditCard} label="Pending" count={pendingOrders.length} />
@@ -538,84 +530,7 @@ export function LiveSellerDashboard({
               )
             )}
 
-            {tab === "chat" && (
-              <>
-                {(onChangeChatAudience || onChangeSlowMode) && (
-                  <div className="sticky top-0 z-10 mb-1 space-y-1 rounded-md bg-black/60 p-1 ring-1 ring-white/10 backdrop-blur">
-                    {onOpenModPanel && (
-                      <button
-                        type="button"
-                        onClick={onOpenModPanel}
-                        className="relative flex w-full items-center justify-center gap-1.5 rounded-md bg-fuchsia-600/90 px-2 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white shadow ring-1 ring-fuchsia-300/40 hover:bg-fuchsia-500"
-                        title="Private chat with your mods only"
-                      >
-                        <Shield className="h-3 w-3" />
-                        Private mod chat
-                        {modUnread > 0 && (
-                          <span className="ml-1 rounded-full bg-live px-1.5 py-0.5 text-[9px] font-extrabold text-live-foreground animate-pulse">
-                            {modUnread > 9 ? "9+" : modUnread} new
-                          </span>
-                        )}
-                      </button>
-                    )}
-                    {onChangeChatAudience && chatAudience && (
-                      <div className="flex flex-wrap items-center gap-1 text-[9px]">
-                        <span className="font-bold uppercase tracking-wider text-white/50" title="Who sees what you type below">Send to</span>
-                        {(["public", "mods_only", "host_mods"] as const).map((a) => (
-                          <button key={a} type="button" onClick={() => onChangeChatAudience(a)}
-                            title={
-                              a === "public" ? "Everyone in the stream sees it"
-                                : a === "mods_only" ? "Only your mods see it (host hidden)"
-                                : "Only host + mods see it (viewers hidden)"
-                            }
-                            className={`rounded-full px-1.5 py-0.5 font-bold uppercase tracking-wider transition ${
-                              chatAudience === a
-                                ? a === "public" ? "bg-primary text-primary-foreground"
-                                  : a === "mods_only" ? "bg-amber-500 text-black"
-                                  : "bg-fuchsia-600 text-white"
-                                : "bg-white/10 text-white/60 hover:text-white"
-                            }`}>
-                            {a === "public" ? "All" : a === "mods_only" ? "Mods" : "Host+Mods"}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {chatAudience && chatAudience !== "public" && (
-                      <p className="px-0.5 text-[9px] font-semibold text-fuchsia-300/90">
-                        🔒 Private: viewers cannot see {chatAudience === "host_mods" ? "Host+Mods" : "Mods"} messages.
-                      </p>
-                    )}
-                    {onChangeSlowMode && (
-                      <div className="flex items-center gap-1 text-[9px]">
-                        <span className="font-bold uppercase tracking-wider text-white/50">Slow</span>
-                        {[0, 3, 5, 10, 30].map((s) => (
-                          <button key={s} type="button" onClick={() => onChangeSlowMode(s)}
-                            className={`rounded-full px-1.5 py-0.5 font-bold transition ${
-                              (slowModeSec || 0) === s ? "bg-emerald-500 text-black" : "bg-white/10 text-white/60 hover:text-white"
-                            }`}>
-                            {s === 0 ? "Off" : `${s}s`}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {chatMessages.length === 0
-                  ? <p className="p-2 text-center text-[11px] text-white/40">No chat yet.</p>
-                  : (
-                    <div className="max-h-64 overflow-y-auto space-y-0.5 pr-0.5">
-                      {chatMessages.slice(-50).reverse().map((m) => (
-                        <div key={m.id} className="rounded px-1.5 py-0.5 text-[11px] text-white/90 break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap leading-snug">
-                          <button
-                            onClick={() => m.user_id && setOpenUser({ id: m.user_id, username: m.username })}
-                            className="font-bold text-primary hover:underline"
-                          >@{m.username}:</button> {m.content}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-              </>
-            )}
+
           </div>
         </>
       )}
