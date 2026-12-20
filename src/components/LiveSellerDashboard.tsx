@@ -24,6 +24,7 @@ import { useStreamPresence } from "@/hooks/useStreamPresence";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
 import { FreeLiveShowBoost } from "@/components/FreeLiveShowBoost";
+import type { ActivityNotice } from "@/lib/liveActivity";
 
 type Stats = {
   grossSales: number;
@@ -96,7 +97,7 @@ async function applyMod(streamId: string, targetId: string, targetUsername: stri
 
 export function LiveSellerDashboard({
   streamId, hostId, startedAt, viewerCount, scheduledShowId, isFlex = false,
-  fill, startHidden, compact = false,
+  fill, startHidden, compact = false, activityNotices = [],
   currentUserId, currentUsername, currentAvatarUrl,
 }: {
   streamId: string;
@@ -112,6 +113,8 @@ export function LiveSellerDashboard({
   fill?: boolean;
   /** Move existing statistics into the same tab area on stacked or short screens. */
   compact?: boolean;
+  /** Existing privacy-checked room notices, not a second presence subscription. */
+  activityNotices?: readonly ActivityNotice[];
   /** Start folded to its tab (phones and upright tablets), so it never covers the video. */
   startHidden?: boolean;
 }) {
@@ -400,6 +403,13 @@ export function LiveSellerDashboard({
 
           <div id="live-audience-list" role="tabpanel" aria-label="Live audience list" data-testid="live-audience-list" className="mt-1 h-[280px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg bg-black/40 p-1 ring-1 ring-white/5">
             {tab === "stats" && summary}
+            {tab === "watchers" && activityNotices.some((notice) => notice.kind === "leave") && (
+              <div role="log" aria-label="Watcher departures" className="mb-2 border-b border-white/10 px-2 py-2">
+                {activityNotices.filter((notice) => notice.kind === "leave").slice(-10).reverse().map((notice) => (
+                  <p key={notice.id} className="break-words py-1 text-xs text-white/60">{notice.text}</p>
+                ))}
+              </div>
+            )}
             {tab === "watchers" && (
               livePresenceCount === 0 ? (
                 <p className="p-3 text-center text-[11px] text-white/50">No live viewers right now. Share your stream to bring people in.</p>

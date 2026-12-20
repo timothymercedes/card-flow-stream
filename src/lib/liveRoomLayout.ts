@@ -43,6 +43,11 @@ export function chatStripHeight(input: { mode: ChatMode; device: RoomDevice; vie
 
 export const SIDE_MIN = 260;
 export const SIDE_MAX = 460;
+/** Chat owns the majority of the side column; collapsing the dashboard frees still more. */
+export function audienceHeightLimit(viewportH: number, showChat: boolean): number {
+  const available = Math.max(0, viewportH - 72);
+  return Math.floor(available * (showChat ? 0.38 : 1));
+}
 /** Width of the chat column beside the video (computer and landscape tablets); the viewer may drag it. */
 export function sideWidth(input: { mode: ChatMode; device: RoomDevice; viewportW: number; preferred?: number | null }): number {
   if (input.mode === "hidden" || stackedRoom(input.device)) return 0;

@@ -101,7 +101,7 @@ import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency
 import { envelopeAllowed } from "@/lib/smartShipping";
 import { classifyShipItem } from "@/lib/shippingRules";
 import { HIDE_ACTIVITY_KEY, newActivityState, stepActivity, type ActivityNotice } from "@/lib/liveActivity";
-import { chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
+import { audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
 import { CameraManager } from "@/components/live/CameraManager";
@@ -1146,6 +1146,7 @@ function LiveDetail() {
     const myKey = user?.id || `guest-${Math.random().toString(36).slice(2, 10)}`;
     const myName = profile?.username || "viewer";
     let state = newActivityState();
+    setActivityNotices([]);
     let quiet = false;
     const ch = supabase.channel(`presence-${id}`, { config: { presence: { key: myKey } } });
     const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.[0]?.username ?? ""), quiet: entries?.some((e: any) => e?.quiet === true) }));
@@ -2803,7 +2804,7 @@ function LiveDetail() {
   const stacked = stackedRoom(device);
   const hostTools = (isStaff || !!isSeller) && device === "phone";
   const requestedChatStripH = boxed ? chatStripHeight({ mode: chatMode, device, viewportH, panelH: bottomPanelHeight }) : 0;
-  const chatStripH = isSeller && stacked && dashboardHeight > 80 ? Math.min(requestedChatStripH, 128) : requestedChatStripH;
+  const chatStripH = requestedChatStripH;
   const sideOn = !stacked && (showChat || hostSections) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
   const sideW = sideOn ? sideWidth({ mode: showChat ? chatMode : "expanded", device, viewportW, preferred: chatWidthPref }) : 0;
   const videoBoxStyle: React.CSSProperties = videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
@@ -6835,10 +6836,11 @@ function LiveDetail() {
 
       {/* 🆕 Live Seller Dashboard — docked to the right edge, independent from auction card. */}
       {!ended && isSeller && (
-        <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: Math.max(120, viewportH - (showChat ? 260 : 72)) } : { top: 56, right: 0, maxHeight: Math.max(120, viewportH - bottomPanelHeight - (chatStripH || (!boxed && showChat ? 128 : 0)) - 64) }}>
+        <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: audienceHeightLimit(viewportH, showChat) } : { top: 56, right: 0, maxHeight: Math.max(64, Math.min(viewportH - bottomPanelHeight - (chatStripH || (!boxed && showChat ? 128 : 0)) - 64, audienceHeightLimit(viewportH, showChat), showChat ? Math.floor((chatStripH || viewportH * 0.24) * 0.8) : viewportH)) }}>
           <LiveSellerDashboard
             fill={sideOn}
-            compact={stacked || viewportH < 600}
+            compact={showChat || stacked || viewportH < 600}
+            activityNotices={activityNotices}
             startHidden={stacked}
             streamId={stream.id}
             hostId={stream.seller_id}

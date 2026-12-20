@@ -1,3 +1,8 @@
+# Chat priority and Watchers departures — Dec 20 2026
+- [x] Give unified chat more space than the audience dashboard; keep Stats/boost and collapse controls
+- [x] Show privacy-aware departure notices inside Watchers; reuse reconnection protection
+- [x] Browser sizing passed at five screen sizes; simulated presence departure reached Watchers in Regular and simulated Flex; 47 targeted tests pass. Physical-device / real-member departure not verified. Nothing published.
+
 # Live Dashboard audience sizing — Dec 20 2026 (preview only)
 - [x] Enlarge existing audience tabs, full identities and 44px+ touch targets, retain collapse/expand and bottom chat space; stacked statistics/weekly boost use one Stats tab
 - [x] Read-only browser checks for Regular Live and simulated Flex on desktop/short desktop/tablet both orientations/mobile: scroll, four full desktop users, consistent tab heights, collapse, no chat overlap. 39 targeted tests pass; physical-device checks remain unverified

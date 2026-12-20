@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, chatStripHeight, defaultChatMode, minVideoHeight, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN } from "@/lib/liveRoomLayout";
+import { audienceHeightLimit, boxesOverlap, chatStripHeight, defaultChatMode, minVideoHeight, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN } from "@/lib/liveRoomLayout";
 import { activityText, LEAVE_GRACE_MS, newActivityState, NOTICE_WINDOW_MS, stepActivity, type Member } from "@/lib/liveActivity";
 import { allFeedsDown, cameraHelp, cameraProblem, cameraRows } from "@/lib/liveCameraManager";
 import { clampInset, cropRect, mainArea, sanitizeView, SELLER_VIEW, zoomTransform } from "@/lib/liveCameraView";
@@ -11,6 +11,12 @@ import { expireUnpaidWins } from "@/lib/unpaidWinExpiry.server";
 const SCREENS: [string, number, number][] = [["iPhone", 390, 844], ["small Android", 360, 740], ["iPhone landscape", 844, 390], ["tablet portrait", 820, 1180], ["tablet landscape", 1180, 820], ["laptop", 1440, 900], ["desktop", 1920, 1080]];
 
 describe("live room sections", () => {
+  it.each(SCREENS)("%s: chat receives more space than Watchers", (_name, _w, h) => {
+    const audience = audienceHeightLimit(h, true);
+    const chat = h - 72 - audience;
+    expect(chat).toBeGreaterThan(audience);
+    expect(audienceHeightLimit(h, false)).toBe(h - 72);
+  });
   it("names the screen from its size, and rotation changes only the layout", () => {
     expect(roomDevice(390, 844)).toBe("phone");
     expect(roomDevice(844, 390)).toBe("phone-landscape");
@@ -85,6 +91,10 @@ describe("join and leave notices", () => {
   it("stays silent for a refresh or a short reconnection", () => {
     const t = NOTICE_WINDOW_MS;
     expect(run([[0, [m("a", "JohnDoe")]], [t, []], [t + 5_000, [m("a", "JohnDoe")]], [t + LEAVE_GRACE_MS + 10_000, [m("a", "JohnDoe")]]])).toEqual([]);
+  });
+  it("provides one departure notice for Watchers when an existing viewer leaves", () => {
+    expect(run([[0, [m("a", "JohnDoe")]], [1_000, []], [1_000 + LEAVE_GRACE_MS, []], [60_000, []]]))
+      .toEqual(["JohnDoe left the live."]);
   });
   it("counts one account once, whatever number of devices it has open", () => {
     const t = NOTICE_WINDOW_MS;
