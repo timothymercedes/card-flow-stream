@@ -1912,6 +1912,13 @@
       "when": 1797794012094,
       "tag": "0272_bazaar_search_index",
       "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1797805805161,
+      "tag": "0273_photo_deletion_records",
+      "breakpoints": true
     }
   ]
 }

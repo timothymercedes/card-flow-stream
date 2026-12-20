@@ -58,7 +58,7 @@ describe("buyer camera view", () => {
     expect(Object.keys(stageRects({ scene: "grid", visibleIds: ["a", "b", "c"], activeId: null, expandedId: "c", layouts }))).toEqual(["c"]);
     const three = stageRects({ scene: "grid", visibleIds: ["a", "b", "c"], activeId: null, expandedId: null, layouts });
     expect(three["a"]?.w).toBeCloseTo(2 / 3);
-    expect(Object.keys(stageRects({ scene: "grid", visibleIds: ["a", "b", "c", "d", "e"], activeId: null, expandedId: null, layouts }))).toHaveLength(4);
+    expect(Object.keys(stageRects({ scene: "grid", visibleIds: ["a", "b", "c", "d", "e"], activeId: null, expandedId: null, layouts }))).toHaveLength(5);
   });
 });
 

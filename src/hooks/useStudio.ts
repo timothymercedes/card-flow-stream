@@ -4,7 +4,8 @@ import { waitForLiveConnection } from '@/lib/liveConnection';
 import { exchangeWhipOffer } from '@/lib/whipTransport';
 import { cameraHelpText, cameraProblem, type CameraProblemContext } from '@/lib/liveCameraManager';
 import { cameraFailureDetail, micHelpText, micProblem, openCameraWithOptionalMic } from '@/lib/cameraOpen';
-import { EXTRA_CAMERA_SIZES, cameraRequestKey, canAddCamera, defaultTileLayout, hasLiveVideoTrack, matchesCameraDevice, nextFreeCamera, shouldReleaseReplacedStream , disconnectedCameraFor } from '@/lib/studioSources';
+import { EXTRA_CAMERA_SIZES, cameraRequestKey, canAddCamera, defaultTileLayout, hasLiveVideoTrack, matchesCameraDevice, nextFreeCamera, shouldReleaseReplacedStream , disconnectedCameraFor, fitRect, hardwareIdOf, shouldRestartStalledCamera, BROADCAST_BLIP_GRACE_MS } from '@/lib/studioSources';
+import { presetRects } from '@/lib/liveCameraView';
 
 /**
  * Browser-native streaming studio.
@@ -920,7 +921,7 @@ export function useStudio(opts: {
 
       const featured = visible.find((s) => s.id === activeIdRef.current) ?? visible[0];
       const others = visible.filter((s) => s.id !== featured.id);
-      const tiles = layoutTiles(sceneRef.current, visible.length, featured, others);
+      const tiles = layoutTiles(sceneRef.current, featured, others);
       tiles.forEach(drawTile);
     }
 
@@ -1073,16 +1074,28 @@ export function useStudio(opts: {
       });
 
       // Auto-reconnect on transport failure (mobile network flap, sleep, etc).
+      // A short interruption usually heals by itself within a few seconds. Rebuilding the broadcast at once made
+      // every viewer reconnect for something that would have passed; the connection is rebuilt only when it has
+      // really failed or stays interrupted. New bids are held from the first moment either way.
+      let blip: ReturnType<typeof setTimeout> | null = null;
+      const rebuild = () => {
+        if (blip) { clearTimeout(blip); blip = null; }
+        if (pcRef.current !== pc || intentionalStopRef.current) return;
+        teardownPc();
+        setPublishing(false);
+        scheduleReconnectRef.current();
+      };
       pc.addEventListener("connectionstatechange", () => {
-        if (pcRef.current !== pc) return;
+        if (pcRef.current !== pc) { if (blip) { clearTimeout(blip); blip = null; } return; }
         const state = pc.connectionState;
-        if (state === "failed" || state === "disconnected" || state === "closed") {
-          if (intentionalStopRef.current) return;
-          teardownPc();
-          setPublishing(false);
-          scheduleReconnectRef.current();
+        if (state === "failed" || state === "closed") rebuild();
+        else if (state === "disconnected") {
+          if (intentionalStopRef.current || blip) return;
+          setPublishState("reconnecting");
+          blip = setTimeout(() => { blip = null; if (pcRef.current === pc && pc.connectionState !== "connected") rebuild(); }, BROADCAST_BLIP_GRACE_MS);
         } else if (state === "connected") {
           reconnectAttemptsRef.current = 0;
+          if (blip) { clearTimeout(blip); blip = null; setPublishState("live"); }
         }
       });
       setPublishState(reconnectAttemptsRef.current > 0 ? "reconnecting" : "connecting");
@@ -1469,6 +1482,24 @@ export function useStudio(opts: {
     } finally { recoveringRef.current.delete(id); setRecoveringIds((prev) => prev.filter((x) => x !== id)); }
   }, [swapCameraVideo, rewireAudio]);
 
+  /** Lets a camera go and opens it again in the same window. Used when it is connected but sends no picture. */
+  const restartCamera = useCallback(async (id: string) => {
+    const source = sourcesRef.current.find((s) => s.id === id);
+    if (!source || source.kind !== "camera" || source.ownsStream === false || recoveringRef.current.has(id)) return false;
+    recoveringRef.current.add(id);
+    setRecoveringIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    try {
+      const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+      const deviceId = hardwareIdOf(source) ?? source.deviceId;
+      const ok = await swapCameraVideo(id, deviceId ? { ...size, deviceId: { exact: deviceId } } : size, { releaseFirst: true })
+        .catch((e) => { lastRecoverErrorRef.current.set(id, cameraErrorMessage(e)); return false; });
+      // Not back yet: it is listed as disconnected and the automatic reconnection takes over.
+      if (!ok) setLostSourceIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      else { lastRecoverErrorRef.current.delete(id); setLostSourceIds((prev) => prev.filter((x) => x !== id)); }
+      return ok;
+    } finally { recoveringRef.current.delete(id); setRecoveringIds((prev) => prev.filter((x) => x !== id)); }
+  }, [swapCameraVideo]);
+
   /** The seller's own Reconnect button: one attempt now, with the real reason if it fails. Never touches other cameras. */
   const reconnectSource = useCallback(async (id: string) => {
     const source = sourcesRef.current.find((s) => s.id === id);
@@ -1476,13 +1507,15 @@ export function useStudio(opts: {
     setLostSourceIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     for (let i = 0; i < 30 && recoveringRef.current.has(id); i += 1) await wait(200); // an automatic attempt is already running
     if (!hasLiveVideoTrack(source.stream)) await recoverSource(id);
+    // Connected but sending no picture: reconnecting really restarts the camera instead of reporting it as fine.
+    else if (source.ownsStream !== false && source.stream.getVideoTracks().some((t) => t.readyState === "live" && t.muted)) await restartCamera(id);
     else setLostSourceIds((prev) => prev.filter((x) => x !== id));
     const now = sourcesRef.current.find((s) => s.id === id);
     const ok = !!now && hasLiveVideoTrack(now.stream);
     if (!ok) setError(lastRecoverErrorRef.current.get(id) ?? cameraErrorMessage({ name: "NotFoundError" }));
     else setError(null);
     return ok;
-  }, [recoverSource]);
+  }, [recoverSource, restartCamera]);
   reconnectRef.current = reconnectSource;
 
   /** Puts another camera in this camera's place. Its name, position and size stay; the show is never interrupted. */
@@ -1532,6 +1565,31 @@ export function useStudio(opts: {
       document.removeEventListener("visibilitychange", retry);
     };
   }, [lostSourceIds, recoverSource]);
+
+  // A camera can stay connected and stop sending pictures (a loose USB connection, the system pausing it). Its last
+  // picture stays on screen; after ten seconds without a new one it is restarted in its own window, a few times at
+  // most, and never while the host paused the camera or the page is in the background.
+  const stalledRef = useRef<Map<string, { since: number; restarts: number; lastRestart: number }>>(new Map());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const pageVisible = document.visibilityState === "visible";
+      for (const s of sourcesRef.current) {
+        if (s.kind !== "camera" || s.ownsStream === false) continue;
+        const entry = stalledRef.current.get(s.id) ?? { since: 0, restarts: 0, lastRestart: 0 };
+        stalledRef.current.set(s.id, entry);
+        const track = s.stream.getVideoTracks().find((t) => t.readyState === "live");
+        if (!track || !track.muted || !pageVisible || cameraPausedRef.current) { entry.since = 0; if (track && !track.muted) entry.restarts = 0; continue; }
+        if (!entry.since) entry.since = now;
+        if (shouldRestartStalledCamera({ silentForMs: now - entry.since, pageVisible, cameraPaused: cameraPausedRef.current, restartsSoFar: entry.restarts, sinceLastRestartMs: now - entry.lastRestart })) {
+          entry.restarts += 1; entry.lastRestart = now; entry.since = now;
+          void restartCamera(s.id);
+        }
+      }
+      for (const id of Array.from(stalledRef.current.keys())) if (!sourcesRef.current.some((s) => s.id === id)) stalledRef.current.delete(id);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [restartCamera]);
 
   // Layout choice is remembered on this device and a preset always replaces an expanded tile.
   const chooseScene = useCallback((next: StudioScene) => {
@@ -1664,47 +1722,14 @@ function clamp01(n: number) {
   return clamp(n, 0, 1);
 }
 
-function layoutTiles(
-  scene: StudioScene,
-  count: number,
-  featured: StudioSource,
-  others: StudioSource[],
-): Tile[] {
-  if (scene === "solo" || count === 1) {
-    return [{ source: featured, x: 0, y: 0, w: CANVAS_W, h: CANVAS_H }];
-  }
-  if (scene === "split") {
-    const second = others[0] ?? featured;
-    const w = CANVAS_W / 2;
-    return [
-      { source: featured, x: 0, y: 0, w, h: CANVAS_H },
-      { source: second, x: w, y: 0, w, h: CANVAS_H },
-    ];
-  }
-  // grid up to 4
-  const all = [featured, ...others].slice(0, 4);
-  if (all.length === 2) {
-    const w = CANVAS_W / 2;
-    return all.map((s, i) => ({ source: s, x: i * w, y: 0, w, h: CANVAS_H }));
-  }
-  if (all.length === 3) {
-    const mainW = (CANVAS_W * 2) / 3;
-    const sideW = CANVAS_W - mainW;
-    const sideH = CANVAS_H / 2;
-    return [
-      { source: all[0], x: 0, y: 0, w: mainW, h: CANVAS_H },
-      { source: all[1], x: mainW, y: 0, w: sideW, h: sideH },
-      { source: all[2], x: mainW, y: sideH, w: sideW, h: sideH },
-    ];
-  }
-  const w = CANVAS_W / 2;
-  const h = CANVAS_H / 2;
-  return [
-    { source: all[0], x: 0, y: 0, w, h },
-    { source: all[1], x: w, y: 0, w, h },
-    { source: all[2], x: 0, y: h, w, h },
-    { source: all[3], x: w, y: h, w, h },
-  ];
+/** Solo, Split and Grid windows in canvas pixels, from the one rule buyers are also told (presetRects). */
+function layoutTiles(scene: Exclude<StudioScene, "freeform">, featured: StudioSource, others: StudioSource[]): Tile[] {
+  const ordered = [featured, ...others];
+  const rects = presetRects(scene, ordered.map((s) => s.id));
+  return ordered.flatMap((source) => {
+    const r = rects[source.id];
+    return r ? [{ source, x: r.x * CANVAS_W, y: r.y * CANVAS_H, w: r.w * CANVAS_W, h: r.h * CANVAS_H }] : [];
+  });
 }
 
 function drawCover(
@@ -1728,14 +1753,9 @@ function drawFit(
   fit: "cover" | "contain",
   filter: string = "none",
 ) {
-  const sw = "videoWidth" in v ? v.videoWidth : v.width;
-  const sh = "videoHeight" in v ? v.videoHeight : v.height;
-  if (!sw || !sh) return;
-  const scale = fit === "cover" ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh);
-  const dw = sw * scale;
-  const dh = sh * scale;
-  const dx = x + (w - dw) / 2;
-  const dy = y + (h - dh) / 2;
+  const box = fitRect("videoWidth" in v ? v.videoWidth : v.width, "videoHeight" in v ? v.videoHeight : v.height, x, y, w, h, fit);
+  if (!box) return;
+  const { x: dx, y: dy, w: dw, h: dh } = box;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);

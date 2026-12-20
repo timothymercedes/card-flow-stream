@@ -9415,6 +9415,37 @@ export type Database = {
         }
         Relationships: []
       }
+      member_media_deletions: {
+        Row: {
+          bucket: string
+          deleted_at: string
+          file_removed: boolean
+          id: string
+          kind: string
+          object_path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          deleted_at?: string
+          file_removed?: boolean
+          id?: string
+          kind: string
+          object_path: string
+          user_id: string
+        }
+        Update: {
+          bucket?: string
+          deleted_at?: string
+          file_removed?: boolean
+          id?: string
+          kind?: string
+          object_path?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       member_media_history: {
         Row: {
           bucket: string
@@ -22495,6 +22526,15 @@ export type Database = {
       delete_chat_group_message: {
         Args: { _message_id: string }
         Returns: Json
+      }
+      delete_member_media: {
+        Args: {
+          _id: string
+          _origin_bucket?: string
+          _origin_path?: string
+          _user: string
+        }
+        Returns: boolean
       }
       dismiss_break_wheel: {
         Args: { _draw_id: string; _stream_id: string }

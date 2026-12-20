@@ -26,7 +26,8 @@ import { railTile } from "@/lib/flexGrid";
 const LOCAL_PREFIX = "cohost-tile-rectN:";
 const LOCAL_SELF_KEY = "cohost-local-rectN-self";
 
-const DEFAULT_RECT: RectN = { x: 0.72, y: 0.05, w: 0.25, h: 0.22, fit: "cover", zoom: 1 };
+// The whole camera picture is shown unless the host chooses Fill for that window.
+const DEFAULT_RECT: RectN = { x: 0.72, y: 0.05, w: 0.25, h: 0.22, fit: "contain", zoom: 1 };
 
 function loadLocal(key: string): RectN | null {
   if (typeof window === "undefined") return null;
@@ -49,7 +50,7 @@ function rectFromLayoutRow(row: any): RectN {
   return {
     x: Number(row.x), y: Number(row.y), w: Number(row.w), h: Number(row.h),
     z: Number(row.z) || 1,
-    fit: row.object_fit === "contain" ? "contain" : "cover",
+    fit: row.object_fit === "cover" ? "cover" : "contain",
     zoom: Number(row.zoom) || 1,
     hidden: !!row.hidden,
   };

@@ -155,13 +155,31 @@ export function stageRects(input: { scene: StageScene; visibleIds: readonly stri
     return out;
   }
   const featured = input.activeId && ids.includes(input.activeId) ? input.activeId : first;
-  const others = ids.filter((id) => id !== featured);
-  if (input.scene === "solo" || ids.length === 1) { full(featured); return out; }
+  return presetRects(input.scene, [featured, ...ids.filter((id) => id !== featured)]);
+}
+
+/** The most cameras Grid shows at once. A Flex room holds up to eight people. */
+export const GRID_MAX = 9;
+/**
+ * The windows of Solo, Split and Grid (0..1 of the picture sent to viewers), chosen camera first. The broadcast
+ * draws from this and buyers are told this, so the two can never disagree. Windows never overlap and never leave
+ * the picture; each camera keeps its own shape inside its window (Fit) unless the host chose Fill for it.
+ */
+export function presetRects(scene: Exclude<StageScene, "freeform">, ids: readonly string[]): Record<string, Rect & { z: number }> {
+  const out: Record<string, Rect & { z: number }> = {};
   const put = (id: string | undefined, x: number, y: number, w: number, h: number) => { if (id !== undefined) out[id] = { x, y, w, h, z: 1 }; };
-  const all = [featured, ...others].slice(0, 4);
-  if (input.scene === "split" || all.length === 2) { put(featured, 0, 0, 0.5, 1); put(others[0], 0.5, 0, 0.5, 1); return out; }
+  if (ids.length === 0) return out;
+  if (scene === "solo" || ids.length === 1) { put(ids[0], 0, 0, 1, 1); return out; }
+  if (scene === "split" || ids.length === 2) { put(ids[0], 0, 0, 0.5, 1); put(ids[1], 0.5, 0, 0.5, 1); return out; }
+  const all = ids.slice(0, GRID_MAX);
   if (all.length === 3) { put(all[0], 0, 0, 2 / 3, 1); put(all[1], 2 / 3, 0, 1 / 3, 0.5); put(all[2], 2 / 3, 0.5, 1 / 3, 0.5); return out; }
-  put(all[0], 0, 0, 0.5, 0.5); put(all[1], 0.5, 0, 0.5, 0.5); put(all[2], 0, 0.5, 0.5, 0.5); put(all[3], 0.5, 0.5, 0.5, 0.5);
+  // Four share two rows of two; five to nine share rows of three. A short last row is centred.
+  const cols = all.length <= 4 ? 2 : 3, rows = Math.ceil(all.length / cols), w = 1 / cols, h = 1 / rows;
+  all.forEach((id, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = row === rows - 1 ? all.length - row * cols : cols;
+    put(id, (i % cols) * w + ((cols - inRow) * w) / 2, row * h, w, h);
+  });
   return out;
 }
 

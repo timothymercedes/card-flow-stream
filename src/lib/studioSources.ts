@@ -107,3 +107,31 @@ export function shownPictureBox(windowW: number, windowH: number, pictureAspect:
 
 /** Sizes tried, largest first, for a second or third camera that will not start at full size on a shared connection. */
 export const EXTRA_CAMERA_SIZES = [{ w: 640, h: 360, fps: 30 }, { w: 640, h: 360, fps: 15 }, { w: 320, h: 240, fps: 15 }] as const;
+
+/**
+ * Where a camera's picture is drawn inside its window, in the window's own units. Fit keeps the whole picture and
+ * its shape (never stretched, never cut); Fill covers the window and lets the edges fall outside it.
+ */
+export function fitRect(pictureW: number, pictureH: number, x: number, y: number, w: number, h: number, fit: 'cover' | 'contain') {
+  if (!(pictureW > 0) || !(pictureH > 0)) return null;
+  const scale = fit === 'cover' ? Math.max(w / pictureW, h / pictureH) : Math.min(w / pictureW, h / pictureH);
+  const dw = pictureW * scale, dh = pictureH * scale;
+  return { x: x + (w - dw) / 2, y: y + (h - dh) / 2, w: dw, h: dh };
+}
+
+/** A camera that is connected but has sent no picture for this long is restarted by itself. */
+export const STALLED_CAMERA_MS = 10_000;
+/** After this many automatic restarts the camera is left for the host's own Reconnect button. */
+export const STALLED_CAMERA_RESTARTS = 3;
+/**
+ * Whether a silent camera should be restarted now. Never while the host paused the camera or the page is in the
+ * background (browsers stop cameras there and bring them back themselves), and never more than a few times.
+ */
+export function shouldRestartStalledCamera(input: { silentForMs: number; pageVisible: boolean; cameraPaused: boolean; restartsSoFar: number; sinceLastRestartMs: number }) {
+  if (!input.pageVisible || input.cameraPaused) return false;
+  if (input.restartsSoFar >= STALLED_CAMERA_RESTARTS) return false;
+  return input.silentForMs >= STALLED_CAMERA_MS && input.sinceLastRestartMs >= 30_000;
+}
+
+/** How long a broadcast connection may report a short interruption before it is rebuilt. Most return by themselves. */
+export const BROADCAST_BLIP_GRACE_MS = 4_000;

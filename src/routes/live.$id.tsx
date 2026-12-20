@@ -681,6 +681,18 @@ function LiveDetail() {
   const breakReveal = useBreakWheel(id, user?.id, !!isSeller, stream?.break_wheel_started_at ?? null, !!stream?.break_wheel_spinning);
   const isStaffRef = useRef(false);
   useEffect(() => { isStaffRef.current = isStaff; }, [isStaff]);
+  // The moment this account joins the show's team, the Private Team Chat itself is loaded (not only its button),
+  // and a member promoted while watching is told. Leaving the team is handled by the access checks themselves.
+  const teamAnswerRef = useRef<{ key: string; allowed: boolean } | null>(null);
+  useEffect(() => {
+    if (!user || !staffAccess || staffAccess.streamId !== id || staffAccess.userId !== user.id) { teamAnswerRef.current = null; return; }
+    const key = `${id}:${user.id}`;
+    const before = teamAnswerRef.current;
+    teamAnswerRef.current = { key, allowed: staffAccess.allowed };
+    if (!staffAccess.allowed || (before && before.key === key && before.allowed)) return;
+    void refreshAudienceChat.current();
+    if (before && before.key === key && !before.allowed && stream?.seller_id !== user.id) toast.success("You are now a moderator of this show. Private Team Chat is open to you.");
+  }, [staffAccess, id, user?.id, stream?.seller_id]);
   const showModPanelRef = useRef(false);
   useEffect(() => {
     showModPanelRef.current = showModPanel;
@@ -1396,10 +1408,15 @@ function LiveDetail() {
     for (const table of ["stream_collab_invites", "stream_collab_join_requests", "stream_collab_participants", "stream_moderators"]) {
       channel.on("postgres_changes" as any, { event: "*", schema: "public", table, filter: `stream_id=eq.${id}` } as any, () => { void refresh(); });
     }
-    if (user) channel.on("postgres_changes" as any, { event: "*", schema: "public", table: "user_roles", filter: `user_id=eq.${user.id}` } as any, () => { void refresh(); });
     // A removal carries only the record's own id, so it cannot be matched to this show: any removal rechecks at once.
     channel.on("postgres_changes" as any, { event: "DELETE", schema: "public", table: "stream_moderators" } as any, () => { void refresh(); });
     channel.subscribe();
+    // Platform roles send no live updates. Listening for them on the channel above made the service refuse that
+    // whole channel, so a promotion or removal reached the Private Team Chat only with the next timed check. They
+    // keep a channel of their own, which may be refused without silencing anything else.
+    const rolesChannel = user ? supabase.channel(`audience-chat-roles-${id}-${user.id}`)
+      .on("postgres_changes" as any, { event: "*", schema: "public", table: "user_roles", filter: `user_id=eq.${user.id}` } as any, () => { void refresh(); }) : null;
+    rolesChannel?.subscribe();
     const timer = window.setInterval(() => { void refresh(); }, 15000);
     const onFocus = () => { void refresh(); };
     window.addEventListener("focus", onFocus);
@@ -1407,6 +1424,7 @@ function LiveDetail() {
       cancelled = true; requests.cancel(); refreshAudienceChat.current = async () => [];
       window.clearInterval(timer); window.removeEventListener("focus", onFocus);
       void supabase.removeChannel(channel);
+      if (rolesChannel) void supabase.removeChannel(rolesChannel);
     };
   }, [user?.id, id]);
 
@@ -4946,7 +4964,7 @@ function LiveDetail() {
                   ? "Split and Grid need two or more cameras. Add another camera below to use them."
                   : hostStudio.scene === "solo" ? "Solo shows one camera full screen. Tap a camera name below to choose it."
                   : hostStudio.scene === "split" ? "Split shows the chosen camera and the next one side by side. Tap a name to choose the left side."
-                  : hostStudio.scene === "grid" ? "Grid shows every connected camera (up to four)."
+                  : hostStudio.scene === "grid" ? "Grid shows every connected camera (up to nine)."
                   : "Move: drag a camera on the video to place it, drag its corner to resize."}
                 {" "}Viewers see exactly this layout. Changing it never interrupts the auction, chat or broadcast.
               </p>

@@ -7,12 +7,17 @@ Built and covered by automated tests only. None of it is verified on real camera
 - [x] Blue outline: drawn on the video box and around the picture itself; host preview always shows the whole mixed picture
 - [x] Cropping: handed-over cameras start in Fit; windows stop at the stage edge when resized
 - [x] Likely blurred strip: the full-width blurred title bar over the top of the stage is now a small solid label (found by reading the page, not confirmed against the Owner's recording)
-- [ ] Needs the Owner on real devices: three physical cameras, add/remove while live, outline accuracy, no strip, phone moderator promoted/demoted, buyer view on phone/tablet/desktop
-- [ ] Not changed: camera going black while using Camera Manager beyond the reopen fix; Solo/Split/Grid tile shapes (they already follow each camera's Fit/Fill)
+- [x] Moderators (Dec 20 22:29 request): cause confirmed against the live update service — the chat's access channel also listened for platform roles, which send no live updates, so the service refused the whole channel and a promotion reached the Private Team Chat only with the 15-second check. Roles now have their own channel; the chat itself loads the moment access is granted; the promoted member is told
+- [x] Interruptions: a short connection interruption no longer rebuilds the broadcast at once (4-second grace, bids held from the first moment as before); a connected camera sending no picture for 10 seconds is restarted in place (3 tries), and Reconnect now really restarts it
+- [x] Solo/Split/Grid: one shared rule draws the windows and tells buyers; Grid shows up to nine (was four, so a fifth camera or Flex guest was left out); Flex guest windows default to Fit
+- [x] Buyer layout: rule tests for phone, small phone, phone sideways, tablet both ways, computer, with every chat size — whole picture and every window inside the video section
+- [ ] NOT verified on physical devices (cannot be done from this workspace): three real cameras, add/remove while live, moving/resizing at the edges, Solo/Split/Grid on air, buyer view on a real phone, tablet and computer, moderator promoted on a second device
+- [ ] Not changed: the picture sent to viewers is always landscape (16:9); an upright phone camera is shown whole with empty sides. Changing that is a broadcast-format decision
+- [ ] Windows a host already arranged in an earlier Flex room keep the Fill setting saved with them
 
 # Photos privacy and deletion protection — Owner request Dec 20 2026 22:09 UTC (preview only; nothing published)
 - [x] Hidden pictures leave public storage so their direct address stops working (no database change); tested with stand-in storage, not yet on a real picture
-- [ ] Permanent deletion records: prepared and rehearsed in release-candidates/photo-deletion-records; waits on the Owner's approval to apply
+- [x] Permanent deletion records: APPLIED LIVE Dec 20 2026 22:31 UTC (migration 0273, Owner-approved, 36/36 rehearsal); existing picture records verified unchanged. Not yet exercised with a real deleted picture
 
 # Live streaming and platform speed — Owner requests Dec 20 2026 15:57 UTC (preview only; nothing published)
 Report: docs/verification/live-streaming-performance-2026-12-20.md
