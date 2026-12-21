@@ -1829,14 +1829,15 @@ Built in preview, not published. Real-device tests are still open.
 - [x] 18 focused tests, eight simulated Regular/Flex screen-size checks, two viewer profile redirects, actual member-search check, review fixes and compilation pass. Physical-device and actual recipient-notice verification remain open.
 
 ## Live room package + featured picture (Dec 21 2026 02:30 UTC)
-- [ ] Apply the Owner-approved K.O. database updates (all-member requests, timed notes, offline destinations) after the final safety check.
-- [ ] Kick/ban only for that one live: really saved, blurred "removed" screen now and on rejoin, host can let the member back in; permanent removal stays the existing Block.
-- [ ] Removed moderator loses badge, tools and Private Team Chat at once.
-- [ ] Viewer chat photos wait for host/moderator approval (database change: rehearse, then Owner approval).
-- [ ] Watcher list stays stable (no vanishing names).
-- [ ] Comment names show the real member instead of "Collector".
-- [ ] Dashboard: the 8-tile panel always visible, Mods tab easy to reach.
-- [ ] Owner's uploaded picture (image-22) shown first in the Home Community section and at the top of the Community Feed for two weeks.
-- [ ] Post pictures (Dec 21 02:39 UTC): tapping a picture in a post shows "Profile not available or private"; a profile picture opens but cannot be reacted to; the person who posted must see who reacted to their posts, pictures and videos.
-- [ ] Platform-wide (Dec 21 02:42 UTC): every profile link from a post opens the right profile (never "not available" for a member that exists and is visible); any opened picture has reactions, comments and sharing; the poster sees who reacted.
-- [ ] Photo approval: rehearsed 31/31 in release-candidates/live-photo-approval; Owner's question was closed unanswered — ask again in the final reply; not applied.
+- [x] Owner-approved K.O. database updates applied after the final safety check (rehearsals 53/53 and 22/22 re-run; live dependencies matched): migrations 0274 (all-member requests, timed notes) and 0275 (offline destinations). Real cross-account requests, notes and handoffs still need separate devices.
+- [x] Removal from one live: the dashboard never named who acted, so the database refused every removal while the screen said "banned". Now saved through one shared step, reversible ("Let back in"), removed members listed for the host, blurred removed screen now and on rejoin, chat refused by the server, removed member leaves Watchers. Permanent removal is the host's Block. Browser-checked as host with a made-up watcher (ban and let-back-in rows confirmed in the database) and as a simulated viewer at 1504x851 and 390x844.
+- [ ] Removal on real devices with a real non-staff member (staff accounts such as @timmy013120, an Admin, are refused by an existing protection rule). Bids by a removed member are blocked on screen only; a server-side bid refusal would need its own reviewed database change.
+- [x] Removed moderator loses badge, tools and Private Team Chat at once (room-wide refresh signal plus 15-second backstop); removing a moderator from the live ends the role on every path. Two-device confirmation still open.
+- [x] Viewer chat photos: approval screens and the server check on photo delivery are built; database change rehearsed 31/31 in release-candidates/live-photo-approval. [ ] Owner approval and application; until then photos post as before and Approve says the update is pending.
+- [x] Watcher list: one reporter per page, no removal on re-draw, failed reads keep the list, watchers judged by when this device last heard from them (2.5-minute allowance for background tabs). Unit-tested; real multi-device confirmation open.
+- [x] Comment names: looked up as the signed-in member, so members no longer show as "Collector" (checked on the team post: @kia_mercedes21).
+- [x] Dashboard: the 8 tiles always in view, Mods tab second, weekly boost in its own tab when space is short.
+- [x] Team picture post first in the Home Community section and the Community Feed until Jan 4 2027 02:32 UTC. The post's audience is Followers, so only followers see it; making it Public is the Owner's choice.
+- [x] Poster-only "Who reacted" list; profile-picture announcements show the current name, link to the current profile and open the picture with reactions, comments and sharing.
+- [ ] The enlarged profile picture on a member's page has reactions only when the picture's own Community post is found; @kia_mercedes21's is not matched yet (see notes).
+- [x] Code review: 2 medium findings fixed (moderator role ends on every removal path; a later mute never lifts a removal).

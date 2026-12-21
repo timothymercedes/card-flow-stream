@@ -8,21 +8,29 @@ export type LiveRestriction = "removed" | "muted" | "timeout" | null;
 export const REMOVED_TITLE = "You've been removed from this live";
 export const REMOVED_BODY = "The host removed you from this show, so you can't watch, chat or bid here. This applies to this live only — you can still join other shows.";
 
-export function latestLiveActions(actions: readonly LiveActionRow[]): Map<string, LiveActionRow> {
+const time = (a: LiveActionRow) => new Date(a.created_at).getTime();
+const REMOVAL: readonly string[] = ["ban", "unban"];
+
+/** The newest action per member within one family of actions (removal, or chat restriction). */
+function latestOf(actions: readonly LiveActionRow[], family: (action: string) => boolean): Map<string, LiveActionRow> {
   const latest = new Map<string, LiveActionRow>();
   for (const a of actions) {
-    if (!a || !a.target_user_id) continue;
+    if (!a || !a.target_user_id || !family(a.action)) continue;
     const before = latest.get(a.target_user_id);
-    if (!before || new Date(a.created_at).getTime() >= new Date(before.created_at).getTime()) latest.set(a.target_user_id, a);
+    if (!before || time(a) >= time(before)) latest.set(a.target_user_id, a);
   }
   return latest;
 }
 
+/**
+ * A removal lasts until the member is let back in: a later mute, timeout or unmute never lifts it (it used to,
+ * which cleared the removed screen and dropped the member from the host's "let back in" list).
+ */
 export function liveRestriction(actions: readonly LiveActionRow[], userId: string | null | undefined, now: number): LiveRestriction {
   if (!userId) return null;
-  const a = latestLiveActions(actions).get(userId);
+  if (latestOf(actions, (x) => REMOVAL.includes(x)).get(userId)?.action === "ban") return "removed";
+  const a = latestOf(actions, (x) => !REMOVAL.includes(x)).get(userId);
   if (!a) return null;
-  if (a.action === "ban") return "removed";
   if (a.action === "mute") return "muted";
   if (a.action === "timeout" && a.expires_at && new Date(a.expires_at).getTime() > now) return "timeout";
   return null;
@@ -31,7 +39,7 @@ export function liveRestriction(actions: readonly LiveActionRow[], userId: strin
 /** Members currently removed from this show, newest first, for the host's "let back in" list. */
 export function removedMembers(actions: readonly LiveActionRow[]): { id: string; username: string; at: string }[] {
   const out: { id: string; username: string; at: string }[] = [];
-  for (const [id, a] of latestLiveActions(actions)) if (a.action === "ban") out.push({ id, username: a.target_username || "member", at: a.created_at });
+  for (const [id, a] of latestOf(actions, (x) => REMOVAL.includes(x))) if (a.action === "ban") out.push({ id, username: a.target_username || "member", at: a.created_at });
   return out.sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime());
 }
 

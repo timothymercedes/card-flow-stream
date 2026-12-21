@@ -15,6 +15,12 @@ describe("removal from one live show", () => {
     expect(liveRestriction(rows, "u", NOW)).toBeNull();
     expect(removedMembers(rows)).toEqual([]);
   });
+  it("a later mute, timeout or unmute never lifts a removal", () => {
+    const rows = [act("u", "ban", "2026-12-21T02:00:00Z"), act("u", "mute", "2026-12-21T02:01:00Z"), act("u", "unmute", "2026-12-21T02:02:00Z"), act("u", "timeout", "2026-12-21T02:03:00Z", "2026-12-21T02:04:00Z")];
+    expect(liveRestriction(rows, "u", NOW)).toBe("removed");
+    expect(removedMembers(rows).map((m) => m.id)).toEqual(["u"]);
+    expect(liveRestriction([...rows, act("u", "unban", "2026-12-21T02:05:00Z")], "u", NOW)).toBeNull();
+  });
   it("a removal names only that member", () => {
     const rows = [act("u", "ban", "2026-12-21T02:00:00Z")];
     expect(liveRestriction(rows, "other", NOW)).toBeNull();

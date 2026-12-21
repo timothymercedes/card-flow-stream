@@ -314,7 +314,7 @@ export function LiveSellerDashboard({
     if (await promote({ id: prof.id, username: prof.username })) setAddModSearch("");
   }
 
-  async function removeModerator(modUserId: string, username: string, quiet = false): Promise<boolean> {
+  async function removeModerator(modUserId: string, username: string): Promise<boolean> {
     const { error } = await supabase.from("stream_moderators").delete()
       .eq("stream_id", streamId).eq("mod_user_id", modUserId);
     if (error) { toast.error("The moderator could not be removed. Please try again."); return false; }
@@ -322,14 +322,15 @@ export function LiveSellerDashboard({
     setFormerMods((list) => [{ mod_user_id: modUserId, mod_username: username }, ...list.filter((m) => m.mod_user_id !== modUserId)]);
     // Tells every device in the room to re-read the team now: the badge, tools and Private Team Chat go at once.
     ringLiveDoorbell(streamId, "team");
-    if (!quiet) toast.success(`@${username} removed as mod`);
+    toast.success(`@${username} removed as mod`);
     return true;
   }
 
   /** Removing a member from this live also ends their moderator role, or the removal would not bind them. */
   async function act(target: { id: string; username: string }, action: LiveAction, durationSec = 0) {
-    if (action === "ban" && mods.some((m) => m.mod_user_id === target.id) && !(await removeModerator(target.id, target.username, true))) return;
+    const wasMod = action === "ban" ? mods.find((m) => m.mod_user_id === target.id) : undefined;
     if (await applyMod(streamId, currentUserId, target, action, durationSec)) {
+      if (wasMod) { setMods((list) => list.filter((m) => m.mod_user_id !== target.id)); setFormerMods((list) => [wasMod, ...list.filter((m) => m.mod_user_id !== target.id)]); }
       setActions((list) => [{ ...liveActionRow(streamId, currentUserId ?? "", target, action, durationSec), created_at: new Date().toISOString() }, ...list]);
     }
   }

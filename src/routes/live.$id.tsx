@@ -2694,7 +2694,7 @@ function LiveDetail() {
   // Removed from THIS show by the host or a moderator: the room is covered and nothing in it can be used.
   // The latest recorded action decides, so being let back in clears it at once. Never applies to the host.
   const myRestriction = liveRestriction(chatActions, user?.id, Date.now());
-  const meRemoved = !!user && stream?.seller_id !== user.id && (myRestriction === "removed" || (meStreamBanned && myRestriction === null && !chatActions.some((a) => a.target_user_id === user.id && a.action === "unban")));
+  const meRemoved = !!user && stream?.seller_id !== user.id && (myRestriction === "removed" || (meStreamBanned && !chatActions.some((a) => a.target_user_id === user.id && a.action === "unban")));
   const wasRemoved = useRef(false);
   useEffect(() => {
     if (meRemoved && !wasRemoved.current) { setAudioUnmuted(false); toast.error(REMOVED_TITLE); }
@@ -6893,7 +6893,7 @@ function LiveDetail() {
             viewerCount={viewerCount || 0}
             scheduledShowId={(stream as any).scheduled_show_id || null}
             isFlex={stream.mode === "show_off"}
-
+            currentUserId={user?.id ?? null}
           />
         </div>
       )}
@@ -8071,7 +8071,7 @@ function LiveDetail() {
               >
                 ⚠️ Send warning
               </button>
-              <button
+              {liveRestriction(chatActions, chatActionMenu.userId, Date.now()) !== "removed" && <><button
                 onClick={() => chatAction(chatActionMenu, "mute")}
                 className="flex items-center justify-center gap-1 rounded-lg bg-amber-500/20 py-2 text-xs font-bold text-amber-300"
               >
@@ -8088,7 +8088,7 @@ function LiveDetail() {
                 className="flex items-center justify-center gap-1 rounded-lg bg-red-500/20 py-2 text-xs font-bold text-red-300"
               >
                 <Ban className="h-3.5 w-3.5" /> Remove from this live
-              </button>
+              </button></>}
               <button
                 onClick={() => chatAction(chatActionMenu, liveRestriction(chatActions, chatActionMenu.userId, Date.now()) === "removed" ? "unban" : "unmute")}
                 className="flex items-center justify-center gap-1 rounded-lg bg-primary/20 py-2 text-xs font-bold text-primary"
