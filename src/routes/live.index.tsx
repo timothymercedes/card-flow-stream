@@ -1,3 +1,4 @@
+import { KoRequestDialog } from "@/components/live/KoRequestDialog";
 import { LiveShowCover } from "@/components/LiveShowCover";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { rankLiveShows, showTier } from "@/lib/liveShowRanking";
@@ -81,6 +82,7 @@ function LiveList() {
   const [viewerCounts, setViewerCounts] = useState<Record<string, number>>(shownBefore?.counts ?? {});
   const [shows, setShows] = useState<Show[]>(shownBefore?.shows ?? []);
   const [composeOpen, setComposeOpen] = useState(false);
+  const [koRequestOpen, setKoRequestOpen] = useState(false);
   const [form, setForm] = useState({ title: "", description: "", category: "", thumbnail_url: "", date: "", time: "" });
   const [recurring, setRecurring] = useState(false);
   const [weeks, setWeeks] = useState("4");
@@ -295,10 +297,12 @@ function LiveList() {
 
   return (
     <AppShell>
+      <KoRequestDialog open={koRequestOpen} onClose={() => setKoRequestOpen(false)} memberId={user?.id} />
       <div className="mx-auto w-full max-w-7xl space-y-5 px-3 py-4 sm:px-4 lg:py-6">
         <PageHero icon={Radio} tone="live" title="Discover Live" subtitle="Watch, shop, bid and connect in real time."
           actions={<>
             <WatchTutorial routePath="/live" label="Watch tutorial" />
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => setKoRequestOpen(true)}>What is K.O.? / Request</Button>
             {user && (
               <button onClick={() => setComposeOpen(true)} className="flex min-h-11 items-center gap-1 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground shadow-[var(--shadow-primary)] transition active:scale-[0.98] lg:min-h-9">
                 <Plus className="h-3.5 w-3.5" /> Schedule

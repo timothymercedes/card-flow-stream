@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { X, Search, Radio, Users, Check, X as XIcon, Zap, Trash2, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { KoIncomingRequest } from "@/hooks/useKoIncomingRequests";
-import { loadFollowedSellerIds, loadKoLiveHosts, loadMyPendingKoRequests, sendKoRequest } from "@/lib/koData";
-import { KO_MAX_DESTS, koReasonLabel, koRequestState, rankKoSuggestions, searchKoHosts, type KoLiveHost } from "@/lib/koRules";
+import { loadFollowedSellerIds, loadKoLiveHosts, loadMyPendingKoRequests, sendKoRequest, answerKoRequest } from "@/lib/koData";
+import { KO_MAX_DESTS, KO_HOST_DESCRIPTION, koReasonLabel, koRequestState, rankKoSuggestions, searchKoHosts, type KoLiveHost } from "@/lib/koRules";
 
 export type KODestination = { stream_id: string; seller_id: string; username: string; avatar_url: string | null };
 
@@ -63,7 +63,7 @@ export function KOModal({
     setAcceptBusy(true);
     try {
       await onAcceptChange(on);
-      toast.success(on ? "Saved. Live hosts can now send you KickOut requests." : "Saved. KickOut requests are off.");
+      toast.success(on ? "Saved. Members can now send you KickOut requests." : "Saved. KickOut requests are off.");
     } catch {
       toast.error("Your choice could not be saved. Please try again.");
     } finally {
@@ -81,7 +81,7 @@ export function KOModal({
     void load();
     const timer = setInterval(load, 15000);
     void loadFollowedSellerIds(hostSellerId).then((ids) => { if (!cancelled) setFollowed(ids); });
-    void loadMyPendingKoRequests(streamId).then((ids) => { if (!cancelled) setPendingTo(ids); });
+    void loadMyPendingKoRequests(hostSellerId).then((ids) => { if (!cancelled) setPendingTo(ids); }).catch(() => {});
     return () => { cancelled = true; clearInterval(timer); };
   }, [open, hostSellerId, streamId]);
 
@@ -144,19 +144,17 @@ export function KOModal({
 
   async function acceptRequest(req: KoIncomingRequest) {
     if (dests.length >= MAX_DESTS) return toast.error("Max 3 destinations");
-    // confirm requester is still live
-    const { data: ls } = await supabase.from("live_streams").select("id, seller_id, status").eq("id", req.from_stream_id).maybeSingle();
-    if (!ls || ls.status !== "live") {
-      toast.error("That host is no longer live");
-      await supabase.from("ko_requests").update({ status: "expired" }).eq("id", req.id);
-      return;
-    }
-    addDest({ stream_id: req.from_stream_id, seller_id: req.from_seller_id, username: req.from_username, avatar_url: req.from_avatar_url });
-    await supabase.from("ko_requests").update({ status: "accepted" }).eq("id", req.id);
+    try {
+      const result = await answerKoRequest(req.id, true);
+      if (!result.from_stream_id) return;
+      addDest({ stream_id: result.from_stream_id, seller_id: req.from_seller_id, username: req.from_username, avatar_url: req.from_avatar_url });
+      toast.success("Destination added. KickOut has not started yet.");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "The request could not be accepted"); }
   }
 
   async function declineRequest(req: KoIncomingRequest) {
-    await supabase.from("ko_requests").update({ status: "declined" }).eq("id", req.id);
+    try { await answerKoRequest(req.id, false); toast.success("Request declined"); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "The request could not be declined"); }
   }
 
   async function confirmKickout() {
@@ -188,11 +186,13 @@ export function KOModal({
           <button onClick={onClose} className="rounded-full p-1.5 text-zinc-400 hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
         </div>
 
+<p className="mb-3 text-xs leading-relaxed text-zinc-300">{KO_HOST_DESCRIPTION}</p>
+
         {/* Toggle */}
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
           <div className="min-w-0">
             <p className="text-xs font-bold text-white">Accept KickOut Requests</p>
-            <p className="text-[10px] text-zinc-400">Any live host can ask for your viewers, even if they are not watching your show. Saved for your next shows.</p>
+            <p className="text-[10px] text-zinc-400">Any member can ask, live or not and watching or not. They must be live before you can send viewers to them. Saved for your next shows.</p>
           </div>
           <input type="checkbox" role="switch" aria-label="Accept KickOut Requests" data-testid="ko-accept" checked={accept} disabled={acceptBusy}
             onChange={(e) => { void changeAccept(e.target.checked); }} className="peer sr-only" />
@@ -209,22 +209,23 @@ export function KOModal({
               <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">No requests yet — they'll appear here in real time.</p>
             ) : (
               <div className="space-y-1.5">
-                {visibleRequests.map((r) => (
-                  <div key={r.id} className="flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.03] p-2">
+                {visibleRequests.map((r) => {
+                  const requester = hosts.find((h) => h.seller_id === r.from_seller_id && !h.is_private);
+                  return <div key={r.id} className="flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.03] p-2">
                     <div className="h-9 w-9 flex-shrink-0 overflow-hidden rounded-full bg-zinc-800">
                       {r.from_avatar_url ? <StorageImage src={r.from_avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[11px] font-bold text-zinc-400">{r.from_username[0]?.toUpperCase()}</div>}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1">
                         <p className="truncate text-xs font-bold text-white">@{r.from_username}</p>
-                        <span className="flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0 text-[8px] font-bold text-red-400"><span className="h-1 w-1 rounded-full bg-red-400" />LIVE</span>
+                        <span className="rounded-full bg-white/10 px-1.5 text-[9px] font-bold text-zinc-300">{requester ? "LIVE" : "Not live yet"}</span>
                       </div>
-                      <p className="flex items-center gap-1 text-[10px] text-zinc-400"><Users className="h-2.5 w-2.5" />{r.from_viewer_count} viewers</p>
+                      <p className="flex items-center gap-1 text-[10px] text-zinc-400"><Users className="h-2.5 w-2.5" />{requester ? `${requester.viewers} viewers · rechecked when accepted` : "Request stays pending until they go live"}</p>
                     </div>
                     <button type="button" aria-label={`Accept request from @${r.from_username}`} onClick={() => acceptRequest(r)} className="rounded-full bg-green-500/20 p-1.5 text-green-400 hover:bg-green-500/30"><Check className="h-3.5 w-3.5" /></button>
                     <button type="button" aria-label={`Decline request from @${r.from_username}`} onClick={() => declineRequest(r)} className="rounded-full bg-white/5 p-1.5 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"><XIcon className="h-3.5 w-3.5" /></button>
-                  </div>
-                ))}
+                  </div>;
+                })}
               </div>
             )}
           </div>
@@ -316,14 +317,12 @@ export function KOModal({
         {/* Ask other hosts for their viewers */}
         <div className="mt-3" data-testid="ko-ask">
           <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-zinc-400">Ask a host for their viewers</p>
-          {!streamLive ? (
-            <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">Go live to send KickOut requests. You do not need to be watching the other show.</p>
-          ) : acceptingHosts.length === 0 ? (
+          {acceptingHosts.length === 0 ? (
             <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">No live host is taking KickOut requests right now.</p>
           ) : (
             <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-white/5 bg-black/40 p-1">
               {acceptingHosts.map((h) => {
-                const state = koRequestState({ myLiveStreamId: streamLive ? streamId : null, target: h, pendingTo });
+                const state = koRequestState({ memberId: hostSellerId, target: h, pendingTo });
                 return (
                   <HostRow key={h.stream_id} h={h} action={
                     <button type="button" disabled={state !== "can_request" || requesting === h.stream_id} onClick={() => { void requestViewers(h); }}

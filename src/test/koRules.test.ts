@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { koAcceptForShow, koAcceptSaved, koRequestState, rankKoSuggestions, searchKoHosts, withKoAccept, type KoLiveHost } from "@/lib/koRules";
+import { koAcceptForShow, koAcceptSaved, preserveLiveChoices, koRequestState, rankKoSuggestions, searchKoHosts, withKoAccept, type KoLiveHost } from "@/lib/koRules";
 
 const host = (over: Partial<KoLiveHost>): KoLiveHost => ({
   stream_id: "s", seller_id: "u", username: "name", avatar_url: null, title: "Show", category: "pokemon",
@@ -49,12 +49,23 @@ describe("K.O. suggested destinations", () => {
 
 describe("K.O. requests", () => {
   const target = { stream_id: "t", accepts_requests: true };
-  it("any live host can ask a host who accepts requests, once", () => {
-    expect(koRequestState({ myLiveStreamId: "mine", target, pendingTo: new Set() })).toBe("can_request");
-    expect(koRequestState({ myLiveStreamId: "mine", target, pendingTo: new Set(["t"]) })).toBe("sent");
+  it("any signed-in member can ask a host who accepts requests, once", () => {
+    expect(koRequestState({ memberId: "not-streaming-member", target, pendingTo: new Set() })).toBe("can_request");
+    expect(koRequestState({ memberId: "mine", target, pendingTo: new Set(["t"]) })).toBe("sent");
   });
-  it("a host who is not live, or a target that is not accepting, cannot be asked", () => {
-    expect(koRequestState({ myLiveStreamId: null, target, pendingTo: new Set() })).toBe("not_live");
-    expect(koRequestState({ myLiveStreamId: "mine", target: { stream_id: "t", accepts_requests: false }, pendingTo: new Set() })).toBe("not_accepting");
+  it("a guest cannot ask, and an opted-out host cannot be asked", () => {
+    expect(koRequestState({ memberId: null, target, pendingTo: new Set() })).toBe("sign_in");
+    expect(koRequestState({ memberId: "mine", target: { stream_id: "t", accepts_requests: false }, pendingTo: new Set() })).toBe("not_accepting");
+  });
+});
+
+describe("K.O. and live privacy remain independent of alert editing", () => {
+  it("keeps the latest accept and privacy choices when another tab edits alerts", () => {
+    expect(preserveLiveChoices({ ko_requests: { accept: false }, live_participation: { announce: false }, chat: { sound: true } },
+      { ko_requests: { accept: true }, live_participation: { announce: true }, chat: { sound: false } }))
+      .toEqual({ ko_requests: { accept: true }, live_participation: { announce: true }, chat: { sound: true } });
+  });
+  it("does not re-create a removed independent choice from a stale screen", () => {
+    expect(preserveLiveChoices({ ko_requests: { accept: true }, live_participation: { announce: true }, chat: { sound: false } }, {})).toEqual({ chat: { sound: false } });
   });
 });

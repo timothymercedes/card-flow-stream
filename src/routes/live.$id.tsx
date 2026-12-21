@@ -31,10 +31,12 @@ import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { useAuth } from "@/hooks/useAuth";
 import { useLiveNoticePreference } from "@/hooks/useLiveNoticePreference";
+import { useLiveChatNote } from "@/hooks/useLiveChatNote";
+import { LiveNoteBanner, LiveNoteComposer } from "@/components/live/LiveChatNote";
+import { KoRequestDialog } from "@/components/live/KoRequestDialog";
 import { useKoAcceptPreference } from "@/hooks/useKoAcceptPreference";
 import { useKoIncomingRequests } from "@/hooks/useKoIncomingRequests";
 import { koAcceptForShow } from "@/lib/koRules";
-import { sendKoRequest } from "@/lib/koData";
 import { presenceNoticeAllowed } from "@/lib/liveNoticePreference";
 import { LiveNoticePrivacy } from "@/components/live/LiveNoticePrivacy";
 import { useAuthGate } from "@/hooks/useAuthGate";
@@ -296,6 +298,7 @@ function LiveDetail() {
   const [allStreams, setAllStreams] = useState<any[]>([]);
   const [messages, setMessages] = useState<any[]>([]);
   const chatExtras = useLiveChatExtras(id, user?.id);
+  const liveNotes = useLiveChatNote(id, user?.id);
   const audienceRequests = useRef(latestChatRequest());
   const refreshAudienceChat = useRef<() => Promise<any[]>>(async () => []);
   const [roomSyncOk, setRoomSyncOk] = useState(false);
@@ -322,6 +325,7 @@ function LiveDetail() {
   const [showSettings, setShowSettings] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
   const [koOpen, setKoOpen] = useState(false);
+  const [koRequestOpen, setKoRequestOpen] = useState(false);
   const [koEnrichedDests, setKoEnrichedDests] = useState<any[]>([]);
   const [pinned, setPinned] = useState(true);
   const [hiddenSysIds, setHiddenSysIds] = useState<Set<string>>(new Set());
@@ -468,7 +472,6 @@ function LiveDetail() {
   const [showCohostCameraPanel, setShowCohostCameraPanel] = useState(false);
   const [showPaymentLog, setShowPaymentLog] = useState(false);
   const [annOpen, setAnnOpen] = useState(false);
-  const [annText, setAnnText] = useState("");
   const [hypeCard, setHypeCard] = useState<{
     id: string;
     name: string;
@@ -2593,16 +2596,6 @@ function LiveDetail() {
     if (!isSystem) safety.touch("chat");
   }
 
-  async function postAnnouncement() {
-    if (!isStaff || !user || !profile) return;
-    const t = annText.trim();
-    if (!t) return;
-    await sendMsg(`📢 ${t}`, false, { isAnnouncement: true });
-    setAnnText("");
-    setAnnOpen(false);
-    toast.success("Announcement posted");
-  }
-
   // 🆕 Compute who is currently muted/banned in chat (latest action wins per user)
   const chatBlockSet = useMemo(() => {
     const latest: Record<string, any> = {};
@@ -4132,38 +4125,6 @@ function LiveDetail() {
     };
   }, [stream?.ko_active, JSON.stringify(stream?.ko_destinations || [])]);
 
-  // Viewer-side: send a KO request to this host (only if I'm a live host elsewhere)
-  const [myLiveStream, setMyLiveStream] = useState<any>(null);
-  useEffect(() => {
-    if (!user || isSeller) {
-      setMyLiveStream(null);
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from("live_streams")
-      .select("id, title")
-      .eq("seller_id", user.id)
-      .eq("status", "live")
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setMyLiveStream(data);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, isSeller, id]);
-
-  async function sendKORequest() {
-    if (!user || !profile || !myLiveStream || !stream) return;
-    const result = await sendKoRequest({
-      fromStreamId: myLiveStream.id, fromSellerId: user.id, fromUsername: profile.username, fromAvatarUrl: profile.avatar_url ?? null,
-      toStreamId: stream.id, toSellerId: stream.seller_id,
-    });
-    if (!result.ok) toast.error(result.message);
-    else toast.success(result.already ? "You already sent this host a request" : "KO request sent");
-  }
-
   // Instant scan from the host's live preview frame — no full-screen takeover.
   // Captures current frame, sends to AI, auto-crops to the card's bounding box,
   // then pushes the result straight into the AI Spotlight + auction flow.
@@ -4634,6 +4595,7 @@ function LiveDetail() {
             <form onSubmit={handleSend} className="relative flex gap-2">
               <LiveNoticePrivacy userId={user?.id} />
               {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller}>
+                <LiveNoteComposer notes={liveNotes} />
                 <fieldset className="space-y-2 rounded-xl bg-muted p-3">
                   <legend className="text-sm font-semibold">Message audience</legend>
                   <div className="grid grid-cols-3 gap-1">
@@ -5789,11 +5751,11 @@ function LiveDetail() {
               </span>
             </button>
           )}
-          {!isSeller && !ended && myLiveStream && stream?.ko_accepts_requests && (
+          {!isSeller && !ended && stream?.ko_accepts_requests && (
             <button
-              onClick={sendKORequest}
+              onClick={() => setKoRequestOpen(true)}
               data-label="Request viewers"
-              title="Request to receive these viewers"
+              title="What is K.O.? Request a KickOut" aria-label="What is K.O.? Request a KickOut"
               className="rounded-full bg-gradient-to-br from-purple-600 to-blue-600 p-2 text-white shadow-[0_0_14px_rgba(168,85,247,0.5)]"
             >
               <Zap className="h-4 w-4" />
@@ -6944,6 +6906,7 @@ function LiveDetail() {
               </button>
             </span>
           </div>
+          {activeChatTab === "public" && <LiveNoteBanner notes={liveNotes} isStaff={isStaff} />}
           <div className="relative min-h-0 flex-1">
             <div ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef} onScroll={onChatScroll} className="chat-scroll absolute inset-0 overflow-y-auto overscroll-contain px-2 pb-1">
               <div className="flex flex-col items-start gap-1">
@@ -6964,7 +6927,8 @@ function LiveDetail() {
       {/* Full-screen video, buyers: optional chat over the picture. Each message fades after a few seconds and
           stays in the chat history; nothing here can be tapped, so it never blocks the bid controls. */}
       {buyerSections && viewerFull && showChat && (
-        <div className="pointer-events-none absolute left-2 z-10 flex max-w-[70%] flex-col items-start gap-1 md:max-w-sm" style={{ bottom: bottomPanelHeight + 56 }} aria-hidden>
+        <div className="pointer-events-none absolute left-2 z-10 flex max-w-[70%] flex-col items-start gap-1 md:max-w-sm" style={{ bottom: bottomPanelHeight + 56 }}>
+          <div className="rounded-xl bg-background/90"><LiveNoteBanner notes={liveNotes} isStaff={false} /></div>
           {publicChatRows.filter((m) => now - new Date(m.created_at).getTime() < 7000).slice(-4).map((m: any) => m.is_activity ? (
             <p key={m.id} className="live-chat-fade max-w-full rounded-lg bg-black/55 px-2 py-1 text-[12px] italic text-white/70">{m.content}</p>
           ) : (
@@ -6977,11 +6941,12 @@ function LiveDetail() {
 
       {/* Phone, host and Flex rooms: chat above the controls, scrollable, never over the controls */}
       {!boxed && stacked && showChat && !(stream.mode === "show_off" && flexImmersive) && (
-        <div data-live-section="chat-floating" className="pointer-events-none absolute left-2 right-16 z-10 flex items-end" style={{ bottom: bottomPanelHeight + 8, ...(isSeller ? { top: 64 + dashboardHeight } : {}) }}>
+        <div data-live-section="chat-floating" className="pointer-events-none absolute left-2 right-16 z-10 flex min-h-0 flex-col items-stretch justify-end" style={{ bottom: bottomPanelHeight + 8, ...(isSeller ? { top: 64 + dashboardHeight } : {}) }}>
+          {activeChatTab === "public" && <div className="pointer-events-auto shrink-0 rounded-xl bg-background/90"><LiveNoteBanner notes={liveNotes} isStaff={isStaff} /></div>}
           <div
             ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef}
             onScroll={onChatScroll}
-            className={`chat-scroll pointer-events-auto w-full overflow-y-auto overscroll-contain rounded-xl ${isSeller ? (chatBig ? "max-h-full bg-black/55 p-1.5 backdrop-blur" : "max-h-full") : "max-h-[40dvh]"}`}
+            className={`chat-scroll pointer-events-auto min-h-0 w-full overflow-y-auto overscroll-contain rounded-xl ${isSeller ? (chatBig ? "max-h-full bg-black/55 p-1.5 backdrop-blur" : "max-h-full") : "max-h-[40dvh]"}`}
             style={isSeller ? { maxHeight: chatBig ? "100%" : "min(100%, 24dvh)" } : undefined}
           >
             <div className="flex flex-col items-start gap-1.5 pr-1">
@@ -6989,7 +6954,7 @@ function LiveDetail() {
               {(activeChatTab === "public" ? publicChatRows : teamChatMessages).slice(-30).map(renderChatRow)}
             </div>
           </div>
-          <div className="mt-1 flex items-center gap-1.5">
+          <div className="pointer-events-auto mt-1 flex items-center gap-1.5">
             {chatNewBelow > 0 && <button type="button" onClick={jumpChatToLatest} className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground shadow">{chatNewBelow} new message{chatNewBelow === 1 ? "" : "s"} ↓</button>}
             {isSeller && <button type="button" onClick={() => chooseChatMode(chatBig ? "compact" : "expanded")} aria-pressed={chatBig} data-testid="host-chat-size" className="min-h-8 rounded-full bg-black/60 px-3 text-[11px] font-bold text-white/90 backdrop-blur">{chatBig ? "Smaller chat" : "Bigger chat"}</button>}
           </div>
@@ -7025,6 +6990,7 @@ function LiveDetail() {
               </button>
             )}
           </div>
+          {activeChatTab === "public" && <LiveNoteBanner notes={liveNotes} isStaff={isStaff} />}
           <div className="relative min-h-0 flex-1">
             <div ref={chatDockPublicRef} onScroll={onChatScroll} role="tabpanel" aria-label="Public Chat" className={`chat-scroll absolute inset-0 overflow-y-auto overscroll-contain p-2 ${activeChatTab === "public" ? "" : "invisible"}`}>
               <div className="flex flex-col items-start gap-1.5">
@@ -8033,48 +7999,13 @@ function LiveDetail() {
         />
       )}
 
-      {/* Announcement composer (host & mods) */}
-      {annOpen && isStaff && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
-          onClick={() => setAnnOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-card p-4 text-foreground shadow-2xl"
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <p className="flex items-center gap-1.5 text-sm font-bold">
-                <Megaphone className="h-4 w-4 text-accent" /> Announcement
-              </p>
-              <button onClick={() => setAnnOpen(false)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mb-2 text-[11px] text-muted-foreground">
-              Pinned highlight in the live chat — visible to everyone.
-            </p>
-            <textarea
-              value={annText}
-              onChange={(e) => setAnnText(e.target.value)}
-              maxLength={200}
-              rows={3}
-              placeholder='e.g. "Combined shipping at $10 max — keep stacking!"'
-              className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none"
-            />
-            <p className="mb-2 text-right text-[10px] text-muted-foreground">
-              {annText.length}/200
-            </p>
-            <button
-              onClick={postAnnouncement}
-              disabled={!annText.trim()}
-              className="w-full rounded-lg bg-accent py-2.5 text-sm font-bold text-accent-foreground disabled:opacity-50"
-            >
-              Post Announcement
-            </button>
-          </div>
+      {/* Announcement entry and Chat tools use the same timed-note workflow. */}
+      {annOpen && isStaff && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={() => setAnnOpen(false)}>
+        <div role="dialog" aria-label="Post promo note" onClick={(e) => e.stopPropagation()} className="max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-card p-4 text-foreground">
+          <div className="mb-2 flex items-center justify-between"><p className="font-bold">Promo / Note</p><button type="button" aria-label="Close promo note" onClick={() => setAnnOpen(false)} className="flex min-h-11 min-w-11 items-center justify-center"><X className="size-4" /></button></div>
+          <LiveNoteComposer notes={liveNotes} onPosted={() => setAnnOpen(false)} />
         </div>
-      )}
+      </div>}
 
       {/* Collab panel — host invites/manages co-hosts; viewers can request to join */}
       {showCollabPanel && stream && (
@@ -8976,6 +8907,8 @@ function LiveDetail() {
         destinations={koEnrichedDests}
         isHost={isSeller}
       />
+
+      <KoRequestDialog open={koRequestOpen} onClose={() => setKoRequestOpen(false)} memberId={user?.id} targetStreamId={id} />
 
       {/* K.O. host modal */}
       {isSeller && stream && (

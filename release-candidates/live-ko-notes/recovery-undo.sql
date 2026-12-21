@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.request_member_ko(uuid),public.answer_member_ko(uuid,boolean),public.post_live_chat_note(uuid,text,integer),public.clear_live_chat_note(uuid) TO authenticated,service_role;

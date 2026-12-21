@@ -1,6 +1,9 @@
+import { LIVE_NOTICE_KEY } from "@/lib/liveNoticePreference";
 import type { Json } from "@/integrations/supabase/types";
 
 /** K.O. rules shared by the host panel and the show page. */
+export const KO_HOST_DESCRIPTION = "KickOut (K.O.) sends the viewers in your live room to another live show and then ends your show. Choose up to 3 public live destinations and an optional goodbye message. With several destinations, viewers can choose; otherwise they move to the featured show after the countdown. Accepting a request adds a destination—it does not start the KickOut. Your saved Accept KickOut Requests choice carries over to your next shows.";
+export const KO_VIEWER_DESCRIPTION = "KickOut (K.O.) is a handoff to another live show—not a ban. When your host starts one, you see a send-off notice. With several destinations you can pick a show; after the countdown you move to the featured show automatically.";
 export const KO_MAX_DESTS = 3;
 export const KO_MAX_SUGGESTIONS = 6;
 export const KO_ACCEPT_KEY = "ko_requests";
@@ -61,10 +64,20 @@ export function searchKoHosts(hosts: readonly KoLiveHost[], query: string, mySel
   return open.filter((h) => h.username.toLowerCase().includes(q) || (h.title ?? "").toLowerCase().includes(q));
 }
 
-export type KoRequestState = "can_request" | "sent" | "not_live" | "not_accepting";
-/** Whether a live host may ask another host for their viewers. Watching that show is not required. */
-export function koRequestState(input: { myLiveStreamId: string | null; target: Pick<KoLiveHost, "stream_id" | "accepts_requests">; pendingTo: ReadonlySet<string> }): KoRequestState {
-  if (!input.myLiveStreamId) return "not_live";
+export type KoRequestState = "can_request" | "sent" | "sign_in" | "not_accepting";
+/** Any signed-in member may ask; a running show is not required. */
+export function koRequestState(input: { memberId: string | null; target: Pick<KoLiveHost, "stream_id" | "accepts_requests">; pendingTo: ReadonlySet<string> }): KoRequestState {
+  if (!input.memberId) return "sign_in";
   if (!input.target.accepts_requests) return "not_accepting";
   return input.pendingTo.has(input.target.stream_id) ? "sent" : "can_request";
+}
+
+/** Alert editors must never restore stale K.O. or Live announcement choices. */
+export function preserveLiveChoices(edited: Record<string, unknown>, latest: Record<string, unknown> | null): Record<string, unknown> {
+  const next = { ...edited };
+  for (const key of [KO_ACCEPT_KEY, LIVE_NOTICE_KEY]) {
+    delete next[key];
+    if (latest && Object.prototype.hasOwnProperty.call(latest, key)) next[key] = latest[key];
+  }
+  return next;
 }

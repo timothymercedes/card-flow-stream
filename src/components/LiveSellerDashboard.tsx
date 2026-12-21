@@ -382,6 +382,7 @@ export function LiveSellerDashboard({
         <StatTile icon={Gift} label="Tips" value={fmtMoney(stats.tipsAndPromo)} accent="ring-purple-500/20" onClick={() => setOpenStat("tips")} />
         <StatTile icon={Share2} label="Shares" value={String(shareCount)} onClick={() => setOpenStat("shares")} />
         <StatTile icon={Bookmark} label="Saves" value={String(stats.bookmarks)} onClick={() => setOpenStat("saves")} />
+        <StatTile icon={Shield} label="MOD" value={String(mods.length)} onClick={() => { setCollapsed(false); setTab("mods"); }} />
         <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />
       </div>
 

@@ -1813,7 +1813,10 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] Waits on a second device: the promoted moderator's own screen (Private Team Chat tab, ban, warning, announcement) signed in as that member.
 - [ ] Needs the Owner's approval (database change): a private warning only that member sees, and a recorded warning history.
 
-## K.O. requests from any member (Dec 21 2026)
-- [ ] Rehearse database change: request without a live show, server-derived name, limits
-- [ ] App: request button for any signed-in member (in the show and on Live list), host sees "not live yet"
-- [ ] Owner approval, then apply
+## K.O., moderator tile and timed chat notes (Dec 21 2026)
+- [x] K.O. descriptions for host/viewer; all-member request dialog in Live list and accepting show; host keeps not-live requests pending and resolves a current live destination when accepting. Browser checked with simulated requests; not deployed.
+- [x] Preserve existing dashboard tiles and add MOD with count and one-tap management; fixed timed notes outside message scrolling, every duration 1–10 minutes, countdown, expiry and clear. Regular Live and simulated Flex checked at desktop, short desktop, tablet and phone sizes.
+- [x] Review findings fixed: alert settings preserve latest K.O./Live choices; floating chat controls accept taps. 229 focused tests pass.
+- [x] Protected database candidate rehearsed: 53 checks, including concurrent retries/replacements, role revocation, private audience, rate limits and record-preserving recovery. No shared schema changes.
+- [ ] Owner approval of release-candidates/live-ko-notes/schema.sql, then final live safety check and application. Until then request/note writes explain that the update is pending instead of claiming success.
+- [ ] Real host/member/moderator devices: request without watching/live, go live then accept, countdown across devices, revocation, Regular/Flex. Physical camera and buyer viewing verification remains open separately.

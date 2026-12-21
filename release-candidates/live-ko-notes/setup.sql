@@ -1,0 +1,20 @@
+-- Isolated contracts use the live ko_requests columns and current host/mod admission rule.
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,username text,avatar_url text,active boolean DEFAULT true);
+CREATE TABLE public.live_streams(id uuid PRIMARY KEY,seller_id uuid,status text,ko_accepts_requests boolean,is_private boolean DEFAULT false,started_at timestamptz DEFAULT now());
+CREATE TABLE public.stream_moderators(stream_id uuid,host_id uuid,mod_user_id uuid,grant_source text);
+CREATE TABLE public.blocks(owner_id uuid,target_id uuid);
+CREATE TABLE public.ko_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),from_stream_id uuid NOT NULL,from_seller_id uuid NOT NULL,from_username text NOT NULL,from_avatar_url text,from_viewer_count integer NOT NULL DEFAULT 0,to_stream_id uuid NOT NULL,to_seller_id uuid NOT NULL,status text NOT NULL DEFAULT 'pending',created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE ko_requests ENABLE ROW LEVEL SECURITY;
+CREATE POLICY parties ON ko_requests FOR SELECT TO authenticated USING(auth.uid() IN (from_seller_id,to_seller_id));
+GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,service_role;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ko_requests TO authenticated; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+CREATE FUNCTION public.security_actor_active() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$SELECT EXISTS(SELECT 1 FROM profiles WHERE id=auth.uid() AND active)$$;
+CREATE FUNCTION public.security_review_stream_can_read(_stream uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$SELECT EXISTS(SELECT 1 FROM live_streams s WHERE s.id=_stream AND (NOT s.is_private OR s.seller_id=auth.uid()) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.owner_id=s.seller_id AND b.target_id=auth.uid()) OR (b.target_id=s.seller_id AND b.owner_id=auth.uid())))$$;
+CREATE FUNCTION public.is_stream_staff(_stream uuid,_user uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$SELECT _user=auth.uid() AND security_actor_active() AND EXISTS(SELECT 1 FROM live_streams s WHERE s.id=_stream AND (s.seller_id=_user OR EXISTS(SELECT 1 FROM stream_moderators m WHERE m.stream_id=s.id AND m.host_id=s.seller_id AND m.mod_user_id=_user AND m.grant_source='manual')))$$;
+INSERT INTO profiles VALUES ('00000000-0000-0000-0000-000000000001','Host',null,true),('00000000-0000-0000-0000-000000000002','Member',null,true),('00000000-0000-0000-0000-000000000003','Mod',null,true),('00000000-0000-0000-0000-000000000004','Suspended',null,false),('00000000-0000-0000-0000-000000000005','Other',null,true);
+INSERT INTO live_streams(id,seller_id,status,ko_accepts_requests,is_private) VALUES ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','live',true,false),('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000005','live',false,false),('10000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000005','live',true,true),('10000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000005','ended',true,false);
+INSERT INTO stream_moderators VALUES('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','manual');
+CREATE PUBLICATION supabase_realtime;

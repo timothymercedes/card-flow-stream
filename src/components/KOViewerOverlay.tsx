@@ -2,6 +2,7 @@ import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Zap, Users, Radio } from "lucide-react";
+import { KO_VIEWER_DESCRIPTION } from "@/lib/koRules";
 import type { KODestination } from "./KOModal";
 
 const ALERT_MS = 3000;
@@ -77,7 +78,8 @@ export function KOViewerOverlay({
               <Zap className="h-4 w-4 text-white" />
             </div>
           </div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-[0.3em] text-purple-300">K.O.</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-[0.3em] text-purple-300">K.O. · KickOut</p>
+          <p className="mb-3 max-w-md text-xs text-zinc-300">{KO_VIEWER_DESCRIPTION}</p>
           <p className="mb-2 text-2xl font-extrabold text-white">@{hostUsername}</p>
           {message && <p className="max-w-xs text-sm text-zinc-200">"{message}"</p>}
           {!isHost && destinations.length > 0 && (

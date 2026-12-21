@@ -29,28 +29,32 @@ export async function loadFollowedSellerIds(userId: string): Promise<Set<string>
   return new Set((data ?? []).map((r) => r.followee_id));
 }
 
-/** Shows this host has already asked and not yet been answered by. */
-export async function loadMyPendingKoRequests(fromStreamId: string): Promise<Set<string>> {
-  const { data } = await supabase.from("ko_requests").select("to_stream_id").eq("from_stream_id", fromStreamId).eq("status", "pending").limit(200);
+/** Pending requests belong to the account, including requests sent before going live. */
+export async function loadMyPendingKoRequests(memberId: string): Promise<Set<string>> {
+  const { data, error } = await supabase.from("ko_requests").select("to_stream_id").eq("from_seller_id", memberId).eq("status", "pending").limit(200);
+  if (error) throw error;
   return new Set((data ?? []).map((r) => r.to_stream_id));
 }
 
-/** Asks a live host for their viewers. The database checks that the sender is live and the receiver accepts requests. */
+/** Caller identity and destination eligibility are derived by the protected database function. */
 export async function sendKoRequest(input: {
-  fromStreamId: string; fromSellerId: string; fromUsername: string; fromAvatarUrl: string | null; toStreamId: string; toSellerId: string;
+  fromSellerId: string; toStreamId: string;
+  fromStreamId?: string | null; fromUsername?: string; fromAvatarUrl?: string | null; toSellerId?: string;
 }): Promise<{ ok: true; already: boolean } | { ok: false; message: string }> {
-  const pending = await supabase.from("ko_requests").select("id").eq("from_stream_id", input.fromStreamId)
-    .eq("to_stream_id", input.toStreamId).eq("status", "pending").limit(1);
-  if (pending.error) return { ok: false, message: "The request could not be sent. Please try again." };
-  if ((pending.data ?? []).length > 0) return { ok: true, already: true };
-  const counts = await supabase.rpc("live_stream_viewer_counts", { _stream_ids: [input.fromStreamId] });
-  const { error } = await supabase.from("ko_requests").insert({
-    from_stream_id: input.fromStreamId, from_seller_id: input.fromSellerId, from_username: input.fromUsername,
-    from_avatar_url: input.fromAvatarUrl, from_viewer_count: counts.data?.[0]?.viewers ?? 0,
-    to_stream_id: input.toStreamId, to_seller_id: input.toSellerId,
-  });
-  if (!error) return { ok: true, already: false };
-  return { ok: false, message: error.code === "42501"
-    ? "That host is not taking KickOut requests right now, or your show is not live."
-    : "The request could not be sent. Please try again." };
+  try {
+    const pending = await loadMyPendingKoRequests(input.fromSellerId);
+    const { error } = await (supabase.rpc as any)("request_member_ko", { _target: input.toStreamId });
+    if (!error) return { ok: true, already: pending.has(input.toStreamId) };
+    return { ok: false, message: error.code === "PGRST202"
+      ? "All-member KickOut requests await the approved database update. No request was sent."
+      : error.message ?? "The request could not be sent. Please try again." };
+  } catch {
+    return { ok: false, message: "The request could not be sent. Please try again." };
+  }
+}
+
+export async function answerKoRequest(requestId: string, accept: boolean): Promise<{ from_stream_id: string | null }> {
+  const { data, error } = await (supabase.rpc as any)("answer_member_ko", { _request: requestId, _accept: accept });
+  if (error) throw new Error(error.code === "PGRST202" ? "All-member KickOut requests await the approved database update." : error.message);
+  return data;
 }

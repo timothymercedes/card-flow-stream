@@ -14,7 +14,7 @@ import { isActivityVisibility, isMissingActivityStep, type ActivityVisibility } 
 import { refreshMemberActivity } from "@/lib/memberActivityStore";
 import { tx } from "@/lib/phase2Text";
 import { LiveNoticeChoice } from "@/components/live/LiveNoticePrivacy";
-import { LIVE_NOTICE_KEY } from "@/lib/liveNoticePreference";
+import { preserveLiveChoices } from "@/lib/koRules";
 
 const CHANNELS: { key: NotifyChannel; label: string }[] = [{ key: "push", label: "Push" }, { key: "email", label: "Email" }, { key: "sms", label: "Text" }];
 
@@ -57,14 +57,12 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
   }, [userId, db, checkSms]);
 
   async function savePrefs(patch: Record<string, unknown>) {
-    // The independent Live consent may have changed in the open room. Never overwrite it with this screen's old snapshot.
+    // Independent Live and K.O. choices may have changed in the open room. Preserve the latest values.
     if (patch["event_prefs"]) {
       for (let attempt = 0; attempt < 3; attempt++) {
         const latest = await db.from("notification_preferences").select("event_prefs").eq("user_id", userId).maybeSingle();
         if (latest.error) { toast.error("Your choices could not be saved. Please try again."); return false; }
-        const next = { ...(patch["event_prefs"] as Record<string, unknown>) };
-        delete next[LIVE_NOTICE_KEY];
-        if (latest.data?.event_prefs?.[LIVE_NOTICE_KEY]) next[LIVE_NOTICE_KEY] = latest.data.event_prefs[LIVE_NOTICE_KEY];
+        const next = preserveLiveChoices(patch["event_prefs"] as Record<string, unknown>, latest.data?.event_prefs ?? null);
         if (!latest.data) {
           const inserted = await db.from("notification_preferences").insert({ user_id: userId, ...patch, event_prefs: next });
           if (!inserted.error) return true;
