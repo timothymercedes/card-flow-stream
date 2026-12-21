@@ -31,6 +31,10 @@ import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { useAuth } from "@/hooks/useAuth";
 import { useLiveNoticePreference } from "@/hooks/useLiveNoticePreference";
+import { useKoAcceptPreference } from "@/hooks/useKoAcceptPreference";
+import { useKoIncomingRequests } from "@/hooks/useKoIncomingRequests";
+import { koAcceptForShow } from "@/lib/koRules";
+import { sendKoRequest } from "@/lib/koData";
 import { presenceNoticeAllowed } from "@/lib/liveNoticePreference";
 import { LiveNoticePrivacy } from "@/components/live/LiveNoticePrivacy";
 import { useAuthGate } from "@/hooks/useAuthGate";
@@ -1160,6 +1164,37 @@ function LiveDetail() {
   const activityExcludedRef = useRef<Set<string>>(new Set());
   const presenceNameRef = useRef("viewer");
   const liveNoticeChoice = useLiveNoticePreference(user?.id);
+  // K.O.: the host's saved "Accept KickOut Requests" choice is applied to each show they open, so it never resets.
+  const koHostActive = !!isSeller && !!stream && stream.status !== "ended" && stream.mode !== "show_off";
+  const koAcceptChoice = useKoAcceptPreference(user?.id, koHostActive);
+  const koIncoming = useKoIncomingRequests(stream?.id, koHostActive);
+  const koShowAccepts = stream?.ko_accepts_requests === true;
+  const koAppliedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!koHostActive || !stream?.id || !koAcceptChoice.ready) return;
+    const wanted = koAcceptForShow(koAcceptChoice.saved, koShowAccepts);
+    const mark = `${stream.id}:${wanted}`;
+    if (wanted === koShowAccepts || koAppliedRef.current === mark) return;
+    koAppliedRef.current = mark;
+    void supabase.from("live_streams").update({ ko_accepts_requests: wanted }).eq("id", stream.id).then(({ error }) => {
+      if (error) { koAppliedRef.current = null; return; }
+      setStream((previous: any) => previous ? { ...previous, ko_accepts_requests: wanted } : previous);
+    });
+  }, [koHostActive, stream?.id, koAcceptChoice.ready, koAcceptChoice.saved, koShowAccepts]);
+  // Saved on the account first, then applied to this show, so the choice is still there for the next show.
+  async function saveKoAccept(on: boolean) {
+    if (!stream?.id) throw new Error("No show");
+    koAppliedRef.current = `${stream.id}:${on}`;
+    try {
+      await koAcceptChoice.save(on);
+      const { error } = await supabase.from("live_streams").update({ ko_accepts_requests: on }).eq("id", stream.id);
+      if (error) throw error;
+      setStream((previous: any) => previous ? { ...previous, ko_accepts_requests: on } : previous);
+    } catch (error) {
+      koAppliedRef.current = null;
+      throw error;
+    }
+  }
   const presenceConsentRef = useRef(false);
   const presenceChoiceReadyRef = useRef(false);
   const presenceTrackRef = useRef<((name: string) => void) | null>(null);
@@ -4121,24 +4156,12 @@ function LiveDetail() {
 
   async function sendKORequest() {
     if (!user || !profile || !myLiveStream || !stream) return;
-    // count my viewers
-    const { data: pres } = await supabase
-      .from("live_stream_presence")
-      .select("user_id")
-      .eq("stream_id", myLiveStream.id)
-      .gte("last_seen_at", new Date(Date.now() - 90_000).toISOString());
-    const viewers = (pres || []).length;
-    const { error } = await supabase.from("ko_requests").insert({
-      from_stream_id: myLiveStream.id,
-      from_seller_id: user.id,
-      from_username: profile.username,
-      from_avatar_url: profile.avatar_url,
-      from_viewer_count: viewers,
-      to_stream_id: stream.id,
-      to_seller_id: stream.seller_id,
+    const result = await sendKoRequest({
+      fromStreamId: myLiveStream.id, fromSellerId: user.id, fromUsername: profile.username, fromAvatarUrl: profile.avatar_url ?? null,
+      toStreamId: stream.id, toSellerId: stream.seller_id,
     });
-    if (error) toast.error(error.message);
-    else toast.success("KO request sent");
+    if (!result.ok) toast.error(result.message);
+    else toast.success(result.already ? "You already sent this host a request" : "KO request sent");
   }
 
   // Instant scan from the host's live preview frame — no full-screen takeover.
@@ -5673,8 +5696,9 @@ function LiveDetail() {
             </button>
           )}
           {hostTools && (
-            <button type="button" onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label="More tools" data-testid="host-tools-button" className="rounded-full bg-black/50 p-2 backdrop-blur">
+            <button type="button" onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={koIncoming.requests.length > 0 ? `More tools, ${koIncoming.requests.length} KickOut requests waiting` : "More tools"} data-testid="host-tools-button" className="relative rounded-full bg-black/50 p-2 backdrop-blur">
               <MoreHorizontal className="h-4 w-4" />
+              {koIncoming.requests.length > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-live ring-2 ring-black" />}
             </button>
           )}
           {/* Secondary tools: in the bar on wide screens, in one menu on a phone so the bar never runs off the screen. */}
@@ -5754,6 +5778,12 @@ function LiveDetail() {
               className="relative rounded-full bg-gradient-to-br from-purple-600 via-fuchsia-600 to-blue-600 p-2 text-white shadow-[0_0_18px_rgba(168,85,247,0.7)] ring-1 ring-purple-300/40 hover:scale-105 transition-transform"
             >
               <Zap className="h-4 w-4" />
+              {koIncoming.requests.length > 0 && (
+                <span data-testid="ko-request-count" aria-label={`${koIncoming.requests.length} KickOut requests waiting`}
+                  className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-extrabold text-white">
+                  {koIncoming.requests.length}
+                </span>
+              )}
               <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-1 text-[7px] font-extrabold tracking-wider text-white">
                 K.O.
               </span>
@@ -8954,7 +8984,13 @@ function LiveDetail() {
           onClose={() => setKoOpen(false)}
           streamId={stream.id}
           hostSellerId={stream.seller_id}
+          hostUsername={profile?.username || sellerUsername || ""}
+          hostAvatarUrl={profile?.avatar_url ?? null}
+          streamLive={stream.status === "live"}
+          category={stream.category ?? null}
           acceptsRequests={!!stream.ko_accepts_requests}
+          requests={koIncoming.requests}
+          onAcceptChange={saveKoAccept}
           destinations={Array.isArray(stream.ko_destinations) ? stream.ko_destinations : []}
           onConfirm={confirmKO}
         />
