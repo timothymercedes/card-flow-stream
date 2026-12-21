@@ -5872,7 +5872,11 @@ function LiveDetail() {
           );
         })()}
 
-      {mobileHost && pinned && <div data-testid="mobile-host-title" className="pointer-events-none absolute left-3 top-14 z-10 max-w-[65%] rounded-lg bg-background/80 px-2 py-1 text-xs font-semibold text-foreground"><p className="truncate">{stream.title}</p><LiveMobileHostCard sellerId={stream.seller_id} showTrustBadges /></div>}
+      {/* Phones and upright tablets: the timed note sits by the show title, never inside the short chat strip. */}
+      {stacked && (mobileHost || !pinned) && <div className="pointer-events-none absolute left-3 top-14 z-10 flex max-w-[65%] flex-col items-start gap-1">
+        {mobileHost && pinned && <div data-testid="mobile-host-title" className="max-w-full rounded-lg bg-background/80 px-2 py-1 text-xs font-semibold text-foreground"><p className="truncate">{stream.title}</p><LiveMobileHostCard sellerId={stream.seller_id} showTrustBadges /></div>}
+        <LiveNoteBanner variant="stage" from={stream.mode === "show_off" ? "host" : "seller"} notes={liveNotes} isStaff={isStaff} />
+      </div>}
       {/* Title / auction notification overlay (pinnable) */}
       {pinned && !mobileHost && (
         <div
@@ -5928,6 +5932,7 @@ function LiveDetail() {
               {stream.item_description}
             </p>
           )}
+          {stacked && <div className="mt-1 max-w-full"><LiveNoteBanner variant="stage" from={stream.mode === "show_off" ? "host" : "seller"} notes={liveNotes} isStaff={isStaff} /></div>}
           {stream.mode !== "show_off" && !sectioned ? (
             <p className="pointer-events-auto mt-1 inline-block rounded-lg bg-black/70 px-3 py-1 text-[10px]">
               📦 {stream.shipping_method || "Shipping"} —{" "}
@@ -6932,7 +6937,6 @@ function LiveDetail() {
               </button>
             </span>
           </div>
-          {activeChatTab === "public" && <LiveNoteBanner notes={liveNotes} isStaff={isStaff} />}
           <div className="relative min-h-0 flex-1">
             <div ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef} onScroll={onChatScroll} className="chat-scroll absolute inset-0 overflow-y-auto overscroll-contain px-2 pb-1">
               <div className="flex flex-col items-start gap-1">
@@ -6954,7 +6958,7 @@ function LiveDetail() {
           stays in the chat history; nothing here can be tapped, so it never blocks the bid controls. */}
       {buyerSections && viewerFull && showChat && (
         <div className="pointer-events-none absolute left-2 z-10 flex max-w-[70%] flex-col items-start gap-1 md:max-w-sm" style={{ bottom: bottomPanelHeight + 56 }}>
-          <div className="rounded-xl bg-background/90"><LiveNoteBanner notes={liveNotes} isStaff={false} /></div>
+          {!stacked && <div className="rounded-xl bg-background/90"><LiveNoteBanner notes={liveNotes} isStaff={false} /></div>}
           {publicChatRows.filter((m) => now - new Date(m.created_at).getTime() < 7000).slice(-4).map((m: any) => m.is_activity ? (
             <p key={m.id} className="live-chat-fade max-w-full rounded-lg bg-black/55 px-2 py-1 text-[12px] italic text-white/70">{m.content}</p>
           ) : (
@@ -6968,7 +6972,6 @@ function LiveDetail() {
       {/* Phone, host and Flex rooms: chat above the controls, scrollable, never over the controls */}
       {!boxed && stacked && showChat && !(stream.mode === "show_off" && flexImmersive) && (
         <div data-live-section="chat-floating" className="pointer-events-none absolute left-2 right-16 z-10 flex min-h-0 flex-col items-stretch justify-end" style={{ bottom: bottomPanelHeight + 8, ...(isSeller ? { top: 64 + dashboardHeight } : {}) }}>
-          {activeChatTab === "public" && <div className="pointer-events-auto shrink-0 rounded-xl bg-background/90"><LiveNoteBanner notes={liveNotes} isStaff={isStaff} /></div>}
           <div
             ref={activeChatTab === "public" ? chatScrollRef : teamScrollRef}
             onScroll={onChatScroll}
