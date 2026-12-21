@@ -1812,3 +1812,8 @@ Built in preview, not published. Real-device tests are still open.
 - [x] MOD and HOST badges on messages; red new-message alerts between Public Chat and Private Team Chat; "Send warning" in the member menu (posted in Public Chat).
 - [ ] Waits on a second device: the promoted moderator's own screen (Private Team Chat tab, ban, warning, announcement) signed in as that member.
 - [ ] Needs the Owner's approval (database change): a private warning only that member sees, and a recorded warning history.
+
+## K.O. requests from any member (Dec 21 2026)
+- [ ] Rehearse database change: request without a live show, server-derived name, limits
+- [ ] App: request button for any signed-in member (in the show and on Live list), host sees "not live yet"
+- [ ] Owner approval, then apply
