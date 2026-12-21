@@ -29,6 +29,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { useAuth } from "@/hooks/useAuth";
+import { useLiveNoticePreference } from "@/hooks/useLiveNoticePreference";
+import { presenceNoticeAllowed } from "@/lib/liveNoticePreference";
+import { LiveNoticePrivacy } from "@/components/live/LiveNoticePrivacy";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useRequireCardOnFile } from "@/hooks/useRequireCardOnFile";
 import {
@@ -1142,22 +1145,26 @@ function LiveDetail() {
   const toggleHideActivity = () => setHideActivity((v) => { try { window.localStorage.setItem(HIDE_ACTIVITY_KEY, v ? "0" : "1"); } catch { /* private browsing */ } return !v; });
   const activityExcludedRef = useRef<Set<string>>(new Set());
   const presenceNameRef = useRef("viewer");
+  const liveNoticeChoice = useLiveNoticePreference(user?.id);
+  const presenceConsentRef = useRef(false);
+  const presenceChoiceReadyRef = useRef(false);
   const presenceTrackRef = useRef<((name: string) => void) | null>(null);
   useEffect(() => {
     presenceNameRef.current = profile?.username || "viewer";
+    presenceConsentRef.current = liveNoticeChoice.on;
+    presenceChoiceReadyRef.current = liveNoticeChoice.ready;
     presenceTrackRef.current?.(presenceNameRef.current);
-  }, [profile?.username]);
+  }, [profile?.username, liveNoticeChoice.on, liveNoticeChoice.ready]);
   useEffect(() => {
     if (!id) return;
     const myKey = user?.id || `guest-${Math.random().toString(36).slice(2, 10)}`;
     let state = newActivityState();
     setActivityNotices([]);
-    let quiet = false;
     let synced = false;
     let subscribed = false;
     let cancelled = false;
     const ch = supabase.channel(`presence-${id}`, { config: { presence: { key: myKey } } });
-    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.find((e: any) => e?.username && e.username !== "viewer")?.username ?? ""), quiet: entries?.some((e: any) => e?.quiet === true) }));
+    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.find((e: any) => e?.username && e.username !== "viewer")?.username ?? ""), quiet: !presenceNoticeAllowed(entries) }));
     const step = () => {
       if (!synced) return;
       const result = stepActivity(state, roster(), Date.now(), myKey, activityExcludedRef.current);
@@ -1172,15 +1179,14 @@ function LiveDetail() {
     // A member who leaves is announced only after the grace time, so the roster is rechecked on a timer.
     const timer = window.setInterval(step, 5000);
     presenceTrackRef.current = (name) => {
-      if (subscribed && !cancelled) void ch.track({ username: name, ...(quiet ? { quiet: true } : {}) });
+      // Don't publish an unresolved preference as a revocation: a refresh must keep the grace-period identity.
+      if (subscribed && !cancelled && presenceChoiceReadyRef.current) void ch.track({ username: name, liveNoticeOptIn: presenceConsentRef.current, quiet: !presenceConsentRef.current });
     };
-    ch.subscribe(async (status) => {
+    ch.subscribe((status) => {
       if (status !== "SUBSCRIBED") { subscribed = false; synced = false; return; }
-      // Members who chose not to show their activity to anyone are counted but never announced.
-      if (user?.id) { try { const { data, error } = await (supabase.rpc as any)("my_activity_visibility"); quiet = !!error || data?.value !== "everyone"; } catch { quiet = true; } }
       if (cancelled) return;
       subscribed = true;
-      await ch.track({ username: presenceNameRef.current, ...(quiet ? { quiet: true } : {}) });
+      presenceTrackRef.current?.(presenceNameRef.current);
     });
     return () => {
       cancelled = true;
@@ -4587,6 +4593,7 @@ function LiveDetail() {
     <>
             <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
             <form onSubmit={handleSend} className="relative flex gap-2">
+              <LiveNoticePrivacy userId={user?.id} />
               {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller}>
                 <fieldset className="space-y-2 rounded-xl bg-muted p-3">
                   <legend className="text-sm font-semibold">Message audience</legend>

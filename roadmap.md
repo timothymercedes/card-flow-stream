@@ -1,7 +1,12 @@
+# Separate Live notice opt-in — Dec 21 2026
+- [x] Add account-saved, off-by-default choice in the shared chat composer and account settings using existing owner-only preferences; no migration or profile-privacy changes
+- [x] 193 targeted consent/Live/Flex/camera-layout tests pass; build OK. Browser checks at short desktop, desktop, tablet and phone in Regular and simulated Flex passed opt-in, revoke, reload and alert preservation with intercepted preference writes (no real member settings changed). Review fixes: serialized JSON compare-and-swap and defer presence until consent resolves. Other already-open devices refresh consent on focus/reload; instant cross-device propagation and real database saving are not verified.
+- [ ] Actual separate-device member join/leave verification requires physical devices; nothing publishes automatically
+
 # Dashboard arrows and real activity investigation — Dec 20 2026
 - [x] Add accessible left/right tab navigation
 - [x] Repair presence lifecycle, follow-latest scrolling and missing phone/full-screen chat paths; host Watchers says “left the chat”
-- [ ] Real-member notices: @timmy013120 is suppressed by existing followers-only activity privacy (confirmed live read); any separate public Live notice opt-in waits on Owner choice. No privacy changed
+- [ ] Real-member notices: @timmy013120 is suppressed by existing followers-only activity privacy (confirmed live read); Owner chose a separate opt-in Dec 21; real-member/device verification remains open. No profile privacy changed
 - [x] 187 live-room, whole-picture and Flex regression tests pass; build OK; Regular Live arrows checked at desktop, short desktop, tablet and phone; simulated join/leave reached chat and host Watchers
 - [ ] Simulated Flex full browser check blocked by Camera Manager reopening over dashboard tabs; desktop arrows passed, remaining Flex sizes/notices and physical-device/real-member behavior remain unverified
 
