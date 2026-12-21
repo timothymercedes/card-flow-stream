@@ -1827,3 +1827,13 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Protected offline handoff/recipient notices prepared and rehearsed: 22 isolated checks pass; recovery keeps records; no shared migration.
 - [ ] Owner approval of release-candidates/ko-offline-destinations/schema.sql; exact live-dependency safety check, application, then real cross-account handoff/notices. Earlier live-ko-notes approval remains separate.
 - [x] 18 focused tests, eight simulated Regular/Flex screen-size checks, two viewer profile redirects, actual member-search check, review fixes and compilation pass. Physical-device and actual recipient-notice verification remain open.
+
+## Live room package + featured picture (Dec 21 2026 02:30 UTC)
+- [ ] Apply the Owner-approved K.O. database updates (all-member requests, timed notes, offline destinations) after the final safety check.
+- [ ] Kick/ban only for that one live: really saved, blurred "removed" screen now and on rejoin, host can let the member back in; permanent removal stays the existing Block.
+- [ ] Removed moderator loses badge, tools and Private Team Chat at once.
+- [ ] Viewer chat photos wait for host/moderator approval (database change: rehearse, then Owner approval).
+- [ ] Watcher list stays stable (no vanishing names).
+- [ ] Comment names show the real member instead of "Collector".
+- [ ] Dashboard: the 8-tile panel always visible, Mods tab easy to reach.
+- [ ] Owner's uploaded picture (image-22) shown first in the Home Community section and at the top of the Community Feed for two weeks.
