@@ -6,7 +6,7 @@ import { PersonalPhotoViewer, type PhotoMeta } from './PersonalPhotoViewer';
 import { useStaffAccessHeaders } from './security/StaffAccessGate';
 
 /** Media fetched through the server authorization route only. */
-export function PersonalVisitorMedia({ id, kind, viewer, meta, children }: { id: string; kind: string; viewer: string | undefined; meta?: PhotoMeta; /** Draws the authorized picture itself instead of the standard enlargeable one. */ children?: (url: string) => ReactNode }) {
+export function PersonalVisitorMedia({ id, kind, viewer, meta, postId, children }: { id: string; kind: string; viewer: string | undefined; meta?: PhotoMeta; /** The picture's own Community post, so it can be reacted to, commented on and shared where it opens. */ postId?: string | null; /** Draws the authorized picture itself instead of the standard enlargeable one. */ children?: (url: string) => ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   // Nothing is downloaded until the picture or video is close to the screen, and a download that is
@@ -42,5 +42,5 @@ export function PersonalVisitorMedia({ id, kind, viewer, meta, children }: { id:
   }, [id, viewer, near, staffSession]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{unavailable ? 'Media unavailable' : 'Loading media…'}</div>;
   if (children && kind !== 'video') return <>{children(url)}</>;
-  return kind === 'video' ? <StorageVideo src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" meta={meta} />;
+  return kind === 'video' ? <StorageVideo src={url} controls playsInline preload="metadata" className="pb-video" aria-label="Post video" /> : <PersonalPhotoViewer key={url} src={url} alt="Profile photograph" meta={meta} postId={postId ?? null} />;
 }

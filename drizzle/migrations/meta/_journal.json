@@ -1919,6 +1919,20 @@
       "when": 1797805805161,
       "tag": "0273_photo_deletion_records",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1797820458381,
+      "tag": "0274_live_ko_member_requests_and_timed_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1797820530840,
+      "tag": "0275_ko_offline_destinations",
+      "breakpoints": true
     }
   ]
 }

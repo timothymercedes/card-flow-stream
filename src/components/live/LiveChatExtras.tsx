@@ -1,5 +1,7 @@
 // Live chat additions kept in one place so the show page's auction code stays untouched:
 // reactions, replies, pinned comment, comment removal, photo sharing, searchable history and the moderation log.
+import { photoReviewProblem, photoView } from "@/lib/livePhotoReview";
+import { ringLiveDoorbell } from "@/lib/liveDoorbell";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CornerUpLeft, ImagePlus, Pin, PinOff, Search, ShieldCheck, Trash2, Wrench, X } from "lucide-react";
@@ -12,7 +14,7 @@ import { MessageAttachment, uploadMessageFile } from "@/components/messaging/med
 import { notifyChatMessageFn, notifyReactionFn } from "@/lib/commNotify.functions";
 import { NOT_READY_MSG, attachmentProblem, isMissingSchema } from "@/lib/messaging";
 
-type ChatRow = { id: string; user_id?: string | null; username?: string | null; content: string; created_at?: string; reply_to_id?: string | null; image_path?: string | null; deleted_at?: string | null; pinned_at?: string | null };
+type ChatRow = { id: string; user_id?: string | null; username?: string | null; content: string; created_at?: string; reply_to_id?: string | null; image_path?: string | null; image_status?: string | null; deleted_at?: string | null; pinned_at?: string | null };
 type Tally = Map<string, { count: number; mine: boolean }>;
 const LIVE_QUICK = ["🔥", "❤️", "😂", "👏"];
 
@@ -96,6 +98,13 @@ export function useLiveChatExtras(streamId: string, userId: string | undefined) 
     if (error) return toast.error(isMissingSchema(error) ? NOT_READY_MSG : error.message);
     setPhotosEnabledState(on);
   }
+  /** Host or moderator decision on a viewer's photo. The database decides who may answer; the first answer stands. */
+  async function reviewPhoto(m: ChatRow, approve: boolean) {
+    const { error } = await (db.rpc as any)("review_live_chat_photo", { _message: m.id, _approve: approve });
+    if (error) return toast.error(photoReviewProblem(error));
+    toast.success(approve ? "Photo approved — everyone can see it now." : "Photo declined.");
+    ringLiveDoorbell(streamId, "photo");
+  }
   /** Extra fields for the next public comment; clears the reply and photo once taken. */
   function takeDraft() {
     const draft = { reply_to_id: replyTo?.id ?? null, image_path: photo?.path ?? null };
@@ -104,7 +113,7 @@ export function useLiveChatExtras(streamId: string, userId: string | undefined) 
   }
   const announce = useCallback((messageId: string) => { void notifyChat({ data: { messageId } }).catch(() => {}); }, [notifyChat]);
 
-  return { tallies, removed: flags.removed, pinned: flags.pinned, replyTo, setReplyTo, photo, setPhoto, photosEnabled, setPhotosEnabled, uploading, react, remove, pin, attachPhoto, takeDraft, announce, refresh };
+  return { tallies, removed: flags.removed, pinned: flags.pinned, replyTo, setReplyTo, photo, setPhoto, photosEnabled, setPhotosEnabled, uploading, react, remove, pin, attachPhoto, reviewPhoto, takeDraft, announce, refresh };
 }
 export type LiveChatExtras = ReturnType<typeof useLiveChatExtras>;
 
@@ -115,7 +124,27 @@ export function LiveCommentExtras({ m, parent, extras, isStaff, meId }: { m: Cha
   return (
     <span className="block">
       {parent && <span className="mt-0.5 block truncate border-l-2 border-white/40 pl-1.5 text-[11px] text-white/70">↪ @{parent.username}: {extras.removed.has(parent.id) ? "removed" : parent.content}</span>}
-      {m.image_path && <span className="mt-1 block max-w-[220px]"><MessageAttachment message={{ id: m.id, kind: "attachment", attachment: { mime: "image/jpeg" } }} scope="live" /></span>}
+      {m.image_path && (() => {
+        // A viewer's photo waits for the host or a moderator. Until one approves, only the sender and the show's
+        // team are sent the picture itself (the server refuses everyone else); a declined photo is shown to nobody.
+        const view = photoView(m.image_status, { staff: isStaff, own });
+        const picture = <span className="mt-1 block max-w-[220px]"><MessageAttachment message={{ id: m.id, kind: "attachment", attachment: { mime: "image/jpeg" } }} scope="live" /></span>;
+        if (view === "show") return picture;
+        if (view === "declined") return <span data-testid="photo-declined" className="mt-1 block text-[11px] italic text-white/60">📷 This photo was not approved.</span>;
+        if (view === "waiting") return <span data-testid="photo-waiting" className="mt-1 block text-[11px] italic text-white/60">📷 Photo waiting for the host or a moderator to approve.</span>;
+        return (
+          <span data-testid="photo-review" className="mt-1 block rounded-lg bg-black/40 p-1.5 ring-1 ring-amber-300/40">
+            <span className="block text-[11px] font-bold text-amber-200">{view === "own" ? "Waiting for approval — only you and the show's team can see this." : "Photo waiting for your approval"}</span>
+            {picture}
+            {view === "review" && (
+              <span className="mt-1 flex gap-1.5">
+                <button type="button" data-testid="photo-approve" onClick={() => void extras.reviewPhoto(m, true)} className="min-h-9 flex-1 rounded-full bg-emerald-500/25 px-3 text-[12px] font-bold text-emerald-100 ring-1 ring-emerald-400/40">Approve</button>
+                <button type="button" data-testid="photo-decline" onClick={() => void extras.reviewPhoto(m, false)} className="min-h-9 flex-1 rounded-full bg-rose-500/25 px-3 text-[12px] font-bold text-rose-100 ring-1 ring-rose-400/40">Decline</button>
+              </span>
+            )}
+          </span>
+        );
+      })()}
       <span className="mt-0.5 flex flex-wrap items-center gap-1">
         {tally && [...tally.entries()].map(([emoji, v]) => (
           <button key={emoji} type="button" onClick={() => extras.react(m, emoji)} aria-label={`${emoji} ${v.count}`} className={`rounded-full px-1.5 text-[11px] ring-1 ${v.mine ? "bg-white/25 ring-white/60" : "bg-black/30 ring-white/15"}`}>{emoji}{v.count > 1 ? ` ${v.count}` : ""}</button>

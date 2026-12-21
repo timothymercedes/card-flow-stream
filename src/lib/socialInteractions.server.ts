@@ -55,7 +55,10 @@ export async function checkSocialChild(source: SocialSource, postId: string, act
   if (await s.relationship(db, actor, c.data.user_id) === 'blocked') throw new Error('Comment unavailable.');
 }
 
-export async function readSocialThread(source: SocialSource, postId: string, actor: string, limit: number) {
+// `asMember` is the signed-in member's own connection. Names are looked up through it so the identity rule sees a
+// member is asking: asked without one, the rule treats the request as a guest's and hides everyone who is not a
+// seller, which showed members' comments under the placeholder name "Collector".
+export async function readSocialThread(source: SocialSource, postId: string, actor: string, limit: number, asMember?: { rpc: (fn: 'public_profiles_by_ids', args: { _ids: string[] }) => PromiseLike<{ data: unknown; error: unknown }> }) {
   const db = await socialAdmin();
   const [cs, rs, blocks] = await Promise.all([
     db.from(commentTable(source)).select('*', { count: 'exact' }).eq('post_id', postId).order('created_at').order('id').limit(limit),
@@ -66,7 +69,7 @@ export async function readSocialThread(source: SocialSource, postId: string, act
   const hidden = new Set((blocks.data ?? []).map(b => b.blocker_id === actor ? b.blocked_id : b.blocker_id));
   const raw = (cs.data ?? []).filter(c => !hidden.has(c.user_id));
   const ids = [...new Set(raw.map(c => c.user_id))];
-  const users = ids.length ? await db.rpc('public_profiles_by_ids', { _ids: ids }) : { data: [], error: null };
+  const users: { data: unknown; error: unknown } = !ids.length ? { data: [], error: null } : asMember ? await asMember.rpc('public_profiles_by_ids', { _ids: ids }) : await db.rpc('public_profiles_by_ids', { _ids: ids });
   if (users.error) throw new Error('Comment authors could not load.');
   const names = new Map((users.data as { id: string; username: string | null }[] ?? []).map(p => [p.id, p.username ?? 'Collector']));
   const comments: SocialComment[] = raw.map(c => {
@@ -84,4 +87,26 @@ export async function readSocialThread(source: SocialSource, postId: string, act
     reactions = reactions.filter(r => r.kind !== 'photo' || allowed.has(r.target_id));
   }
   return { comments, reactions, hasMore: (cs.count ?? 0) > limit };
+}
+export type SocialReactor = { user_id: string; username: string; avatar_url: string | null; reaction: string; kind: string };
+/**
+ * Who reacted to a post, its picture or its video: shown only to the person who posted it. Everyone else keeps
+ * seeing counts only. Members the owner has blocked (or who blocked the owner) are left out, as in the thread.
+ */
+export async function readSocialReactors(source: SocialSource, postId: string, actor: string, post: Record<string, any>, asMember: { rpc: (fn: 'public_profiles_by_ids', args: { _ids: string[] }) => PromiseLike<{ data: unknown; error: unknown }> }): Promise<SocialReactor[]> {
+  if (!post || post['user_id'] !== actor) throw new Error('Only the person who posted this can see who reacted.');
+  const db = await socialAdmin();
+  const [rows, blocks] = await Promise.all([
+    db.from('social_content_reactions').select('user_id,reaction,target_kind').eq('source', source).eq('post_id', postId).in('target_kind', ['post', 'photo']).limit(500),
+    db.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`),
+  ]);
+  if (rows.error || blocks.error) throw new Error('Reactions could not load. Please retry.');
+  const hidden = new Set((blocks.data ?? []).map(b => b.blocker_id === actor ? b.blocked_id : b.blocker_id));
+  const visible = (rows.data ?? []).filter(r => !hidden.has(r.user_id));
+  const ids = [...new Set(visible.map(r => r.user_id))];
+  const users = ids.length ? await asMember.rpc('public_profiles_by_ids', { _ids: ids }) : { data: [], error: null };
+  if (users.error) throw new Error('Reactions could not load. Please retry.');
+  const people = new Map((users.data as { id: string; username: string | null; avatar_url: string | null }[] ?? []).map(p => [p.id, p]));
+  // A member whose identity the owner may not see is not listed at all, rather than shown under a placeholder name.
+  return visible.flatMap(r => { const who = people.get(r.user_id); return who?.username ? [{ user_id: r.user_id, username: who.username, avatar_url: who.avatar_url ?? null, reaction: r.reaction, kind: r.target_kind }] : []; });
 }

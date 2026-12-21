@@ -1,5 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { MediaCaption, type MediaKind } from './MediaCaption';
@@ -9,12 +9,15 @@ export type PhotoMeta = { username?: string | null; kind: MediaKind; date?: stri
 
 /** Uses only the image already authorized by its caller; no alternate media URL. */
 /** postId: the picture's own Community post; its reactions and comments are the same here and in the feed. */
-export function PersonalPhotoViewer({ src, alt, caption, onError, meta, postId }: { src: string; alt: string; caption?: string; onError?: () => void; meta?: PhotoMeta; postId?: string | null }) {
+/** trigger: a caller's own small picture to tap (an announcement thumbnail); the full picture still opens here. */
+export function PersonalPhotoViewer({ src, alt, caption, onError, meta, postId, trigger }: { src: string; alt: string; caption?: string; onError?: () => void; meta?: PhotoMeta; postId?: string | null; trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Button type="button" variant="ghost" className="personal-photo-trigger" aria-label={`Enlarge ${alt.toLowerCase()}`} onClick={() => setOpen(true)}>
+    {trigger
+      ? <button type="button" data-testid="picture-open" className="rounded-xl focus-visible:outline-2 focus-visible:outline-primary" aria-label={`Enlarge ${alt.toLowerCase()}`} onClick={() => setOpen(true)}>{trigger}</button>
+      : <Button type="button" variant="ghost" className="personal-photo-trigger" aria-label={`Enlarge ${alt.toLowerCase()}`} onClick={() => setOpen(true)}>
       <StorageImage src={src} alt={alt} loading="lazy" onError={onError} />
-    </Button>
+    </Button>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="personal-profile-theme max-h-[92dvh] w-[min(94vw,900px)] max-w-[94vw] overflow-y-auto p-4">
         <DialogTitle>{alt}</DialogTitle>

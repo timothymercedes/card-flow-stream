@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { MoreVertical, Ban, UserX, Undo2 } from "lucide-react";
 import { useAuthGate } from "@/hooks/useAuthGate";
+import { recordLiveAction } from "@/lib/liveModeration";
+import { liveActionDone } from "@/lib/liveRemoval";
 
 type Props = {
   targetUserId: string;
@@ -73,30 +75,26 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
     setOpen(false);
     onChanged?.();
   }
+  // Removing someone from this live is recorded the same way everywhere, so chat is refused by the server too.
   async function ban() {
     if (!streamId) return;
     setBusy(true);
-    const payload: any = { stream_id: streamId, banned_user_id: targetUserId, banned_by: meId };
-    const { error } = await (supabase.from("stream_user_bans") as any).insert(payload);
+    const result = await recordLiveAction(streamId, meId, { id: targetUserId, username: targetUsername }, "ban");
     setBusy(false);
-    if (error) {
-      if (/staff|admins/i.test(error.message ?? "")) return toast.error("Staff members cannot be banned");
-      if (error.code !== "23505") return toast.error(error.message);
-    }
+    if (!result.ok) return toast.error(result.problem);
     setBanned(true);
-    toast.success(`Banned @${targetUsername} from this live`);
+    toast.success(liveActionDone("ban", targetUsername));
     setOpen(false);
     onChanged?.();
   }
   async function unban() {
     if (!streamId) return;
     setBusy(true);
-    const { error } = await supabase.from("stream_user_bans").delete()
-      .eq("stream_id", streamId).eq("banned_user_id", targetUserId);
+    const result = await recordLiveAction(streamId, meId, { id: targetUserId, username: targetUsername }, "unban");
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (!result.ok) return toast.error(result.problem);
     setBanned(false);
-    toast.success(`Unbanned @${targetUsername}`);
+    toast.success(liveActionDone("unban", targetUsername));
     setOpen(false);
     onChanged?.();
   }
@@ -136,7 +134,7 @@ export function UserActionsMenu({ targetUserId, targetUsername, meId, isStreamSt
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-rose-400 hover:bg-muted"
               >
                 {banned ? <Undo2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-                {banned ? "Unban from this live" : "Ban from this live"}
+                {banned ? "Let back into this live" : "Remove from this live"}
               </button>
             )}
           </div>

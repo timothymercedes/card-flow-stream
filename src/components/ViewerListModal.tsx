@@ -50,7 +50,7 @@ export function ViewerListModal({
     const joinedSeen = new Map<string, number>();
 
     async function load() {
-      const cutoff = new Date(Date.now() - 60_000).toISOString();
+      const cutoff = new Date(Date.now() - 150_000).toISOString(); // same allowance as the watcher list (background tabs report once a minute)
       const { data } = await supabase
         .from("live_stream_presence")
         .select("*")

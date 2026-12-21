@@ -8,8 +8,17 @@ export const getSocialThread = createServerFn({ method: 'POST' }).middleware([re
   .inputValidator((input: unknown) => socialTarget.extend({ limit: z.number().int().min(100).max(2000).default(100) }).parse(input))
   .handler(async ({ data, context }) => {
     const s = await import('./socialInteractions.server');
-    await s.authorizeSocial(context.supabase, context.userId, data.source, data.postId, getRequest());
-    return s.readSocialThread(data.source, data.postId, context.userId, data.limit);
+    const post = await s.authorizeSocial(context.supabase, context.userId, data.source, data.postId, getRequest());
+    const thread = await s.readSocialThread(data.source, data.postId, context.userId, data.limit, context.supabase as never);
+    // The person who posted may open the list of who reacted; everyone else sees counts only.
+    return { ...thread, owner: post['user_id'] === context.userId };
+  });
+export const getSocialReactors = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => socialTarget.parse(input))
+  .handler(async ({ data, context }) => {
+    const s = await import('./socialInteractions.server');
+    const post = await s.authorizeSocial(context.supabase, context.userId, data.source, data.postId, getRequest());
+    return s.readSocialReactors(data.source, data.postId, context.userId, post, context.supabase as never);
   });
 export const setSocialReaction = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => reactionInput.parse(input))

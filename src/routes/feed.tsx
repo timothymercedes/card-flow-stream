@@ -1,4 +1,5 @@
 import { StorageImage, StorageVideo } from '@/components/StorageMedia';
+import { featuredFirst } from "@/lib/featuredPosts";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
@@ -337,14 +338,16 @@ function Feed() {
       if (view === 'mine') return item.kind !== 'hype' && item.data.user_id === user?.id;
       return view !== 'following' || (item.kind !== 'hype' && !!following.data?.includes(item.data.user_id));
     });
+    // The Owner's featured post leads the Feed while its time runs; a search shows results in their own order.
+    const lead = <T extends (typeof visible)[number]>(list: T[]) => debouncedSearch ? list : featuredFirst(list, item => item.kind === 'profile' || item.kind === 'post' ? item.data.id : null, Date.now());
     if (view === 'latest' && !debouncedSearch && following.data?.length) {
-      return prioritizeFollowedItems(visible, following.data, item => item.kind === 'hype' ? '' : item.data.user_id);
+      return lead(prioritizeFollowedItems(visible, following.data, item => item.kind === 'hype' ? '' : item.data.user_id));
     }
     if (view === 'relevant' && debouncedSearch) visible.sort((a, b) => {
       const score = (item: typeof a) => item.kind !== 'hype' && item.data.caption.toLowerCase().startsWith(debouncedSearch.toLowerCase()) ? 1 : 0;
       return score(b) - score(a);
     });
-    return visible;
+    return lead(visible);
   }, [posts, vaultFolded, hype, filter, interests, profilePosts, debouncedSearch, view, following.data, user?.id, reposts.data, preferences]);
   // Side panels: built only from posts this viewer can already see and from public shows and communities.
   const tagCounts = new Map<string, number>();

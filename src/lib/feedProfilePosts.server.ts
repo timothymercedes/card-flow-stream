@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { activeFeaturedIds } from './featuredPosts';
 import { effectivePhotoVisibility } from './personalPhotoPrivacy';
 import { projectFeedProfilePosts, type FeedProfilePost, type RawFeedProfilePost } from './feedProfilePosts';
 import { canWatchRating, reelRatingFromPath } from './reelCreator';
@@ -24,8 +25,13 @@ export async function loadFeedProfilePostsFor(db: Admin, viewerId: string | null
     viewerId ? db.from('personal_social_posts').select(FIELDS).eq('user_id', viewerId).order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [], error: null }),
   ]);
   if (shared.error || own.error) throw new Error('Profile posts unavailable.');
+  // A featured post is read even after newer posts would have pushed it out of the recent list. It passes the
+  // same audience, follow and block rules below as every other post, so featuring never shows it to anyone new.
+  const featuredIds = activeFeaturedIds(Date.now());
+  const featured = featuredIds.length ? await db.from('personal_social_posts').select(FIELDS).in('audience', audiences).in('id', featuredIds) : { data: [], error: null };
+  if (featured.error) throw new Error('Profile posts unavailable.');
   const byId = new Map<string, RawFeedProfilePost>();
-  for (const p of [...(shared.data ?? []), ...(own.data ?? [])] as RawFeedProfilePost[]) byId.set(p.id, p);
+  for (const p of [...(shared.data ?? []), ...(own.data ?? []), ...(featured.data ?? [])] as RawFeedProfilePost[]) byId.set(p.id, p);
   return projectProfilePostsFor(db, viewerId, [...byId.values()]);
 }
 

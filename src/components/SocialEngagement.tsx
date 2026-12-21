@@ -3,7 +3,7 @@ import { ActivityDot } from "@/components/ActivityDot";
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Heart, MessageCircle, Plus, Reply, Send, Pencil, Trash2, X } from 'lucide-react';
+import { Heart, MessageCircle, Plus, Reply, Send, Pencil, Trash2, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useReturnTo } from '@/hooks/useReturnTo';
@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { SOCIAL_REACTIONS, threadComments, type SocialSource, type ReactionSummary, type ReactionKey, type SocialComment } from '@/lib/socialInteractions';
-import { getSocialThread, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
+import { getSocialThread, getSocialReactors, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { UserAvatar } from '@/components/UserAvatar';
 import { PostRepostButton, PostShareButton } from '@/components/PostShare';
 import { SaveItemButton } from '@/components/SaveItemButton';
 import { EmojiPicker, insertAtCursor } from '@/components/EmojiPicker';
@@ -46,6 +48,33 @@ function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: Reactio
     {items.map(r => <Button key={r.reaction} type="button" size="sm" variant={r.mine ? 'secondary' : 'ghost'} className="h-8 gap-1 px-2" aria-label={`${SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.label ?? r.reaction}: ${r.count}`} aria-pressed={r.mine} disabled={busy} onClick={() => select(r.reaction as ReactionKey)}><span>{SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.emoji ?? '👍'}</span><span className="text-xs tabular-nums">{r.count}</span></Button>)}
     <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" aria-label={kind === 'comment' ? 'React to comment' : 'React to post'} disabled={busy}><Plus className="size-3.5" />React</Button></PopoverTrigger><PopoverContent className="personal-profile-theme z-[300] grid w-64 grid-cols-3 gap-1 p-2" align="start">{SOCIAL_REACTIONS.map(r => <Button key={r.key} type="button" variant={mine === r.key ? 'secondary' : 'ghost'} className="h-14 flex-col gap-1" aria-label={r.label} aria-pressed={mine === r.key} onClick={() => select(r.key)}><span className="text-xl">{r.emoji}</span><span className="text-[10px]">{r.label}</span></Button>)}</PopoverContent></Popover>
   </div>;
+}
+
+/** Only the person who posted gets this: the members behind the reaction counts on their post, picture or video. */
+function WhoReacted({ source, postId, count }: { source: SocialSource; postId: string; count: number }) {
+  const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  const get = useServerFn(getSocialReactors);
+  const list = useQuery({ queryKey: ['social-reactors', user?.id, source, postId, count], queryFn: () => get({ data: { source, postId } }), enabled: open && !!user, retry: false });
+  return <>
+    <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-2" data-testid="who-reacted" onClick={() => setOpen(true)}><Users className="size-3.5" />Who reacted</Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[80dvh] w-[min(94vw,420px)] overflow-y-auto">
+        <DialogTitle>Who reacted</DialogTitle>
+        <DialogDescription>Only you can see this list.</DialogDescription>
+        {list.isPending && <p role="status" className="text-sm text-muted-foreground">Loading…</p>}
+        {list.isError && <p role="alert" className="text-sm">The list could not load. <Button size="sm" variant="ghost" onClick={() => void list.refetch()}>Retry</Button></p>}
+        {list.data && !list.data.length && <p className="text-sm text-muted-foreground">No reactions to show.</p>}
+        <ul className="space-y-1">
+          {(list.data ?? []).map(r => <li key={`${r.user_id}:${r.kind}`} className="grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+            <UserAvatar username={r.username} avatarUrl={r.avatar_url} noLink size="sm" />
+            <Link to="/@{$username}" params={{ username: r.username }} className="min-w-0 truncate text-sm font-semibold text-primary" onClick={() => setOpen(false)}>@{r.username}</Link>
+            <span className="text-sm" aria-label={SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.label ?? r.reaction}>{SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.emoji ?? '❤️'}{r.kind === 'photo' ? <span className="ml-1 text-[10px] text-muted-foreground">picture</span> : null}</span>
+          </li>)}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  </>;
 }
 
 export function PhotoHeart({ source, postId, photoId }: { source: SocialSource; postId: string; photoId: string }) {
@@ -98,7 +127,7 @@ export function SocialEngagement({ source, postId, allowComments = true, default
     {(tree.replies.get(c.id) ?? []).map(r => renderComment(r, depth < 3 ? depth + 1 : 0))}
   </div>;
   return <div ref={anchor} className="mt-3 min-w-0 border-t border-border pt-2" data-social-post={postId}>
-    <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} /><Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button>{source !== 'community' && <><PostRepostButton source={source} postId={postId} /><PostShareButton source={source} postId={postId} /></>}<SaveItemButton source="post" itemId={postId} /></div>
+    <div className="flex flex-wrap items-center gap-2"><ReactionControl rows={reactions} kind="post" targetId={postId} busy={busy} choose={r => choose('post', postId, r)} />{query.data.owner && reactions.some(r => r.kind === 'post' || r.kind === 'photo') && <WhoReacted source={source} postId={postId} count={reactions.reduce((n, r) => n + (r.kind === 'comment' ? 0 : r.count), 0)} />}<Button type="button" size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-label={`Comments: ${comments.length}`} aria-expanded={open}><MessageCircle className="size-4" />{comments.length}{query.data.hasMore ? '+' : ''}</Button>{source !== 'community' && <><PostRepostButton source={source} postId={postId} /><PostShareButton source={source} postId={postId} /></>}<SaveItemButton source="post" itemId={postId} /></div>
     {open && <div className="min-w-0">{tree.roots.map(c => renderComment(c))}{!comments.length && <p className="py-3 text-xs text-muted-foreground">No comments yet.</p>}{query.data.hasMore && <Button size="sm" variant="ghost" disabled={limit >= 2000} onClick={() => setLimit(Math.min(2000, limit + 100))}>More comments</Button>}
       {(allowComments || editing) ? <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); if (!text.trim()) return; const content = text; void run(async () => { if (editing) await change({ data: { source, postId, id: editing, action: 'edit_comment', content } }); else await add({ data: { source, postId, content, parentId: replyTo?.id ?? null } }); if (viewer.current === user.id) { setText(''); setReplyTo(null); setEditing(null); } }); }}>
         {(replyTo || editing) && <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{editing ? 'Editing your comment' : `Replying to @${replyTo?.username}`}</span><Button variant="ghost" type="button" size="icon" className="size-7" aria-label="Cancel reply or edit" onClick={() => { setReplyTo(null); setEditing(null); setText(''); }}><X className="size-3.5" /></Button></div>}

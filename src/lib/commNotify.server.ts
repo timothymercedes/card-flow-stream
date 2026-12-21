@@ -259,6 +259,17 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
       admitted = !!part.data?.length && (!!invite.data?.length || !!request.data?.length);
     }
     if (!privateShowPhotoAllowed(show, viewerId, admitted)) return null;
+    // Photo approval: a viewer's photo is sent only to its sender and the show's team until the host or a
+    // moderator approves it, and to nobody once declined. Before that database step exists the status cannot be
+    // read, and photos behave as they did.
+    const review = await db.from("chat_messages").select("image_status").eq("id", messageId).maybeSingle();
+    const status = review.error ? null : (review.data as { image_status?: string | null } | null)?.image_status ?? null;
+    if (status === "declined") return null;
+    if (status === "pending") {
+      const team = viewerId === c.user_id || viewerId === show?.seller_id
+        || (!!viewerId && !!show && !!(await db.from("stream_moderators").select("id").eq("stream_id", c.stream_id).eq("host_id", show.seller_id).eq("mod_user_id", viewerId).eq("grant_source", "manual").limit(1)).data?.length);
+      if (!viewerId || !team) return null;
+    }
     if (viewerId && c.user_id && (await blockedEitherWay(viewerId, c.user_id))) return null;
     const ext = String(c.image_path).split(".").pop()?.toLowerCase();
     const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";

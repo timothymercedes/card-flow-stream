@@ -1,4 +1,5 @@
 import { StorageImage } from '@/components/StorageMedia';
+import { PersonalPhotoViewer } from "@/components/PersonalPhotoViewer";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Gem, Store, Trophy, Repeat, Radio, Globe2, Lock } from "lucide-react";
@@ -125,6 +126,9 @@ const ACTIVITY_ACTIONS: Array<[RegExp, string]> = [[/^\/market\//, "View Item"],
  */
 export function ActivityCard<P extends CommunityActivityPost & { id: string; user_id: string; username: string; created_at: string; caption: string; image_url: string | null; allow_comments?: boolean }>({ post, engagement = true, hub = false, audience, controls }: { post: P; engagement?: boolean; /** The post is about a PB Store product. */ hub?: boolean; audience?: string | null; controls?: ReactNode }) {
   const href = safeCommunityActivityHref(post.activity_href), image = safeCommunityActivityImage(post.image_url);
+  // A profile announcement (new profile picture or cover) always leads to the member's current profile: the saved
+  // link and sentence keep the name the member had that day, which opened "profile not available" after a rename.
+  const aboutProfile = !hub && !!href && /^\/@/.test(href);
   const label = hub ? "View in PB Store" : ACTIVITY_ACTIONS.find(([re]) => href && re.test(href))?.[1] ?? "Open";
   const KindIcon = post.activity_kind ? KIND_ICONS[post.activity_kind] : undefined;
   const thumb = image ? <AnnouncementThumb src={image} alt="" /> : KindIcon ? <span data-testid="announcement-icon" className="flex h-12 w-12 items-center justify-center rounded-full bg-gold/15 text-gold ring-1 ring-gold/25"><KindIcon className="h-6 w-6" aria-hidden="true" /></span> : null;
@@ -135,9 +139,12 @@ export function ActivityCard<P extends CommunityActivityPost & { id: string; use
       avatar={<FeedAuthorAvatar userId={post.user_id} username={post.username} />}
       name={<Link to="/@{$username}" params={{ username: post.username }} className="text-primary">@{post.username}</Link>}
       when={post.created_at} audience={audience} controls={controls}
-      text={hub ? pbHubCaption(post.caption) : post.caption}
-      thumbs={thumb ? [href ? <a key="thumb" href={href} aria-label={label}>{thumb}</a> : <span key="thumb">{thumb}</span>] : []}
-      action={href ? <a href={href} className={ACTION}>{label}</a> : null}
+      text={hub ? pbHubCaption(post.caption) : aboutProfile ? post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`) : post.caption}
+      thumbs={thumb ? [aboutProfile && image
+        // The picture opens full size with this post's reactions, comments and sharing; the button goes to the profile.
+        ? <PersonalPhotoViewer key="thumb" src={image} alt="Profile picture update" caption={post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`)} postId={engagement ? post.id : null} trigger={thumb} />
+        : href ? <a key="thumb" href={href} aria-label={label}>{thumb}</a> : <span key="thumb">{thumb}</span>] : []}
+      action={aboutProfile ? <Link to="/@{$username}" params={{ username: post.username }} className={ACTION}>{label}</Link> : href ? <a href={href} className={ACTION}>{label}</a> : null}
       footer={engagement ? <SocialEngagement source="feed" postId={post.id} allowComments={post.allow_comments ?? true} /> : undefined}
     />
   );

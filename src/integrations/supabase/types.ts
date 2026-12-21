@@ -7395,7 +7395,7 @@ export type Database = {
           created_at: string
           from_avatar_url: string | null
           from_seller_id: string
-          from_stream_id: string
+          from_stream_id: string | null
           from_username: string
           from_viewer_count: number
           id: string
@@ -7408,7 +7408,7 @@ export type Database = {
           created_at?: string
           from_avatar_url?: string | null
           from_seller_id: string
-          from_stream_id: string
+          from_stream_id?: string | null
           from_username: string
           from_viewer_count?: number
           id?: string
@@ -7420,7 +7420,7 @@ export type Database = {
           created_at?: string
           from_avatar_url?: string | null
           from_seller_id?: string
-          from_stream_id?: string
+          from_stream_id?: string | null
           from_username?: string
           from_viewer_count?: number
           id?: string
@@ -8125,6 +8125,48 @@ export type Database = {
           voice_capture_enabled?: boolean
         }
         Relationships: []
+      }
+      live_chat_notes: {
+        Row: {
+          author_id: string
+          author_username: string
+          cleared_at: string | null
+          content: string
+          created_at: string
+          expires_at: string
+          id: string
+          stream_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          author_username: string
+          cleared_at?: string | null
+          content: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          stream_id: string
+        }
+        Update: {
+          author_id?: string
+          author_username?: string
+          cleared_at?: string | null
+          content?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          stream_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "live_chat_notes_stream_id_fkey"
+            columns: ["stream_id"]
+            isOneToOne: false
+            referencedRelation: "live_streams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       live_checkout_batches: {
         Row: {
@@ -21739,6 +21781,27 @@ export type Database = {
         Args: { _accept: boolean; _group_id: string }
         Returns: Json
       }
+      answer_member_ko: {
+        Args: { _accept: boolean; _request: string }
+        Returns: {
+          created_at: string
+          from_avatar_url: string | null
+          from_seller_id: string
+          from_stream_id: string | null
+          from_username: string
+          from_viewer_count: number
+          id: string
+          status: string
+          to_seller_id: string
+          to_stream_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "ko_requests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       append_dispute_message: {
         Args: { _body: string; _dispute_id: string; _username: string }
         Returns: undefined
@@ -22236,6 +22299,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      clear_live_chat_note: { Args: { _id: string }; Returns: undefined }
       close_dispute_formal: {
         Args: { p_closure_reason: string; p_dispute_id: string }
         Returns: string
@@ -23247,6 +23311,14 @@ export type Database = {
         Returns: boolean
       }
       is_user_suspended: { Args: { _user_id: string }; Returns: boolean }
+      ko_recipient_people: {
+        Args: { _ids: string[] }
+        Returns: {
+          avatar_url: string
+          id: string
+          username: string
+        }[]
+      }
       leave_chat_group: { Args: { _group_id: string }; Returns: Json }
       lift_payout_restriction: {
         Args: {
@@ -24545,6 +24617,25 @@ export type Database = {
         Args: { _kind: Database["public"]["Enums"]["platform_revenue_kind"] }
         Returns: boolean
       }
+      post_live_chat_note: {
+        Args: { _content: string; _minutes: number; _stream: string }
+        Returns: {
+          author_id: string
+          author_username: string
+          cleared_at: string | null
+          content: string
+          created_at: string
+          expires_at: string
+          id: string
+          stream_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "live_chat_notes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       private_call_answer: {
         Args: { _accept: boolean; _call: string }
         Returns: Json
@@ -24752,6 +24843,7 @@ export type Database = {
         Returns: Json
       }
       read_break_wheel: { Args: { _stream_id: string }; Returns: Json }
+      read_live_chat_note: { Args: { _stream: string }; Returns: Json }
       rearm_next_round: { Args: { _stream_id: string }; Returns: Json }
       recalc_seller_trust: {
         Args: { _user_id: string }
@@ -25072,6 +25164,7 @@ export type Database = {
         }
         Returns: Json
       }
+      request_member_ko: { Args: { _target: string }; Returns: string }
       request_payout: {
         Args: { _amount_cents: number }
         Returns: {
@@ -25918,6 +26011,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      start_profile_ko: {
+        Args: { _members: string[]; _message?: string; _stream: string }
+        Returns: Json
       }
       store_appearance_allowed: { Args: { _seller: string }; Returns: boolean }
       store_appearance_announce_next: {

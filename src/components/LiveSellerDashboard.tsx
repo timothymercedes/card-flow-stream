@@ -21,7 +21,10 @@ import {
   Trash2, VolumeX, Ban, Clock4, UserX, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { BuyerOrderPopover } from "@/components/BuyerOrderPopover";
-import { useStreamPresence } from "@/hooks/useStreamPresence";
+import { useStreamPresence, type PresenceUser } from "@/hooks/useStreamPresence";
+import { liveActionDone, liveActionRow, removedMembers, type LiveAction, type LiveActionRow } from "@/lib/liveRemoval";
+import { ringLiveDoorbell } from "@/lib/liveDoorbell";
+import { recordLiveAction } from "@/lib/liveModeration";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
 import { FreeLiveShowBoost } from "@/components/FreeLiveShowBoost";
@@ -72,33 +75,16 @@ function fmtElapsed(ms: number) {
 }
 
 
-async function applyMod(streamId: string, targetId: string, targetUsername: string, action: "mute" | "timeout" | "ban" | "unmute" | "unban", durationSec = 0) {
-  if (action === "unmute" || action === "unban") {
-    await supabase.from("stream_chat_actions").insert({
-      stream_id: streamId, target_user_id: targetId, target_username: targetUsername, action,
-    } as any);
-    if (action === "unban") {
-      await supabase.from("stream_user_bans").delete().eq("stream_id", streamId).eq("banned_user_id", targetId);
-    }
-    toast.success(`@${targetUsername} ${action === "unmute" ? "unmuted" : "unbanned"}`);
-    return;
-  }
-  const expires = durationSec > 0 ? new Date(Date.now() + durationSec * 1000).toISOString() : null;
-  await supabase.from("stream_chat_actions").insert({
-    stream_id: streamId, target_user_id: targetId, target_username: targetUsername,
-    action, expires_at: expires,
-  } as any);
-  if (action === "ban") {
-    await supabase.from("stream_user_bans").upsert({
-      stream_id: streamId, banned_user_id: targetId,
-    } as any, { onConflict: "stream_id,banned_user_id" });
-  }
-  toast.success(`@${targetUsername} ${action === "mute" ? "muted" : action === "timeout" ? `timed out ${durationSec}s` : "banned"}`);
+async function applyMod(streamId: string, actorId: string | null | undefined, target: { id: string; username: string }, action: LiveAction, durationSec = 0): Promise<boolean> {
+  const result = await recordLiveAction(streamId, actorId, target, action, durationSec);
+  if (!result.ok) { toast.error(result.problem); return false; }
+  toast.success(liveActionDone(action, target.username, durationSec));
+  return true;
 }
 
 export function LiveSellerDashboard({
   streamId, hostId, startedAt, viewerCount, scheduledShowId, isFlex = false,
-  fill, startHidden, compact = false, activityNotices = [],
+  fill, startHidden, compact = false, activityNotices = [], viewers: roomViewers,
   currentUserId, currentUsername, currentAvatarUrl,
 }: {
   streamId: string;
@@ -110,6 +96,8 @@ export function LiveSellerDashboard({
   currentUserId?: string | null;
   currentUsername?: string | null;
   currentAvatarUrl?: string | null;
+  /** The live room's own watcher list. Given, the dashboard shows it instead of keeping a second, competing one. */
+  viewers?: readonly PresenceUser[];
   /** Fill the seller-tools column instead of floating at a fixed width. */
   fill?: boolean;
   /** Move existing statistics into the same tab area on stacked or short screens. */
@@ -160,7 +148,15 @@ export function LiveSellerDashboard({
   const [addModSearch, setAddModSearch] = useState("");
   const [, setTick] = useState(0);
 
-  const { viewers } = useStreamPresence(streamId, currentUserId ?? null, currentUsername ?? null, currentAvatarUrl ?? null);
+  // Read-only here: the live room is the one place that reports this account as watching.
+  const ownList = useStreamPresence(roomViewers ? null : streamId, null, null, null);
+  const [actions, setActions] = useState<LiveActionRow[]>([]);
+  const removed = useMemo(() => removedMembers(actions), [actions]);
+  const removedIds = useMemo(() => new Set(removed.map((m) => m.id)), [removed]);
+  const viewers = useMemo(() => (roomViewers ?? ownList.viewers).filter((v) => !removedIds.has(v.user_id)), [roomViewers, ownList.viewers, removedIds]);
+  // Moderators removed during this show, so the host can put one back with one tap.
+  const [formerMods, setFormerMods] = useState<ModRow[]>([]);
+  void currentUsername; void currentAvatarUrl;
 
   useEffect(() => {
     const i = setInterval(() => setTick((t) => t + 1), 5000);
@@ -177,7 +173,7 @@ export function LiveSellerDashboard({
         supabase.from("stream_promotions").select("id, promoter_id, promoter_username, amount, status, created_at").eq("stream_id", streamId).order("created_at", { ascending: false }),
         supabase.from("stream_shoutouts").select("id, buyer_id, buyer_username, amount, message, created_at").eq("stream_id", streamId).order("created_at", { ascending: false }),
         supabase.from("stream_moderators").select("mod_user_id, mod_username").eq("stream_id", streamId),
-        supabase.from("stream_chat_actions").select("target_user_id, target_username, action, expires_at, created_at").eq("stream_id", streamId).order("created_at", { ascending: false }).limit(30),
+        supabase.from("stream_chat_actions").select("target_user_id, target_username, action, expires_at, created_at").eq("stream_id", streamId).order("created_at", { ascending: false }).limit(300),
         scheduledShowId
           ? supabase.from("show_bookmarks" as any).select("id", { count: "exact", head: true }).eq("show_id", scheduledShowId)
           : Promise.resolve({ count: 0 } as any),
@@ -221,6 +217,7 @@ export function LiveSellerDashboard({
       );
 
       setMods((modsRes.data || []) as ModRow[]);
+      setActions((mutesRes.data || []) as LiveActionRow[]);
 
       // Activity feed
       const acts: ActivityRow[] = [];
@@ -240,9 +237,9 @@ export function LiveSellerDashboard({
         id: `s-${x.id}`, kind: "tip", text: `Shout-out from @${x.buyer_username || "viewer"}`,
         amount: Number(x.amount), at: x.created_at,
       }));
-      (mutesRes.data || []).forEach((a: any) => acts.push({
+      (mutesRes.data || []).slice(0, 30).forEach((a: any) => acts.push({
         id: `m-${a.created_at}-${a.target_user_id}`, kind: "mod",
-        text: `${a.action} · @${a.target_username || "user"}`, at: a.created_at,
+        text: `${a.action === "ban" ? "removed from this live" : a.action === "unban" ? "let back in" : a.action} · @${a.target_username || "user"}`, at: a.created_at,
       }));
       acts.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
       setActivity(acts.slice(0, 40));
@@ -297,6 +294,16 @@ export function LiveSellerDashboard({
     [orders],
   );
 
+  async function promote(target: { id: string; username: string }): Promise<boolean> {
+    const { error } = await supabase.from("stream_moderators").insert(moderatorGrantRow(streamId, hostId, target) as any);
+    if (error) { toast.error(promotionProblem(error) ?? "The promotion could not be saved."); return false; }
+    setMods((list) => list.some((m) => m.mod_user_id === target.id) ? list : [...list, { mod_user_id: target.id, mod_username: target.username }]);
+    setFormerMods((list) => list.filter((m) => m.mod_user_id !== target.id));
+    ringLiveDoorbell(streamId, "team");
+    toast.success(`@${target.username} promoted to mod`);
+    return true;
+  }
+
   async function addModerator() {
     const q = addModSearch.trim().replace(/^@/, "");
     if (!q) return;
@@ -304,16 +311,35 @@ export function LiveSellerDashboard({
     const { data: found } = await (supabase.rpc as any)("public_profile_by_username", { _username: q });
     const prof = (Array.isArray(found) ? found[0] : found) as { id: string; username: string } | null | undefined;
     if (!prof) { toast.error(`No user @${q}`); return; }
-    const { error } = await supabase.from("stream_moderators").insert(moderatorGrantRow(streamId, hostId, { id: (prof as any).id, username: (prof as any).username }) as any);
-    if (error) toast.error(promotionProblem(error) ?? "The promotion could not be saved.");
-    else { toast.success(`@${(prof as any).username} promoted to mod`); setAddModSearch(""); }
+    if (await promote({ id: prof.id, username: prof.username })) setAddModSearch("");
   }
 
-  async function removeModerator(modUserId: string, username: string) {
+  async function removeModerator(modUserId: string, username: string, quiet = false): Promise<boolean> {
     const { error } = await supabase.from("stream_moderators").delete()
       .eq("stream_id", streamId).eq("mod_user_id", modUserId);
-    if (error) toast.error(error.message);
-    else toast.success(`@${username} removed as mod`);
+    if (error) { toast.error("The moderator could not be removed. Please try again."); return false; }
+    setMods((list) => list.filter((m) => m.mod_user_id !== modUserId));
+    setFormerMods((list) => [{ mod_user_id: modUserId, mod_username: username }, ...list.filter((m) => m.mod_user_id !== modUserId)]);
+    // Tells every device in the room to re-read the team now: the badge, tools and Private Team Chat go at once.
+    ringLiveDoorbell(streamId, "team");
+    if (!quiet) toast.success(`@${username} removed as mod`);
+    return true;
+  }
+
+  /** Removing a member from this live also ends their moderator role, or the removal would not bind them. */
+  async function act(target: { id: string; username: string }, action: LiveAction, durationSec = 0) {
+    if (action === "ban" && mods.some((m) => m.mod_user_id === target.id) && !(await removeModerator(target.id, target.username, true))) return;
+    if (await applyMod(streamId, currentUserId, target, action, durationSec)) {
+      setActions((list) => [{ ...liveActionRow(streamId, currentUserId ?? "", target, action, durationSec), created_at: new Date().toISOString() }, ...list]);
+    }
+  }
+
+  async function blockEverywhere(target: { id: string; username: string }) {
+    if (!currentUserId || currentUserId !== hostId) return;
+    const { error } = await supabase.from("user_blocks").insert({ blocker_id: currentUserId, blocked_id: target.id });
+    if (error && error.code !== "23505") { toast.error(/staff|admin/i.test(error.message ?? "") ? "Staff members cannot be blocked." : "The block could not be saved. Please try again."); return; }
+    ringLiveDoorbell(streamId, "removal");
+    toast.success(`@${target.username} is blocked from all your shows. You can unblock them in your settings.`);
   }
 
   if (hidden) {
@@ -374,7 +400,7 @@ export function LiveSellerDashboard({
   );
 
   const summary = <>
-<div className={`grid shrink-0 gap-1 ${isFlex ? "grid-cols-3" : "grid-cols-4"}`}>
+<div data-testid="dashboard-tiles" className={`grid shrink-0 gap-1 ${isFlex ? "grid-cols-3" : "grid-cols-4"}`}>
         {!isFlex && <StatTile icon={DollarSign} label="Gross" value={fmtMoney(stats.grossSales)} accent="ring-emerald-500/20" onClick={() => { setCollapsed(false); setOpenStat("gross"); }} />}
         {!isFlex && <StatTile icon={ShoppingBag} label="Orders" value={String(stats.orderCount)} onClick={() => { setCollapsed(false); setTab("buyers"); }} />}
         <StatTile icon={Users} label="Watching" value={String(livePresenceCount)} accent="ring-primary/20" onClick={() => { setCollapsed(false); setTab("watchers"); }} />
@@ -382,12 +408,11 @@ export function LiveSellerDashboard({
         <StatTile icon={Gift} label="Tips" value={fmtMoney(stats.tipsAndPromo)} accent="ring-purple-500/20" onClick={() => setOpenStat("tips")} />
         <StatTile icon={Share2} label="Shares" value={String(shareCount)} onClick={() => setOpenStat("shares")} />
         <StatTile icon={Bookmark} label="Saves" value={String(stats.bookmarks)} onClick={() => setOpenStat("saves")} />
-        <StatTile icon={Shield} label="MOD" value={String(mods.length)} onClick={() => { setCollapsed(false); setTab("mods"); }} />
         <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />
       </div>
 
-      <div className="h-28 shrink-0 overflow-y-auto"><FreeLiveShowBoost streamId={streamId} /></div>
   </>;
+  const boost = <div className="h-28 shrink-0 overflow-y-auto"><FreeLiveShowBoost streamId={streamId} /></div>;
 
   return (
     <div data-testid="audience-dashboard" className={`pointer-events-auto flex min-h-0 flex-col rounded-2xl bg-gradient-to-b from-black/90 via-black/75 to-black/90 p-2 ring-1 ring-white/15 shadow-[0_10px_36px_-6px_rgba(0,0,0,0.7)] backdrop-blur-xl ${fill ? "max-h-[inherit] w-full overflow-hidden" : "max-h-[inherit] w-72 max-w-[calc(100vw-16px)] overflow-hidden sm:w-80"}`}>
@@ -411,26 +436,28 @@ export function LiveSellerDashboard({
       </div>
 
 
-      {!collapsed && !compact && summary}
+      {/* The statistics panel stays in view on every screen; only the weekly boost moves into its own tab when space is short. */}
+      {!collapsed && summary}
+      {!collapsed && !compact && boost}
 
       {!collapsed && (
         <>
           <div className="mt-1.5 flex min-w-0 shrink-0 items-center border-b border-white/10">
           <button type="button" aria-label="Scroll dashboard tabs left" disabled={!tabEdges.left} onClick={() => scrollTabs(-1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-25"><ChevronLeft className="h-4 w-4" /></button>
           <div ref={tabsRef} onScroll={updateTabEdges} role="tablist" aria-label="Live Dashboard sections" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {compact && <TabBtn id="stats" icon={Activity} label="Stats" />}
-            <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
+                        <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
+            <TabBtn id="mods" icon={Shield} label="Mods" count={mods.length} />
             <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />
             <TabBtn id="pending" icon={CreditCard} label="Pending" count={pendingOrders.length} />
             <TabBtn id="winners" icon={Trophy} label="Winners" count={winners.length} />
-            <TabBtn id="mods" icon={Shield} label="Mods" count={mods.length} />
             <TabBtn id="activity" icon={Activity} label="Activity" />
+            {compact && <TabBtn id="stats" icon={Gift} label="Boost" />}
           </div>
           <button type="button" aria-label="Scroll dashboard tabs right" disabled={!tabEdges.right} onClick={() => scrollTabs(1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-25"><ChevronRight className="h-4 w-4" /></button>
           </div>
 
           <div id="live-audience-list" role="tabpanel" aria-label="Live audience list" data-testid="live-audience-list" className="mt-1 h-[280px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg bg-black/40 p-1 ring-1 ring-white/5">
-            {tab === "stats" && summary}
+            {tab === "stats" && boost}
             {tab === "watchers" && activityNotices.some((notice) => notice.kind === "leave") && (
               <div role="log" aria-label="Watcher departures" className="mb-2 border-b border-white/10 px-2 py-2">
                 {activityNotices.filter((notice) => notice.kind === "leave").slice(-10).reverse().map((notice) => (
@@ -454,6 +481,19 @@ export function LiveSellerDashboard({
                   );
                 })
               )
+            )}
+
+            {tab === "watchers" && removed.length > 0 && (
+              <div data-testid="removed-members" className="mt-2 border-t border-white/10 px-2 pt-2">
+                <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-white/60">Removed from this live ({removed.length})</p>
+                <p className="pb-1 text-[11px] text-white/50">Only for this show. They can join your next one.</p>
+                {removed.map((m) => (
+                  <div key={m.id} className="flex min-h-11 items-center justify-between gap-2 py-1 text-xs text-white/90">
+                    <span className="min-w-0 break-all font-bold">@{m.username}</span>
+                    <button type="button" onClick={() => act({ id: m.id, username: m.username }, "unban")} className="min-h-9 shrink-0 rounded-full bg-emerald-500/20 px-3 text-[11px] font-bold text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/30">Let back in</button>
+                  </div>
+                ))}
+              </div>
             )}
 
             {tab === "buyers" && (
@@ -541,13 +581,24 @@ export function LiveSellerDashboard({
                       <span className="font-bold text-white/90">@{m.mod_username}</span>
                       <button
                         onClick={() => removeModerator(m.mod_user_id, m.mod_username)}
-                        className="rounded p-1 text-white/50 hover:bg-rose-500/20 hover:text-rose-200"
-                        title="Remove mod"
+                        className="flex h-11 w-11 items-center justify-center rounded text-white/60 hover:bg-rose-500/20 hover:text-rose-200"
+                        title="Remove mod" aria-label={`Remove @${m.mod_username} as moderator`}
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
                   ))
+                )}
+                {formerMods.length > 0 && (
+                  <div data-testid="former-mods" className="mt-2 border-t border-white/10 pt-2">
+                    <p className="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/60">Removed this show</p>
+                    {formerMods.map((m) => (
+                      <div key={m.mod_user_id} className="flex min-h-11 items-center justify-between gap-2 px-1.5 text-[11px] text-white/80">
+                        <span className="min-w-0 break-all">@{m.mod_username}</span>
+                        <button type="button" onClick={() => promote({ id: m.mod_user_id, username: m.mod_username })} className="min-h-9 shrink-0 rounded-full bg-blue-500/20 px-3 font-bold text-blue-200 ring-1 ring-blue-500/30 hover:bg-blue-500/30">Make mod again</button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </>
             )}
@@ -592,30 +643,38 @@ export function LiveSellerDashboard({
               <button onClick={() => setOpenUser(null)} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
             </div>
             <div className="space-y-1.5">
-              <button onClick={() => { applyMod(streamId, openUser.id, openUser.username, "mute"); setOpenUser(null); }}
-                className="flex w-full items-center gap-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 ring-1 ring-amber-500/30 hover:bg-amber-500/25">
-                <VolumeX className="h-3.5 w-3.5" /> Mute in chat
-              </button>
-              <button onClick={() => { applyMod(streamId, openUser.id, openUser.username, "timeout", 300); setOpenUser(null); }}
-                className="flex w-full items-center gap-2 rounded-lg bg-orange-500/15 px-3 py-2 text-xs font-bold text-orange-200 ring-1 ring-orange-500/30 hover:bg-orange-500/25">
-                <Clock4 className="h-3.5 w-3.5" /> Timeout 5 minutes
-              </button>
-              <button onClick={() => { applyMod(streamId, openUser.id, openUser.username, "ban"); setOpenUser(null); }}
-                className="flex w-full items-center gap-2 rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-200 ring-1 ring-rose-500/30 hover:bg-rose-500/25">
-                <Ban className="h-3.5 w-3.5" /> Block from stream
-              </button>
-              <button onClick={() => { applyMod(streamId, openUser.id, openUser.username, "unmute"); setOpenUser(null); }}
-                className="flex w-full items-center gap-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
-                <UserX className="h-3.5 w-3.5" /> Unmute / Unblock
-              </button>
-              {!mods.some((m) => m.mod_user_id === openUser.id) && openUser.id !== hostId && (
+              {removedIds.has(openUser.id) ? (
+                <button onClick={() => { void act(openUser, "unban"); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
+                  <UserX className="h-3.5 w-3.5" /> Let back into this live
+                </button>
+              ) : (<>
+                <button onClick={() => { void act(openUser, "mute"); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 ring-1 ring-amber-500/30 hover:bg-amber-500/25">
+                  <VolumeX className="h-3.5 w-3.5" /> Mute in chat
+                </button>
+                <button onClick={() => { void act(openUser, "timeout", 300); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-orange-500/15 px-3 py-2 text-xs font-bold text-orange-200 ring-1 ring-orange-500/30 hover:bg-orange-500/25">
+                  <Clock4 className="h-3.5 w-3.5" /> Timeout 5 minutes
+                </button>
+                <button onClick={() => { void act(openUser, "unmute"); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
+                  <UserX className="h-3.5 w-3.5" /> Unmute
+                </button>
+                <button data-testid="remove-from-live" onClick={() => { void act(openUser, "ban"); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-rose-500/15 px-3 py-2 text-left text-xs font-bold text-rose-200 ring-1 ring-rose-500/30 hover:bg-rose-500/25">
+                  <Ban className="h-3.5 w-3.5 shrink-0" /> <span>Remove from this live<span className="block text-[10px] font-normal text-rose-200/70">This show only. You can let them back in.</span></span>
+                </button>
+              </>)}
+              {currentUserId === hostId && (
+                <button onClick={() => { void blockEverywhere(openUser); setOpenUser(null); }}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-red-700/20 px-3 py-2 text-left text-xs font-bold text-red-200 ring-1 ring-red-500/40 hover:bg-red-700/30">
+                  <Ban className="h-3.5 w-3.5 shrink-0" /> <span>Block from all my shows<span className="block text-[10px] font-normal text-red-200/70">Permanent until you unblock them.</span></span>
+                </button>
+              )}
+              {!mods.some((m) => m.mod_user_id === openUser.id) && openUser.id !== hostId && !removedIds.has(openUser.id) && (
                 <button
-                  onClick={async () => {
-                    const { error } = await supabase.from("stream_moderators").insert(moderatorGrantRow(streamId, hostId, { id: openUser.id, username: openUser.username }) as any);
-                    if (error) { toast.error(promotionProblem(error) ?? "The promotion could not be saved."); return; }
-                    toast.success(`@${openUser.username} promoted to mod`);
-                    setOpenUser(null);
-                  }}
+                  onClick={async () => { if (await promote(openUser)) setOpenUser(null); }}
                   className="flex w-full items-center gap-2 rounded-lg bg-blue-500/15 px-3 py-2 text-xs font-bold text-blue-200 ring-1 ring-blue-500/30 hover:bg-blue-500/25"
                 >
                   <Shield className="h-3.5 w-3.5" /> Promote to mod

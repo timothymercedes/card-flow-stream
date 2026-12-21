@@ -1,6 +1,9 @@
 import { needsCreatorHandoff } from "@/lib/koRules";
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { liveChatRole, moderatorWarningText } from "@/lib/liveModerators";
+import { liveActionDone, liveRestriction, REMOVED_BODY, REMOVED_TITLE, type LiveAction } from "@/lib/liveRemoval";
+import { recordLiveAction } from "@/lib/liveModeration";
+import { ringLiveDoorbell, useLiveDoorbell } from "@/lib/liveDoorbell";
 import { broadcastElsewhereFrom, broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
 import { liveEstimatedTotalCents } from "@/lib/liveEstimate";
 import { ActivityDot } from "@/components/ActivityDot";
@@ -687,6 +690,7 @@ function LiveDetail() {
 
   const isSeller = !!user && stream && user.id === stream.seller_id;
   const breakReveal = useBreakWheel(id, user?.id, !!isSeller, stream?.break_wheel_started_at ?? null, !!stream?.break_wheel_spinning);
+  const reloadMods = useRef<() => void>(() => {});
   const isStaffRef = useRef(false);
   useEffect(() => { isStaffRef.current = isStaff; }, [isStaff]);
   // Who moderates this show, for the MOD badge on messages. Buyers are not sent live updates about the team, so the
@@ -696,9 +700,29 @@ function LiveDetail() {
     let cancelled = false;
     const load = () => { (supabase.rpc as any)("list_stream_moderators", { _stream_id: id }).then(({ data, error }: any) => { if (!cancelled && !error) setMods(data || []); }); };
     load();
-    const timer = window.setInterval(load, 30000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    reloadMods.current = load;
+    const timer = window.setInterval(load, 15000);
+    return () => { cancelled = true; reloadMods.current = () => {}; window.clearInterval(timer); };
   }, [user?.id, id, isStaff]);
+  // Removals and team changes: the host's or a moderator's device rings, and every device re-reads the real
+  // records at once (buyers are not sent live updates about either). Badges, tools and the removed screen follow.
+  const reloadActions = useRef<() => void>(() => {});
+  useEffect(() => {
+    let cancelled = false;
+    reloadActions.current = () => {
+      supabase.from("stream_chat_actions").select("*").eq("stream_id", id).order("created_at", { ascending: false })
+        .then(({ data, error }) => { if (!cancelled && !error && data) setChatActions(data); });
+    };
+    // A backstop for a missed ring, so a removal can never be outrun by keeping the page open.
+    const timer = window.setInterval(() => reloadActions.current(), 20000);
+    return () => { cancelled = true; reloadActions.current = () => {}; window.clearInterval(timer); };
+  }, [id]);
+  const [removalTick, setRemovalTick] = useState(0);
+  useLiveDoorbell(id, (kind) => {
+    if (kind === "team") { reloadMods.current(); refreshModChat.current(); }
+    if (kind === "removal") { reloadActions.current(); setRemovalTick((n) => n + 1); }
+    if (kind === "photo") void refreshAudienceChat.current();
+  });
   // The moment this account joins the show's team, the Private Team Chat itself is loaded (not only its button),
   // and a member promoted while watching is told. Leaving the team is handled by the access checks themselves.
   const teamAnswerRef = useRef<{ key: string; allowed: boolean } | null>(null);
@@ -1439,9 +1463,11 @@ function LiveDetail() {
   }, [user?.id, stream?.seller_id]);
 
   // 🆕 Live viewer presence (DB-backed; heartbeat + 1-min idle removal). Used for viewer list.
+  // A member removed from this show is no longer counted or listed as watching it.
+  const removedByAction = !!user && stream?.seller_id !== user.id && liveRestriction(chatActions, user.id, Date.now()) === "removed";
   const { viewers: liveViewers } = useStreamPresence(
     id || null,
-    user?.id || null,
+    removedByAction ? null : user?.id || null,
     profile?.username || null,
     profile?.avatar_url || null,
   );
@@ -2654,38 +2680,27 @@ function LiveDetail() {
       supabase.removeChannel(ch);
     };
   }, [user]);
+  // Removal records for this show. They are read again whenever an action arrives or the room is told something
+  // changed; a failed read keeps what is on screen.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("stream_user_bans")
-        .select("banned_user_id")
-        .eq("stream_id", id);
-      if (!cancelled) setStreamBannedIds(new Set((data || []).map((r: any) => r.banned_user_id)));
-    })();
-    const ch = supabase
-      .channel(`stream-bans-${id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "stream_user_bans", filter: `stream_id=eq.${id}` },
-        () => {
-          supabase
-            .from("stream_user_bans")
-            .select("banned_user_id")
-            .eq("stream_id", id)
-            .then(({ data }) =>
-              setStreamBannedIds(new Set((data || []).map((r: any) => r.banned_user_id))),
-            );
-        },
-      )
-      .subscribe();
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(ch);
-    };
-  }, [id]);
+    supabase.from("stream_user_bans").select("banned_user_id").eq("stream_id", id).then(({ data, error }) => {
+      if (!cancelled && !error) setStreamBannedIds(new Set((data || []).map((r: any) => r.banned_user_id)));
+    });
+    return () => { cancelled = true; };
+  }, [id, user?.id, chatActions.length, removalTick]);
   const meStreamBanned = !!user && streamBannedIds.has(user.id);
   const meBlockedOrBanned = meBlocked || meStreamBanned;
+  // Removed from THIS show by the host or a moderator: the room is covered and nothing in it can be used.
+  // The latest recorded action decides, so being let back in clears it at once. Never applies to the host.
+  const myRestriction = liveRestriction(chatActions, user?.id, Date.now());
+  const meRemoved = !!user && stream?.seller_id !== user.id && (myRestriction === "removed" || (meStreamBanned && myRestriction === null && !chatActions.some((a) => a.target_user_id === user.id && a.action === "unban")));
+  const wasRemoved = useRef(false);
+  useEffect(() => {
+    if (meRemoved && !wasRemoved.current) { setAudioUnmuted(false); toast.error(REMOVED_TITLE); }
+    if (!meRemoved && wasRemoved.current) toast.success("The host let you back into this live.");
+    wasRemoved.current = meRemoved;
+  }, [meRemoved]);
 
   // 🆕 Perf: pre-compute the visible chat list once per render instead of
   // re-filtering inside JSX on every paint. Cap to the last 80 messages so
@@ -2940,7 +2955,8 @@ function LiveDetail() {
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (meBlockedOrBanned) return toast.error("You can't chat right now (muted by mod)");
+    if (meRemoved) return toast.error(REMOVED_TITLE);
+    if (meBlockedOrBanned) return toast.error("You can't chat right now (muted by a moderator)");
     // 🆕 Slow-mode (host & mods bypass)
     const slow = Math.max(0, Number((stream as any)?.chat_slow_mode_sec || 0));
     if (slow > 0 && !isSeller && !isMod) {
@@ -3062,7 +3078,7 @@ function LiveDetail() {
     if (!user || !profile) return;
     if (isSeller) return;
     if (await openStreamFixPaymentIfNeeded()) return;
-    if (meBlockedOrBanned) return toast.error("You're banned/muted in this stream");
+    if (meBlockedOrBanned) return toast.error(meRemoved ? REMOVED_TITLE : "You're muted in this live");
     if (stream.status !== "live") return toast.error("Auction ended");
     if (!auctionLive) return toast.error("Auction not running");
     const cur = Number(stream.current_bid || 0);
@@ -3185,29 +3201,14 @@ function LiveDetail() {
   // 🆕 Mod chat action — mute/timeout/ban/unblock
   async function chatAction(
     target: { userId: string; username: string },
-    action: "mute" | "timeout" | "ban" | "unmute" | "unban",
+    action: LiveAction,
     minutes = 5,
   ) {
     if (!isStaff || !user) return;
-    const expires_at =
-      action === "timeout" ? new Date(Date.now() + minutes * 60_000).toISOString() : null;
-    const { error } = await supabase.from("stream_chat_actions").insert({
-      stream_id: id,
-      target_user_id: target.userId,
-      target_username: target.username,
-      action,
-      by_user_id: user.id,
-      expires_at,
-    });
-    if (error) return toast.error(error.message);
-    const labels: Record<string, string> = {
-      mute: "muted 🔇",
-      timeout: `timed out for ${minutes}m ⏱️`,
-      ban: "banned 🚫",
-      unmute: "unmuted ✅",
-      unban: "unbanned ✅",
-    };
-    toast.success(`@${target.username} ${labels[action]}`);
+    const result = await recordLiveAction(id, user.id, { id: target.userId, username: target.username }, action, action === "timeout" ? minutes * 60 : 0);
+    if (!result.ok) return toast.error(result.problem);
+    reloadActions.current();
+    toast.success(liveActionDone(action, target.username, minutes * 60));
     setChatActionMenu(null);
   }
 
@@ -4684,6 +4685,16 @@ function LiveDetail() {
       onTouchEnd={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchEnd}
     >
       {intlAck.modal}
+      {meRemoved && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="removed-title" data-testid="removed-screen" className="fixed inset-0 z-[500] flex items-center justify-center bg-black/80 p-6 text-center backdrop-blur-2xl">
+          <div className="max-w-sm rounded-2xl bg-card p-6 text-foreground shadow-2xl ring-1 ring-white/10">
+            <Ban className="mx-auto h-10 w-10 text-destructive" aria-hidden="true" />
+            <h2 id="removed-title" className="mt-3 text-lg font-extrabold">{REMOVED_TITLE}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">{REMOVED_BODY}</p>
+            <Link to="/live" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground">Browse other live shows</Link>
+          </div>
+        </div>
+      )}
       {stream && <MatureRoomGate streamId={stream.id} tags={stream.tcg_tags} isHost={!!isSeller} />}
       {stream && stream.mode === "show_off" && stream.status !== "ended" && <FlexSoundboard streamId={stream.id} isHost={!!isSeller} trigger={false} />}
       {stream && stream.mode === "show_off" && stream.status !== "ended" && isSeller && (
@@ -4751,7 +4762,7 @@ function LiveDetail() {
               onVideoMetrics={setObsMetrics}
               onPlaybackState={setPlaybackState}
               onStatus={onLiveStatus}
-              muted={!audioUnmuted}
+              muted={!audioUnmuted || meRemoved}
               audioOnly={audioOnly}
               onAudioOnlyChange={changeAudioOnly}
             />
@@ -4765,7 +4776,7 @@ function LiveDetail() {
             onVideoMetrics={setObsMetrics}
             onPlaybackState={setPlaybackState}
             onStatus={onLiveStatus}
-            muted={isSeller ? true : !audioUnmuted}
+            muted={isSeller ? true : !audioUnmuted || meRemoved}
             onSoundBlocked={() => setAudioUnmuted(false)}
           />
           )
@@ -6874,6 +6885,7 @@ function LiveDetail() {
             fill={sideOn}
             compact={showChat || stacked || viewportH < 600}
             activityNotices={activityNotices}
+            viewers={liveViewers}
             startHidden={stacked}
             streamId={stream.id}
             hostId={stream.seller_id}
@@ -8075,17 +8087,17 @@ function LiveDetail() {
                 onClick={() => chatAction(chatActionMenu, "ban")}
                 className="flex items-center justify-center gap-1 rounded-lg bg-red-500/20 py-2 text-xs font-bold text-red-300"
               >
-                <Ban className="h-3.5 w-3.5" /> Ban
+                <Ban className="h-3.5 w-3.5" /> Remove from this live
               </button>
               <button
-                onClick={() => chatAction(chatActionMenu, "unmute")}
+                onClick={() => chatAction(chatActionMenu, liveRestriction(chatActions, chatActionMenu.userId, Date.now()) === "removed" ? "unban" : "unmute")}
                 className="flex items-center justify-center gap-1 rounded-lg bg-primary/20 py-2 text-xs font-bold text-primary"
               >
-                ✅ Lift mute/ban
+                ✅ {liveRestriction(chatActions, chatActionMenu.userId, Date.now()) === "removed" ? "Let back in" : "Lift mute"}
               </button>
             </div>
             <p className="mt-3 text-[10px] text-muted-foreground">
-              A warning is posted in Public Chat and alerts that member. Mute hides their chat & blocks bidding. Timeout expires automatically.
+              A warning is posted in Public Chat and alerts that member. Mute hides their chat & blocks bidding. Timeout expires automatically. A removal is for this live only and can be lifted any time.
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
+import { featuredFirst } from '@/lib/featuredPosts';
 import { searchEmptyText, searchMatches, useSearchTerm } from "@/lib/searchTerm";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { useEffect } from 'react';
@@ -33,9 +34,11 @@ export function HomeSocialPreview({ onEmpty, onShown }: { onEmpty?: (empty: bool
   const hubPosts = usePbHubPosts(feed.posts);
   const grouped = groupVaultActivity(feed.posts);
   const vaultGroups = new Map(grouped.flatMap(g => g.type === 'vault' ? [[g.group.anchor.id, g.group] as const] : []));
-  const items = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
+  const ordered = [...grouped.map(g => ({ kind: 'feed' as const, post: g.type === 'vault' ? g.group.anchor : g.post })), ...(profiles.data?.posts ?? []).filter(post => !isReelPost(post)).map(post => ({kind:'personal' as const,post}))]
     .filter(item => discoveryAllowed(preferences, preferences.search ? `${item.post.caption} @${item.post.username}` : item.post.caption))
-    .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at)).slice(0,10);
+    .sort((a,b) => b.post.created_at.localeCompare(a.post.created_at));
+  // The Owner's featured post comes first while its time runs (src/lib/featuredPosts.ts).
+  const items = featuredFirst(ordered, item => item.post.id, Date.now()).slice(0,10);
   // A burst of one member's Vault posts folds into a single card, so read further until the row is filled.
   const short = items.length < 10 && feed.hasNextPage && !feed.isFetching && !feed.isError && (feed.data?.pages.length ?? 0) < 6;
   const fetchMore = feed.fetchNextPage;

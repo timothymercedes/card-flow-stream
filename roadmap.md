@@ -1837,3 +1837,6 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] Comment names show the real member instead of "Collector".
 - [ ] Dashboard: the 8-tile panel always visible, Mods tab easy to reach.
 - [ ] Owner's uploaded picture (image-22) shown first in the Home Community section and at the top of the Community Feed for two weeks.
+- [ ] Post pictures (Dec 21 02:39 UTC): tapping a picture in a post shows "Profile not available or private"; a profile picture opens but cannot be reacted to; the person who posted must see who reacted to their posts, pictures and videos.
+- [ ] Platform-wide (Dec 21 02:42 UTC): every profile link from a post opens the right profile (never "not available" for a member that exists and is visible); any opened picture has reactions, comments and sharing; the poster sees who reacted.
+- [ ] Photo approval: rehearsed 31/31 in release-candidates/live-photo-approval; Owner's question was closed unanswered — ask again in the final reply; not applied.
