@@ -1,7 +1,16 @@
 import { CJ_MIN_NET_PROFIT_CENTS } from "./cjProfitPolicy";
 /** Stage 2 qualification rules (pure). A variant is sellable only with live stock, a confirmed US shipping quote and >= $3 net profit. */
 export const MIN_NET_PROFIT_CENTS = CJ_MIN_NET_PROFIT_CENTS;
-export const REQUALIFY_AFTER_HOURS = 20; // public projection hides options after 24h without a fresh check
+/** A listed product is due for another check after this long. Popular products are taken first, so they are re-checked about daily; the rest rotate oldest first inside the supplier's validity window (bazaar_suppliers.stale_after_hours, 72h for CJ by Owner decision Dec 21 2026). */
+export const REQUALIFY_AFTER_HOURS = 20;
+/** Popular = most ordered or taken to checkout in this window; capped so popular products can never use up the whole rotation. */
+export const POPULAR_WINDOW_DAYS = 30;
+export const POPULAR_DAILY_LIMIT = 200;
+export function popularProductIds(rows: { product_id: string | null; quantity: number | null }[], limit = POPULAR_DAILY_LIMIT): string[] {
+  const n = new Map<string, number>();
+  for (const r of rows) if (r.product_id) n.set(r.product_id, (n.get(r.product_id) ?? 0) + Math.max(1, r.quantity ?? 1));
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([id]) => id);
+}
 
 export type QualifyInput = { stock: number | null; shippingConfirmed: boolean; shippingCents: number | null; priceCents: number | null; profitCents: number | null; belowFloor: boolean };
 export type QualifyReason = "out_of_stock" | "no_us_shipping" | "below_floor" | "no_price";

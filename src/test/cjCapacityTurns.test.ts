@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { qualifyTurn } from "@/lib/suppliers/cjQualify";
+import { popularProductIds, qualifyTurn } from "@/lib/suppliers/cjQualify";
 import { runHostedTick } from "@/lib/suppliers/cjHostedWorker.server";
 
 /** Database stand-in holding listed products with an old check and never-checked drafts. */
-function fakeDb(listed: string[], drafts: string[]) {
+function fakeDb(listed: string[], drafts: string[], popular: string[] = []) {
   const picked: string[] = [], writes: string[] = [];
   const answer = (table: string, op: string, steps: [string, unknown[]][]) => {
     const has = (m: string) => steps.some(([n]) => n === m);
@@ -11,10 +11,12 @@ function fakeDb(listed: string[], drafts: string[]) {
     if (table === "bazaar_suppliers") return { data: { id: "sup-1" }, error: null };
     if (table === "bazaar_stores") return { data: { id: "store-1" }, error: null };
     if (table === "bazaar_scan_coordinator") return { data: { last_error: null, last_run_at: null }, error: null };
+    if (table === "bazaar_order_items") return { data: popular.map((id) => ({ product_id: id, quantity: 1 })), error: null };
     if (table === "bazaar_pricing_rules") return { data: { scope: "default", markup_percent: 15, min_profit_cents: 200 }, error: null };
     if (table === "bazaar_supplier_product_links" && has("not")) {
       const skip = String(steps.find(([n]) => n === "not")![1][2]);
-      const pool = has("lt") ? listed : has("is") ? drafts : [];
+      const only = steps.find(([n]) => n === "in")?.[1][1] as string[] | undefined;
+      const pool = (has("lt") ? listed : has("is") ? drafts : []).filter((x) => !only || only.includes(x));
       const id = pool.find((x) => !skip.includes(x));
       if (id) picked.push(id);
       return { data: id ? [{ product_id: id }] : [], error: null };
@@ -58,5 +60,13 @@ describe("catalog scan shares CJ's limited daily allowance between listed produc
   it("the ordering removes nothing: no product or option row is deleted", async () => {
     const f = fakeDb(["listed-1"], ["draft-1"]); await runHostedTick(f.db, { budgetMs: 50_000, cj });
     expect(f.writes.filter((w) => w.startsWith("delete:"))).toEqual([]);
+  });
+  it("popular products are re-checked first, then the rest of the catalog rotates oldest first", async () => {
+    const f = fakeDb(["old-1", "old-2", "hot-1"], [], ["hot-1"]); await runHostedTick(f.db, { budgetMs: 50_000, cj });
+    expect(order(f.picked)).toEqual(["hot-1", "old-1", "old-2"]);
+  });
+  it("popularity ranks by units ordered and is capped so it cannot take over the rotation", () => {
+    const rows = [{ product_id: "a", quantity: 1 }, { product_id: "b", quantity: 3 }, { product_id: "a", quantity: 1 }, { product_id: null, quantity: 9 }, { product_id: "c", quantity: 1 }];
+    expect(popularProductIds(rows, 2)).toEqual(["b", "a"]);
   });
 });

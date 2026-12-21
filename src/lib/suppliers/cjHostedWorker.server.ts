@@ -14,7 +14,7 @@ import type { PricingRule } from "@/lib/bazaarPricing";
 import type { CJDropshippingAdapter } from "./cjAdapter.server";
 import { htmlToText, CJ_SUPPLIER_NAME } from "./cjImport";
 import { cheapestQuote, landedPrice } from "./cjImport";
-import { productDecision, qualifyTurn, qualifyVariant, REQUALIFY_AFTER_HOURS, type QualifyTurn } from "./cjQualify";
+import { popularProductIds, productDecision, qualifyTurn, qualifyVariant, POPULAR_WINDOW_DAYS, REQUALIFY_AFTER_HOURS, type QualifyTurn } from "./cjQualify";
 import { advance, departmentForProduct, emptyState, outcomeFor, pickOptions, priceOption, BULK_PAGE_SIZE, LEASE_SECONDS, type BulkState, type RejectReason } from "./cjBulk";
 
 type Db = SupabaseClient<Database>;
@@ -204,7 +204,7 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
  * re-checked before a never-checked draft, on a "draft" turn the other way round. Neither kind can starve
  * the other, and nothing is removed or unpublished by the ordering itself.
  */
-async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn, empty: { draft: boolean; published: boolean }): Promise<string | null> {
+async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn, empty: { draft: boolean; published: boolean; popular?: string[] }): Promise<string | null> {
   const { db } = ctx;
   const excl = skip.size ? `(${[...skip].join(",")})` : "(00000000-0000-0000-0000-000000000000)";
   // A kind that had nothing left is not asked again in the same run: with no draft waiting, that question reads
@@ -218,7 +218,24 @@ async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn, emp
   const published = async () => {
     if (empty.published) return null;
     const cutoff = new Date(Date.now() - REQUALIFY_AFTER_HOURS * 3600_000).toISOString();
-    const { data } = await db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "approved").lt("last_synced_at", cutoff).eq("bazaar_products.status", "published").not("product_id", "in", excl).order("last_synced_at").limit(1);
+    const due = (only?: string[]) => {
+      let q = db.from("bazaar_supplier_product_links").select("product_id,bazaar_products!inner(status)").eq("supplier_id", ctx.supplierId).eq("review_status", "approved").lt("last_synced_at", cutoff).eq("bazaar_products.status", "published").not("product_id", "in", excl);
+      if (only) q = q.in("product_id", only);
+      return q.order("last_synced_at").limit(1);
+    };
+    // Popular products (most ordered or taken to checkout lately) are re-checked first, so they stay fresh daily;
+    // everything else rotates oldest first. Read once per run, and not asked again once none is due.
+    if (!empty.popular) {
+      const since = new Date(Date.now() - POPULAR_WINDOW_DAYS * 86_400_000).toISOString();
+      const { data: sold } = await db.from("bazaar_order_items").select("product_id,quantity").gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
+      empty.popular = popularProductIds(sold ?? []);
+    }
+    if (empty.popular.length) {
+      const { data: hot } = await due(empty.popular);
+      if (hot?.[0]) return hot[0].product_id;
+      if (hot) empty.popular = [];
+    }
+    const { data } = await due();
     if (data && data.length === 0) empty.published = true;
     return data?.[0]?.product_id ?? null;
   };
