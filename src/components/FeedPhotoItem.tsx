@@ -4,6 +4,7 @@ import { ImageOff, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { isFeedVideoUrl } from '@/lib/feedVideo';
+import { PictureDialog, type PicturePost } from './PictureDetails';
 
 /** A regular video post: plays in place with the dark player, loads only its first details until played. */
 export function FeedVideoItem({ src, caption = '' }: { src: string; caption?: string }) {
@@ -16,11 +17,12 @@ export function FeedVideoItem({ src, caption = '' }: { src: string; caption?: st
 }
 
 /** Uses only the supplied authorized source; never substitutes storage/signed URLs. */
-export function FeedPhotoItem(props: { src: string; caption?: string }) {
-  return isFeedVideoUrl(props.src) ? <FeedVideoItem {...props} /> : <FeedPhoto {...props} />;
+/** post: who posted it and its post, so the opened photo shows the author, caption, reactions and comments. */
+export function FeedPhotoItem({ post, ...props }: { src: string; caption?: string; post?: PicturePost | null | undefined }) {
+  return isFeedVideoUrl(props.src) ? <FeedVideoItem {...props} /> : <FeedPhoto {...props} post={post} />;
 }
 
-function FeedPhoto({ src, caption = '' }: { src: string; caption?: string }) {
+function FeedPhoto({ src, caption = '', post }: { src: string; caption?: string; post?: PicturePost | null | undefined }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -31,6 +33,6 @@ function FeedPhoto({ src, caption = '' }: { src: string; caption?: string }) {
         {loading && <span className="absolute inset-0 animate-pulse bg-muted" aria-label="Loading photo" />}
         <StorageImage key={`${src}:${attempt}`} src={src} alt={caption || 'Community post photo'} loading="lazy" onLoad={() => setLoading(false)} onError={() => { setFailed(true); setLoading(false); }} className="max-h-96 w-full object-contain" />
       </Button>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-[min(94vw,960px)]"><DialogTitle>Post photo</DialogTitle><DialogDescription>{caption || 'Community photograph'}</DialogDescription><StorageImage src={src} alt={caption || 'Community post photo'} className="max-h-[72dvh] w-full object-contain" /></DialogContent></Dialog>
+    {post ? <PictureDialog open={open} onOpenChange={setOpen} src={src} alt={caption || 'Community post photo'} post={post} /> : <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-[min(94vw,960px)]"><DialogTitle>Post photo</DialogTitle><DialogDescription>{caption || 'Community photograph'}</DialogDescription><StorageImage src={src} alt={caption || 'Community post photo'} className="max-h-[72dvh] w-full object-contain" /></DialogContent></Dialog>}
   </div>;
 }

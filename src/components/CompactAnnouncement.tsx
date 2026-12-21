@@ -142,7 +142,7 @@ export function ActivityCard<P extends CommunityActivityPost & { id: string; use
       text={hub ? pbHubCaption(post.caption) : aboutProfile ? post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`) : post.caption}
       thumbs={thumb ? [aboutProfile && image
         // The picture opens full size with this post's reactions, comments and sharing; the button goes to the profile.
-        ? <PersonalPhotoViewer key="thumb" src={image} alt="Profile picture update" caption={post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`)} postId={engagement ? post.id : null} trigger={thumb} />
+        ? <PersonalPhotoViewer key="thumb" src={image} alt="Profile picture update" caption={post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`)} postId={engagement ? post.id : null} trigger={thumb} post={{ username: post.username, userId: post.user_id, date: post.created_at, caption: post.caption.replace(/^@[A-Za-z0-9_.]+/, `@${post.username}`), engagement: engagement ? { source: 'feed', postId: post.id, allowComments: post.allow_comments ?? true } : null }} />
         : href ? <a key="thumb" href={href} aria-label={label}>{thumb}</a> : <span key="thumb">{thumb}</span>] : []}
       action={aboutProfile ? <Link to="/@{$username}" params={{ username: post.username }} className={ACTION}>{label}</Link> : href ? <a href={href} className={ACTION}>{label}</a> : null}
       footer={engagement ? <SocialEngagement source="feed" postId={post.id} allowComments={post.allow_comments ?? true} /> : undefined}

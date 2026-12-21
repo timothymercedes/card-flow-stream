@@ -82,7 +82,7 @@ function PostPage() {
                 </div>
               ) : card.caption && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{card.caption}</p>}
               {card.imageUrl && (isFeedVideoUrl(card.imageUrl) ? <FeedVideoItem src={card.imageUrl} caption={`Video posted by @${card.authorUsername}`} /> : <StorageImage src={card.imageUrl} alt={`Photo posted by @${card.authorUsername}`} className="mt-3 max-h-[70dvh] w-full rounded-lg object-contain" />)}
-              {card.media.length > 0 && <div className={`mt-3 grid gap-2 overflow-hidden rounded-lg ${card.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{card.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user.id} />)}</div>}
+              {card.media.length > 0 && <div className={`mt-3 grid gap-2 overflow-hidden rounded-lg ${card.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{card.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user.id} post={{ username: card.authorUsername, date: card.createdAt, caption: card.caption, engagement: { source: card.source, postId: card.postId, photoId: m.id, allowComments: card.allowComments } }} />)}</div>}
               <SocialEngagement source={card.source} postId={card.postId} allowComments={card.allowComments} defaultOpen />
             </article>
           )}

@@ -628,7 +628,7 @@ function Feed() {
                     <span className="flex shrink-0 items-center gap-1">{user && !s.mine && <button type="button" onClick={() => setHidden(s.id, true)} aria-label={tx("Hide this post")} title={tx("Hide this post")} className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><EyeOff className="h-3.5 w-3.5" /></button>}<Link to="/@{$username}" params={{ username: s.username }} hash={`post-${s.id}`} className="shrink-0 text-xs font-bold text-primary hover:underline">{s.mine ? "Edit on profile" : "View profile"}</Link></span>
                   </div>
                   {s.caption && <FeedCaption text={s.caption} />}
-                  {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} />)}</div>}
+                  {s.media.length > 0 && <div className={`mt-2 grid gap-2 overflow-hidden rounded-lg ${s.media.length > 1 ? "sm:grid-cols-2" : ""}`}>{s.media.map((m) => <PersonalVisitorMedia key={m.id} id={m.id} kind={m.kind} viewer={user?.id} post={{ username: s.username, userId: s.user_id, date: s.created_at, caption: s.caption, engagement: { source: 'personal', postId: s.id, photoId: m.id, allowComments: s.allow_comments } }} />)}</div>}
                   <SocialEngagement source="personal" postId={s.id} allowComments={s.allow_comments} />
                 </div>
               );
@@ -674,7 +674,7 @@ function Feed() {
                 ) : (
                   <FeedCaption text={isHub ? pbHubCaption(p.caption) : p.caption} />
                 )}
-                {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} /> : null}
+                {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} post={{ username: p.username, userId: p.user_id, date: p.created_at, caption: isHub ? pbHubCaption(p.caption) : p.caption, engagement: { source: 'feed', postId: p.id, photoId: p.id, allowComments: p.allow_comments } }} /> : null}
                 {p.image_url && !p.activity_kind && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}

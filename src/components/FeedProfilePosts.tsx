@@ -48,6 +48,7 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not delete.'); } finally { setBusy(false); }
   };
 
+  const pictureOf = (p: FeedPost) => ({ username, userId: userId ?? null, date: p.created_at, caption: p.caption, engagement: { source: 'feed' as const, postId: p.id, photoId: p.id, allowComments: p.allow_comments } });
   const audienceOf = (p: FeedPost) => AUDIENCES[p.visibility] ?? 'Only me';
   const controls = (p: FeedPost) => owner && editing !== p.id ? <>
     <Button variant="ghost" size="icon" aria-label={layout === 'photos' ? 'Edit photo caption' : 'Edit feed post'} title="Edit caption and audience" disabled={busy} onClick={() => { setEditing(p.id); setText(p.caption ?? ''); setAudience(p.visibility in AUDIENCES ? p.visibility : 'public'); }}><Pencil /></Button>
@@ -68,10 +69,10 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
   // A member's own photo, video and text posts stay full size; only automatic announcements are compact.
   const full = (p: FeedPost) => (
     <article id={layout === 'posts' ? `post-${p.id}` : undefined} key={p.id} className="profile-post-card">
-      {layout === 'photos' && p.image_url && <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />}
+      {layout === 'photos' && p.image_url && <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} post={pictureOf(p)} />}
       <ProfilePostHeader userId={userId} username={username} iso={p.created_at} audience={audienceOf(p)} controls={controls(p)} />
       {editing === p.id ? editor(p) : p.caption ? <div className="mt-3"><FeedCaption text={p.caption} /></div> : null}
-      {layout === 'posts' && p.image_url && <div className="profile-post-media">{isFeedVideoUrl(p.image_url) ? <FeedVideoItem src={p.image_url} caption={p.caption ?? ''} /> : <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} />}</div>}
+      {layout === 'posts' && p.image_url && <div className="profile-post-media">{isFeedVideoUrl(p.image_url) ? <FeedVideoItem src={p.image_url} caption={p.caption ?? ''} /> : <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} post={pictureOf(p)} />}</div>}
       {p.image_url && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
       <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
     </article>
