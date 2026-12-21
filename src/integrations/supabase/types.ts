@@ -3480,6 +3480,9 @@ export type Database = {
           deleted_by: string | null
           id: string
           image_path: string | null
+          image_reviewed_at: string | null
+          image_reviewed_by: string | null
+          image_status: string | null
           is_announcement: boolean
           is_hype: boolean
           is_system: boolean
@@ -3500,6 +3503,9 @@ export type Database = {
           deleted_by?: string | null
           id?: string
           image_path?: string | null
+          image_reviewed_at?: string | null
+          image_reviewed_by?: string | null
+          image_status?: string | null
           is_announcement?: boolean
           is_hype?: boolean
           is_system?: boolean
@@ -3519,6 +3525,9 @@ export type Database = {
           deleted_by?: string | null
           id?: string
           image_path?: string | null
+          image_reviewed_at?: string | null
+          image_reviewed_by?: string | null
+          image_status?: string | null
           is_announcement?: boolean
           is_hype?: boolean
           is_system?: boolean
@@ -25251,6 +25260,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      review_live_chat_photo: {
+        Args: { _approve: boolean; _message: string }
+        Returns: string
       }
       review_payout_relief: {
         Args: {

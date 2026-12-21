@@ -1,6 +1,6 @@
 # Live chat photo approval — approval candidate
 
-NOT APPLIED TO LOVABLE CLOUD. No publication or paid services.
+APPLIED LIVE Dec 21 2026 as migration 0276 with Owner approval, body identical to schema.sql. Pre-checks held (no browser UPDATE policy, one insert trigger, is_stream_staff hash unchanged, 0 photos in chat); afterwards both triggers enabled, guests cannot review, 985 messages kept. Not yet checked with two real accounts on a show. No publication or paid services.
 
 `bash run.sh` builds a throwaway local PostgreSQL database with no network listener. Rehearsal Dec 21 2026: 31 checks, 0 failed (isolated evidence, not live or device verification).
 

@@ -1933,6 +1933,13 @@
       "when": 1797820530840,
       "tag": "0275_ko_offline_destinations",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1797839953406,
+      "tag": "0276_live_chat_photo_approval",
+      "breakpoints": true
     }
   ]
 }

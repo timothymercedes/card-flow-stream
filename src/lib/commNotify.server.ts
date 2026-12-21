@@ -260,10 +260,11 @@ export async function authorizeMessageMedia(viewerId: string | null, scope: stri
     }
     if (!privateShowPhotoAllowed(show, viewerId, admitted)) return null;
     // Photo approval: a viewer's photo is sent only to its sender and the show's team until the host or a
-    // moderator approves it, and to nobody once declined. Before that database step exists the status cannot be
-    // read, and photos behave as they did.
+    // moderator approves it, and to nobody once declined. When the status cannot be read the photo is not sent,
+    // so a failed read never shows a photo that is still waiting.
     const review = await db.from("chat_messages").select("image_status").eq("id", messageId).maybeSingle();
-    const status = review.error ? null : (review.data as { image_status?: string | null } | null)?.image_status ?? null;
+    if (review.error) return null;
+    const status = review.data?.image_status ?? null;
     if (status === "declined") return null;
     if (status === "pending") {
       const team = viewerId === c.user_id || viewerId === show?.seller_id
