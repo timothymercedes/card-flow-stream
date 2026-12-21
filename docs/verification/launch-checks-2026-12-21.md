@@ -16,3 +16,6 @@
 - EasyPost: production key present; test key present; webhook secret present.
 - Shippo: test-mode key; webhook secret present. The published site's own reading is on /admin/shipping-health (Owner sign-in).
 - Tracked package 9400136208192325875717: EasyPost still pre_transit at 21:17 UTC, only "label created" (USPS counter receipt shows acceptance 3:43 PM Eastern). No order is linked; nothing was marked.
+
+## Two-device live room test (Owner-reported)
+Dec 21 2026 21:40 UTC: the Owner reported the two-device live room test as good. This is the Owner's own report from real devices; it was not observed independently and the individual items (phone host layout, chat photo approval, moderator badge and Private Team Chat, removal and Let back in, watcher departure notices, K.O., timed notes) were not itemised.

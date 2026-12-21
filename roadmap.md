@@ -8,7 +8,8 @@
 - [x] PB Bazaar: live CJ stock, cost and delivery quote match stored figures for one product (3 options).
 - [x] Owner decision: supplier checks stay valid for 72 hours; popular products go first and listed products receive three recheck turns per new-product turn. Product views are counted since Dec 21 (above).
 - [ ] Waiting on the carrier: USPS acceptance scan for 9400136208192325875717 (still "label created" at 21:17 UTC).
-- [ ] Waiting on the Owner: two-device live test; tax registrations; /admin/shipping-health reading; app builds.
+- [x] Two-device live room test: Owner reported it good on Dec 21 2026 21:40 UTC (Owner-reported, not independently observed; individual items not itemised).
+- [ ] Waiting on the Owner: tax registrations; /admin/shipping-health reading; app builds.
 
 # Separate Live notice opt-in — Dec 21 2026
 - [x] Add account-saved, off-by-default choice in the shared chat composer and account settings using existing owner-only preferences; no migration or profile-privacy changes
