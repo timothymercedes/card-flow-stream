@@ -1820,3 +1820,10 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Protected database candidate rehearsed: 53 checks, including concurrent retries/replacements, role revocation, private audience, rate limits and record-preserving recovery. No shared schema changes.
 - [ ] Owner approval of release-candidates/live-ko-notes/schema.sql, then final live safety check and application. Until then request/note writes explain that the update is pending instead of claiming success.
 - [ ] Real host/member/moderator devices: request without watching/live, go live then accept, countdown across devices, revocation, Regular/Flex. Physical camera and buyer viewing verification remains open separately.
+
+## K.O. offline destination search (Dec 21 2026)
+- [x] Search privacy-approved member identities and live show titles; followed-member suggestions prepared behind the approved-update boundary; explicit Live / Not live yet labels. Actual search finds @timmy013120.
+- [x] Offline selections retained; protected handoff rechecks current public show or ordinary profile. Simulated Regular/Flex buyers reached the profile. Real handoffs await the database update.
+- [x] Protected offline handoff/recipient notices prepared and rehearsed: 22 isolated checks pass; recovery keeps records; no shared migration.
+- [ ] Owner approval of release-candidates/ko-offline-destinations/schema.sql; exact live-dependency safety check, application, then real cross-account handoff/notices. Earlier live-ko-notes approval remains separate.
+- [x] 18 focused tests, eight simulated Regular/Flex screen-size checks, two viewer profile redirects, actual member-search check, review fixes and compilation pass. Physical-device and actual recipient-notice verification remain open.

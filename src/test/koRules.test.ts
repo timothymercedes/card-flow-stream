@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { koAcceptForShow, koAcceptSaved, preserveLiveChoices, koRequestState, rankKoSuggestions, searchKoHosts, withKoAccept, type KoLiveHost } from "@/lib/koRules";
+import { koAcceptForShow, koAcceptSaved, preserveLiveChoices, koRequestState, rankKoSuggestions, searchKoHosts, withKoAccept, type KoLiveHost, koCreators, suggestedKoCreators, needsCreatorHandoff } from "@/lib/koRules";
 
 const host = (over: Partial<KoLiveHost>): KoLiveHost => ({
   stream_id: "s", seller_id: "u", username: "name", avatar_url: null, title: "Show", category: "pokemon",
@@ -68,4 +68,29 @@ describe("K.O. and live privacy remain independent of alert editing", () => {
   it("does not re-create a removed independent choice from a stale screen", () => {
     expect(preserveLiveChoices({ ko_requests: { accept: true }, live_participation: { announce: true }, chat: { sound: false } }, {})).toEqual({ chat: { sound: false } });
   });
+});
+
+describe("offline K.O. destinations", () => {
+  const offline = { id: "offline", username: "timmy013120", avatar_url: null };
+  it("keeps a searchable member without a live room as a profile destination", () => {
+    expect(koCreators([offline], [], "host")).toEqual([{ seller_id: "offline", username: "timmy013120", avatar_url: null, stream_id: null, title: null, viewers: null }]);
+  });
+  it("upgrades an offline member to the current public live room without duplicating them", () => {
+    const list = koCreators([offline], [host({ seller_id: "offline", username: "timmy013120", stream_id: "new-room" })], "host");
+    expect(list).toHaveLength(1); expect(list[0]?.stream_id).toBe("new-room");
+  });
+  it("does not expose a private room, the sending host, or nameless identities", () => {
+    expect(koCreators([{ id: "host", username: "me", avatar_url: null }, { id: "empty", username: null, avatar_url: null }], [host({ is_private: true })], "host")).toEqual([]);
+  });
+  it("suggests followed creators even when offline and excludes selected creators", () => {
+    const list = koCreators([offline], [host({ seller_id: "busy", stream_id: "busy-room", viewers: 99 })], "host");
+    expect(suggestedKoCreators(list, new Set(["offline"]), new Set()).map((d) => d.seller_id)).toEqual(["offline", "busy"]);
+    expect(suggestedKoCreators(list, new Set(["offline"]), new Set(["offline"])).map((d) => d.seller_id)).toEqual(["busy"]);
+  });
+});
+
+it("an offline pick still uses canonical resolution and recipient notices after going live", () => {
+  expect(needsCreatorHandoff([{ stream_id: "new-room", creator_handoff: true }])).toBe(true);
+  expect(needsCreatorHandoff([{ stream_id: null }])).toBe(true);
+  expect(needsCreatorHandoff([{ stream_id: "legacy-live" }])).toBe(false);
 });

@@ -26,6 +26,10 @@ export function KOViewerOverlay({
   isHost: boolean;
 }) {
   const nav = useNavigate();
+  function visit(d: KODestination) {
+    if (d.stream_id) nav({ to: "/live/$id", params: { id: d.stream_id } });
+    else nav({ to: "/@{$username}", params: { username: d.username } });
+  }
   const [phase, setPhase] = useState<"alert" | "pick" | "done">("alert");
   const [countdown, setCountdown] = useState(Math.ceil(AUTOPICK_MS / 1000));
 
@@ -36,7 +40,7 @@ export function KOViewerOverlay({
       if (isHost) { setPhase("done"); return; }
       if (destinations.length <= 1) {
         const d = destinations[0];
-        if (d) nav({ to: "/live/$id", params: { id: d.stream_id } });
+        if (d) visit(d);
         setPhase("done");
       } else {
         setPhase("pick");
@@ -56,7 +60,7 @@ export function KOViewerOverlay({
     }, 200);
     const t = setTimeout(() => {
       const d = destinations[0];
-      if (d) nav({ to: "/live/$id", params: { id: d.stream_id } });
+      if (d) visit(d);
     }, AUTOPICK_MS);
     return () => { clearInterval(i); clearTimeout(t); };
   }, [phase, destinations.length]);
@@ -83,8 +87,9 @@ export function KOViewerOverlay({
           <p className="mb-2 text-2xl font-extrabold text-white">@{hostUsername}</p>
           {message && <p className="max-w-xs text-sm text-zinc-200">"{message}"</p>}
           {!isHost && destinations.length > 0 && (
-            <p className="mt-4 text-[11px] text-zinc-400">Sending you to {destinations.length === 1 ? "the next show" : "pick your next show"}…</p>
+            <p className="mt-4 text-[11px] text-zinc-400">Sending you to {destinations.length === 1 ? "the next creator" : "pick your next creator"}…</p>
           )}
+          {!isHost && destinations.length === 1 && !destinations[0]?.stream_id && <p className="mt-2 text-xs text-zinc-300">Not live yet — visiting @{destinations[0]?.username}’s public profile.</p>}
           {isHost && (
             <p className="mt-4 text-[11px] text-zinc-400">Transferring viewers…</p>
           )}
@@ -93,19 +98,19 @@ export function KOViewerOverlay({
 
       {phase === "pick" && !isHost && (
         <div className="w-full max-w-md px-4 animate-in fade-in duration-300">
-          <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-purple-300">Pick your next show</p>
+          <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-[0.3em] text-purple-300">Pick your next creator</p>
           <p className="mb-4 text-center text-[11px] text-zinc-400">Auto-redirecting in {countdown}s…</p>
 
           {destinations.length === 2 && (
             <div className="grid grid-cols-2 gap-2">
-              {destinations.map((d) => <DestCard key={d.stream_id} d={d} onPick={() => nav({ to: "/live/$id", params: { id: d.stream_id } })} />)}
+              {destinations.map((d) => <DestCard key={d.seller_id} d={d} onPick={() => visit(d)} />)}
             </div>
           )}
           {destinations.length >= 3 && (
             <div className="space-y-2">
-              <DestCard d={destinations[0]} featured onPick={() => nav({ to: "/live/$id", params: { id: destinations[0].stream_id } })} />
+              <DestCard d={destinations[0]} featured onPick={() => visit(destinations[0])} />
               <div className="grid grid-cols-2 gap-2">
-                {destinations.slice(1, 3).map((d) => <DestCard key={d.stream_id} d={d} onPick={() => nav({ to: "/live/$id", params: { id: d.stream_id } })} />)}
+                {destinations.slice(1, 3).map((d) => <DestCard key={d.seller_id} d={d} onPick={() => visit(d)} />)}
               </div>
             </div>
           )}
@@ -125,9 +130,10 @@ function DestCard({ d, onPick, featured }: { d: DestWithMeta; onPick: () => void
         </div>
         <div className="min-w-0 flex-1">
           <p className={`truncate font-extrabold text-white ${featured ? "text-base" : "text-xs"}`}>@{d.username}</p>
+          {!d.stream_id && <p className="text-[10px] text-zinc-300">Visit their public profile and follow for their next show.</p>}
           {d.title && <p className="truncate text-[10px] text-zinc-400">{d.title}</p>}
           <div className="mt-1 flex items-center gap-1.5">
-            <span className="flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0 text-[8px] font-bold text-red-400"><Radio className="h-2 w-2" />LIVE</span>
+            <span className="flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0 text-[8px] font-bold text-red-400"><Radio className="h-2 w-2" />{d.stream_id ? "LIVE" : "Not live yet"}</span>
             {typeof d.viewers === "number" && <span className="flex items-center gap-0.5 text-[10px] text-zinc-400"><Users className="h-2.5 w-2.5" />{d.viewers}</span>}
           </div>
         </div>

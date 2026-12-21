@@ -58,3 +58,20 @@ export async function answerKoRequest(requestId: string, accept: boolean): Promi
   if (error) throw new Error(error.code === "PGRST202" ? "All-member KickOut requests await the approved database update." : error.message);
   return data;
 }
+
+export type KoPerson = { id: string; username: string | null; avatar_url: string | null };
+/** Database-side search preserves blocks, deactivation and tester visibility. */
+export async function searchKoPeople(query: string): Promise<KoPerson[]> {
+  const q = query.trim().replace(/^@+/, "");
+  if (q.length < 2) return [];
+  const { data, error } = await supabase.rpc("search_users", { _query: q, _limit: 12 });
+  if (error) throw error;
+  return data ?? [];
+}
+export async function loadKoFollowedPeople(ids: ReadonlySet<string>): Promise<KoPerson[]> {
+  const selected = [...ids].sort().slice(0, 24);
+  if (!selected.length) return [];
+  const { data, error } = await (supabase.rpc as any)("ko_recipient_people", { _ids: selected });
+  if (error) throw error;
+  return data ?? [];
+}

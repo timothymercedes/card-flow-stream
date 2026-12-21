@@ -4,10 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { X, Search, Radio, Users, Check, X as XIcon, Zap, Trash2, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { KoIncomingRequest } from "@/hooks/useKoIncomingRequests";
-import { loadFollowedSellerIds, loadKoLiveHosts, loadMyPendingKoRequests, sendKoRequest, answerKoRequest } from "@/lib/koData";
-import { KO_MAX_DESTS, KO_HOST_DESCRIPTION, koReasonLabel, koRequestState, rankKoSuggestions, searchKoHosts, type KoLiveHost } from "@/lib/koRules";
+import { loadFollowedSellerIds, loadKoLiveHosts, loadMyPendingKoRequests, sendKoRequest, answerKoRequest, searchKoPeople, loadKoFollowedPeople, type KoPerson } from "@/lib/koData";
+import { KO_MAX_DESTS, KO_HOST_DESCRIPTION, koRequestState, rankKoSuggestions, searchKoHosts, type KoLiveHost, type KoCreator, koCreators, suggestedKoCreators } from "@/lib/koRules";
 
-export type KODestination = { stream_id: string; seller_id: string; username: string; avatar_url: string | null };
+export type KODestination = { stream_id: string | null; seller_id: string; username: string; avatar_url: string | null; creator_handoff?: boolean };
 
 const MAX_DESTS = KO_MAX_DESTS;
 const MAX_MSG = 120;
@@ -49,6 +49,11 @@ export function KOModal({
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [hosts, setHosts] = useState<KoLiveHost[]>([]);
+  const [people, setPeople] = useState<KoPerson[]>([]);
+  const [followedPeople, setFollowedPeople] = useState<KoPerson[]>([]);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [followedFailed, setFollowedFailed] = useState(false);
   const [hostsFailed, setHostsFailed] = useState(false);
   const [followed, setFollowed] = useState<Set<string>>(new Set());
   const [pendingTo, setPendingTo] = useState<Set<string>>(new Set());
@@ -56,7 +61,7 @@ export function KOModal({
   const [submitting, setSubmitting] = useState(false);
 
   // Only when the panel opens: the show record refreshes constantly during a live, and following it wiped the host's picks.
-  useEffect(() => { if (open) setDests(destinations || []); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setDests(destinations || []); setSearch(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function changeAccept(on: boolean) {
     if (acceptBusy) return;
@@ -80,20 +85,29 @@ export function KOModal({
       .catch(() => { if (!cancelled) setHostsFailed(true); });
     void load();
     const timer = setInterval(load, 15000);
-    void loadFollowedSellerIds(hostSellerId).then((ids) => { if (!cancelled) setFollowed(ids); });
+    void loadFollowedSellerIds(hostSellerId).then(async (ids) => { if (!cancelled) setFollowed(ids); const list = await loadKoFollowedPeople(ids); if (!cancelled) { setFollowedPeople(list); setFollowedFailed(false); } }).catch(() => { if (!cancelled) setFollowedFailed(true); });
     void loadMyPendingKoRequests(hostSellerId).then((ids) => { if (!cancelled) setPendingTo(ids); }).catch(() => {});
     return () => { cancelled = true; clearInterval(timer); };
   }, [open, hostSellerId, streamId]);
 
-  const chosen = useMemo(() => new Set(dests.map((d) => d.stream_id)), [dests]);
-  const suggestions = useMemo(
-    () => rankKoSuggestions(hosts, { mySellerId: hostSellerId, followed, category, chosen }),
-    [hosts, hostSellerId, followed, category, chosen],
-  );
-  const results = useMemo(
-    () => (search.trim() ? searchKoHosts(hosts, search, hostSellerId).filter((h) => !chosen.has(h.stream_id)) : []),
-    [hosts, search, hostSellerId, chosen],
-  );
+  useEffect(() => {
+    setPeople([]); setSearchFailed(false);
+    if (!open || search.trim().replace(/^@+/, "").length < 2) { setSearchBusy(false); return; }
+    let cancelled = false;
+    setSearchBusy(true);
+    const timer = setTimeout(() => {
+      void searchKoPeople(search).then((list) => { if (!cancelled) setPeople(list); })
+        .catch(() => { if (!cancelled) setSearchFailed(true); })
+        .finally(() => { if (!cancelled) setSearchBusy(false); });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [open, search]);
+  const chosen = useMemo(() => new Set(dests.map((d) => d.seller_id)), [dests]);
+  const suggestions = useMemo(() => suggestedKoCreators(
+    koCreators(followedPeople, rankKoSuggestions(hosts, { mySellerId: hostSellerId, followed, category, chosen: new Set() }), hostSellerId), followed, chosen),
+    [hosts, followedPeople, hostSellerId, followed, category, chosen]);
+  const results = useMemo(() => koCreators(people, search.trim() ? searchKoHosts(hosts, search, hostSellerId) : [], hostSellerId).filter((h) => !chosen.has(h.seller_id)),
+    [hosts, people, search, hostSellerId, chosen]);
   const acceptingHosts = useMemo(
     () => searchKoHosts(hosts, "", hostSellerId).filter((h) => h.accepts_requests).sort((a, b) => b.viewers - a.viewers),
     [hosts, hostSellerId],
@@ -112,34 +126,27 @@ export function KOModal({
     toast.success(result.already ? `You already asked @${h.username}` : `Request sent to @${h.username}`);
   }
 
-  // Auto-prune destinations whose streams are no longer live
+  // Keep offline selections. A live show refresh may upgrade a selected creator.
   useEffect(() => {
-    if (!open || dests.length === 0) return;
-    const ids = dests.map((d) => d.stream_id);
-    let cancelled = false;
-    async function check() {
-      const { data } = await supabase.from("live_streams").select("id, status").in("id", ids);
-      if (cancelled || !data) return;
-      const liveIds = new Set(data.filter((s: any) => s.status === "live").map((s: any) => s.id));
-      setDests((cur) => cur.filter((d) => liveIds.has(d.stream_id)));
-    }
-    check();
-    const i = setInterval(check, 5000);
-    return () => { cancelled = true; clearInterval(i); };
-  }, [open, dests.length]);
+    if (!open) return;
+    setDests((cur) => cur.map((d) => {
+      const h = hosts.find((h) => h.seller_id === d.seller_id && !h.is_private);
+      return { ...d, stream_id: h?.stream_id ?? null };
+    }));
+  }, [open, hosts]);
 
   const visibleRequests = useMemo(() => requests.slice(0, 3), [requests]);
 
   function addDest(d: KODestination) {
     setDests((cur) => {
       if (cur.length >= MAX_DESTS) { toast.error("Max 3 destinations"); return cur; }
-      if (cur.some((x) => x.stream_id === d.stream_id)) return cur;
+      if (cur.some((x) => x.seller_id === d.seller_id)) return cur;
       return [...cur, d];
     });
   }
 
   function removeDest(id: string) {
-    setDests((cur) => cur.filter((d) => d.stream_id !== id));
+    setDests((cur) => cur.filter((d) => d.seller_id !== id));
   }
 
   async function acceptRequest(req: KoIncomingRequest) {
@@ -171,7 +178,7 @@ export function KOModal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div role="dialog" aria-label="KickOut destinations" aria-modal="true" onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-purple-500/30 bg-gradient-to-b from-zinc-950 to-black p-4 shadow-[0_0_60px_-10px_rgba(168,85,247,0.5)]">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -183,7 +190,7 @@ export function KOModal({
               <p className="text-[10px] text-zinc-400">Send your viewers off to other live shows</p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-full p-1.5 text-zinc-400 hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
+          <button aria-label="Close KickOut" onClick={onClose} className="rounded-full p-1.5 text-zinc-400 hover:bg-white/5 hover:text-white"><X className="h-4 w-4" /></button>
         </div>
 
 <p className="mb-3 text-xs leading-relaxed text-zinc-300">{KO_HOST_DESCRIPTION}</p>
@@ -192,7 +199,7 @@ export function KOModal({
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2.5">
           <div className="min-w-0">
             <p className="text-xs font-bold text-white">Accept KickOut Requests</p>
-            <p className="text-[10px] text-zinc-400">Any member can ask, live or not and watching or not. They must be live before you can send viewers to them. Saved for your next shows.</p>
+            <p className="text-[10px] text-zinc-400">Any member can ask, live or not and watching or not. You can also pick a creator not live yet to send viewers to their public profile. Saved for your next shows.</p>
           </div>
           <input type="checkbox" role="switch" aria-label="Accept KickOut Requests" data-testid="ko-accept" checked={accept} disabled={acceptBusy}
             onChange={(e) => { void changeAccept(e.target.checked); }} className="peer sr-only" />
@@ -238,19 +245,19 @@ export function KOModal({
             <p className="text-[10px] text-zinc-500">{dests.length}/{MAX_DESTS}</p>
           </div>
           {dests.length === 0 ? (
-            <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">Pick up to 3 live hosts from the suggestions or search below.</p>
+            <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">Pick up to 3 creators. Not live yet? Viewers visit their public profile.</p>
           ) : (
             <div className="space-y-1.5">
               {dests.map((d) => (
-                <div key={d.stream_id} className="flex items-center gap-2 rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-500/10 to-blue-500/10 p-2">
+                <div key={d.seller_id} className="flex items-center gap-2 rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-500/10 to-blue-500/10 p-2">
                   <div className="h-8 w-8 flex-shrink-0 overflow-hidden rounded-full bg-zinc-800">
                     {d.avatar_url ? <StorageImage src={d.avatar_url} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-zinc-400">{d.username[0]?.toUpperCase()}</div>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-white">@{d.username}</p>
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0 text-[8px] font-bold text-red-400"><span className="h-1 w-1 rounded-full bg-red-400" />LIVE</span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0 text-[8px] font-bold text-red-400"><span className="h-1 w-1 rounded-full bg-red-400" />{d.stream_id ? "LIVE" : "Not live yet"}</span>
                   </div>
-                  <button onClick={() => removeDest(d.stream_id)} className="rounded-full p-1.5 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => removeDest(d.seller_id)} className="rounded-full p-1.5 text-zinc-400 hover:bg-red-500/20 hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               ))}
             </div>
@@ -263,13 +270,13 @@ export function KOModal({
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-zinc-400">Suggested destinations</p>
             {suggestions.length === 0 ? (
               <p className="rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">
-                {hostsFailed ? "Live shows could not be loaded. They will be tried again shortly." : "No other shows are live right now. Suggestions appear here as hosts go live."}
+                {hostsFailed ? "Live shows could not be loaded. They will be tried again shortly." : followedFailed ? "Followed-creator suggestions await the approved update or could not load. You can still search by username." : "Follow creators to see them here, even before they go live."}
               </p>
             ) : (
               <div className="space-y-1 rounded-xl border border-white/5 bg-black/40 p-1">
                 {suggestions.map((h) => (
-                  <HostRow key={h.stream_id} h={h} note={koReasonLabel(h.reason)} action={
-                    <button type="button" onClick={() => addDest({ stream_id: h.stream_id, seller_id: h.seller_id, username: h.username, avatar_url: h.avatar_url })}
+                  <HostRow key={h.seller_id} h={h} note={followed.has(h.seller_id) ? "You follow" : "Live now"} action={
+                    <button type="button" onClick={() => addDest({ stream_id: h.stream_id, seller_id: h.seller_id, username: h.username, avatar_url: h.avatar_url, creator_handoff: !h.stream_id })}
                       aria-label={`Add @${h.username} as a destination`}
                       className="flex min-h-9 items-center gap-1 rounded-full bg-purple-500/20 px-3 text-[11px] font-bold text-purple-200 hover:bg-purple-500/30">
                       <Plus className="h-3.5 w-3.5" /> Add
@@ -289,19 +296,19 @@ export function KOModal({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search live hosts by name or show..."
-                aria-label="Search live hosts"
+                placeholder="Search creators by username or live show..."
+                aria-label="Search creators"
                 className="flex-1 bg-transparent text-xs text-white outline-hidden placeholder:text-zinc-500"
               />
             </div>
             {search.trim() !== "" && (
               results.length === 0 ? (
-                <p className="mt-1.5 rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">No live host matches that search.</p>
+                <p className="mt-1.5 rounded-lg bg-white/[0.02] px-3 py-2 text-[11px] text-zinc-500">{searchBusy ? "Searching creators…" : searchFailed ? "Creator search could not be loaded. Please try again." : search.trim().replace(/^@+/, "").length < 2 ? "Type at least 2 characters." : "No creator or live show matches that search."}</p>
               ) : (
                 <div className="mt-1.5 max-h-52 space-y-1 overflow-y-auto rounded-xl border border-white/5 bg-black/40 p-1">
                   {results.map((h) => (
-                    <HostRow key={h.stream_id} h={h} action={
-                      <button type="button" onClick={() => addDest({ stream_id: h.stream_id, seller_id: h.seller_id, username: h.username, avatar_url: h.avatar_url })}
+                    <HostRow key={h.seller_id} h={h} action={
+                      <button type="button" onClick={() => addDest({ stream_id: h.stream_id, seller_id: h.seller_id, username: h.username, avatar_url: h.avatar_url, creator_handoff: !h.stream_id })}
                         aria-label={`Add @${h.username} as a destination`}
                         className="flex min-h-9 items-center gap-1 rounded-full bg-purple-500/20 px-3 text-[11px] font-bold text-purple-200 hover:bg-purple-500/30">
                         <Plus className="h-3.5 w-3.5" /> Add
@@ -324,7 +331,7 @@ export function KOModal({
               {acceptingHosts.map((h) => {
                 const state = koRequestState({ memberId: hostSellerId, target: h, pendingTo });
                 return (
-                  <HostRow key={h.stream_id} h={h} action={
+                  <HostRow key={h.seller_id} h={h} action={
                     <button type="button" disabled={state !== "can_request" || requesting === h.stream_id} onClick={() => { void requestViewers(h); }}
                       aria-label={state === "sent" ? `Request sent to @${h.username}` : `Ask @${h.username} for their viewers`}
                       className="flex min-h-9 items-center gap-1 rounded-full bg-blue-500/20 px-3 text-[11px] font-bold text-blue-200 hover:bg-blue-500/30 disabled:opacity-60">
@@ -364,7 +371,7 @@ export function KOModal({
   );
 }
 
-function HostRow({ h, note, action }: { h: KoLiveHost; note?: string; action: ReactNode }) {
+function HostRow({ h, note, action }: { h: KoCreator; note?: string; action: ReactNode }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-1.5">
       <div className="flex min-w-0 items-center gap-2">
@@ -373,10 +380,10 @@ function HostRow({ h, note, action }: { h: KoLiveHost; note?: string; action: Re
         </div>
         <div className="min-w-0">
           <p className="truncate text-xs font-bold text-white">@{h.username}</p>
-          <p className="truncate text-[10px] text-zinc-400">{note ? `${note} · ` : ""}{h.title || "Live show"}</p>
+          <p className="truncate text-[10px] text-zinc-400">{note ? `${note} · ` : ""}{h.title || "Public profile"}</p>
           <p className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-            <span className="flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 text-[8px] font-bold text-red-400"><Radio className="h-2 w-2" />LIVE</span>
-            <span className="flex items-center gap-0.5"><Users className="h-2.5 w-2.5" />{h.viewers}</span>
+            <span className="flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 text-[8px] font-bold text-red-400"><Radio className="h-2 w-2" />{h.stream_id ? "LIVE" : "Not live yet"}</span>
+            {h.stream_id && <span className="flex items-center gap-0.5"><Users className="h-2.5 w-2.5" />{h.viewers}</span>}
           </p>
         </div>
       </div>

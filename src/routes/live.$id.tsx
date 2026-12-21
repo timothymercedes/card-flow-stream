@@ -1,3 +1,4 @@
+import { needsCreatorHandoff } from "@/lib/koRules";
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { liveChatRole, moderatorWarningText } from "@/lib/liveModerators";
 import { broadcastElsewhereFrom, broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
@@ -4033,31 +4034,29 @@ function LiveDetail() {
   // ===== K.O. (KickOut) =====
   async function confirmKO(dests: KODestination[], message: string) {
     if (!isSeller || !stream) return;
-    // Re-validate destinations are still live
-    const ids = dests.map((d) => d.stream_id);
-    const { data: liveCheck } = await supabase
-      .from("live_streams")
-      .select("id, status")
-      .in("id", ids);
-    const liveSet = new Set(
-      (liveCheck || []).filter((s: any) => s.status === "live").map((s: any) => s.id),
-    );
-    const validDests = dests.filter((d) => liveSet.has(d.stream_id));
-    if (validDests.length === 0) {
-      toast.error("No live destinations available");
-      return;
+    let validDests: KODestination[];
+    if (needsCreatorHandoff(dests)) {
+      if (auctionLive) { toast.error("Finish the auction round before an offline KickOut handoff."); return; }
+      const { data, error } = await (supabase.rpc as any)("start_profile_ko", {
+        _stream: id, _members: dests.map((d) => d.seller_id), _message: message,
+      });
+      if (error) {
+        toast.error(error.code === "PGRST202" ? "Offline KickOut handoffs await the approved database update. Your show has not ended." : error.message);
+        return;
+      }
+      validDests = data as KODestination[];
+    } else {
+      const ids = dests.map((d) => d.stream_id).filter((id): id is string => !!id);
+      const { data: liveCheck, error: readError } = await supabase.from("live_streams").select("id, status").in("id", ids);
+      if (readError) { toast.error("Destinations could not be rechecked. Your show has not ended."); return; }
+      const liveSet = new Set((liveCheck ?? []).filter((s) => s.status === "live").map((s) => s.id));
+      validDests = dests.filter((d) => d.stream_id && liveSet.has(d.stream_id));
+      if (!validDests.length) { toast.error("No live destinations available. Pick the creator again for a profile handoff."); return; }
+      if (auctionLive) await finalizeAuctionRound();
+      const { error } = await supabase.from("live_streams").update({ ko_active: true, ko_message: message || null,
+        ko_destinations: validDests as any, ko_started_at: new Date().toISOString() }).eq("id", id);
+      if (error) { toast.error("KickOut could not start. Your show has not ended."); return; }
     }
-
-    if (auctionLive) await finalizeAuctionRound();
-    await supabase
-      .from("live_streams")
-      .update({
-        ko_active: true,
-        ko_message: message || null,
-        ko_destinations: validDests as any,
-        ko_started_at: new Date().toISOString(),
-      })
-      .eq("id", id);
     await sendMsg(
       `⚡ K.O.! Sending viewers to ${validDests.map((d) => "@" + d.username).join(", ")}`,
       true,
@@ -4095,7 +4094,7 @@ function LiveDetail() {
     let cancelled = false;
     (async () => {
       const dests = stream.ko_destinations as KODestination[];
-      const ids = dests.map((d) => d.stream_id);
+      const ids = dests.map((d) => d.stream_id).filter((id): id is string => !!id);
       const [{ data: streams }, { data: pres }] = await Promise.all([
         supabase.from("live_streams").select("id, title, category, status").in("id", ids),
         (supabase.rpc as any)("live_stream_viewer_counts", { _stream_ids: ids }),
@@ -4108,6 +4107,7 @@ function LiveDetail() {
       });
       const enriched = dests
         .map((d) => {
+          if (!d.stream_id) return d;
           const meta: any = byId.get(d.stream_id);
           if (!meta || meta.status !== "live") return null;
           return {
@@ -5732,8 +5732,9 @@ function LiveDetail() {
               <Settings className="h-4 w-4" />
             </button>
           )}
-          {isSeller && !ended && stream.mode !== "show_off" && (
+          {isSeller && !ended && (
             <button
+              aria-label="K.O."
               onClick={() => setKoOpen(true)}
               data-label="K.O. viewers"
               title="K.O. — KickOut viewers to other live shows"

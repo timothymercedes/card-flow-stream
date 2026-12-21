@@ -2,8 +2,8 @@ import { LIVE_NOTICE_KEY } from "@/lib/liveNoticePreference";
 import type { Json } from "@/integrations/supabase/types";
 
 /** K.O. rules shared by the host panel and the show page. */
-export const KO_HOST_DESCRIPTION = "KickOut (K.O.) sends the viewers in your live room to another live show and then ends your show. Choose up to 3 public live destinations and an optional goodbye message. With several destinations, viewers can choose; otherwise they move to the featured show after the countdown. Accepting a request adds a destination—it does not start the KickOut. Your saved Accept KickOut Requests choice carries over to your next shows.";
-export const KO_VIEWER_DESCRIPTION = "KickOut (K.O.) is a handoff to another live show—not a ban. When your host starts one, you see a send-off notice. With several destinations you can pick a show; after the countdown you move to the featured show automatically.";
+export const KO_HOST_DESCRIPTION = "KickOut (K.O.) sends the viewers in your live room to another creator and then ends your show. Choose up to 3 creators and an optional goodbye message. Live creators open their show; creators not live yet open their public profile. With several destinations, viewers can choose; otherwise they move to the featured show after the countdown. Accepting a request adds a destination—it does not start the KickOut. Your saved Accept KickOut Requests choice carries over to your next shows.";
+export const KO_VIEWER_DESCRIPTION = "KickOut (K.O.) is a handoff to another creator—not a ban. When your host starts one, you see a send-off notice. With several destinations you can pick a show; after the countdown you move to the featured destination automatically. If they are not live yet, you visit their public profile instead.";
 export const KO_MAX_DESTS = 3;
 export const KO_MAX_SUGGESTIONS = 6;
 export const KO_ACCEPT_KEY = "ko_requests";
@@ -80,4 +80,21 @@ export function preserveLiveChoices(edited: Record<string, unknown>, latest: Rec
     if (latest && Object.prototype.hasOwnProperty.call(latest, key)) next[key] = latest[key];
   }
   return next;
+}
+
+/** Offline identities come only from the caller-authorized people projection. */
+export type KoCreator = { seller_id: string; username: string; avatar_url: string | null; stream_id: string | null; title: string | null; viewers: number | null };
+export function koCreators(people: readonly { id: string; username: string | null; avatar_url: string | null }[], hosts: readonly KoLiveHost[], myId: string): KoCreator[] {
+  const live = hosts.filter((h) => koEligible(h, myId));
+  const result = new Map<string, KoCreator>();
+  for (const p of people) if (p.id !== myId && p.username?.trim()) result.set(p.id, { seller_id: p.id, username: p.username, avatar_url: p.avatar_url, stream_id: null, title: null, viewers: null });
+  for (const h of live) result.set(h.seller_id, h);
+  return [...result.values()];
+}
+export function suggestedKoCreators(creators: readonly KoCreator[], followed: ReadonlySet<string>, chosen: ReadonlySet<string>): KoCreator[] {
+  return creators.filter((c) => !chosen.has(c.seller_id)).sort((a,b) => Number(followed.has(b.seller_id))-Number(followed.has(a.seller_id)) || Number(!!b.stream_id)-Number(!!a.stream_id) || (b.viewers ?? 0)-(a.viewers ?? 0) || a.username.localeCompare(b.username)).slice(0, KO_MAX_SUGGESTIONS);
+}
+/** An offline pick stays on the canonical handoff path even if its creator goes live. */
+export function needsCreatorHandoff(dests: readonly { stream_id: string | null; creator_handoff?: boolean }[]): boolean {
+  return dests.some((d) => d.creator_handoff || !d.stream_id);
 }
