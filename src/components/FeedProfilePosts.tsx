@@ -2,7 +2,7 @@ import { ProfilePostHeader } from "./ProfilePostHeader";
 import { ActivityCard, MerchandiseGroupCard, VaultGroupCard } from "./CompactAnnouncement";
 import { groupProfileActivity } from "@/lib/communityActivity";
 import { FeedCaption } from './FeedCaption';
-import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
+import { SocialEngagement } from "./SocialEngagement";
 import { FeedVideoItem } from './FeedPhotoItem';
 import { isFeedVideoUrl } from '@/lib/feedVideo';
 import { useState } from 'react';
@@ -73,7 +73,6 @@ export function FeedProfilePosts({ posts, username, onChanged, layout = 'posts',
       <ProfilePostHeader userId={userId} username={username} iso={p.created_at} audience={audienceOf(p)} controls={controls(p)} />
       {editing === p.id ? editor(p) : p.caption ? <div className="mt-3"><FeedCaption text={p.caption} /></div> : null}
       {layout === 'posts' && p.image_url && <div className="profile-post-media">{isFeedVideoUrl(p.image_url) ? <FeedVideoItem src={p.image_url} caption={p.caption ?? ''} /> : <PersonalPhotoViewer src={p.image_url} alt="Feed photograph" caption={p.caption ?? ''} post={pictureOf(p)} />}</div>}
-      {p.image_url && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
       <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
     </article>
   );

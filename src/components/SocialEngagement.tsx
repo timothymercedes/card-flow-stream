@@ -38,12 +38,11 @@ function useEngagement(source: SocialSource, postId: string) {
   return { user, query, refresh, limit, setLimit, anchor };
 }
 
-function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: ReactionSummary[]; kind: 'post' | 'comment' | 'photo'; targetId: string; busy: boolean; choose: (reaction: ReactionKey | null) => void }) {
+function ReactionControl({ rows, kind, targetId, busy, choose }: { rows: ReactionSummary[]; kind: 'post' | 'comment'; targetId: string; busy: boolean; choose: (reaction: ReactionKey | null) => void }) {
   const [open, setOpen] = useState(false);
   const items = rows.filter(r => r.kind === kind && r.target_id === targetId);
   const mine = items.find(r => r.mine)?.reaction;
   const select = (key: ReactionKey) => { choose(mine === key ? null : key); setOpen(false); };
-  if (kind === 'photo') return <Button type="button" variant="ghost" size="sm" aria-label="Heart photo" aria-pressed={mine === 'love'} disabled={busy} onClick={() => select('love')} className={mine ? 'text-primary' : 'text-muted-foreground'}><Heart className={mine ? 'size-4 fill-current' : 'size-4'} /><span>{items.reduce((n, r) => n + r.count, 0)}</span></Button>;
   return <div className="flex min-w-0 flex-wrap items-center gap-1">
     {items.map(r => <Button key={r.reaction} type="button" size="sm" variant={r.mine ? 'secondary' : 'ghost'} className="h-8 gap-1 px-2" aria-label={`${SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.label ?? r.reaction}: ${r.count}`} aria-pressed={r.mine} disabled={busy} onClick={() => select(r.reaction as ReactionKey)}><span>{SOCIAL_REACTIONS.find(x => x.key === r.reaction)?.emoji ?? '👍'}</span><span className="text-xs tabular-nums">{r.count}</span></Button>)}
     <Popover open={open} onOpenChange={setOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2" aria-label={kind === 'comment' ? 'React to comment' : 'React to post'} disabled={busy}><Plus className="size-3.5" />React</Button></PopoverTrigger><PopoverContent className="personal-profile-theme z-[300] grid w-64 grid-cols-3 gap-1 p-2" align="start">{SOCIAL_REACTIONS.map(r => <Button key={r.key} type="button" variant={mine === r.key ? 'secondary' : 'ghost'} className="h-14 flex-col gap-1" aria-label={r.label} aria-pressed={mine === r.key} onClick={() => select(r.key)}><span className="text-xl">{r.emoji}</span><span className="text-[10px]">{r.label}</span></Button>)}</PopoverContent></Popover>
@@ -75,16 +74,6 @@ function WhoReacted({ source, postId, count }: { source: SocialSource; postId: s
       </DialogContent>
     </Dialog>
   </>;
-}
-
-export function PhotoHeart({ source, postId, photoId }: { source: SocialSource; postId: string; photoId: string }) {
-  const { user, query, refresh, anchor } = useEngagement(source, postId);
-  const set = useServerFn(setSocialReaction);
-  const [busy, setBusy] = useState(false);
-  const returnTo = useReturnTo();
-  if (!user) return <Button asChild size="sm" variant="ghost"><Link to="/auth" search={{ returnTo }}><Heart className="size-4" />Sign in to heart</Link></Button>;
-  if (!query.data) return <div ref={anchor} className="inline-flex"><Button variant="ghost" size="sm" disabled={query.isPending} onClick={() => void query.refetch()}><Heart className="size-4" />{query.isError ? 'Retry hearts' : '…'}</Button></div>;
-  return <div ref={anchor} className="inline-flex"><ReactionControl rows={query.data.reactions} kind="photo" targetId={photoId} busy={busy} choose={async reaction => { setBusy(true); try { await set({ data: { source, postId, kind: 'photo', targetId: photoId, reaction } }); await refresh(); } catch (e) { toast.error(e instanceof Error ? e.message : 'Heart could not be saved.'); } finally { setBusy(false); } }} /></div>;
 }
 
 export function SocialEngagement({ source, postId, allowComments = true, defaultOpen = false }: { source: SocialSource; postId: string; allowComments?: boolean; defaultOpen?: boolean }) {

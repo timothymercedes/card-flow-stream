@@ -2,7 +2,7 @@ import { personalLookProps } from '@/lib/personalAppearance';
 import { StorageImage } from '@/components/StorageMedia';
 import { PostTime } from "@/components/PageKit";
 import { ProfileVault } from '@/components/ProfileVault';
-import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
+import { SocialEngagement } from "./SocialEngagement";
 import { isFeedVideoUrl, FEED_VIDEO_ACCEPT, feedVideoExtension, feedVideoFileProblem, feedVideoPath } from '@/lib/feedVideo';
 import { makeReelPoster } from '@/lib/reelPoster';
 import { publishFeedGif } from '@/lib/feedGif.functions';
@@ -207,7 +207,7 @@ export function PersonalProfileCandidate({ username }: { username?: string }) {
   const pictureUsername = identity?.username ?? profile?.username ?? null;
   // An opened picture shows who posted it, its caption and its post's reactions and comments.
   const pictureOf = (m: typeof media[number]) => { const p = m.post_id ? (model?.posts ?? []).find(x => x.id === m.post_id) : undefined; return { username: pictureUsername, userId: viewer, date: p?.created_at ?? null, caption: p?.caption ?? null, engagement: p ? { source: 'personal' as const, postId: p.id, photoId: m.id, allowComments: p.allow_comments } : null }; };
-  const renderMedia = (m: typeof media[number]) => viewer ? <div key={`${viewer}:${m.id}`} className="min-w-0"><PersonalCandidateMedia path={m.object_path} kind={m.kind} viewer={viewer} alt={m.kind === 'video' ? 'Post video' : m.slot === 'avatar' ? 'Profile picture' : 'Profile photograph'} post={pictureOf(m)} />{m.kind === 'image' && m.post_id && <PhotoHeart source="personal" postId={m.post_id} photoId={m.id} />}</div> : null;
+  const renderMedia = (m: typeof media[number]) => viewer ? <div key={`${viewer}:${m.id}`} className="min-w-0"><PersonalCandidateMedia path={m.object_path} kind={m.kind} viewer={viewer} alt={m.kind === 'video' ? 'Post video' : m.slot === 'avatar' ? 'Profile picture' : 'Profile photograph'} post={pictureOf(m)} /></div> : null;
   const postSummary = profilePostSummary(model?.posts ?? [], model?.feedPosts ?? [], model?.communityPosts ?? [], model?.feedPostsUnavailable ?? false);
   const posts = [...(model?.posts ?? [])].sort((a,b) => Number(b.pinned)-Number(a.pinned));
   const lookProps = personalLookProps(model?.look ?? null);

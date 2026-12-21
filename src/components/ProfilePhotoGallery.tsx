@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { MediaCaption } from '@/components/MediaCaption';
-import { PhotoHeart, SocialEngagement } from '@/components/SocialEngagement';
+import { SocialEngagement } from '@/components/SocialEngagement';
 import { PHOTO_CATEGORIES, PHOTO_USE_LABEL, categoryCounts, inCategory, type GalleryRecord, type PhotoCategory } from '@/lib/photoGallery';
 import { tx, useTxLanguage } from '@/lib/phase2Text';
 
@@ -101,7 +101,6 @@ export function ProfilePhotoGallery({ photos, username, empty }: { photos: Galle
           {open.caption && <p className="whitespace-pre-wrap break-words text-sm">{open.caption}</p>}
           {open.engagement
             ? <div data-testid="picture-engagement" key={`${open.engagement.source}:${open.engagement.postId}`}>
-                {open.engagement.photoId && <PhotoHeart source={open.engagement.source} postId={open.engagement.postId} photoId={open.engagement.photoId} />}
                 <SocialEngagement source={open.engagement.source} postId={open.engagement.postId} allowComments={open.engagement.allowComments} defaultOpen />
               </div>
             : <p className="text-xs text-muted-foreground">{tx('Reactions and comments appear here once this picture is in Community.')}</p>}

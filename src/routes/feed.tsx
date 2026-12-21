@@ -10,7 +10,7 @@ import { isEmptyPostDraft, postDraftFields } from "@/lib/composerDrafts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
-import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
+import { SocialEngagement } from "@/components/SocialEngagement";
 import { AppShell } from "@/components/AppShell";
 import { Pencil, Trash2, History, X, Check, Sparkles, ImagePlus, Video, Newspaper, UserCheck, UserCircle, MessageCircle, Bookmark, Heart, Users, Radio, Hash, Compass, Settings, LifeBuoy, ScrollText } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -675,7 +675,6 @@ function Feed() {
                   <FeedCaption text={isHub ? pbHubCaption(p.caption) : p.caption} />
                 )}
                 {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} post={{ username: p.username, userId: p.user_id, date: p.created_at, caption: isHub ? pbHubCaption(p.caption) : p.caption, engagement: { source: 'feed', postId: p.id, photoId: p.id, allowComments: p.allow_comments } }} /> : null}
-                {p.image_url && !p.activity_kind && !isFeedVideoUrl(p.image_url) && <PhotoHeart source="feed" postId={p.id} photoId={p.id} />}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 

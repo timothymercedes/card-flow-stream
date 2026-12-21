@@ -1,6 +1,6 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { PostTime } from "@/components/PageKit";
-import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
+import { SocialEngagement } from "@/components/SocialEngagement";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -201,7 +201,6 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
           {post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.body} post={{ username: post.author_username, userId: post.user_id, date: post.created_at, caption: post.body, engagement: { source: 'community', postId: post.id, photoId: post.id } }} />}
-          {post.image_url && <PhotoHeart source="community" postId={post.id} photoId={post.id} />}
           <SocialEngagement source="community" postId={post.id} />
         </div>
         {canDelete && (

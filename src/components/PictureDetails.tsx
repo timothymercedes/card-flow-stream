@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
 import { FeedCaption } from '@/components/FeedCaption';
 import { PostTime } from '@/components/PageKit';
-import { PhotoHeart, SocialEngagement } from '@/components/SocialEngagement';
+import { SocialEngagement } from '@/components/SocialEngagement';
 import type { SocialSource } from '@/lib/socialInteractions';
 
 /** What an opened picture shows with it: who posted it, when, its caption and the post it belongs to. */
@@ -28,7 +28,6 @@ export function PictureDetails({ post, onNavigate }: { post: PicturePost; onNavi
     </div>}
     {post.caption?.trim() && <div data-testid="picture-caption"><FeedCaption text={post.caption} /></div>}
     {e && <div data-testid="picture-engagement" key={`${e.source}:${e.postId}`}>
-      {e.photoId && <PhotoHeart source={e.source} postId={e.postId} photoId={e.photoId} />}
       <SocialEngagement source={e.source} postId={e.postId} allowComments={e.allowComments ?? true} defaultOpen />
     </div>}
   </div>;
