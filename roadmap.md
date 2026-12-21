@@ -1841,3 +1841,9 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Poster-only "Who reacted" list; profile-picture announcements show the current name, link to the current profile and open the picture with reactions, comments and sharing.
 - [ ] The enlarged profile picture on a member's page has reactions only when the picture's own Community post is found; @kia_mercedes21's is not matched yet (see notes).
 - [x] Code review: 2 medium findings fixed (moderator role ends on every removal path; a later mute never lifts a removal).
+
+## Mobile host layout — Dec 21 2026
+- [x] Compact phone auction dock: Item Setup beside Bid #, equal-width actions, detailed settings on demand.
+- [x] Preserve readable chat, camera capture and existing host controls; tablet/desktop unchanged.
+- [x] Read-only simulated host browser checks: 360x740, 390x844, 420x912; active-round display and existing settings; 820x1180 tablet and 1280x1800 desktop retain original controls. 180 existing regressions pass.
+- [ ] Physical phone camera/broadcast acceptance remains open; no sale, broadcast or publication started by these checks.

@@ -11,6 +11,7 @@ type Props = {
   externalEncoder?: boolean; onExplain?: () => void;
   /** The space taken by the chat column and the controls, so this stays inside the video's own box. */
   inset?: { right: number; bottom: number };
+  compact?: boolean;
 };
 
 function Mark({ step, label }: { step: "working" | "verified" | "failed"; label: string }) {
@@ -23,7 +24,7 @@ function Mark({ step, label }: { step: "working" | "verified" | "failed"; label:
 }
 
 /** Host-only: camera button for the item photo, what is ready for the current item, and the last sale's verification result. */
-export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle, externalEncoder, onExplain, inset }: Props) {
+export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recording, onShoot, onSavePhrase, onVoiceToggle, externalEncoder, onExplain, inset, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState(false);
   const right = (inset?.right ?? 0) + 12;
@@ -69,13 +70,14 @@ export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recordin
   }
 
   return (
-    <div className="pointer-events-none fixed z-40 flex -translate-y-1/2 flex-col items-end gap-2" style={{ right, top: `calc((100dvh - ${inset?.bottom ?? 0}px) / 2)` }} data-testid="sale-evidence-hud">
+    <div className={`pointer-events-none fixed z-40 flex ${compact ? "" : "-translate-y-1/2"} flex-col items-end gap-2`} style={compact ? { right, top: 120 } : { right, top: `calc((100dvh - ${inset?.bottom ?? 0}px) / 2)` }} data-testid="sale-evidence-hud">
       <button type="button" onClick={onShoot} aria-label="Take item photo"
-        className="pointer-events-auto relative flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-background active:scale-95">
+        className={`pointer-events-auto relative flex ${compact ? "h-11 w-11" : "h-14 w-14"} items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-background active:scale-95`}>
         <Camera className="h-6 w-6" />
         {ready && <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-background" />}
       </button>
-      <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-border/60 backdrop-blur">
+      {compact && <button type="button" onClick={() => setNote((v) => !v)} aria-expanded={note} aria-label="Item photo details" className="pointer-events-auto min-h-11 rounded-full bg-background/90 px-2 text-[10px] font-bold text-foreground">{ready ? "Photo ready" : "Photo info"}</button>}
+      {(!compact || note) && <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-border/60 backdrop-blur">
         <p role="status">{ready ? `Item photo ready · ${SOURCE_LABEL[ready]}` : "No item photo yet"}</p>
         <p className="mt-0.5 text-muted-foreground">
           <span className="hidden md:inline">Press F8 · </span>{voiceOn && voiceSupported ? <>say “{phrase}” · </> : null}tap the camera
@@ -92,7 +94,7 @@ export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recordin
         <button type="button" onClick={() => { setDraft(phrase); setError(null); setOpen((v) => !v); }} className="mt-1 inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline">
           <Settings2 className="h-3 w-3" /> Voice phrase
         </button>
-      </div>
+      </div>}
       {open && (
         <div className="pointer-events-auto w-64 rounded-xl bg-card p-3 text-xs shadow-xl ring-1 ring-border">
           <div className="flex items-center justify-between">

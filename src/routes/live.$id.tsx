@@ -1,3 +1,4 @@
+import { HostSetupSurface, MobileHostAuctionDock } from "@/components/live/MobileHostAuctionDock";
 import { needsCreatorHandoff } from "@/lib/koRules";
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
 import { liveChatRole, moderatorWarningText } from "@/lib/liveModerators";
@@ -318,6 +319,7 @@ function LiveDetail() {
     try { localStorage.setItem(`pb-hide-mod-chat-${id}`, hideModsChat ? "1" : "0"); } catch {}
   }, [hideModsChat, id]);
   const [hostFocus, setHostFocus] = useState(false);
+  const [mobileItemSetup, setMobileItemSetup] = useState(false);
   // The Companion Mode explanation is shown once, then stays as a small label the host can tap to read again.
   const [companionNoteOpen, setCompanionNoteOpen] = useState(true);
   const [flexImmersive, setFlexImmersive] = useState(false);
@@ -2883,6 +2885,7 @@ function LiveDetail() {
   const boxed = sectioned || hostSections;
   const device = roomDevice(viewportW, viewportH);
   const stacked = stackedRoom(device);
+  const mobileHost = hostSections && (device === "phone" || device === "phone-landscape");
   const hostTools = (isStaff || !!isSeller) && device === "phone";
   const requestedChatStripH = boxed ? chatStripHeight({ mode: chatMode, device, viewportH, panelH: bottomPanelHeight }) : 0;
   const chatStripH = requestedChatStripH;
@@ -4680,6 +4683,7 @@ function LiveDetail() {
 
   return (
     <div
+      data-mobile-host={mobileHost ? "true" : undefined}
       className="live-room relative h-dvh w-full overflow-hidden bg-black text-white"
       onTouchStart={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchStart}
       onTouchEnd={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchEnd}
@@ -4853,7 +4857,7 @@ function LiveDetail() {
                 ))}
               </div>
             )}
-            {stream?.status === "live" && !!authorizedHlsUrl && !focusTile && (
+            {stream?.status === "live" && !!authorizedHlsUrl && !focusTile && !mobileHost && (
               <button
                 type="button"
                 onClick={() => setCameraFit((f) => (f === "fit" ? "fill" : "fit"))}
@@ -5492,7 +5496,7 @@ function LiveDetail() {
           floating
         />
       )}
-      <div className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between gap-1.5 p-2 sm:p-3">
+      <div className={`absolute left-0 right-0 top-0 ${mobileHost ? "z-50" : "z-10"} flex items-center justify-between gap-1.5 p-2 sm:p-3`}>
 
         <div className="flex min-w-0 items-center gap-1.5">
           <Link to="/live" onClick={() => liveSession.close()} className="shrink-0 rounded-full bg-black/50 p-2 backdrop-blur" aria-label="Back to live">
@@ -5537,13 +5541,13 @@ function LiveDetail() {
               ) : null}
             </button>
           )}
-          {!ended && <TopSupporterBadge streamId={id} />}
+          {!ended && !mobileHost && <TopSupporterBadge streamId={id} />}
         </div>
         <div className="flex shrink-0 gap-1">
           {/* Mic toggle — host (compositor mode) mutes/unmutes all camera
               source audio; co-host (already on call) toggles their published
               mic. */}
-          {!ended && isSeller && usingCompositor && hostStudioCameras.length > 0 && (
+          {!ended && isSeller && !mobileHost && usingCompositor && hostStudioCameras.length > 0 && (
             <button
               onClick={toggleHostMic}
               className={`rounded-full p-2 backdrop-blur ${hostMicMuted ? "bg-destructive" : "bg-emerald-600/80"}`}
@@ -5553,7 +5557,7 @@ function LiveDetail() {
               {hostMicMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
           )}
-          {!ended && isSeller && usingCompositor && hostStudioCameras.length > 0 && hostStudio.publishing && (
+          {!ended && isSeller && !mobileHost && usingCompositor && hostStudioCameras.length > 0 && hostStudio.publishing && (
             <HostSoundStatus issue={hostStudio.audioIssue} muted={hostMicMuted} getLevel={hostStudio.getMicLevel} onFix={hostStudio.fixAudio} />
           )}
           {/* Audio-Only for a weak connection: public shows sent from an outside encoder (the video service cannot send a browser-camera show's sound alone). Private rooms keep video. */}
@@ -5571,7 +5575,7 @@ function LiveDetail() {
               <Volume2 className="h-4 w-4" />
             </button>
           )}
-          {!ended && isSeller && usingCompositor && hostStudioCameras.length > 0 && (
+          {!ended && isSeller && !mobileHost && usingCompositor && hostStudioCameras.length > 0 && (
             <>
               <button
                 onClick={() => { const next = !hostStudio.cameraPaused; hostStudio.setCameraPaused(next); toast.message(next ? "Camera paused — viewers see a paused screen, the show stays live" : "Camera resumed"); }}
@@ -5676,6 +5680,12 @@ function LiveDetail() {
           )}
           {/* Secondary tools: in the bar on wide screens, in one menu on a phone so the bar never runs off the screen. */}
           <div data-testid="host-tools" onClick={() => setToolsOpen(false)} className={hostTools ? (toolsOpen ? "host-tools-menu absolute right-2 top-12 z-[70] grid max-h-[70dvh] w-56 gap-1 overflow-y-auto rounded-2xl border border-white/15 bg-black/95 p-2 shadow-2xl" : "hidden") : "contents"}>
+          {mobileHost && <button type="button" data-label={cameraFit === "fit" ? "Fit / Fill camera" : "Fill / Fit camera"} onClick={() => setCameraFit((f) => f === "fit" ? "fill" : "fit")} aria-label="Change camera Fit or Fill" className="min-h-11 rounded-lg bg-secondary p-2 text-secondary-foreground"><Layout className="h-4 w-4" /></button>}
+          {mobileHost && usingCompositor && hostStudioCameras.length > 0 && <>
+            <button type="button" data-label={hostMicMuted ? "Unmute microphone" : "Mute microphone"} onClick={toggleHostMic} aria-label={hostMicMuted ? "Unmute microphone" : "Mute microphone"} className="min-h-11 rounded-lg bg-secondary p-2 text-secondary-foreground">{hostMicMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
+            <button type="button" data-label={hostStudio.cameraPaused ? "Resume camera" : "Pause camera"} onClick={() => hostStudio.setCameraPaused(!hostStudio.cameraPaused)} aria-label={hostStudio.cameraPaused ? "Resume camera" : "Pause camera"} className="min-h-11 rounded-lg bg-secondary p-2 text-secondary-foreground"><Video className="h-4 w-4" /></button>
+            <button type="button" data-label="Switch front / rear camera" onClick={async () => { if (await hostStudio.flipCamera()) toast.message("Camera switched"); }} aria-label="Switch between front and rear camera" className="min-h-11 rounded-lg bg-secondary p-2 text-secondary-foreground"><SwitchCamera className="h-4 w-4" /></button>
+          </>}
           <button
             onClick={() => setShareOpen(true)}
               data-label="Share show"
@@ -5796,7 +5806,7 @@ function LiveDetail() {
       {/* 🆕 Always-visible auction timer.
           When ≤5s remain (or sudden death), it bursts to the center of the screen and grows huge.
           When the round ends it animates back to its top-pill spot. */}
-      {!ended &&
+      {!ended && !mobileHost &&
         (() => {
           const dramatic = auctionLive && (remaining <= 5000 || stream.sudden_death_active);
           const wrapPos = dramatic
@@ -5862,8 +5872,9 @@ function LiveDetail() {
           );
         })()}
 
+      {mobileHost && pinned && <div data-testid="mobile-host-title" className="pointer-events-none absolute left-3 top-14 z-10 max-w-[65%] rounded-lg bg-background/80 px-2 py-1 text-xs font-semibold text-foreground"><p className="truncate">{stream.title}</p><LiveMobileHostCard sellerId={stream.seller_id} showTrustBadges /></div>}
       {/* Title / auction notification overlay (pinnable) */}
-      {pinned && (
+      {pinned && !mobileHost && (
         <div
           // Only as wide as its words and never blurring the picture behind it: as a full-width blurred bar it
           // covered the merchandise across the top of the camera.
@@ -6120,6 +6131,8 @@ function LiveDetail() {
             <p className="mb-3 flex items-center gap-1.5 text-sm font-bold">
               <Sparkles className="h-4 w-4" /> Extra
             </p>
+            {mobileHost && <button type="button" onClick={() => { setExtraOpen(false); setMobileItemSetup(true); }} className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-secondary text-sm font-bold text-secondary-foreground"><Settings className="h-4 w-4" />Item setup</button>}
+            {mobileHost && <button type="button" onClick={() => { setExtraOpen(false); void endLive(); }} className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-live text-sm font-bold text-live-foreground"><Square className="h-4 w-4" />End Live</button>}
             <div
               className={`grid gap-2 ${stream?.break_mode === "open" ? "grid-cols-3" : "grid-cols-2"}`}
             >
@@ -7103,6 +7116,7 @@ function LiveDetail() {
         )}
         {stream.mode !== "show_off" && (
           <>
+            {!mobileHost && (<>
             {/* PRIORITY 1: Current Bid — centered, large, focal point. A seller on a phone or upright tablet gets it
                 in one compact row, so the camera keeps the space. */}
             <div className={hostSections && stacked ? "flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center" : "flex flex-col items-center gap-0.5 text-center"}>
@@ -7229,6 +7243,7 @@ function LiveDetail() {
 
             </div>
 
+            </>)}
             {/* 🆕 SNIPE buy-now strip (visible to non-sellers when host set a snipe price) */}
             {!isSeller && auctionLive && stream.snipe_price && !meBlockedOrBanned && (
               <button
@@ -7470,12 +7485,25 @@ function LiveDetail() {
                 )}
               </div>
             )}
+            {mobileHost && !ended && !paused && (
+              <MobileHostAuctionDock
+                round={Number(stream.round_number || 0) + (auctionLive ? 1 : 0) || 1}
+                price={fmtMoney(Number(stream.current_bid || 0))} active={auctionLive}
+                item={auctionLive ? stream.current_item || "Live auction" : quickItem}
+                shipping={`Shipping ${fmtMoney(shownShipCents / 100)} · ${stream.shipping_method || editShipMethod}`}
+                remaining={auctionLive ? fmtRemaining(remaining) : `${editTimerSec}s`} startingPrice={editStartPrice} onStartingPrice={setEditStartPrice}
+                onSetup={() => { if (auctionLive) setShowSettings(true); else setMobileItemSetup(true); }} onStart={() => { void quickStartAuction(); }}
+                onFinish={() => { endedRef.current = true; void finalizeAuctionRound(); }}
+                onExtra={() => setExtraOpen(true)}
+              />
+            )}
             {isSeller && !ended && !paused && (
+              <HostSetupSurface mobile={mobileHost} open={mobileItemSetup} onOpenChange={setMobileItemSetup}>
               <div className="space-y-1.5">
                 {/* Host focus toggle — collapses everything to maximize live video */}
                 <button
                   onClick={() => setHostFocus((v) => !v)}
-                  className="flex w-full items-center justify-center gap-1 rounded-lg bg-white/10 py-1 text-[10px] font-bold text-white/90 ring-1 ring-white/15 active:scale-[0.98]"
+                  className={`${mobileHost ? "hidden" : "flex"} w-full items-center justify-center gap-1 rounded-lg bg-white/10 py-1 text-[10px] font-bold text-white/90 ring-1 ring-white/15 active:scale-[0.98]`}
                   title={hostFocus ? "Show all host panels" : "Hide panels for full video"}
                 >
                   {hostFocus ? (
@@ -7485,7 +7513,7 @@ function LiveDetail() {
                   )}
                   {hostFocus ? "Show panels" : "Hide panels (focus video)"}
                 </button>
-                {!hostFocus && (
+                {(mobileHost || !hostFocus) && (
                   <>
                     {/* 🆕 Quick-Bar — start a round in one tap, no Settings round-trip */}
                     {!auctionLive && (
@@ -7511,7 +7539,7 @@ function LiveDetail() {
                             ↻
                           </button>
                           <button
-                            onClick={() => setShowSettings((v) => !v)}
+                            onClick={() => { if (mobileHost) { setMobileItemSetup(false); setShowSettings(true); } else setShowSettings((v) => !v); }}
                             title="Advanced settings"
                             className="rounded bg-white/10 px-1.5 py-1 text-white"
                           >
@@ -7674,7 +7702,7 @@ function LiveDetail() {
                         )}
 
                         {/* Action row — START + Extra + End */}
-                        <div className="flex items-stretch gap-1">
+                        <div className={mobileHost ? "hidden" : "flex items-stretch gap-1"}>
                           <button
                             onClick={() => quickStartAuction()}
                             className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 py-2 text-xs font-extrabold text-white shadow active:scale-[0.98]"
@@ -7698,7 +7726,7 @@ function LiveDetail() {
                       </div>
                     )}
                     {auctionLive && (
-                      <div className="flex items-stretch gap-1">
+                      <div className={mobileHost ? "hidden" : "flex items-stretch gap-1"}>
                         <button
                           onClick={() => {
                             endedRef.current = true;
@@ -7726,6 +7754,7 @@ function LiveDetail() {
                   </>
                 )}
               </div>
+              </HostSetupSurface>
             )}
             {ended && (
               <div className="rounded-xl bg-card/20 p-3 text-center text-xs backdrop-blur">
@@ -8953,7 +8982,7 @@ function LiveDetail() {
       {!!isSeller && stream?.status === "live" && stream?.mode !== "show_off" && (
         <SaleEvidenceHud hud={evidence.hud} phrase={evidence.phrase} voiceOn={evidence.voiceOn} voiceSupported={voice.supported} recording={evidence.recording}
           onShoot={() => { void evidence.takePhoto("manual_touch"); }} onSavePhrase={evidence.savePhrase} onVoiceToggle={(on) => { void evidence.setVoiceOn(on); }}
-          externalEncoder={usingObs} onExplain={() => setObsGateOpen(true)} inset={{ right: sideW, bottom: bottomPanelHeight + (stacked ? chatStripH : 0) }} />
+          compact={mobileHost} externalEncoder={usingObs} onExplain={() => setObsGateOpen(true)} inset={{ right: sideW, bottom: bottomPanelHeight + (stacked ? chatStripH : 0) }} />
       )}
       <ObsEvidenceGate open={obsEvidenceApplies && obsGateOpen} acknowledged={obsEvidenceAck} onAcknowledge={setObsEvidenceAck} onClose={() => setObsGateOpen(false)} />
       {soldBanner && (
