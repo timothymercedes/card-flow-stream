@@ -1770,6 +1770,33 @@ export type Database = {
           },
         ]
       }
+      bazaar_product_view_days: {
+        Row: {
+          product_id: string
+          view_date: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          product_id: string
+          view_date?: string
+          views?: number
+        }
+        Update: {
+          product_id?: string
+          view_date?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_product_view_days_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bazaar_products: {
         Row: {
           brand: string | null
@@ -21949,6 +21976,14 @@ export type Database = {
         }
         Returns: string
       }
+      bazaar_popular_product_ids: {
+        Args: { _days?: number; _limit?: number; _supplier_id: string }
+        Returns: {
+          order_units: number
+          product_id: string
+          view_count: number
+        }[]
+      }
       bazaar_public_variant_availability: {
         Args: { _product_ids: string[] }
         Returns: {
@@ -24912,6 +24947,10 @@ export type Database = {
           p_return_required?: boolean
         }
         Returns: string
+      }
+      record_bazaar_product_view: {
+        Args: { _product_id: string }
+        Returns: boolean
       }
       record_buyer_risk_signal: {
         Args: {

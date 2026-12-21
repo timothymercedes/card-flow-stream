@@ -1940,6 +1940,27 @@
       "when": 1797839953406,
       "tag": "0276_live_chat_photo_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797888828687,
+      "tag": "0277_bazaar_product_popularity",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797888868934,
+      "tag": "0278_bazaar_popularity_ranking_service_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1797888917584,
+      "tag": "0279_bazaar_view_days_service_only_grants",
+      "breakpoints": true
     }
   ]
 }

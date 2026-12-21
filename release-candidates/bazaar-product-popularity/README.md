@@ -1,6 +1,6 @@
 # PB Bazaar product-view popularity — approval candidate
 
-NOT APPLIED TO THE SHARED DATABASE. No publication, supplier order, payment or paid service.
+APPLIED LIVE Dec 21 2026 with Owner approval as migration 0277 (byte-identical to schema.sql). Migrations 0278 and 0279 followed at once: the shared database grants new functions and tables to anon/authenticated by default, so REVOKE FROM PUBLIC alone left the ranking callable and the table granted (row security still refused it); both are now service-only as designed. Verified live: page view counted, service ranking read, browsers refused (42501). No publication, supplier order, payment or paid service.
 
 ## Owner choices covered
 - Product views join orders/checkouts as popularity signals for the daily supplier recheck.

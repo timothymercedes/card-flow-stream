@@ -1,12 +1,12 @@
 # PB Bazaar popularity and recheck capacity — Dec 21 2026
 - [x] Owner choices: count product views as well as orders/checkouts; give listed products three recheck turns for every new-product turn.
 - [x] Recheck ordering changed to 3:1; when either kind has nothing waiting, the other uses its turns. Seven focused rotation/popularity tests pass.
-- [ ] Product-view counter: privacy-safe daily totals and ranking prepared in release-candidates/bazaar-product-popularity; isolated rehearsal passed 26/26 on Dec 21. Separate Owner approval is still required before applying to the shared database. Until then, ordering falls back to orders/checkouts only.
+- [x] Product-view counter APPLIED LIVE Dec 21 2026 with Owner approval: migration 0277 (identical to the rehearsed schema.sql, 26/26) plus 0278/0279, which remove browser access the shared database had granted by default to the ranking and the count table. Verified live: a product page view is counted, the server reads the ranking (orders first, then views), browsers are refused both. Two test views exist on one product from this check.
 
 # Launch checks — Dec 21 2026 (docs/verification/launch-checks-2026-12-21.md)
 - [x] Seller payouts on request: all 3 real seller accounts confirmed on request at 21:12 UTC; nothing to change.
 - [x] PB Bazaar: live CJ stock, cost and delivery quote match stored figures for one product (3 options).
-- [x] Owner decision: supplier checks stay valid for 72 hours; popular products go first and listed products receive three recheck turns per new-product turn. Product views await the separate database approval above.
+- [x] Owner decision: supplier checks stay valid for 72 hours; popular products go first and listed products receive three recheck turns per new-product turn. Product views are counted since Dec 21 (above).
 - [ ] Waiting on the carrier: USPS acceptance scan for 9400136208192325875717 (still "label created" at 21:17 UTC).
 - [ ] Waiting on the Owner: two-device live test; tax registrations; /admin/shipping-health reading; app builds.
 
