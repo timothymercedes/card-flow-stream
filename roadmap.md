@@ -1,3 +1,10 @@
+# Launch checks — Dec 21 2026 (docs/verification/launch-checks-2026-12-21.md)
+- [x] Seller payouts on request: all 3 real seller accounts confirmed on request at 21:12 UTC; nothing to change.
+- [x] PB Bazaar: live CJ stock, cost and delivery quote match stored figures for one product (3 options).
+- [ ] Owner decision: only about 800 of 10,065 published CJ products are buyable at a time because the daily recheck covers ~5,700 of 60,615 options and the 24-hour rule hides the rest.
+- [ ] Waiting on the carrier: USPS acceptance scan for 9400136208192325875717 (still "label created" at 21:17 UTC).
+- [ ] Waiting on the Owner: two-device live test; tax registrations; /admin/shipping-health reading; app builds.
+
 # Separate Live notice opt-in — Dec 21 2026
 - [x] Add account-saved, off-by-default choice in the shared chat composer and account settings using existing owner-only preferences; no migration or profile-privacy changes
 - [x] 193 targeted consent/Live/Flex/camera-layout tests pass; build OK. Browser checks at short desktop, desktop, tablet and phone in Regular and simulated Flex passed opt-in, revoke, reload and alert preservation with intercepted preference writes (no real member settings changed). Review fixes: serialized JSON compare-and-swap and defer presence until consent resolves. Other already-open devices refresh consent on focus/reload; instant cross-device propagation and real database saving are not verified.
