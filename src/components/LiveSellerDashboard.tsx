@@ -12,6 +12,7 @@
  * Top stats strip: Gross, Orders, Show time, Tips+Promo, Shares, Bookmarks, Watchers.
  * Everything subscribes to `dash-${streamId}` so the badges flip in real time.
  */
+import { moderatorGrantRow, promotionProblem } from "@/lib/liveModerators";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -299,12 +300,12 @@ export function LiveSellerDashboard({
   async function addModerator() {
     const q = addModSearch.trim().replace(/^@/, "");
     if (!q) return;
-    const { data: prof } = await supabase.from("profiles").select("id, username").ilike("username", q).maybeSingle();
+    // The public identity lookup: a host cannot read another member's account record, so the old lookup found nobody.
+    const { data: found } = await (supabase.rpc as any)("public_profile_by_username", { _username: q });
+    const prof = (Array.isArray(found) ? found[0] : found) as { id: string; username: string } | null | undefined;
     if (!prof) { toast.error(`No user @${q}`); return; }
-    const { error } = await supabase.from("stream_moderators").insert({
-      stream_id: streamId, mod_user_id: (prof as any).id, mod_username: (prof as any).username,
-    } as any);
-    if (error) toast.error(error.message);
+    const { error } = await supabase.from("stream_moderators").insert(moderatorGrantRow(streamId, hostId, { id: (prof as any).id, username: (prof as any).username }) as any);
+    if (error) toast.error(promotionProblem(error) ?? "The promotion could not be saved.");
     else { toast.success(`@${(prof as any).username} promoted to mod`); setAddModSearch(""); }
   }
 
@@ -609,9 +610,8 @@ export function LiveSellerDashboard({
               {!mods.some((m) => m.mod_user_id === openUser.id) && openUser.id !== hostId && (
                 <button
                   onClick={async () => {
-                    await supabase.from("stream_moderators").insert({
-                      stream_id: streamId, mod_user_id: openUser.id, mod_username: openUser.username,
-                    } as any);
+                    const { error } = await supabase.from("stream_moderators").insert(moderatorGrantRow(streamId, hostId, { id: openUser.id, username: openUser.username }) as any);
+                    if (error) { toast.error(promotionProblem(error) ?? "The promotion could not be saved."); return; }
                     toast.success(`@${openUser.username} promoted to mod`);
                     setOpenUser(null);
                   }}

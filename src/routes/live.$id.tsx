@@ -1,4 +1,5 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
+import { liveChatRole, moderatorWarningText } from "@/lib/liveModerators";
 import { broadcastElsewhereFrom, broadcastsFromThisDevice, companionDecision, rememberBroadcastDevice } from "@/lib/liveCompanion";
 import { liveEstimatedTotalCents } from "@/lib/liveEstimate";
 import { ActivityDot } from "@/components/ActivityDot";
@@ -680,6 +681,16 @@ function LiveDetail() {
   const breakReveal = useBreakWheel(id, user?.id, !!isSeller, stream?.break_wheel_started_at ?? null, !!stream?.break_wheel_spinning);
   const isStaffRef = useRef(false);
   useEffect(() => { isStaffRef.current = isStaff; }, [isStaff]);
+  // Who moderates this show, for the MOD badge on messages. Buyers are not sent live updates about the team, so the
+  // list is read again when this account's own access changes and every 30 seconds.
+  useEffect(() => {
+    if (!user?.id || !id) return;
+    let cancelled = false;
+    const load = () => { (supabase.rpc as any)("list_stream_moderators", { _stream_id: id }).then(({ data, error }: any) => { if (!cancelled && !error) setMods(data || []); }); };
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [user?.id, id, isStaff]);
   // The moment this account joins the show's team, the Private Team Chat itself is loaded (not only its button),
   // and a member promoted while watching is told. Leaving the team is handled by the access checks themselves.
   const teamAnswerRef = useRef<{ key: string; allowed: boolean } | null>(null);
@@ -1037,7 +1048,10 @@ function LiveDetail() {
           table: "stream_moderators",
           filter: `stream_id=eq.${id}`,
         },
-        (p) => setMods((m) => [...m, p.new]),
+        () => {
+          (supabase.rpc as any)("list_stream_moderators", { _stream_id: id })
+            .then(({ data, error }: any) => { if (!error) setMods(data || []); });
+        },
       )
       .on(
         "postgres_changes",
@@ -4494,6 +4508,7 @@ function LiveDetail() {
                 const aud = (m as any).audience || "public";
                 const isModOnly = aud === "mods_only";
                 const isHostMods = aud === "host_mods";
+                const role = liveChatRole(m.user_id, stream?.seller_id, modUserIdSet);
                 return (
 
                   <div
@@ -4532,6 +4547,7 @@ function LiveDetail() {
                         @{m.username} <ActivityDot inline userId={m.user_id} />
                       </span>
                     )}
+                    {role && <span data-testid="chat-role-badge" title={role === "host" ? "Host of this show" : "Moderator of this show"} className={`mr-1.5 inline-flex items-center gap-0.5 rounded px-1 py-0.5 align-middle text-[9px] font-black uppercase tracking-wider ${role === "host" ? "bg-live text-live-foreground" : "bg-primary text-primary-foreground"}`}>{role === "mod" && <Shield className="h-2.5 w-2.5" />}{role === "host" ? "Host" : "Mod"}</span>}
                     <EarlyMemberMark userId={m.user_id} className="mr-1.5" />
                     {gifIdFromMessage(String(m.content)) ? <GifMessage compact content={String(m.content)} /> : <span className="break-words">
                       {parts.map((p, i) =>
@@ -4881,7 +4897,7 @@ function LiveDetail() {
                 aria-label={showChat ? "Hide chat" : "Show chat"}
                 className="ml-auto flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full bg-black/65 px-2.5 text-[11px] font-bold text-white ring-1 ring-white/20 backdrop-blur hover:bg-black/80">
                 <MessageCircle className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{showChat ? "Hide chat" : "Show chat"}</span>
-                {!showChat && publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread > 99 ? "99+" : publicUnread}</span>}
+                {!showChat && publicUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="public-unread">{publicUnread > 99 ? "99+" : publicUnread}</span>}
               </button>
             )}
           </div>
@@ -6884,8 +6900,8 @@ function LiveDetail() {
           <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-2 py-0.5">
             {isStaff ? (
               <div role="tablist" aria-label="Chat" className="flex min-w-0 gap-1 text-[11px] font-bold">
-                <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "public" ? "bg-white/15 text-white" : "text-white/60"}`}>Public{publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread > 99 ? "99+" : publicUnread}</span>}</button>
-                <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "team" ? "bg-fuchsia-500/30 text-white" : "text-white/60"}`}><Lock className="h-3 w-3" /> Private Team{teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white">{teamUnread > 99 ? "99+" : teamUnread}</span>}</button>
+                <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "public" ? "bg-white/15 text-white" : "text-white/60"}`}>Public{publicUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="public-unread">{publicUnread > 99 ? "99+" : publicUnread}</span>}</button>
+                <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex min-h-8 items-center gap-1 truncate rounded-full px-2.5 ${activeChatTab === "team" ? "bg-fuchsia-500/30 text-white" : "text-white/60"}`}><Lock className="h-3 w-3" /> Private Team{teamUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="team-unread">{teamUnread > 99 ? "99+" : teamUnread}</span>}</button>
               </div>
             ) : <p className="truncate px-1 text-[11px] font-bold uppercase tracking-wide text-white/70">Public Chat</p>}
             <span className="flex shrink-0 items-center gap-0.5">
@@ -6970,12 +6986,12 @@ function LiveDetail() {
           <div role="tablist" aria-label="Chat" className="flex shrink-0 items-stretch border-b border-white/10 text-xs font-bold">
             <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-1.5 py-2.5 text-[11px] ${activeChatTab === "public" ? "bg-white/10 text-white" : "text-white/60 hover:text-white"}`}>
               <MessageCircle className="h-3.5 w-3.5" /> Public Chat
-              {publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread > 99 ? "99+" : publicUnread}</span>}
+              {publicUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="public-unread">{publicUnread > 99 ? "99+" : publicUnread}</span>}
             </button>
             {isStaff && (
               <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap px-1.5 py-2.5 text-[11px] ${activeChatTab === "team" ? "bg-fuchsia-500/25 text-white" : "text-white/60 hover:text-white"}`}>
                 <Lock className="h-3.5 w-3.5" /> Private Team Chat
-                {teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white">{teamUnread > 99 ? "99+" : teamUnread}</span>}
+                {teamUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="team-unread">{teamUnread > 99 ? "99+" : teamUnread}</span>}
               </button>
             )}
           </div>
@@ -7718,8 +7734,8 @@ function LiveDetail() {
             <div className={`space-y-1.5 ${stacked && !boxed ? "" : "hidden"}`}>
               {isStaff && (
                 <div role="tablist" aria-label="Chat" className="flex gap-1 text-[11px] font-bold">
-                  <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "public" ? "bg-white text-black" : "bg-white/10 text-white"}`}>Public Chat{publicUnread > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{publicUnread}</span>}</button>
-                  <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "team" ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white"}`}><Lock className="h-3 w-3" /> Private Team Chat{teamUnread > 0 && <span className="rounded-full bg-fuchsia-500 px-1.5 text-[10px] text-white ring-1 ring-white/40">{teamUnread}</span>}</button>
+                  <button type="button" role="tab" aria-selected={activeChatTab === "public"} onClick={() => switchChatTab("public")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "public" ? "bg-white text-black" : "bg-white/10 text-white"}`}>Public Chat{publicUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="public-unread">{publicUnread}</span>}</button>
+                  <button type="button" role="tab" aria-selected={activeChatTab === "team"} onClick={() => switchChatTab("team")} className={`flex items-center gap-1 rounded-full px-3 py-1 ${activeChatTab === "team" ? "bg-fuchsia-500 text-white" : "bg-white/10 text-white"}`}><Lock className="h-3 w-3" /> Private Team Chat{teamUnread > 0 && <span className="rounded-full bg-live px-1.5 text-[10px] font-black text-live-foreground" data-testid="team-unread">{teamUnread}</span>}</button>
                 </div>
               )}
               {isStaff && activeChatTab === "team" && <p className="text-[10px] font-bold uppercase tracking-wide text-fuchsia-300">Posting to Private Team Chat — buyers never see this</p>}
@@ -8075,6 +8091,13 @@ function LiveDetail() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
+                data-testid="mod-warn"
+                onClick={async () => { const target = chatActionMenu; setChatActionMenu(null); await sendMsg(moderatorWarningText(target.username), false, { audience: "public" }); toast.success(`Warning sent to @${target.username}`); }}
+                className="col-span-2 flex items-center justify-center gap-1 rounded-lg bg-yellow-500/20 py-2 text-xs font-bold text-yellow-200"
+              >
+                ⚠️ Send warning
+              </button>
+              <button
                 onClick={() => chatAction(chatActionMenu, "mute")}
                 className="flex items-center justify-center gap-1 rounded-lg bg-amber-500/20 py-2 text-xs font-bold text-amber-300"
               >
@@ -8100,7 +8123,7 @@ function LiveDetail() {
               </button>
             </div>
             <p className="mt-3 text-[10px] text-muted-foreground">
-              Mute hides their chat & blocks bidding. Timeout expires automatically.
+              A warning is posted in Public Chat and alerts that member. Mute hides their chat & blocks bidding. Timeout expires automatically.
             </p>
           </div>
         </div>
