@@ -102,7 +102,7 @@ export function ProfilePhotoGallery({ photos, username, empty }: { photos: Galle
           {open.engagement
             ? <div data-testid="picture-engagement" key={`${open.engagement.source}:${open.engagement.postId}`}>
                 {open.engagement.photoId && <PhotoHeart source={open.engagement.source} postId={open.engagement.postId} photoId={open.engagement.photoId} />}
-                <SocialEngagement source={open.engagement.source} postId={open.engagement.postId} allowComments={open.engagement.allowComments} />
+                <SocialEngagement source={open.engagement.source} postId={open.engagement.postId} allowComments={open.engagement.allowComments} defaultOpen />
               </div>
             : <p className="text-xs text-muted-foreground">{tx('Reactions and comments appear here once this picture is in Community.')}</p>}
         </div>

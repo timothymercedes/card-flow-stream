@@ -1,4 +1,4 @@
-import { StorageImage } from '@/components/StorageMedia';
+import { FeedPhotoItem } from './FeedPhotoItem';
 import { SocialEngagement, PhotoHeart } from "./SocialEngagement";
 import { Link } from "@tanstack/react-router";
 import { ProfilePostHeader } from "./ProfilePostHeader";
@@ -17,7 +17,7 @@ export function CommunityProfilePosts({ posts, username, userId }: { posts: Post
             <ProfilePostHeader userId={userId} username={username} iso={p.created_at} audience="Public"
               context={<span className="font-normal text-muted-foreground"> posted in <Link to="/communities/$slug" params={{ slug: p.community.slug }} className="font-semibold text-primary hover:underline">{p.community.name}</Link></span>} />
             {p.body && <p className="mt-3 whitespace-pre-wrap break-words text-sm">{p.body}</p>}
-            {p.image_url && <StorageImage src={p.image_url} alt="" loading="lazy" className="mt-3 max-h-[36rem] w-full rounded-lg bg-muted object-contain" />}
+            {p.image_url && <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.body} post={{ username, userId: userId ?? null, date: p.created_at, caption: p.body, engagement: { source: 'community', postId: p.id, photoId: p.id } }} />}
             {p.image_url && <PhotoHeart source="community" postId={p.id} photoId={p.id} />}
             <SocialEngagement source="community" postId={p.id} />
           </article>

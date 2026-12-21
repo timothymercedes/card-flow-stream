@@ -1,5 +1,4 @@
 import { EarlyMemberMark } from "@/components/EarlyMemberMark";
-import { StorageImage } from '@/components/StorageMedia';
 import { PostTime } from "@/components/PageKit";
 import { SocialEngagement, PhotoHeart } from "@/components/SocialEngagement";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -16,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { FeedPhotoItem } from "@/components/FeedPhotoItem";
 import { AvatarLightbox } from "@/components/AvatarLightbox";
 import { Badge } from "@/components/ui/badge";
 import { Users, Heart, MessageCircle, Trash2, ArrowLeft, Check, Send, Swords } from "lucide-react";
@@ -200,7 +200,7 @@ function PostCard({ post, canDelete, onDelete, onToggleLike, canInteract }: {
             <PostTime iso={post.created_at} />
           </div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm">{post.body}</p>
-          {post.image_url && <StorageImage src={post.image_url} alt="" className="mt-2 max-h-80 rounded-lg object-cover" loading="lazy" />}
+          {post.image_url && <FeedPhotoItem key={post.image_url} src={post.image_url} caption={post.body} post={{ username: post.author_username, userId: post.user_id, date: post.created_at, caption: post.body, engagement: { source: 'community', postId: post.id, photoId: post.id } }} />}
           {post.image_url && <PhotoHeart source="community" postId={post.id} photoId={post.id} />}
           <SocialEngagement source="community" postId={post.id} />
         </div>
