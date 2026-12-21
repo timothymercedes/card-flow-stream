@@ -3,7 +3,7 @@ import { CJ_MIN_NET_PROFIT_CENTS } from "./cjProfitPolicy";
 export const MIN_NET_PROFIT_CENTS = CJ_MIN_NET_PROFIT_CENTS;
 /** A listed product is due for another check after this long. Popular products are taken first, so they are re-checked about daily; the rest rotate oldest first inside the supplier's validity window (bazaar_suppliers.stale_after_hours, 72h for CJ by Owner decision Dec 21 2026). */
 export const REQUALIFY_AFTER_HOURS = 20;
-/** Popular = most ordered or taken to checkout in this window; capped so popular products can never use up the whole rotation. */
+/** Popular = orders/checkouts first, then product views in this window; capped so popular products can never use up the whole rotation. View totals require the separately approved database candidate. */
 export const POPULAR_WINDOW_DAYS = 30;
 export const POPULAR_DAILY_LIMIT = 200;
 export function popularProductIds(rows: { product_id: string | null; quantity: number | null }[], limit = POPULAR_DAILY_LIMIT): string[] {
@@ -34,10 +34,10 @@ export function productDecision(results: ({ ok: true } | { ok: false; reason: Qu
 
 /**
  * Whose turn it is when the scan picks the next product to check. CJ's daily request allowance is smaller
- * than the catalog, so listed products (keeping them buyable) and new drafts (growing the catalog) alternate,
- * starting with a listed product.
+ * than the catalog, so the Owner's Dec 21 2026 capacity choice gives listed products three turns for every
+ * new-draft turn. When either kind has nothing waiting, the other uses its turns instead of stalling.
  */
 export type QualifyTurn = "published" | "draft";
 export function qualifyTurn(n: number): QualifyTurn {
-  return n % 2 === 0 ? "published" : "draft";
+  return n % 4 === 3 ? "draft" : "published";
 }

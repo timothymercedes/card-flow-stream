@@ -1,7 +1,12 @@
+# PB Bazaar popularity and recheck capacity — Dec 21 2026
+- [x] Owner choices: count product views as well as orders/checkouts; give listed products three recheck turns for every new-product turn.
+- [x] Recheck ordering changed to 3:1; when either kind has nothing waiting, the other uses its turns. Seven focused rotation/popularity tests pass.
+- [ ] Product-view counter: privacy-safe daily totals and ranking prepared in release-candidates/bazaar-product-popularity; isolated rehearsal passed 26/26 on Dec 21. Separate Owner approval is still required before applying to the shared database. Until then, ordering falls back to orders/checkouts only.
+
 # Launch checks — Dec 21 2026 (docs/verification/launch-checks-2026-12-21.md)
 - [x] Seller payouts on request: all 3 real seller accounts confirmed on request at 21:12 UTC; nothing to change.
 - [x] PB Bazaar: live CJ stock, cost and delivery quote match stored figures for one product (3 options).
-- [ ] Owner decision: only about 800 of 10,065 published CJ products are buyable at a time because the daily recheck covers ~5,700 of 60,615 options and the 24-hour rule hides the rest.
+- [x] Owner decision: supplier checks stay valid for 72 hours; popular products go first and listed products receive three recheck turns per new-product turn. Product views await the separate database approval above.
 - [ ] Waiting on the carrier: USPS acceptance scan for 9400136208192325875717 (still "label created" at 21:17 UTC).
 - [ ] Waiting on the Owner: two-device live test; tax registrations; /admin/shipping-health reading; app builds.
 

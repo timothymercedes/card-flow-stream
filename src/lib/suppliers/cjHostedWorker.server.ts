@@ -14,7 +14,7 @@ import type { PricingRule } from "@/lib/bazaarPricing";
 import type { CJDropshippingAdapter } from "./cjAdapter.server";
 import { htmlToText, CJ_SUPPLIER_NAME } from "./cjImport";
 import { cheapestQuote, landedPrice } from "./cjImport";
-import { popularProductIds, productDecision, qualifyTurn, qualifyVariant, POPULAR_WINDOW_DAYS, REQUALIFY_AFTER_HOURS, type QualifyTurn } from "./cjQualify";
+import { popularProductIds, productDecision, qualifyTurn, qualifyVariant, POPULAR_DAILY_LIMIT, POPULAR_WINDOW_DAYS, REQUALIFY_AFTER_HOURS, type QualifyTurn } from "./cjQualify";
 import { advance, departmentForProduct, emptyState, outcomeFor, pickOptions, priceOption, BULK_PAGE_SIZE, LEASE_SECONDS, type BulkState, type RejectReason } from "./cjBulk";
 
 type Db = SupabaseClient<Database>;
@@ -198,6 +198,21 @@ async function qualifyOne(ctx: Ctx, productId: string): Promise<"published" | "h
   return "hidden";
 }
 
+type PopularRow = { product_id: string };
+type PopularRpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: PopularRow[] | null; error: { code?: string; message?: string } | null }>;
+
+/** Orders/checkouts rank first and views second inside the approved database step; older databases keep the order-only behavior. */
+async function readPopularProductIds(ctx: Ctx): Promise<string[]> {
+  const rpc = ctx.db.rpc as unknown as PopularRpc;
+  const { data, error } = await rpc("bazaar_popular_product_ids", { _supplier_id: ctx.supplierId, _days: POPULAR_WINDOW_DAYS, _limit: POPULAR_DAILY_LIMIT });
+  if (!error) return (data ?? []).map((r) => r.product_id);
+  if (error.code !== "PGRST202" && error.code !== "42883") throw new Error(error.message ?? "Could not read popular products");
+  const since = new Date(Date.now() - POPULAR_WINDOW_DAYS * 86_400_000).toISOString();
+  const { data: sold, error: orderError } = await ctx.db.from("bazaar_order_items").select("product_id,quantity").gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
+  if (orderError) throw new Error(orderError.message);
+  return popularProductIds(sold ?? []);
+}
+
 /**
  * Next product needing Stage 2. CJ's daily allowance covers far fewer checks than the catalog needs, so the
  * two kinds take turns: on a "published" turn a listed product whose check is going stale (oldest first) is
@@ -223,13 +238,9 @@ async function nextToQualify(ctx: Ctx, skip: Set<string>, turn: QualifyTurn, emp
       if (only) q = q.in("product_id", only);
       return q.order("last_synced_at").limit(1);
     };
-    // Popular products (most ordered or taken to checkout lately) are re-checked first, so they stay fresh daily;
-    // everything else rotates oldest first. Read once per run, and not asked again once none is due.
-    if (!empty.popular) {
-      const since = new Date(Date.now() - POPULAR_WINDOW_DAYS * 86_400_000).toISOString();
-      const { data: sold } = await db.from("bazaar_order_items").select("product_id,quantity").gte("created_at", since).order("created_at", { ascending: false }).limit(1000);
-      empty.popular = popularProductIds(sold ?? []);
-    }
+    // Popular products (orders/checkouts, then views once approved) are re-checked first, so they stay fresh
+    // daily; everything else rotates oldest first. Read once per run, and not asked again once none is due.
+    if (!empty.popular) empty.popular = await readPopularProductIds(ctx);
     if (empty.popular.length) {
       const { data: hot } = await due(empty.popular);
       if (hot?.[0]) return hot[0].product_id;

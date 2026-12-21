@@ -1,0 +1,11 @@
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+CREATE TABLE public.bazaar_stores (id uuid PRIMARY KEY, status text NOT NULL);
+CREATE TABLE public.bazaar_products (id uuid PRIMARY KEY, store_id uuid NOT NULL REFERENCES public.bazaar_stores(id), status text NOT NULL);
+CREATE TABLE public.bazaar_order_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id uuid, quantity integer, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE public.bazaar_supplier_product_links (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), supplier_id uuid NOT NULL, product_id uuid NOT NULL REFERENCES public.bazaar_products(id), review_status text NOT NULL);
+CREATE FUNCTION public.bazaar_store_is_active(_store uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT EXISTS (SELECT 1 FROM public.bazaar_stores WHERE id=_store AND status='active') $$;
+CREATE TABLE public.checks (name text PRIMARY KEY, ok boolean NOT NULL, got text);
+CREATE FUNCTION public.t(_name text, _ok boolean, _got text DEFAULT NULL) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$ INSERT INTO public.checks VALUES (_name,coalesce(_ok,false),_got) $$;
+CREATE FUNCTION public.refused(_sql text) RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN EXECUTE _sql; RETURN false; EXCEPTION WHEN insufficient_privilege THEN RETURN true; END $$;
