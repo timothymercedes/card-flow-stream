@@ -94,7 +94,7 @@ Report: docs/verification/live-streaming-performance-2026-12-20.md
 - [x] Seller Agreement, Seller & Host Agreement, Important Notice, seller application terms, Seller Fees page, offer terms and banner state the same rules from one source
 - [x] Seller Agreement version 1.2 written and asked for on selling pages (the pause before the next sale needs the account step below)
 - [x] Hourly tier upkeep and notices job scheduled (24 runs a day)
-- [ ] Review finding: no seller can be enrolled in the 5% offer until the enrollment check is corrected (release-candidates/promo-rate-gate, rehearsed 14/14): waits on the Owner's approval to apply
+- [x] Review finding: no seller could be enrolled in the 5% offer. Corrected live Dec 22 2026 as migration 0282 (Owner-approved, 14-check rehearsal, body identical). Self-cancelling live probe: new enrollment gets 5%; 3%, another limit, a later rate edit and a 30-day term are all refused; 0 enrollments and 11 orders before and after
 - [ ] Review finding: existing sellers are stopped from selling before accepting version 1.2 only once the account step is run with the release (release-candidates/seller-agreement-1-2)
 - [ ] Release to pullbidlive.com: waits on the Owner (until then the website still shows and charges the weekly rule and 3%)
 - [ ] First real sale under the tiers followed from checkout to the fee on the order
