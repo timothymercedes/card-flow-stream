@@ -18,3 +18,4 @@ Owner authorized setting `EASYPOST_LIVE_RELEASED` to `true` (07:00 UTC). Set the
 ## Dec 22 2026, 12:15–12:25 UTC
 - Owner asked to publish. Publish requested 12:15 UTC. Up to 12:19 UTC the published site still answered `ignored: real postage is not released` to a production-signed notice (unsigned: 401), and still reported the Dec 21 version.
 - 12:20 UTC: Owner chose to open real payments to every member; `LIVE_SELLER_SALES_RELEASED` set to `true`. A second publish follows so the site receives both settings.
+- Second publish requested 12:26 UTC. About one minute later pullbidlive.com answered a production-signed notice for a shipment no order uses with `ignored: order not found` (accepted and processed, nothing written); unsigned: 401; home page 200. The real-payments setting was published in the same step; it was not exercised with a real charge.
