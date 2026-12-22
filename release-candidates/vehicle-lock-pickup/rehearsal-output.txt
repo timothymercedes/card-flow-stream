@@ -1,0 +1,129 @@
+PASS   1  the package applies twice without error
+PASS   2  no existing column or function was changed by the package
+PASS   3  example: "2015 Honda Civic" in automotive is a vehicle
+PASS   4  example: "2015 Honda Civic EX for sale" in automotive is a vehicle
+PASS   5  example: "2018 Ford F-150 XLT 82,000 miles" in electronics is a vehicle
+PASS   6  example: "Harley Davidson Sportster" in collectibles is a vehicle
+PASS   7  example: "2019 Polaris RZR side by side" in tools is a vehicle
+PASS   8  example: "Camper for the family" in home is a vehicle
+PASS   9  example: "2021 travel trailer sleeps six" in sports_outdoors is a vehicle
+PASS  10  example: "2012 Freightliner box truck 210k miles" in business is a vehicle
+PASS  11  example: "Toyota Camry" in automotive is a vehicle
+PASS  12  example: "2008 Yamaha R6 motorcycle" in fashion is a vehicle
+PASS  13  example: "Front bumper for 2015 Honda Civic" in automotive is not a vehicle
+PASS  14  example: "Set of 4 wheels 18 inch fits 2019 Ford Mustang" in automotive is not a vehicle
+PASS  15  example: "Michelin tires 225/45R17" in automotive is not a vehicle
+PASS  16  example: "2015 Honda Civic engine 60,000 miles" in automotive is not a vehicle
+PASS  17  example: "Car wax and detailing cleaner" in automotive is not a vehicle
+PASS  18  example: "Motorcycle helmet 2023 size L" in automotive is not a vehicle
+PASS  19  example: "Dash cam for trucks" in automotive is not a vehicle
+PASS  20  example: "Hot Wheels 1969 Ford Mustang" in collectibles is not a vehicle
+PASS  21  example: "1999 Pokemon Charizard card" in collectibles is not a vehicle
+PASS  22  example: "2020 laptop 16GB RAM" in electronics is not a vehicle
+PASS  23  example: "2019 Yamaha acoustic guitar" in music is not a vehicle
+PASS  24  example: "Ford Racing video game 2004" in gaming is not a vehicle
+PASS  25  example: "Camping tent 2022" in sports_outdoors is not a vehicle
+PASS  26  example: "Milwaukee impact wrench" in tools is not a vehicle
+PASS  27  example: "Harley Davidson leather jacket" in fashion is not a vehicle
+PASS  28  example: "Truck bed toolbox" in home is not a vehicle
+PASS  29  example: "Diecast 2020 Chevrolet Corvette 1:24" in collectibles is not a vehicle
+PASS  30  example: "Tesla wall charger 2022" in electronics is not a vehicle
+PASS  31  example: "2016 Jeep Wrangler 40,000 miles" in automotive is a vehicle
+PASS  32  example: "Front bumper" in automotive is not a vehicle
+PASS  33  example: "Great deal" in automotive is a vehicle
+PASS  34  example: "2024 Panini Prizm Box" in collectibles is not a vehicle
+PASS  35  example: "1999 Pokemon Booster Pack" in collectibles is not a vehicle
+PASS  36  example: "2023 MacBook Pro" in electronics is not a vehicle
+PASS  37  example: "2020 dining table" in home is not a vehicle
+PASS  38  example: "2024 Panini Prizm Box — LOCAL PICKUP" in collectibles is not a vehicle
+PASS  39  example: "2022 tablet" in electronics is not a vehicle
+PASS  40  example: "2024 booster box" in collectibles is not a vehicle
+PASS  41  example: "2021 dining table" in home is not a vehicle
+PASS  42  example: "2021 dining table" in home is not a vehicle
+PASS  43  example: "2021 dining table" in home is not a vehicle
+PASS  44  example: "2024 booster box" in collectibles is not a vehicle
+PASS  45  example: "2024 booster box" in collectibles is not a vehicle
+PASS  46  example: "2018 Ford F-150 pickup truck" in tools is a vehicle
+PASS  47  example: "2018 pickup truck" in tools is a vehicle
+PASS  48  example: "2018 pickup" in tools is a vehicle
+PASS  49  example: "2018 local pickup truck" in tools is a vehicle
+PASS  50  example: "2018 SUV" in tools is a vehicle
+PASS  51  example: "Item for local pickup" in tools is a vehicle
+PASS  52  the lock is on by default
+PASS  53  a seller lists an automotive part
+PASS  54  a seller lists wheels
+PASS  55  a seller lists detailing supplies
+PASS  56  electronics are unaffected
+PASS  57  trading cards are unaffected
+PASS  58  a listing with no department is unaffected
+PASS  59  a part can be edited and repriced
+PASS  60  a car listing is refused
+PASS  61  each vehicle subcategory is refused
+PASS  62  the Cars & SUVs subcategory counts as a vehicle
+PASS  63  the Trucks subcategory counts as a vehicle
+PASS  64  the Motorcycles subcategory counts as a vehicle
+PASS  65  the ATVs & UTVs subcategory counts as a vehicle
+PASS  66  the RVs & Campers subcategory counts as a vehicle
+PASS  67  the Commercial Vehicles subcategory counts as a vehicle
+PASS  68  the Trailers & Other Vehicles subcategory counts as a vehicle
+PASS  69  the Vehicles subcategory counts as a vehicle
+PASS  70  the Parts subcategory stays open
+PASS  71  the Tires & Wheels subcategory stays open
+PASS  72  the Automotive Electronics subcategory stays open
+PASS  73  the Tools subcategory stays open
+PASS  74  the Detailing Supplies subcategory stays open
+PASS  75  the Accessories subcategory stays open
+PASS  76  a vehicle hidden under Parts by its details is refused
+PASS  77  a vehicle hidden under Parts by its title is refused
+PASS  78  a vehicle hidden in Electronics is refused
+PASS  79  a vehicle described only in the description is refused
+PASS  80  the server is refused as well
+PASS  81  a part cannot be turned into a vehicle afterwards
+PASS  82  the earlier vehicle listing is still there
+PASS  83  it cannot be repriced
+PASS  84  it can be hidden
+PASS  85  it cannot be made public again
+PASS  86  it can be closed
+PASS  87  it cannot be reopened
+PASS  88  no bid on a vehicle
+PASS  89  no offer on a vehicle
+PASS  90  no vehicle in a cart
+PASS  91  no new order for a vehicle
+PASS  92  no promotion for a vehicle
+PASS  93  a bid on tires goes through
+PASS  94  an offer on tires goes through
+PASS  95  tires go in a cart
+PASS  96  an order for tires is created
+PASS  97  an order with no listing (a live sale) is created
+PASS  98  the earlier vehicle order can still be resolved
+PASS  99  a vehicle cannot be queued in an automotive show
+PASS 100  a vehicle cannot be queued in any other show
+PASS 101  wheels can be queued in an automotive show
+PASS 102  a card can be queued
+PASS 103  a queued item cannot be renamed into a vehicle
+PASS 104  a queued item still runs (status changes pass)
+PASS 105  a vehicle kept in the Vault is not open to offers or trades
+PASS 106  a part kept in the Vault stays open to offers
+PASS 107  a card kept in the Vault stays open to trades
+PASS 108  a member cannot read the Owner control
+PASS 109  an administrator cannot switch vehicles on
+PASS 110  a visitor cannot switch vehicles on
+PASS 111  a member cannot write the switch directly
+PASS 112  the Owner sees the earlier vehicle listing and its order
+PASS 113  the Owner must type the confirmation
+PASS 114  the Owner must give a reason
+PASS 115  still locked after the refused attempts
+PASS 116  the Owner switches vehicles on
+PASS 117  a car listing is then accepted
+PASS 118  the Owner switches vehicles off again
+PASS 119  both changes are in the history
+PASS 120  a car listing is refused again
+PASS 121  no offer on the car listed while open
+PASS 122  rollback restores the exact live classifier definition
+PASS 123  rollback restores the previous pickup behavior
+PASS 124  reapply fixes pickup again
+PASS 125  guards removed: the listing table accepts a vehicle again
+PASS 126  guards removed: the switch and its history are kept
+PASS 127  guards removed: no record was deleted
+PASS 128  guards restored: a car listing is refused again
+ALL 128 CHECKS PASSED

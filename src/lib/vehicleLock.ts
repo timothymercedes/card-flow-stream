@@ -29,6 +29,9 @@ export function isVehicleSubcategory(type: string | null | undefined) {
 const YEAR = /\b(19[0-9]{2}|20[0-3][0-9])\b/;
 const MAKE = /\b(ford|chevrolet|chevy|gmc|dodge|ram|jeep|chrysler|cadillac|buick|lincoln|tesla|toyota|honda|nissan|mazda|subaru|mitsubishi|lexus|acura|infiniti|hyundai|kia|genesis|bmw|mercedes|audi|volkswagen|vw|porsche|volvo|jaguar|land rover|range rover|fiat|alfa romeo|ferrari|lamborghini|maserati|bentley|mclaren|harley|yamaha|kawasaki|suzuki|ducati|triumph|polaris|can-am|freightliner|peterbilt|kenworth|mack|winnebago|airstream|rivian|lucid|pontiac|saturn|oldsmobile|mercury|hummer|saab|scion|isuzu)\b/;
 const NOUN = /\b(sedan|coupe|convertible|hatchback|minivan|suv|pickup truck|pickup|motorcycle|motorbike|dirt bike|atv|utv|side by side|four wheeler|quad bike|rv|motorhome|camper van|travel trailer|fifth wheel|semi truck|box truck|dump truck|tow truck|cargo van|utility trailer|enclosed trailer|car hauler|golf cart)\b/;
+// Ignore fulfillment wording only when matching vehicle nouns, never VIN/mileage/title evidence.
+// A pickup truck remains a vehicle even when its description also offers local pickup.
+const PICKUP_FULFILLMENT = /\b(local|in[- ]person)\s+pickup\b(?!\s+truck\b)|\bpickup\b(?!\s+truck\b)(?=\s+(available|only|in|at|near|by appointment)\b)/g;
 const MILES = /\b[0-9]{1,3}(,[0-9]{3}| ?k)? (original |actual |highway )?(miles|mi)\b/;
 const PAPERS = /\b((clean|clear|salvage|rebuilt|branded|lien free) title|title in hand|runs and drives|odometer reads|one owner|carfax)\b/;
 const VIN = /\bvin\b[^a-z0-9]{0,5}[a-hj-npr-z0-9]{11,17}\b/;
@@ -52,7 +55,8 @@ export function readsAsVehicle(l: VehicleCandidate): boolean {
   // Replica and part words are read in the title only, so a description cannot be used to disguise a vehicle.
   if (REPLICA.test(title)) return false;
   if (VIN.test(text)) return true;
-  const year = YEAR.test(text), make = MAKE.test(text), noun = NOUN.test(text), part = PART.test(title);
+  const nounText = text.replace(PICKUP_FULFILLMENT, ' ');
+  const year = YEAR.test(text), make = MAKE.test(text), noun = NOUN.test(nounText), part = PART.test(title);
   if ((make || noun) && PAPERS.test(text) && !part) return true;
   if (year && (make || noun) && MILES.test(text) && !part) return true;
   if (year && noun && !part) return true;

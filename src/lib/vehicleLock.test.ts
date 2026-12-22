@@ -73,4 +73,9 @@ describe("Temporary Automotive Vehicle Lock", () => {
     const item = { vaultId: "v", title: "2018 Ford F-150 XLT 82,000 miles", photos: ["a", "b"], price: "5", condition: "NM" as const, quantity: "1", sell: true, offers: false, trade: false, tradeEligible: false, category: "pokemon" };
     expect(validateBulkItem(item)).toBe(VEHICLE_COMING_SOON.seller);
   });
+  it("the listing form accepts local pickup wording without opening the pickup program", () => {
+    const form = { ...emptyListingForm(), department: "collectibles", category: "other", title: "2024 Panini Prizm Box", desc: "Local pickup available" };
+    const ctx = { mode: "create" as const, pickupOpen: false, pickupPlaceIds: [], draft: true };
+    expect(validateListingForm(form, ctx)).toBeNull();
+  });
 });
