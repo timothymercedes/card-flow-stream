@@ -11,7 +11,7 @@ const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFrac
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString() : "—");
 const LEVEL: Record<string, string> = { low: "bg-muted text-muted-foreground", medium: "bg-amber-500/20 text-amber-500", high: "bg-orange-500/20 text-orange-500", critical: "bg-destructive/20 text-destructive" };
 const REASONS: Record<string, string> = { sameDevice: "same device", sameNetwork: "same network", sameVerifiedPhone: "same verified identity", sameEmail: "same email", samePayoutAccount: "same payout account" };
-const FAIL: Record<string, string> = { already_enrolled: "This person or business already has the promotion. Logged for review.", not_released: "The promotion is switched off until you approve it.", not_eligible: "Only eligible enrollments can be started.", already_used: "This promotion already ran; it can't restart." };
+const FAIL: Record<string, string> = { already_enrolled: "This person or business already has the promotion. Logged for review.", not_released: "The promotion is switched off until you approve it.", rules_not_applied: "The new offer rules are not on the database yet, so this seller was not approved. Nothing changed.", not_eligible: "Only eligible enrollments can be started.", already_used: "This promotion already ran; it can't restart." };
 
 function askNote(label: string): string | null {
   const n = window.prompt(label)?.trim() ?? "";

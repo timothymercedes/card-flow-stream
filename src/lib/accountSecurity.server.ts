@@ -215,7 +215,12 @@ export async function activateEnrollment(adminId: string, id: string, note: stri
   const at = new Date();
   const started = await db.from("promotion_enrollments").update({ status: "active", activated_at: at.toISOString(), activated_by: adminId }).eq("id", id).eq("status", "eligible").select("id");
   // The database repeats the same checks (0201) and has the final say.
-  if (started.error?.code === "23514") return { ok: false as const, reason: "not_qualified" as const, blockers: await promoBlockers(e.user_id, (e.linked_user_ids ?? []) as string[]) };
+  if (started.error?.code === "23514") {
+    const again = await promoBlockers(e.user_id, (e.linked_user_ids ?? []) as string[]);
+    // No eligibility reason means the database still holds the earlier approval rule (the first-sale package is not applied yet).
+    if (!again.length) return { ok: false as const, reason: "rules_not_applied" as const };
+    return { ok: false as const, reason: "not_qualified" as const, blockers: again };
+  }
   if (started.error) throw new Error("activate_failed");
   if (!started.data?.length) return { ok: false as const, reason: "not_eligible" as const };
   await promoLog(id, e.user_id, adminId, "activated", note);

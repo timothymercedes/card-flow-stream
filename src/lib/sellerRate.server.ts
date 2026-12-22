@@ -98,8 +98,11 @@ async function promoFor(sellerId: string, now: Date): Promise<SellerPromoProgres
   if (!e) return null;
   // The period, the completed sales and whether the offer is open come from the database steps that set the fee.
   const read = await db.rpc("intro_promo_progress", { _seller_id: sellerId, _at: now.toISOString() });
-  if (read.error || !read.data || read.data.enrollment_id !== e.id) throw new Error(read.error?.message ?? "promotion progress unavailable");
-  const g = read.data as Record<string, unknown>;
+  // Until the first-sale package is applied the step does not exist: the enrollment then still runs under the earlier rule
+  // (14 days from approval, no extension), read from its own columns. Any other failure shows no figure.
+  const stepMissing = !!read.error && (read.error.code === "PGRST202" || read.error.code === "42883");
+  if (!stepMissing && (read.error || !read.data || read.data.enrollment_id !== e.id)) throw new Error(read.error?.message ?? "promotion progress unavailable");
+  const g = (stepMissing ? { minimum_ends_at: e.expires_at } : read.data) as Record<string, unknown>;
   const p = { status: e.status as string, activatedAt: e.activated_at as string | null, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents), firstSaleAt: (g["first_sale_at"] as string | null) ?? null, minimumEndsAt: (g["minimum_ends_at"] as string | null) ?? null, completedSales: Number(g["completed_sales"] ?? 0), minSales: Number(g["min_sales"] ?? 15) };
   const status = promoDisplayStatus(p, now);
   if (status === "not_enrolled") return null;

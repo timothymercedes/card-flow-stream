@@ -29,3 +29,8 @@ The website code in the same commit approves an enrollment without an end date, 
 published website still sends an end date, which only the earlier check accepts. Apply `schema.sql` and publish together.
 Nobody is enrolled (0 enrollments on Dec 22 2026), so no seller is affected in between; staff should not approve an enrollment
 between the two steps.
+
+## Known behaviour to confirm with the Owner
+- Once the 14 days have passed and 15 sales are completed the offer ends; if one of those sales is later refunded or disputed the
+  count falls below 15 and the offer is open again until the count returns to 15 or the limit is reached.
+- Local Pickup hand-overs set the delivery time on the order, so they count as completed sales.
