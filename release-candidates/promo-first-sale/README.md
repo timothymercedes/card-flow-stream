@@ -1,4 +1,4 @@
-# New Seller Launch Promotion: starts with the first paid sale — APPLIED LIVE, WEBSITE PUBLICATION PENDING
+# New Seller Launch Promotion: starts with the first paid sale — APPLIED LIVE, WEBSITE PUBLICATION REQUESTED
 
 Owner directive, Dec 22 2026 13:59 UTC. The rate stays the one kept on each enrollment (5% for enrollments from Dec 22 2026).
 
@@ -37,4 +37,4 @@ between the two steps.
 - Local Pickup payments count toward the 15 when paid; the hand-over's delivery time is used only for the delivered-sales allowance split.
 
 ## Production application verification
-Owner-approved Dec 22 2026; applied as `0283_intro_promo_first_paid_sale.sql`, byte-identical to `schema.sql`. The 26-check revised rehearsal passed; 36 focused app tests passed, four desktop pages and the phone terms checked, independent review 0 critical/high. All four new functions refuse anon/authenticated and permit service_role. First-sale columns, min_sales default 15 and rate default 500 confirmed. Orders remained 11 with unchanged fingerprint `0d50a9e935f80a9d47a8b62738763f22`; enrollments remained 0. No real payment or enrollment was created. Website publication is pending.
+Owner-approved Dec 22 2026; applied as `0283_intro_promo_first_paid_sale.sql`, byte-identical to `schema.sql`. The 26-check revised rehearsal passed; 36 focused app tests passed, four desktop pages and the phone terms checked, independent review 0 critical/high. All four new functions refuse anon/authenticated and permit service_role. First-sale columns, min_sales default 15 and rate default 500 confirmed. Orders remained 11 with unchanged fingerprint `0d50a9e935f80a9d47a8b62738763f22`; enrollments remained 0. No real payment or enrollment was created. Website publication requested for pullbidlive.com at commit 8320eceb; deployed wording is not yet confirmed.

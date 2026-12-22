@@ -3,7 +3,8 @@
 - [x] Owner decisions: the first paid sale gets 5% and starts the 14 days; each eligible successful payment counts toward the 15 completed sales before delivery; the separate $3,000 eligible delivered-sales limit stays absolute. Apply and publish together approved.
 - [x] Paid-sale revision: 26/26 isolated PostgreSQL checks, including already-paid Live 15th-sale boundary and exact undo; 36 focused app tests; four desktop page checks and phone no-overflow check; independent review clean (0 critical/high).
 - [x] Owner-approved database package applied as 0283, byte-identical to the 26-check rehearsal. New columns/defaults and service-only permissions confirmed; 0 enrollments and all 11 historical orders unchanged by fingerprint.
-- [ ] Publish the matching website and confirm live pages. Basic security scan passed; deep scan not run.
+- [x] Matching website publication requested for pullbidlive.com (8320eceb). Basic security scan passed; deep scan not run.
+- [ ] Confirm deployed live pages show paid-sale counting; scheduling alone is not deployment proof.
 - [ ] Not observed: a real enrollment through first sale, extension and the Seller Hub offer panel (no seller is enrolled).
 
 # Local pickup wording repair — Dec 22 2026
