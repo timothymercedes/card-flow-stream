@@ -1,6 +1,6 @@
 # Local pickup wording correction
 
-Status: prepared and rehearsed; NOT APPLIED LIVE. Owner approval is required before changing the shared database.
+Status: APPLIED LIVE on Dec 22 2026 with explicit Owner approval as migration 0280_vehicle_lock_pickup_wording. Applied SQL is byte-identical to schema.sql. Nothing was published in this turn; the listing-screen correction awaits approved publication.
 
 The listing-screen rule and this replacement classifier ignore fulfillment phrases such as “local pickup”, “in-person pickup”, “pickup available” and “pickup in Buffalo” only when matching vehicle nouns. Actual pickup trucks, other vehicles, VIN evidence and Automotive vehicle details stay restricted. The Local Pickup program is not enabled.
 
@@ -10,4 +10,6 @@ Verification on Dec 22 2026: 128/128 isolated PostgreSQL checks passed. The orig
 
 Run `bash release-candidates/vehicle-lock-pickup/run.sh`. It uses a temporary local PostgreSQL and the existing structure-only snapshot; it never connects to the shared database.
 
-Before approved application, recheck the live function definition against the hash above. If it differs, stop and update the rehearsal/rollback from the actual live definition. Apply schema.sql byte-for-byte and verify the new shared examples plus unchanged grants, triggers and vehicle switch. Use rollback.sql only to restore the former classifier; it deletes no records or guards. Do not publish automatically.
+Live preflight matched the original function hash above. Live verification after application: 21/21 read-only classification checks passed, including all 18 new fulfillment cases, structured vehicle details and an automotive part. Function permissions stayed identical, SECURITY INVOKER stayed unchanged, all eight existing guards stayed enabled, and both vehicle sales and Local Pickup remained off. New live definition hash: `73ee528948a2011cd199447d7b54628c`. No customer records, settings, permissions or triggers were changed.
+
+Use rollback.sql only to restore the former classifier; it deletes no records or guards. Before restoring, verify the current definition still matches the new live hash above so later changes are not overwritten. Do not publish automatically.

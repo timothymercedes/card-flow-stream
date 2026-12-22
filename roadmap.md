@@ -1,12 +1,13 @@
 # Local pickup wording repair — Dec 22 2026
 - [x] Listing-screen classifier ignores fulfillment phrases when identifying pickup trucks; genuine vehicles, VINs and structured vehicle details remain locked. 75 focused listing tests and 128 isolated database checks passed, including exact live-definition rollback.
-- [ ] Waiting on separate Owner migration approval: apply release-candidates/vehicle-lock-pickup/schema.sql to the shared database. No live record, setting, permission or guard changed; Local Pickup remains off. Nothing published.
+- [x] Owner-approved correction APPLIED LIVE as migration 0280, byte-identical to the rehearsal. All 21 live classification checks pass; permissions and eight guards unchanged. Actual vehicles and Local Pickup both remain off; no customer records changed.
+- [ ] Listing-screen correction from commit 6d2513ae awaits an explicitly approved publication; this turn did not publish. The shared saved-listing check is already corrected.
 
 # Real payments opened — Dec 22 2026
 - [x] Owner chose "Open to everyone now" (12:20 UTC): LIVE_SELLER_SALES_RELEASED set to true. Takes effect on pullbidlive.com with the publish that follows.
 - [ ] Open, Owner aware: legal sign-off on the buyer card-processing line; one real sale followed through delivery to a confirmed bank payout; one real New York purchase with tax collected.
 - [ ] Waiting on the Owner: iPhone and Android builds are started in Codemagic (cannot be started from here); first real label bought in Seller Hub.
-- [ ] Project monitoring pickup finding: screen correction and database rehearsal complete; shared database correction awaits separate migration approval (above).
+- [ ] Project monitoring pickup finding: shared saved-listing correction verified live; listing-screen correction awaits approved publication (above).
 
 # Real EasyPost postage — Dec 22 2026 (docs/verification/easypost-live-release-2026-12-22.md)
 - [x] Owner authorized and EASYPOST_LIVE_RELEASED set to true. Preview: production key, 11 real rates quoted, signed real notices processed, wrong or missing signatures refused, wallet unchanged at $6.93, nothing bought.

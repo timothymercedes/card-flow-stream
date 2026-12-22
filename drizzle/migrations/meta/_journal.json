@@ -1961,6 +1961,13 @@
       "when": 1797888917584,
       "tag": "0279_bazaar_view_days_service_only_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1797942975068,
+      "tag": "0280_vehicle_lock_pickup_wording",
+      "breakpoints": true
     }
   ]
 }
