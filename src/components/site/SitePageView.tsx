@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { APPROVED_FEE_SCHEDULE as S, TIER_PROMOTION, feePct, feeUsd, promoVars } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd, promoVars } from "@/lib/approvedFeeSchedule";
 import { PROMO_SUMMARY } from "@/lib/introPromotion";
 import { CookieDetails } from "./CookieDetails";
 import { SellerEarningsCalculator } from "@/components/pricing/SellerEarningsCalculator";
@@ -43,7 +43,7 @@ function SellerTiersSummary({ heading }: { heading: string }) {
       <h2 className="text-base font-bold text-gold">{heading}</h2>
       <TierStatusNote />
       <SellerTierTable compact />
-      <p className="text-sm text-muted-foreground">{tx("Each eligible delivered sale counts toward your tier for 30 days. Reaching a tier unlocks its rate at once and protects it for {{days}} days. Marketplace and Live sales count together, in every category.", { days: PROTECTION_DAYS })} {tx("New sellers: {{rate}} for the first {{days}} days or {{cap}} in eligible delivered sales, whichever comes first.", { rate: feePct(TIER_PROMOTION.rate), days: TIER_PROMOTION.days, cap: feeUsd(TIER_PROMOTION.capCents) })}</p>
+      <p className="text-sm text-muted-foreground">{tx("Each eligible delivered sale counts toward your tier for 30 days. Reaching a tier unlocks its rate at once and protects it for {{days}} days. Marketplace and Live sales count together, in every category.", { days: PROTECTION_DAYS })} {tx(PROMO_SUMMARY, promoVars())}</p>
       <Link to="/seller-tiers" className="inline-block text-sm font-semibold text-gold underline underline-offset-4">{tx("Seller Tiers & Benefits")}</Link>
     </section>
   );

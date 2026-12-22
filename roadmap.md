@@ -1,9 +1,8 @@
 # New Seller Launch Promotion revised — Owner directive Dec 22 2026 13:59 UTC
 - [x] Seven seller tiers confirmed active in the database and on pullbidlive.com (the earlier release reached the site; it shows 5% and the tiers).
-- [x] New rule prepared: 5% from the first paid sale, at least 14 days, extended until 15 completed sales, $3,000 absolute, once per verified person or business, lower tier rate wins, earlier enrollments keep their terms (release-candidates/promo-first-sale, 26 isolated checks incl. exact undo).
-- [x] Banner, offer terms, Seller Agreement 1.2 text (nobody has accepted 1.2 yet, so no new version), fee and tier pages, Seller Hub figures (days, completed sales, allowance), staff screen and seven languages state the new rule; 4,392 tests pass; pages checked in the browser on desktop and phone.
-- [ ] Waiting on the Owner: approval to apply the database part, and the two rule choices (first sale at 5%; completed = delivered). Until then the live database and website keep 14 days from approval.
-- [ ] Publish together with the database part (see the package README for why); then confirm the live pages.
+- [x] Owner decisions: the first paid sale gets 5% and starts the 14 days; each eligible successful payment counts toward the 15 completed sales before delivery; the separate $3,000 eligible delivered-sales limit stays absolute. Apply and publish together approved.
+- [ ] Revise the prepared database rules and every public/Seller Hub/staff description to paid-sale counting, including the already-paid Live 15th-sale boundary; rehearse again with exact undo.
+- [ ] Apply the re-rehearsed database package and publish together; verify production guards/calculations and confirm the live pages.
 - [ ] Not observed: a real enrollment through first sale, extension and the Seller Hub offer panel (no seller is enrolled).
 
 # Local pickup wording repair — Dec 22 2026

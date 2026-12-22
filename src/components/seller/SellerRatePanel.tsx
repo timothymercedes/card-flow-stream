@@ -73,7 +73,7 @@ export function SellerRatePanel() {
               hint={r.promo.status === "eligible" ? tx("Starts when our team activates it.") : !r.promo.expiresAt ? tx("Your {{days}} days start with your first paid sale.", { days: INTRO_PROMO_DAYS })
                 : r.promo.status === "extended" ? tx("Your {{days}} days ended {{date}}. The offer continues until you complete {{goal}} sales or reach the limit.", { days: INTRO_PROMO_DAYS, date: day(r.promo.expiresAt), goal: r.promo.minSales })
                 : tx("Guaranteed until {{date}}", { date: day(r.promo.expiresAt) })} />
-            <Figure label={tx("Completed sales")} value={tx("{{done}} of {{goal}}", { done: r.promo.completedSales, goal: r.promo.minSales })} hint={tx("Paid and delivered sales, not counting refunded, cancelled or disputed ones.")} />
+            <Figure label={tx("Completed sales")} value={tx("{{done}} of {{goal}}", { done: r.promo.completedSales, goal: r.promo.minSales })} hint={tx("Eligible successful payments; delivery is not required. Refunded, cancelled or disputed sales do not count.")} />
             <Figure label={tx("Delivered sales")} value={usd(r.promo.deliveredCents)} />
             <Figure label={tx("Sales awaiting delivery")} value={usd(r.promo.awaitingDeliveryCents)} />
             <Figure label={tx("Remaining promotional allowance")} value={usd(r.promo.remainingCents)} />

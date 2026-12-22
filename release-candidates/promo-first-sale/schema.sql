@@ -1,6 +1,6 @@
 -- New Seller Launch Promotion, Owner directive Dec 22 2026:
 --   5% (the rate kept on each enrollment); the period starts with the seller's first paid sale, not with approval;
---   at least 14 days; when fewer than 15 completed sales exist after the 14 days it continues until the 15th;
+--   at least 14 days; when fewer than 15 eligible successful payments exist after the 14 days it continues until the 15th;
 --   $3,000 of eligible merchandise is the absolute limit and overrides every extension; once per verified person or business.
 -- An enrollment approved under the earlier rule (14 days from approval) keeps that rule and its rate unchanged.
 -- Replaces seven existing steps (bodies otherwise identical to the live ones) and adds four; removes and rewrites no record.
@@ -9,11 +9,11 @@ ALTER TABLE public.promotion_enrollments ADD COLUMN IF NOT EXISTS first_sale_at 
 ALTER TABLE public.promotion_enrollments ADD COLUMN IF NOT EXISTS first_sale_order_id uuid;
 ALTER TABLE public.promotion_enrollments ADD COLUMN IF NOT EXISTS min_sales integer NOT NULL DEFAULT 15;
 COMMENT ON COLUMN public.promotion_enrollments.first_sale_at IS 'When the first paid sale started the 14 days. NULL with expires_at NULL: approved, waiting for the first sale. NULL with expires_at set: enrolled under the earlier rule (14 days from approval).';
-COMMENT ON COLUMN public.promotion_enrollments.expires_at IS 'End of the guaranteed 14 days. Under the first-sale rule the offer continues after it until min_sales completed sales exist; cap_cents always ends it.';
+COMMENT ON COLUMN public.promotion_enrollments.expires_at IS 'End of the guaranteed 14 days. Under the first-sale rule the offer continues after it until min_sales eligible paid sales exist (delivery not required); cap_cents always ends it.';
 
--- Completed sales of an enrollment: paid from the first sale on, delivered, not cancelled or fully refunded, real merchandise from
--- Marketplace or Live (no PB Hub / PB Bazaar, no giveaway), bought by someone other than the seller or a linked account,
--- with no open dispute and not removed by a fraud review.
+-- Completed sales of an enrollment: successfully paid from the first sale on (delivery is not required), not cancelled or
+-- fully refunded, real merchandise from Marketplace or Live (no PB Hub / PB Bazaar, no giveaway), bought by someone other
+-- than the seller or a linked account, with no open dispute and not removed by a fraud review.
 CREATE OR REPLACE FUNCTION public.intro_promo_completed_sales(_enrollment_id uuid, _at timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $fn$
   SELECT count(*)::int
@@ -22,7 +22,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $fn$
     LEFT JOIN public.listings l ON l.id = o.listing_id
    WHERE e.id = _enrollment_id AND e.first_sale_at IS NOT NULL
      AND o.payment_status = 'paid' AND (o.id = e.first_sale_order_id OR o.paid_at >= e.first_sale_at)
-     AND coalesce(o.delivered_at, o.carrier_delivered_at) <= _at
+     AND coalesce(o.paid_at, e.first_sale_at) <= _at
      AND coalesce(o.status, '') NOT IN ('cancelled', 'canceled', 'refunded')
      AND coalesce(o.refunded_amount, 0) < coalesce(o.amount, 0)
      AND public.order_merch_cents(o.amount, o.shipping_amount) > 0
@@ -104,7 +104,10 @@ BEGIN
 
   SELECT * INTO e FROM public.promotion_enrollments
    WHERE program = 'intro_3pct' AND status = 'active' AND (user_id = _seller_id OR _seller_id = ANY (linked_user_ids))
-     AND public.intro_promo_open(id, _at)
+     -- An already-paid Live order must not count itself before its own fee is chosen: immediately before this payment
+     -- there must still be room under the 15-sale rule. Ordinary unpaid checkouts are evaluated at the checkout moment.
+     AND public.intro_promo_open(id, CASE WHEN o.payment_status = 'paid' AND o.paid_at IS NOT NULL
+       THEN o.paid_at - interval '1 microsecond' ELSE _at END)
    ORDER BY activated_at LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RETURN _standard_commission_cents; END IF;
   -- A purchase by the seller or a linked account never draws on the promotion.
@@ -158,6 +161,7 @@ CREATE OR REPLACE FUNCTION public.intro_promo_finalize(_order_id uuid, _paid_at 
  SET search_path TO 'public'
 AS $function$
 DECLARE u public.promotion_order_usage%ROWTYPE; e public.promotion_enrollments%ROWTYPE; v_promo bigint; v_comm bigint; v_reason text;
+        v_already_paid boolean; v_open_at timestamptz;
 BEGIN
   SELECT * INTO u FROM public.promotion_order_usage WHERE order_id = _order_id FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
@@ -166,12 +170,16 @@ BEGIN
   -- The first paid sale starts the 14 days (enrollments under the first-sale rule only; it does nothing afterwards).
   PERFORM public.intro_promo_start_clock(_order_id, _paid_at);
   SELECT * INTO e FROM public.promotion_enrollments WHERE id = u.enrollment_id FOR UPDATE;
+  -- In the ordinary payment trigger the stored order is still unpaid. An already-paid Live order is stored as paid, so
+  -- evaluate its period immediately before its own payment; otherwise the 15th sale would refuse its own promotional fee.
+  SELECT ord.payment_status = 'paid' INTO v_already_paid FROM public.orders ord WHERE ord.id = _order_id;
+  v_open_at := CASE WHEN coalesce(v_already_paid, false) AND _paid_at IS NOT NULL THEN _paid_at - interval '1 microsecond' ELSE _paid_at END;
   IF u.status = 'reserved' THEN
     UPDATE public.promotion_enrollments SET reserved_cents = GREATEST(0, reserved_cents - u.promo_cents) WHERE id = e.id;
     e.reserved_cents := GREATEST(0, e.reserved_cents - u.promo_cents);
   END IF;
   IF e.status NOT IN ('active', 'completed') THEN v_promo := 0; v_reason := 'promotion_ended';
-  ELSIF NOT public.intro_promo_open(e.id, _paid_at) THEN v_promo := 0;
+  ELSIF NOT public.intro_promo_open(e.id, v_open_at) THEN v_promo := 0;
     v_reason := CASE WHEN e.first_sale_at IS NULL THEN 'paid_after_14_days' ELSE 'offer_period_ended' END;
   ELSE
     v_promo := LEAST(u.promo_cents, GREATEST(0, e.cap_cents - e.used_cents - e.reserved_cents));

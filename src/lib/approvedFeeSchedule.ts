@@ -11,7 +11,7 @@ import { DEFAULT_SURCHARGE_RULES } from "./processingPolicy";
 import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "./introPromotion";
 import { LOWEST_TIER, PROTECTION_DAYS, SELLER_TIERS, SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, TIER_WINDOW_DAYS, ratePct } from "./sellerTiers";
 
-export const FEE_SCHEDULE_VERSION = "2026-12-22.2";
+export const FEE_SCHEDULE_VERSION = "2026-12-22.3";
 export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[] = [
   { version: "2026-11-27", change: "Weekly commission 5% / 8%; Live 2% buyer fee (max $5) and buyer-paid processing on the first 5 payments per show." },
   { version: "2026-11-30", change: "First-time seller promotion approved: 3% for 14 days or $3,000, whichever comes first." },
@@ -21,6 +21,7 @@ export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[
   { version: "2026-12-17.3", change: "First-time seller promotion limit worded as $3,000 in delivered sales: a paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than $3,000. No rate changed." },
   { version: "2026-12-22", change: "Seven seller tiers replace the weekly 5% / 8% commission: 8% to begin with, down to 3%, by eligible delivered sales of the last 30 days, with 30 days of rate protection. First-time seller promotion is 5% for sellers enrolled from this date; a seller enrolled earlier keeps the rate they were given. Sales charged before this date keep their fee." },
   { version: "2026-12-22.2", change: "First-time seller promotion revised: 5% starting with the seller's first paid sale (no longer with approval), for at least 14 days; when fewer than 15 sales are completed after the 14 days it continues until the 15th; $3,000 in eligible delivered sales remains the absolute limit. A seller approved under the earlier terms keeps them. No rate changed." },
+  { version: "2026-12-22.3", change: "For the first-time seller promotion's 15-sale extension, each eligible successful payment counts before delivery. The separate $3,000 eligible delivered-sales limit is unchanged. No rate changed." },
 ];
 
 export const COMPANY_RETAIL_DIVISIONS = ["PB Store", "PB Bazaar"] as const;
@@ -42,7 +43,7 @@ export const promoVars = (p: { rate: number; days: number; minSales: number; cap
 /** The first-time seller offer as the agreements state it (English, like the agreements). */
 export function firstTimeOfferTerms(): string {
   const v = promoVars(APPROVED_FEE_SCHEDULE.firstTimeSeller);
-  return `where PullBid Live has approved your promotional enrollment, the selling fee is ${v.rate} starting with your first paid sale, for at least ${v.days} days counted from that sale. If you have completed fewer than ${v.sales} sales when the ${v.days} days end, the offer continues until you have completed ${v.sales}. ${v.cap} in eligible delivered merchandise sales is the absolute limit and ends the offer at any point, including during an extension. The offer is given once per verified person or business. Sales to yourself or to an account linked to you, and refunded, cancelled, disputed or fraudulent sales, do not get the offer rate and do not count as completed sales.`;
+  return `where PullBid Live has approved your promotional enrollment, the selling fee is ${v.rate} starting with your first paid sale, for at least ${v.days} days counted from that sale. If you have completed fewer than ${v.sales} sales when the ${v.days} days end, the offer continues until you have completed ${v.sales}. For this offer, a completed sale is an eligible successful payment; delivery is not required. ${v.cap} in eligible delivered merchandise sales is the absolute limit and ends the offer at any point, including during an extension. The offer is given once per verified person or business. Sales to yourself or to an account linked to you, and refunded, cancelled, disputed or fraudulent sales, do not get the offer rate and do not count as completed sales.`;
 }
 
 /**

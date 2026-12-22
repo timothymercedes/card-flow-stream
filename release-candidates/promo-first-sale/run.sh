@@ -123,19 +123,21 @@ ok "the first paid sale is charged 5% (\$5.00 on \$100) and starts exactly 14 da
 is "last minute of day 14" "SELECT t_sale(sid(1), sid(52), 100, '2024-01-24 11:59+00', '2024-01-25 00:00+00')" 500
 ok "a sale in the last minute of the 14 days is charged 5%"
 
-# After the 14 days with fewer than 15 completed sales: extended.
+# After the 14 days with fewer than 15 paid sales: extended.
 is "completed so far" "SELECT intro_promo_completed_sales(id, '2024-02-20 00:00+00') FROM promotion_enrollments WHERE user_id = sid(1)" 2
 is "day 41, 2 completed" "SELECT t_sale(sid(1), sid(53), 100, '2024-02-20 00:00+00', '2024-02-21 00:00+00')" 500
-ok "41 days after the first sale with 2 completed sales the offer is extended: 5%"
+ok "41 days after the first sale with 2 paid sales the offer is extended: 5%"
 is "eleven more" "SELECT t_many(sid(1), 11, '2024-02-22 00:00+00')" 50
-is "14 completed" "SELECT intro_promo_completed_sales(id, '2024-03-01 00:00+00') FROM promotion_enrollments WHERE user_id = sid(1)" 14
-is "15th sale" "SELECT t_sale(sid(1), sid(70), 100, '2024-03-01 00:00+00', '2024-03-02 00:00+00')" 500
-ok "with 14 completed sales the next sale (the 15th) is still charged 5%"
-is "paid before the 15th is delivered" "SELECT t_sale(sid(1), sid(71), 100, '2024-03-01 12:00+00', '2024-03-03 00:00+00')" 500
-is "15 completed" "SELECT intro_promo_completed_sales(id, '2024-03-02 06:00+00') FROM promotion_enrollments WHERE user_id = sid(1)" 15
+is "14 paid sales" "SELECT intro_promo_completed_sales(id, '2024-03-01 00:00+00') FROM promotion_enrollments WHERE user_id = sid(1)" 14
+# Live offers can be paid before the fee step runs. The 15th must not count itself and refuse its own offer rate.
+$P -c "INSERT INTO orders(id, seller_id, buyer_id, amount, payment_status, status, paid_at) VALUES ('eeeeeeee-0000-4000-8000-000000000015', sid(1), sid(70), 100, 'paid', 'paid', '2024-03-01 00:00+00'); INSERT INTO seller_commission_allocations(order_id, seller_id, commission_cents, status) VALUES ('eeeeeeee-0000-4000-8000-000000000015', sid(1), 800, 'reserved')"
+is "15th already-paid Live sale" "SELECT apply_intro_promo_commission('eeeeeeee-0000-4000-8000-000000000015', sid(1), 10000, 800, '2024-03-01 00:00+00')" 500
+ok "with 14 eligible paid sales the 15th is still charged 5%, including an already-paid Live sale"
+is "15 paid before delivery" "SELECT intro_promo_completed_sales(id, '2024-03-01 00:30+00') FROM promotion_enrollments WHERE user_id = sid(1)" 15
+is "next sale before the 15th is delivered" "SELECT t_sale(sid(1), sid(71), 100, '2024-03-01 12:00+00', '2024-03-03 00:00+00')" 800
 is "after the 15th" "SELECT t_sale(sid(1), sid(72), 100, '2024-03-02 06:00+00', '2024-03-03 00:00+00')" 800
 is "no offer rate any more" "SELECT coalesce(intro_promo_rate_bps(sid(1), '2024-03-02 06:00+00')::text, 'none')" none
-ok "once 15 sales are completed after the 14 days the offer ends: the next sale pays the regular 8%"
+ok "once 15 eligible payments have succeeded after the 14 days the offer ends before delivery: the next sale pays 8%"
 
 # Minimum 14 days even with many sales.
 $P -c "SELECT t_enrol(4, '2024-01-01 00:00+00')" >/dev/null
@@ -143,12 +145,13 @@ is "twenty quick sales" "SELECT t_many(sid(4), 20, '2024-01-02 00:00+00')" 50
 is "20 completed" "SELECT intro_promo_completed_sales(id, '2024-01-10 00:00+00') FROM promotion_enrollments WHERE user_id = sid(4)" 20
 is "day 13" "SELECT t_sale(sid(4), sid(73), 100, '2024-01-15 00:00+00', '2024-01-15 01:00+00')" 500
 is "day 15" "SELECT t_sale(sid(4), sid(74), 100, '2024-01-17 00:00+00', '2024-01-17 01:00+00')" 800
-ok "a seller with 20 completed sales keeps 5% for the full 14 days, and pays 8% from day 15"
+ok "a seller with 20 paid sales keeps 5% for the full 14 days, and pays 8% from day 15"
 
 # What does not count as a completed sale. Seller 3 has a linked second account (33).
 $P -c "SELECT t_enrol(3, '2024-01-01 00:00+00', ARRAY[sid(33)])" >/dev/null
-is "fourteen real ones" "SELECT t_many(sid(3), 14, '2024-01-02 00:00+00')" 50
-is "not delivered" "SELECT t_sale(sid(3), sid(75), 10, '2024-01-03 00:00+00')" 50
+is "thirteen delivered ones" "SELECT t_many(sid(3), 13, '2024-01-02 00:00+00')" 50
+is "paid but not delivered" "SELECT t_sale(sid(3), sid(75), 10, '2024-01-03 00:00+00')" 50
+is "paid before delivery counts" "SELECT intro_promo_completed_sales(id, '2024-01-04 00:00+00') FROM promotion_enrollments WHERE user_id = sid(3)" 14
 is "refunded" "SELECT t_sale(sid(3), sid(76), 10, '2024-01-03 00:01+00', '2024-01-03 02:00+00')" 50
 $P -c "UPDATE orders SET status='refunded', payment_status='paid', refunded_amount=10, refunded_at='2024-01-04 00:00+00' WHERE id = (SELECT id FROM t_last)"
 is "cancelled" "SELECT t_sale(sid(3), sid(77), 10, '2024-01-03 00:02+00', '2024-01-03 02:00+00')" 50
@@ -162,9 +165,9 @@ is "linked account sells to the seller" "SELECT t_sale(sid(33), sid(3), 10, '202
 is "PB Bazaar" "SELECT t_sale(sid(3), sid(80), 10, '2024-01-03 00:07+00', '2024-01-03 02:00+00', 'bbbbbbbb-0000-4000-8000-000000000002')" 80
 $P -c "INSERT INTO orders(seller_id, buyer_id, amount, is_giveaway, payment_status, status, paid_at, delivered_at) VALUES (sid(3), sid(81), 10, true, 'paid', 'delivered', '2024-01-03 00:08+00', '2024-01-03 02:00+00')"
 $P -c "INSERT INTO orders(seller_id, buyer_id, amount, shipping_amount, payment_status, status, paid_at, delivered_at) VALUES (sid(3), sid(82), 5, 5, 'paid', 'delivered', '2024-01-03 00:09+00', '2024-01-03 02:00+00')"
-is "only real completed sales" "SELECT intro_promo_completed_sales(id, '2024-02-20 00:00+00') FROM promotion_enrollments WHERE user_id = sid(3)" 14
+is "only real paid sales" "SELECT intro_promo_completed_sales(id, '2024-02-20 00:00+00') FROM promotion_enrollments WHERE user_id = sid(3)" 14
 is "still extended" "SELECT t_sale(sid(3), sid(83), 10, '2024-02-20 00:00+00', '2024-02-20 01:00+00')" 50
-ok "undelivered, refunded, cancelled, disputed, fraud-excluded, own or linked-account, PB Bazaar, giveaway and shipping-only orders are not completed sales (14 of 24 count)"
+ok "an undelivered payment counts; refunded, cancelled, disputed, fraud-excluded, own or linked-account, PB Bazaar, giveaway and shipping-only orders do not (14 of 24 count)"
 is "linked account's real sale counts once" "SELECT t_sale(sid(33), sid(84), 10, '2024-02-21 00:00+00', '2024-02-21 01:00+00')" 80
 ok "purchases between the seller's own accounts never get 5%, and after the 15th completed sale a linked account pays 8% too"
 
@@ -230,12 +233,12 @@ $P -c "ALTER FUNCTION public.t_broken(uuid, timestamptz) RENAME TO intro_promo_s
 ok "when an offer step fails, the buyer's payment is still recorded as paid"
 
 # What Seller Hub reads.
-is "progress, seller 1" "SELECT (p->>'completed_sales') || ' of ' || (p->>'min_sales') || ', used ' || (p->>'used_cents') || ' of ' || (p->>'cap_cents') || ', open ' || (p->>'open') || ', first-sale rule ' || (p->>'first_sale_rule') FROM intro_promo_progress(sid(1), '2024-03-05 00:00+00') p" "17 of 15, used 61000 of 300000, open false, first-sale rule true"
+is "progress, seller 1" "SELECT (p->>'completed_sales') || ' of ' || (p->>'min_sales') || ', used ' || (p->>'used_cents') || ' of ' || (p->>'cap_cents') || ', open ' || (p->>'open') || ', first-sale rule ' || (p->>'first_sale_rule') FROM intro_promo_progress(sid(1), '2024-03-05 00:00+00') p" "17 of 15, used 51000 of 300000, open false, first-sale rule true"
 $P -c "SELECT t_enrol(10, '2024-01-01 00:00+00')" >/dev/null
 is "progress, waiting seller" "SELECT (p->>'completed_sales') || ' ' || (p->>'open') || ' ' || coalesce(p->>'first_sale_at', 'not started') FROM intro_promo_progress(sid(10), '2024-03-05 00:00+00') p" "0 true not started"
 is "progress, earlier rule" "SELECT (p->>'first_sale_rule') || ' ' || (p->>'open') FROM intro_promo_progress(sid(41), '2024-03-05 00:00+00') p" "false false"
 is "progress, nobody" "SELECT coalesce(intro_promo_progress(sid(45))::text, 'none')" none
-ok "the progress answer gives completed sales, allowance used and whether the offer is open, by the same steps that set the fee"
+ok "the progress answer gives paid sales, allowance used and whether the offer is open, by the same steps that set the fee"
 
 # Browsers cannot reach any of it.
 is "browser access" "SELECT string_agg(r || ':' || has_function_privilege(r, f, 'execute'), ' ' ORDER BY f, r) FROM unnest(ARRAY['anon','authenticated']) r, unnest(ARRAY['public.intro_promo_completed_sales(uuid,timestamptz)','public.intro_promo_open(uuid,timestamptz)','public.intro_promo_start_clock(uuid,timestamptz)','public.intro_promo_progress(uuid,timestamptz)']) f" "anon:false authenticated:false anon:false authenticated:false anon:false authenticated:false anon:false authenticated:false"

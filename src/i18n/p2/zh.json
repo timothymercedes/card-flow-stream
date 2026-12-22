@@ -3685,15 +3685,15 @@
   "A tier you reach keeps its rate for {{days}} days.": "您达到的等级将保持其费率{{days}}天。",
   "Fees on sales you already made do not change. A new rate applies only to later sales.": "您已完成销售的费用不会改变。新费率仅适用于之后的销售。",
   "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "新卖家优惠为{{rate}}，为期{{days}}天或已送达销售额达到{{cap}}，以先到者为准。已加入的卖家将保留其获得的费率。",
-  "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have completed fewer than {{sales}} sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.": "从您的第一笔已付款销售起，至少 {{days}} 天内销售费为 {{rate}}。如果届时您完成的销售少于 {{sales}} 笔，优惠将持续到您达到 {{sales}} 笔。它涵盖的符合条件的已送达销售额绝不超过 {{cap}}。",
-  "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} completed sales, up to {{cap}}": "从第一笔已付款销售起至少 {{days}} 天内为 {{rate}}，延长至完成 {{sales}} 笔销售，最高 {{cap}}",
-  "Seller launch offer: eligible new sellers pay {{rate}} commission from their first paid sale, for at least {{days}} days and until {{sales}} completed sales, on up to {{cap}} in delivered sales.": "卖家上线优惠：符合条件的新卖家从第一笔已付款销售起，至少 {{days}} 天内并直至完成 {{sales}} 笔销售，对最高 {{cap}} 的已送达销售额支付 {{rate}} 佣金。",
+  "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have fewer than {{sales}} eligible paid sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.": "从您的第一笔已付款销售起，至少 {{days}} 天内销售费为 {{rate}}。如果届时您符合条件的已付款销售少于 {{sales}} 笔，优惠将持续到您达到 {{sales}} 笔。它涵盖的符合条件的已送达销售额绝不超过 {{cap}}。",
+  "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} eligible paid sales, up to {{cap}}": "从第一笔已付款销售起至少 {{days}} 天内为 {{rate}}，延长至达到 {{sales}} 笔符合条件的已付款销售，最高 {{cap}}",
+  "Seller launch offer: eligible new sellers pay {{rate}} commission from their first paid sale, for at least {{days}} days and until {{sales}} eligible paid sales, on up to {{cap}} in delivered sales.": "卖家上线优惠：符合条件的新卖家从第一笔已付款销售起，至少 {{days}} 天内并直至达到 {{sales}} 笔符合条件的已付款销售，对最高 {{cap}} 的已送达销售额支付 {{rate}} 佣金。",
   "It starts with your first paid sale after PullBid Live approves your promotional enrollment, not when you sign up. Once per verified seller.": "它从 PullBid Live 批准您的优惠报名后的第一笔已付款销售开始，而不是在您注册时开始。每位已验证卖家仅限一次。",
   "Only sales up to {{cap}} get {{rate}}, and that limit ends the offer even during an extension; your regular selling fee applies after that. Processing fees are unchanged. Terms apply.": "只有不超过 {{cap}} 的销售额享受 {{rate}}，即使在延长期内，达到该限额优惠也会结束；此后适用您的常规销售费。支付处理费不变。适用条款。",
   "At least {{days}} days": "至少 {{days}} 天",
   "Signing up does not start the offer. PullBid Live approves each promotional enrollment, and the offer period starts with your first paid sale after that approval.": "注册并不会启动优惠。PullBid Live 会逐一批准优惠报名，优惠期从批准后的第一笔已付款销售开始。",
   "Seller commission is {{rate}} starting with your first paid sale after PullBid Live approves your promotional enrollment, for at least {{days}} calendar days counted from that sale's payment.": "自 PullBid Live 批准您的优惠报名后的第一笔已付款销售起，卖家佣金为 {{rate}}，自该笔销售付款时起至少持续 {{days}} 个自然日。",
-  "If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is a paid sale that was delivered and was not refunded, cancelled or disputed.": "如果 {{days}} 天结束时您完成的销售少于 {{sales}} 笔，优惠将持续到您完成 {{sales}} 笔销售。已完成的销售是指已付款、已送达且未被退款、取消或提出争议的销售。",
+  "If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is an eligible successful payment; delivery is not required. Refunded, cancelled or disputed sales do not count.": "如果 {{days}} 天结束时您完成的销售少于 {{sales}} 笔，优惠将持续到您完成 {{sales}} 笔销售。已完成的销售是指符合条件的付款已成功，无需送达。已退款、已取消或有争议的销售不计入。",
   "The {{cap}} limit is absolute: once it is reached the offer ends, even inside the {{days}} days or during an extension.": "{{cap}} 的限额是绝对的：一旦达到，优惠即结束，即使仍在 {{days}} 天内或延长期内。",
   "When the offer ends, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "优惠结束后，将自动适用您的常规销售费：起始为 {{start}}，并随着您的已送达销售额达到卖家等级而降低。",
   "When the offer ends, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.": "优惠结束后，将自动适用标准佣金：每周销售额的前 {{tier}} 为 {{base}}，超出部分为 {{upper}}。",
@@ -3708,5 +3708,5 @@
   "Guaranteed until {{date}}": "保证至 {{date}}",
   "Completed sales": "已完成的销售",
   "{{done}} of {{goal}}": "{{done}} / {{goal}}",
-  "Paid and delivered sales, not counting refunded, cancelled or disputed ones.": "已付款并已送达的销售，不包括已退款、已取消或有争议的销售。"
+  "Eligible successful payments; delivery is not required. Refunded, cancelled or disputed sales do not count.": "符合条件的成功付款，无需送达。已退款、已取消或有争议的销售不计入。"
 }

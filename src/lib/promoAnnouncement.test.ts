@@ -11,7 +11,7 @@ const on = { promoReleased: true, sellerSalesOpen: true };
 const now = Date.parse("2026-12-11T12:00:00Z");
 
 describe("seller launch promotion strip", () => {
-  it("advertises exactly the approved terms: 5%, at least 14 days, 15 completed sales, up to $3,000 (Owner, Dec 22 2026)", () => {
+  it("advertises exactly the approved terms: 5%, at least 14 days, 15 eligible paid sales, up to $3,000 (Owner, Dec 22 2026)", () => {
     expect([INTRO_PROMO_RATE, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_CAP_CENTS]).toEqual([0.05, 14, 15, 300_000]);
     expect(promoFigures()).toEqual({ rate: "5%", days: 14, sales: 15, cap: "$3,000" });
   });
@@ -33,7 +33,7 @@ describe("seller launch promotion strip", () => {
 
   it("states the first-sale start, the 14 days, the 15 sales, the absolute limit and what does not change (Owner's terms, Dec 22 2026)", () => {
     const [first, second, third] = PROMO_ANNOUNCEMENT_LINES;
-    expect(first).toMatch(/\{\{rate\}\} commission from their first paid sale, for at least \{\{days\}\} days and until \{\{sales\}\} completed sales, on up to \{\{cap\}\} in delivered sales/);
+    expect(first).toMatch(/\{\{rate\}\} commission from their first paid sale, for at least \{\{days\}\} days and until \{\{sales\}\} eligible paid sales, on up to \{\{cap\}\} in delivered sales/);
     expect(second).toMatch(/starts with your first paid sale after PullBid Live approves your promotional enrollment/);
     expect(third).toMatch(/Only sales up to \{\{cap\}\} get \{\{rate\}\}, and that limit ends the offer even during an extension/);
     expect(third).toMatch(/Processing fees are unchanged/);

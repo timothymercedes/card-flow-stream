@@ -24,7 +24,7 @@ describe("intro seller promotion", () => {
     expect(promoDaysRemaining(active(), day(2))).toBe(14);
     expect(promoDaysRemaining(active(), day(15.5))).toBe(1);
   });
-  it("after 14 days with fewer than 15 completed sales the offer is extended until the 15th", () => {
+  it("after 14 days with fewer than 15 eligible paid sales the offer is extended until the 15th, without waiting for delivery", () => {
     expect(promoDisplayStatus(active(1_000, 14), day(40))).toBe("extended");
     expect(promoRemainingCents(active(1_000, 14), day(40))).toBe(299_000);
     expect(promoDaysRemaining(active(1_000, 14), day(40))).toBe(0);
@@ -48,7 +48,7 @@ describe("intro seller promotion", () => {
   it("counts delivered sales toward the limit while paid sales on the way hold their place (Owner rule, Dec 17 2026)", () => {
     const progress = promoDeliveryProgress([{ promoCents: 120_000, delivered: true }, { promoCents: 100_000, delivered: false }, { promoCents: 80_000, returnedCents: 80_000, delivered: true }]);
     expect(progress).toEqual({ deliveredCents: 120_000, onTheWayCents: 100_000 });
-    // Delivered plus on the way is what is already in use, so a new sale gets 3% only on what is left of $3,000.
+    // Delivered plus on the way is what is already in use, so a new sale gets the promotional rate only on what is left of $3,000.
     const used = progress.deliveredCents + progress.onTheWayCents;
     expect(splitSaleForPromo(active(used), 100_000, day(3)).promoCents).toBe(80_000);
   });

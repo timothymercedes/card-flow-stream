@@ -47,7 +47,7 @@ export function PromotionAbusePanel() {
     <section className="space-y-3 rounded-xl bg-card p-3 ring-1 ring-border">
       <div>
         <p className="text-xs font-bold">Intro seller promotion & duplicate accounts</p>
-        <p className="text-[11px] text-muted-foreground">{feePct(INTRO_PROMO_RATE)} commission starting with the seller's first paid sale, for at least {INTRO_PROMO_DAYS} days; with fewer than {INTRO_PROMO_MIN_SALES} completed sales after that it continues until the {INTRO_PROMO_MIN_SALES}th. {usd(INTRO_PROMO_CAP_CENTS)} in delivered sales is the absolute limit. One per verified person or business. Approving a seller does not start the days. A seller approved under earlier terms keeps them. Shared devices or networks only open a review — nobody is banned automatically.</p>
+        <p className="text-[11px] text-muted-foreground">{feePct(INTRO_PROMO_RATE)} commission starting with the seller's first paid sale, for at least {INTRO_PROMO_DAYS} days; with fewer than {INTRO_PROMO_MIN_SALES} eligible paid sales after that it continues until the {INTRO_PROMO_MIN_SALES}th. Delivery is not required for the sales count. {usd(INTRO_PROMO_CAP_CENTS)} in delivered sales is the absolute limit. One per verified person or business. Approving a seller does not start the days. A seller approved under earlier terms keeps them. Shared devices or networks only open a review — nobody is banned automatically.</p>
         {data && !data.released && <p className="mt-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-500">Switched off: you can enroll sellers, but no one's commission changes until you approve the launch.</p>}
       </div>
       {error && <p className="text-[11px] text-destructive">Couldn't load this section.</p>}
@@ -59,7 +59,7 @@ export function PromotionAbusePanel() {
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[11px]">
-          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Approved</th><th>First sale</th><th>{INTRO_PROMO_DAYS} days end</th><th>Completed</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Approved</th><th>First sale</th><th>{INTRO_PROMO_DAYS} days end</th><th>Paid sales</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
           <tbody>
             {data?.enrollments.length === 0 && <tr><td colSpan={10} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
             {(data?.enrollments ?? []).map((e) => (

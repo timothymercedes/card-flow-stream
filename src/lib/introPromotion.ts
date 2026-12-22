@@ -8,15 +8,15 @@ export const INTRO_PROMO_RATE_REVISED = 0.05;
 export const INTRO_PROMO_RATE = SELLER_TIERS_ACTIVE ? INTRO_PROMO_RATE_REVISED : INTRO_PROMO_RATE_TODAY;
 /** The guaranteed part of the offer: 14 days counted from the seller's first paid sale (Owner, Dec 22 2026). */
 export const INTRO_PROMO_DAYS = 14;
-/** After the 14 days the offer continues until this many completed sales exist. */
+/** After the 14 days the offer continues until this many eligible successful payments exist; delivery is not required. */
 export const INTRO_PROMO_MIN_SALES = 15;
 /** The absolute limit: it ends the offer inside the 14 days and during an extension alike. */
 export const INTRO_PROMO_CAP_CENTS = 300_000; // $3,000
 const DAY_MS = 86_400_000;
 
 /** The offer in one sentence and in a few words. Every page states it with these, so no page can describe another offer. */
-export const PROMO_SUMMARY = "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have completed fewer than {{sales}} sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.";
-export const PROMO_SHORT = "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} completed sales, up to {{cap}}";
+export const PROMO_SUMMARY = "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have fewer than {{sales}} eligible paid sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.";
+export const PROMO_SHORT = "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} eligible paid sales, up to {{cap}}";
 
 /**
  * An enrollment as the screens see it. The database decides every fee (intro_promo_open); this mirrors its rule for display.

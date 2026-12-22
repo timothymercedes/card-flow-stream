@@ -261,7 +261,7 @@ async function names(ids: string[]): Promise<Map<string, string | null>> {
   return new Map((data ?? []).map((p: any) => [p.id, p.username]));
 }
 
-export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; /** Part of usedCents confirmed by delivery; null when the sales could not be read. */ deliveredCents: number | null; onTheWayCents: number | null; capCents: number; remainingCents: number; activatedAt: string | null; /** When the first paid sale started the 14 days; null while waiting for it (or under the earlier rule). */ firstSaleAt: string | null; /** End of the guaranteed 14 days. */ expiresAt: string | null; /** Completed sales toward the 15; null when they could not be read. */ completedSales: number | null; minSales: number; note: string | null };
+export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; /** Part of usedCents confirmed by delivery; null when the sales could not be read. */ deliveredCents: number | null; onTheWayCents: number | null; capCents: number; remainingCents: number; activatedAt: string | null; /** When the first paid sale started the 14 days; null while waiting for it (or under the earlier rule). */ firstSaleAt: string | null; /** End of the guaranteed 14 days. */ expiresAt: string | null; /** Eligible successful payments toward the 15 (delivery not required); null when they could not be read. */ completedSales: number | null; minSales: number; note: string | null };
 export type LinkReviewRow = { id: string; a: string; b: string; reasons: string[]; score: number; context: string; status: string; note: string | null; createdAt: string };
 export type SecurityEventRow = { id: string; username: string | null; event: string; level: string; country: string | null; status: string; note: string | null; createdAt: string };
 export type PromoHistoryRow = { id: string; action: string; username: string | null; actor: string | null; note: string | null; createdAt: string };
@@ -302,7 +302,7 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
     for (const u of usage.data ?? []) progress.set(u.enrollment_id, [...(progress.get(u.enrollment_id) ?? []), { promoCents: Number(u.promo_cents), returnedCents: Number(u.returned_cents ?? 0), delivered: delivered.has(u.order_id) }]);
   } catch (e) { progressRead = false; console.error("promotion delivery progress unreadable", (e as Error).message); }
   const at = new Date();
-  // Completed sales are counted by the database step that decides the extension, never re-counted here.
+  // Eligible paid sales are counted by the database step that decides the extension, never re-counted here.
   const completed = new Map<string, number>();
   await Promise.all((en.data ?? []).filter((e: any) => e.first_sale_at && e.user_id).map(async (e: any) => {
     const r = await db.rpc("intro_promo_progress", { _seller_id: e.user_id });

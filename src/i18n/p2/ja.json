@@ -3319,15 +3319,15 @@
   "A tier you reach keeps its rate for {{days}} days.": "到達したティアの料率は{{days}}日間維持されます。",
   "Fees on sales you already made do not change. A new rate applies only to later sales.": "すでに成立した販売の手数料は変わりません。新しい料率は以後の販売にのみ適用されます。",
   "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "新規セラー向けオファーは、{{days}}日間または配達済み売上{{cap}}のいずれか早い方まで{{rate}}です。すでに登録済みのセラーには付与された料率が維持されます。",
-  "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have completed fewer than {{sales}} sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.": "最初の支払い済み販売から少なくとも{{days}}日間、販売手数料は{{rate}}です。その時点で完了した販売が{{sales}}件未満の場合は、{{sales}}件に達するまで続きます。対象となる配達済み販売の{{cap}}を超えて適用されることはありません。",
-  "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} completed sales, up to {{cap}}": "最初の支払い済み販売から少なくとも{{days}}日間{{rate}}、完了した販売が{{sales}}件になるまで延長、上限{{cap}}",
-  "Seller launch offer: eligible new sellers pay {{rate}} commission from their first paid sale, for at least {{days}} days and until {{sales}} completed sales, on up to {{cap}} in delivered sales.": "出品者ローンチ特典：対象となる新規出品者は、最初の支払い済み販売から少なくとも{{days}}日間、かつ完了した販売が{{sales}}件になるまで、配達済み販売の{{cap}}までを上限に手数料{{rate}}で販売できます。",
+  "{{rate}} selling fee from your first paid sale, for at least {{days}} days. If you have fewer than {{sales}} eligible paid sales by then, it continues until you reach {{sales}}. It never covers more than {{cap}} in eligible delivered sales.": "最初の支払い済み販売から少なくとも{{days}}日間、販売手数料は{{rate}}です。その時点で対象となる支払い済み販売が{{sales}}件未満の場合は、{{sales}}件に達するまで続きます。対象となる配達済み販売の{{cap}}を超えて適用されることはありません。",
+  "{{rate}} from your first paid sale for at least {{days}} days, extended until {{sales}} eligible paid sales, up to {{cap}}": "最初の支払い済み販売から少なくとも{{days}}日間{{rate}}、対象となる支払い済み販売が{{sales}}件になるまで延長、上限{{cap}}",
+  "Seller launch offer: eligible new sellers pay {{rate}} commission from their first paid sale, for at least {{days}} days and until {{sales}} eligible paid sales, on up to {{cap}} in delivered sales.": "出品者ローンチ特典：対象となる新規出品者は、最初の支払い済み販売から少なくとも{{days}}日間、かつ対象となる支払い済み販売が{{sales}}件になるまで、配達済み販売の{{cap}}までを上限に手数料{{rate}}で販売できます。",
   "It starts with your first paid sale after PullBid Live approves your promotional enrollment, not when you sign up. Once per verified seller.": "登録時ではなく、PullBid Liveがプロモーションへの登録を承認した後の最初の支払い済み販売から始まります。認証済み出品者につき一度限りです。",
   "Only sales up to {{cap}} get {{rate}}, and that limit ends the offer even during an extension; your regular selling fee applies after that. Processing fees are unchanged. Terms apply.": "{{rate}}が適用されるのは{{cap}}までの販売のみで、この上限に達すると延長中でも特典は終了し、その後は通常の販売手数料が適用されます。決済手数料は変わりません。条件が適用されます。",
   "At least {{days}} days": "少なくとも{{days}}日間",
   "Signing up does not start the offer. PullBid Live approves each promotional enrollment, and the offer period starts with your first paid sale after that approval.": "登録しただけでは特典は始まりません。PullBid Liveがプロモーションへの登録を一件ずつ承認し、特典期間はその承認後の最初の支払い済み販売から始まります。",
   "Seller commission is {{rate}} starting with your first paid sale after PullBid Live approves your promotional enrollment, for at least {{days}} calendar days counted from that sale's payment.": "出品者手数料は、PullBid Liveがプロモーションへの登録を承認した後の最初の支払い済み販売から、その販売の支払い時点から数えて少なくとも{{days}}暦日間、{{rate}}です。",
-  "If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is a paid sale that was delivered and was not refunded, cancelled or disputed.": "{{days}}日間が終わった時点で完了した販売が{{sales}}件未満の場合、完了した販売が{{sales}}件になるまで特典は続きます。完了した販売とは、支払い済みで配達され、返金・キャンセル・異議申し立てのない販売です。",
+  "If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is an eligible successful payment; delivery is not required. Refunded, cancelled or disputed sales do not count.": "{{days}}日間が終わった時点で完了した販売が{{sales}}件未満の場合、完了した販売が{{sales}}件になるまで特典は続きます。完了した販売とは、対象となる支払いが正常に完了した販売で、配達は不要です。返金・キャンセル・異議申し立てのあった販売は含みません。",
   "The {{cap}} limit is absolute: once it is reached the offer ends, even inside the {{days}} days or during an extension.": "{{cap}}の上限は絶対です。上限に達すると、{{days}}日間の途中でも延長中でも特典は終了します。",
   "When the offer ends, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "特典が終了すると、通常の販売手数料が自動的に適用されます。最初は{{start}}で、配達済み販売が出品者ティアに達するにつれて下がります。",
   "When the offer ends, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.": "特典が終了すると、標準の手数料が自動的に適用されます。1週間の販売のうち最初の{{tier}}までは{{base}}、それを超える分は{{upper}}です。",
@@ -3342,5 +3342,5 @@
   "Guaranteed until {{date}}": "{{date}}まで保証",
   "Completed sales": "完了した販売",
   "{{done}} of {{goal}}": "{{goal}}件中{{done}}件",
-  "Paid and delivered sales, not counting refunded, cancelled or disputed ones.": "支払い済みで配達された販売。返金・キャンセル・異議申し立てのあったものは含みません。"
+  "Eligible successful payments; delivery is not required. Refunded, cancelled or disputed sales do not count.": "対象となる正常に完了した支払い。配達は不要です。返金・キャンセル・異議申し立てのあった販売は含みません。"
 }

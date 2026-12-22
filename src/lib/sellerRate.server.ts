@@ -58,7 +58,7 @@ export type SellerPromoProgress = {
   /** When the first paid sale started the 14 days; null while the offer waits for it. */ firstSaleAt: string | null;
   /** End of the guaranteed 14 days; null before the first paid sale. */ expiresAt: string | null;
   /** Whole days left of the guaranteed 14; null before the first paid sale, 0 once they have passed. */ daysRemaining: number | null;
-  /** Completed sales counted toward the extension, and how many end it. */ completedSales: number; minSales: number;
+  /** Eligible successful payments counted toward the extension (delivery not required), and how many end it. */ completedSales: number; minSales: number;
   deliveredCents: number; awaitingDeliveryCents: number; remainingCents: number; savingsCents: number;
 };
 export type SellerGrowth = {
@@ -96,7 +96,7 @@ async function promoFor(sellerId: string, now: Date): Promise<SellerPromoProgres
   if (found.error) throw new Error(found.error.message);
   const e = (found.data ?? [])[0];
   if (!e) return null;
-  // The period, the completed sales and whether the offer is open come from the database steps that set the fee.
+  // The period, the eligible paid-sale count and whether the offer is open come from the database steps that set the fee.
   const read = await db.rpc("intro_promo_progress", { _seller_id: sellerId, _at: now.toISOString() });
   // Until the first-sale package is applied the step does not exist: the enrollment then still runs under the earlier rule
   // (14 days from approval, no extension), read from its own columns. Any other failure shows no figure.

@@ -76,7 +76,7 @@ function SellerLaunchOffer() {
           <h2 id="terms" className="text-base font-bold">{tx("Full terms")}</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
             <li>{tx("Seller commission is {{rate}} starting with your first paid sale after PullBid Live approves your promotional enrollment, for at least {{days}} calendar days counted from that sale's payment.", f)}</li>
-            <li>{tx("If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is a paid sale that was delivered and was not refunded, cancelled or disputed.", f)}</li>
+            <li>{tx("If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is an eligible successful payment; delivery is not required. Refunded, cancelled or disputed sales do not count.", f)}</li>
             <li>{tx("The {{cap}} limit is absolute: once it is reached the offer ends, even inside the {{days}} days or during an extension.", f)}</li>
             <li>{tx("It applies to at most {{cap}} of eligible merchandise sales. A sale that passes {{cap}} is charged {{rate}} on the part inside the limit and standard commission on the rest.", f)}</li>
             <li>{SELLER_TIERS_ACTIVE ? tx("When the offer ends, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.", { start: ratePct(STANDARD_RATE_BPS) }) : tx("When the offer ends, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", standard)}</li>

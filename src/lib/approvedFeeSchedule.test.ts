@@ -32,7 +32,7 @@ describe("approved fee schedule: what members read is what the payment calculati
     expect(vipCreditCents(649_999)).toBe(0);
     expect(vipCreditCents(650_000)).toBe(2_500 + 48_000 - 32_500);
   });
-  it("first-time seller promotion is 5% from the first paid sale, at least 14 days, until 15 completed sales, never past $3,000", () => {
+  it("first-time seller promotion is 5% from the first paid sale, at least 14 days, until 15 eligible paid sales, never past $3,000", () => {
     expect(S.firstTimeSeller).toEqual({ rate: 0.05, days: 14, minSales: 15, capCents: 300_000, startsWith: "first_paid_sale" });
   });
   it("agreements state the seven tiers that are charged, never the retired weekly rule", () => {
