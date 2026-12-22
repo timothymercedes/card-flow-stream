@@ -95,8 +95,8 @@ Report: docs/verification/live-streaming-performance-2026-12-20.md
 - [x] Seller Agreement version 1.2 written and asked for on selling pages (the pause before the next sale needs the account step below)
 - [x] Hourly tier upkeep and notices job scheduled (24 runs a day)
 - [x] Review finding: no seller could be enrolled in the 5% offer. Corrected live Dec 22 2026 as migration 0282 (Owner-approved, 14-check rehearsal, body identical). Self-cancelling live probe: new enrollment gets 5%; 3%, another limit, a later rate edit and a 30-day term are all refused; 0 enrollments and 11 orders before and after
-- [ ] Review finding: existing sellers are stopped from selling before accepting version 1.2 only once the account step is run with the release (release-candidates/seller-agreement-1-2)
-- [ ] Release to pullbidlive.com: waits on the Owner (until then the website still shows and charges the weekly rule and 3%)
+- [x] Owner approved Publish and notify: account step run Dec 22 2026. All 3 existing sellers now require 1.2 review, each has exactly one 1.2 notice, their earlier acceptance records and 11 orders are unchanged, and 16 open Marketplace listings are covered by the enabled purchase/bid/offer pause guards
+- [ ] Release to pullbidlive.com: publish requested; deployment and the live fee wording still need confirmation (the first check still served the earlier weekly-rule/3% version)
 - [ ] First real sale under the tiers followed from checkout to the fee on the order
 - [ ] Weekly VIP review screens are obsolete under the tiers; kept for past weeks, retirement not decided
 
