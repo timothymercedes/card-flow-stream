@@ -1,6 +1,7 @@
 import { Check, Clock } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { TIER_PROMOTION as P, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { promoVars } from "@/lib/approvedFeeSchedule";
+import { PROMO_SHORT } from "@/lib/introPromotion";
 import { LOWEST_TIER as lowest, PROTECTION_DAYS, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
 
 /** `ours` is an English sentence translated at render; `vars` fill its {{…}} and `tier` is a tier name, translated too. */
@@ -13,7 +14,7 @@ export const COMPARISON_GROUPS: readonly { title: string; rows: readonly Row[] }
     { feature: "Starting selling fee", ours: "{{rate}} ({{tier}})", vars: { rate: ratePct(STANDARD_RATE_BPS) }, tier: "Standard" },
     { feature: "Lowest regular selling fee", ours: "{{rate}} ({{tier}})", vars: { rate: ratePct(lowest.rateBps) }, tier: lowest.name },
     { feature: "Universal category qualification", ours: "One tier table for every eligible category" },
-    { feature: "First-time seller promotion", ours: "{{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first", vars: { rate: feePct(P.rate), days: P.days, cap: feeUsd(P.capCents) } },
+    { feature: "First-time seller promotion", ours: PROMO_SHORT, vars: promoVars() },
     { feature: "Selling rate protection", ours: "A tier you reach keeps its rate for {{days}} days", vars: { days: PROTECTION_DAYS } },
     { feature: "Automatic tier upgrades", ours: "Unlocked the moment you reach a threshold, with no application" },
     { feature: "Combined Marketplace and Live sales qualification", ours: "Counted together toward your tier" },

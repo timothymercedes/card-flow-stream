@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APPROVED_FEE_SCHEDULE } from "./approvedFeeSchedule";
-import { promoDeliveryProgress, promoDisplayStatus, promoExpiresAt, promoRemainingCents } from "./introPromotion";
+import { promoDaysRemaining, promoDeliveryProgress, promoDisplayStatus, promoRemainingCents, type PromoDisplayStatus } from "./introPromotion";
 import { SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, TIER_WINDOW_MS, eligibleOrderCents, replayTierState, rollingCents, sellingFeeCents, tierByKey, tierForSales, tierNotices, tierOutlook, tierRank, type Delivery, type SellerTierKey, type TierEventKind, type TierState } from "./sellerTiers";
 
 const db = supabaseAdmin as any;
@@ -54,7 +54,11 @@ const asTier = (o: OrderRow, openDispute: boolean, delivered = o.delivered_at, e
 const iso = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString());
 export type SellerRateEvent = { at: string; kind: TierEventKind; fromTier: SellerTierKey | null; toTier: SellerTierKey; fromRateBps: number | null; toRateBps: number; rollingCents: number; protectedUntil: string | null };
 export type SellerPromoProgress = {
-  status: "eligible" | "active" | "cap_reached" | "expired" | "revoked"; rateBps: number; capCents: number; activatedAt: string | null; expiresAt: string | null; daysRemaining: number | null;
+  status: Exclude<PromoDisplayStatus, "not_enrolled">; rateBps: number; capCents: number; activatedAt: string | null;
+  /** When the first paid sale started the 14 days; null while the offer waits for it. */ firstSaleAt: string | null;
+  /** End of the guaranteed 14 days; null before the first paid sale. */ expiresAt: string | null;
+  /** Whole days left of the guaranteed 14; null before the first paid sale, 0 once they have passed. */ daysRemaining: number | null;
+  /** Completed sales counted toward the extension, and how many end it. */ completedSales: number; minSales: number;
   deliveredCents: number; awaitingDeliveryCents: number; remainingCents: number; savingsCents: number;
 };
 export type SellerGrowth = {
@@ -92,7 +96,11 @@ async function promoFor(sellerId: string, now: Date): Promise<SellerPromoProgres
   if (found.error) throw new Error(found.error.message);
   const e = (found.data ?? [])[0];
   if (!e) return null;
-  const p = { status: e.status as string, activatedAt: e.activated_at as string | null, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents) };
+  // The period, the completed sales and whether the offer is open come from the database steps that set the fee.
+  const read = await db.rpc("intro_promo_progress", { _seller_id: sellerId, _at: now.toISOString() });
+  if (read.error || !read.data || read.data.enrollment_id !== e.id) throw new Error(read.error?.message ?? "promotion progress unavailable");
+  const g = read.data as Record<string, unknown>;
+  const p = { status: e.status as string, activatedAt: e.activated_at as string | null, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents), firstSaleAt: (g["first_sale_at"] as string | null) ?? null, minimumEndsAt: (g["minimum_ends_at"] as string | null) ?? null, completedSales: Number(g["completed_sales"] ?? 0), minSales: Number(g["min_sales"] ?? 15) };
   const status = promoDisplayStatus(p, now);
   if (status === "not_enrolled") return null;
   const usage = await db.from("promotion_order_usage").select("order_id,promo_cents,returned_cents,commission_cents,standard_commission_cents").eq("enrollment_id", e.id).eq("status", "applied").order("order_id", { ascending: true }).limit(1000);
@@ -106,10 +114,9 @@ async function promoFor(sellerId: string, now: Date): Promise<SellerPromoProgres
     for (const r of o.data ?? []) if (r.delivered_at || r.carrier_delivered_at) delivered.add(r.id);
   }
   const progress = promoDeliveryProgress(rows.map((r) => ({ promoCents: Number(r.promo_cents), returnedCents: Number(r.returned_cents ?? 0), delivered: delivered.has(r.order_id) })));
-  const expires = p.activatedAt ? promoExpiresAt(p.activatedAt) : null;
   return {
-    status, rateBps: Number(e.rate_bps) || 300, capCents: p.capCents, activatedAt: p.activatedAt, expiresAt: expires ? expires.toISOString() : null,
-    daysRemaining: status === "active" && expires ? Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86_400_000)) : status === "eligible" ? null : 0,
+    status, rateBps: Number(e.rate_bps) || 300, capCents: p.capCents, activatedAt: p.activatedAt, firstSaleAt: p.firstSaleAt, expiresAt: p.minimumEndsAt,
+    daysRemaining: promoDaysRemaining(p, now), completedSales: p.completedSales, minSales: p.minSales,
     deliveredCents: progress.deliveredCents, awaitingDeliveryCents: progress.onTheWayCents, remainingCents: promoRemainingCents(p, now),
     savingsCents: rows.reduce((s, r) => s + Math.max(0, Number(r.standard_commission_cents) - Number(r.commission_cents)), 0),
   };

@@ -1,5 +1,5 @@
 import { feePct } from "@/lib/approvedFeeSchedule";
-import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "@/lib/introPromotion";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE } from "@/lib/introPromotion";
 import { useEffect, useState } from "react";
 import { promoBlockerMessage } from "@/lib/introPromotion";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,7 +47,7 @@ export function PromotionAbusePanel() {
     <section className="space-y-3 rounded-xl bg-card p-3 ring-1 ring-border">
       <div>
         <p className="text-xs font-bold">Intro seller promotion & duplicate accounts</p>
-        <p className="text-[11px] text-muted-foreground">{feePct(INTRO_PROMO_RATE)} commission for {INTRO_PROMO_DAYS} days or {usd(INTRO_PROMO_CAP_CENTS)} in delivered sales, whichever comes first; one per verified person or business. A paid sale holds its place toward the limit until it is delivered, so the promotional rate never applies to more than the limit. New enrollments change to {feePct(INTRO_PROMO_RATE_REVISED)} when the seller tiers start; a seller already enrolled keeps the rate they were given. Shared devices or networks only open a review — nobody is banned automatically.</p>
+        <p className="text-[11px] text-muted-foreground">{feePct(INTRO_PROMO_RATE)} commission starting with the seller's first paid sale, for at least {INTRO_PROMO_DAYS} days; with fewer than {INTRO_PROMO_MIN_SALES} completed sales after that it continues until the {INTRO_PROMO_MIN_SALES}th. {usd(INTRO_PROMO_CAP_CENTS)} in delivered sales is the absolute limit. One per verified person or business. Approving a seller does not start the days. A seller approved under earlier terms keeps them. Shared devices or networks only open a review — nobody is banned automatically.</p>
         {data && !data.released && <p className="mt-1 rounded-md bg-amber-500/15 px-2 py-1 text-[11px] font-semibold text-amber-500">Switched off: you can enroll sellers, but no one's commission changes until you approve the launch.</p>}
       </div>
       {error && <p className="text-[11px] text-destructive">Couldn't load this section.</p>}
@@ -59,17 +59,17 @@ export function PromotionAbusePanel() {
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[11px]">
-          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Started</th><th>Ends</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
+          <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Approved</th><th>First sale</th><th>{INTRO_PROMO_DAYS} days end</th><th>Completed</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
           <tbody>
-            {data?.enrollments.length === 0 && <tr><td colSpan={8} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
+            {data?.enrollments.length === 0 && <tr><td colSpan={10} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
             {(data?.enrollments ?? []).map((e) => (
               <tr key={e.id} className="border-t border-border">
                 <td className="py-1.5">{e.username ? `@${e.username}` : "Deleted account"}{e.linkedAccounts > 0 && <span className="text-muted-foreground"> +{e.linkedAccounts}</span>}</td>
                 <td className="capitalize">{e.status.replace(/_/g, " ")}</td>
-                <td>{date(e.activatedAt)}</td><td>{date(e.expiresAt)}</td>
+                <td>{date(e.activatedAt)}</td><td>{date(e.firstSaleAt)}</td><td>{date(e.expiresAt)}</td><td>{e.completedSales == null ? "—" : `${e.completedSales} of ${e.minSales}`}</td>
                 <td>{e.deliveredCents == null ? "—" : usd(e.deliveredCents)}</td><td>{e.onTheWayCents == null ? "—" : usd(e.onTheWayCents)}</td><td>{usd(e.remainingCents)}</td>
                 <td className="space-x-2 whitespace-nowrap text-right">
-                  {e.status === "eligible" && <button disabled={busy} onClick={() => { const n = askNote("Note for starting the 14 days:"); if (n) void run(() => activate({ data: { id: e.id, note: n } }), "Promotion started"); }} className="font-bold text-primary">Start</button>}
+                  {e.status === "eligible" && <button disabled={busy} onClick={() => { const n = askNote("Note for approving the offer (the days start with the first paid sale):"); if (n) void run(() => activate({ data: { id: e.id, note: n } }), "Offer approved"); }} className="font-bold text-primary">Approve</button>}
                   {e.status !== "revoked" && <button disabled={busy} onClick={() => { const n = askNote("Why revoke?"); if (n) void run(() => setStatus({ data: { id: e.id, status: "revoked", note: n } }), "Revoked"); }} className="font-bold text-destructive">Revoke</button>}
                   {e.status === "revoked" && !e.activatedAt && <button disabled={busy} onClick={() => { const n = askNote("Why reinstate?"); if (n) void run(() => setStatus({ data: { id: e.id, status: "eligible", note: n } }), "Reinstated"); }} className="font-bold text-primary">Reinstate</button>}
                 </td>

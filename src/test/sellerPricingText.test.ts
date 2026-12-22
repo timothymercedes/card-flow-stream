@@ -4,6 +4,7 @@ import { ECOSYSTEM_AREAS } from "@/components/pricing/EcosystemDiagram";
 import { PROMO_STATUS } from "@/components/seller/SellerRatePanel";
 import { TIER_EVENT_TEXT } from "@/components/seller/SellerRateParts";
 import { SELLER_TIERS } from "@/lib/sellerTiers";
+import { PROMO_SHORT, PROMO_SUMMARY } from "@/lib/introPromotion";
 import es from "@/i18n/p2/es.json";
 import fr from "@/i18n/p2/fr.json";
 import de from "@/i18n/p2/de.json";
@@ -18,7 +19,7 @@ const listed = [
   ...SELLER_TIERS.map((t) => t.name), VARIES,
   ...COMPARISON_GROUPS.flatMap((g) => [g.title, ...g.rows.flatMap((r) => [r.feature, r.ours])]),
   ...ECOSYSTEM_AREAS.flatMap((a) => [a.name, a.text]),
-  ...Object.values(TIER_EVENT_TEXT), ...Object.values(PROMO_STATUS),
+  ...Object.values(TIER_EVENT_TEXT), ...Object.values(PROMO_STATUS), PROMO_SUMMARY, PROMO_SHORT,
 ];
 
 describe("seller pricing pages in seven languages", () => {

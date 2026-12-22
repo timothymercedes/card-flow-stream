@@ -6,9 +6,12 @@ import { SellerTierTable } from "@/components/pricing/SellerTierTable";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { getMySellingRate } from "@/lib/sellerRate.functions";
 import { ratePct, tierByKey } from "@/lib/sellerTiers";
+import { INTRO_PROMO_DAYS, PROMO_SUMMARY } from "@/lib/introPromotion";
 import { Bar, Figure, PreviewNote, RateAlerts, RateFigures, RateHistory, day, usd, usd0 } from "./SellerRateParts";
 
-export const PROMO_STATUS: Record<string, string> = { eligible: "Waiting to start", active: "Active", cap_reached: "Limit reached", expired: "Ended", revoked: "Ended" };
+export const PROMO_STATUS: Record<string, string> = { eligible: "Waiting to start", awaiting_first_sale: "Waiting for your first sale", active: "Active", extended: "Extended", cap_reached: "Limit reached", expired: "Ended", revoked: "Ended" };
+/** The offer is charged in these three states: approved and waiting for the first paid sale, inside the 14 days, and extended. */
+const PROMO_OPEN = ["awaiting_first_sale", "active", "extended"];
 export const sellingRateQuery = { queryKey: ["my-selling-rate"] as const, staleTime: 60_000 };
 
 /** Seller Hub → My Selling Rate. Every figure is read from the seller's saved orders and promotion records; when they cannot be read the panel says so and shows no number. */
@@ -19,7 +22,7 @@ export function SellerRatePanel() {
   if (q.isLoading) return <div className="h-64 animate-pulse rounded-2xl bg-card" aria-label={tx("Loading your selling rate")} />;
   if (q.isError || !q.data?.ok) return <div role="alert" className="pb-panel p-4 text-sm">{tx("Your selling rate could not be loaded right now.")} <button type="button" className="font-semibold text-primary underline" onClick={() => void q.refetch()}>{tx("Try again")}</button></div>;
   const r = q.data.rate, tier = tierByKey(r.current.tier);
-  const promoOn = r.promo?.status === "active";
+  const promoOn = !!r.promo && PROMO_OPEN.includes(r.promo.status);
   // Under the tiers a seller in the promotion pays whichever valid rate is lower.
   const charged = promoOn && r.promo ? Math.min(r.promo.rateBps, r.current.rateBps) : r.current.rateBps;
   return (
@@ -63,10 +66,14 @@ export function SellerRatePanel() {
             <h3 className="flex items-center gap-2 text-lg font-black"><Gift className="h-5 w-5 text-primary" aria-hidden="true" />{tx("New seller promotion")} · {ratePct(r.promo.rateBps)}</h3>
             <span className="rounded-full bg-primary/15 px-2.5 py-1 text-xs font-bold text-primary">{tx(PROMO_STATUS[r.promo.status] ?? r.promo.status)}</span>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{tx("{{rate}} selling fee for your first 14 days or {{cap}} in eligible delivered sales, whichever comes first. A paid order holds its place until it is delivered.", { rate: ratePct(r.promo.rateBps), cap: usd0(r.promo.capCents) })} {tx("These sales also count toward your regular tier, and if your own rate is lower you pay your own rate.")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{tx(PROMO_SUMMARY, { rate: ratePct(r.promo.rateBps), days: INTRO_PROMO_DAYS, sales: r.promo.minSales, cap: usd0(r.promo.capCents) })} {tx("These sales also count toward your regular tier, and if your own rate is lower you pay your own rate.")}</p>
           <div className="mt-3"><Bar percent={Math.min(100, Math.round(((r.promo.deliveredCents + r.promo.awaitingDeliveryCents) / Math.max(1, r.promo.capCents)) * 100))} label={tx("Promotional allowance used")} /></div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Figure label={tx("Days remaining")} value={r.promo.daysRemaining == null ? "—" : String(r.promo.daysRemaining)} hint={r.promo.expiresAt ? tx("Ends {{date}}", { date: day(r.promo.expiresAt) }) : tx("Starts when our team activates it.")} />
+            <Figure label={tx("Days remaining")} value={r.promo.daysRemaining == null ? "—" : String(r.promo.daysRemaining)}
+              hint={r.promo.status === "eligible" ? tx("Starts when our team activates it.") : !r.promo.expiresAt ? tx("Your {{days}} days start with your first paid sale.", { days: INTRO_PROMO_DAYS })
+                : r.promo.status === "extended" ? tx("Your {{days}} days ended {{date}}. The offer continues until you complete {{goal}} sales or reach the limit.", { days: INTRO_PROMO_DAYS, date: day(r.promo.expiresAt), goal: r.promo.minSales })
+                : tx("Guaranteed until {{date}}", { date: day(r.promo.expiresAt) })} />
+            <Figure label={tx("Completed sales")} value={tx("{{done}} of {{goal}}", { done: r.promo.completedSales, goal: r.promo.minSales })} hint={tx("Paid and delivered sales, not counting refunded, cancelled or disputed ones.")} />
             <Figure label={tx("Delivered sales")} value={usd(r.promo.deliveredCents)} />
             <Figure label={tx("Sales awaiting delivery")} value={usd(r.promo.awaitingDeliveryCents)} />
             <Figure label={tx("Remaining promotional allowance")} value={usd(r.promo.remainingCents)} />

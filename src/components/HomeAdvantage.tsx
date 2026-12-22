@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Award, HeartHandshake, Layers, Rocket } from "lucide-react";
 import { EcosystemDiagram } from "@/components/pricing/EcosystemDiagram";
-import { TIER_PROMOTION as P, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { promoVars } from "@/lib/approvedFeeSchedule";
+import { PROMO_SHORT } from "@/lib/introPromotion";
 import { tx } from "@/lib/phase2Text";
 import { LOWEST_TIER, SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
 import { TierStatusNote } from "@/components/pricing/SellerTierTable";
@@ -10,7 +11,7 @@ import { TierStatusNote } from "@/components/pricing/SellerTierTable";
 export function HomeAdvantage() {
   const points = [
     { icon: Award, title: SELLER_TIERS_ACTIVE ? tx("Seven seller tiers") : tx("Seven seller tiers — coming soon"), text: tx("Selling fees from {{start}} down to {{low}}, one table for every category.", { start: ratePct(STANDARD_RATE_BPS), low: ratePct(LOWEST_TIER.rateBps) }) },
-    { icon: Rocket, title: tx("New seller promotion"), text: tx("{{rate}} for your first {{days}} days or {{cap}} in delivered sales.", { rate: feePct(P.rate), days: P.days, cap: feeUsd(P.capCents) }) },
+    { icon: Rocket, title: tx("New seller promotion"), text: `${tx(PROMO_SHORT, promoVars())}.` },
     { icon: Layers, title: tx("30-day rate protection"), text: tx("Reach a tier and keep its rate for 30 days. Marketplace and Live sales count together.") },
     { icon: HeartHandshake, title: tx("Community first"), text: tx("Follow, post, watch and chat without buying or selling.") },
   ];

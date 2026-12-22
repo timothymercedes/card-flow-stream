@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { Mail } from "lucide-react";
 import { tx } from "@/lib/phase2Text";
-import { APPROVED_FEE_SCHEDULE as S, TIER_PROMOTION, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, TIER_PROMOTION, feePct, feeUsd, promoVars } from "@/lib/approvedFeeSchedule";
+import { PROMO_SUMMARY } from "@/lib/introPromotion";
 import { CookieDetails } from "./CookieDetails";
 import { SellerEarningsCalculator } from "@/components/pricing/SellerEarningsCalculator";
 import { SellerTierTable, TierStatusNote } from "@/components/pricing/SellerTierTable";
@@ -17,7 +18,7 @@ function SellerFeeSchedule() {
       [tx("Seller commission — Marketplace and Live Auction sales"), tx("{{base}} on your first {{tier}} of eligible sales each week, {{upper}} on sales above that. Weeks run Monday to Sunday, Eastern Time. There is no monthly threshold.", { base: feePct(S.commission.baseRate), tier: feeUsd(S.commission.weeklyTierCents), upper: feePct(S.commission.upperRate) })] as [string, string],
       [tx("VIP review"), tx("Weeks with {{amount}} or more in verified delivered sales are reviewed by our team; when approved, that week's commission is credited back to a flat {{base}}.", { amount: feeUsd(S.vipReview.weeklyDeliveredCents), base: feePct(S.vipReview.approvedRate) })] as [string, string],
     ]),
-    [tx("First-time seller promotion"), tx("{{rate}} commission for your first {{days}} days or until {{cap}} in delivered sales, whichever comes first. A paid sale holds its place toward that limit until it is delivered. After that your regular selling fee applies automatically. One per verified person or business, for sellers our team has enrolled.", { rate: feePct(S.firstTimeSeller.rate), days: S.firstTimeSeller.days, cap: feeUsd(S.firstTimeSeller.capCents) })],
+    [tx("First-time seller promotion"), `${tx(PROMO_SUMMARY, promoVars(S.firstTimeSeller))} ${tx("A paid sale holds its place toward that limit until it is delivered. After the offer your regular selling fee applies automatically. One per verified person or business, for sellers our team has enrolled.")}`],
     [tx("Buyer platform fee"), tx("None on Marketplace purchases and none on Live Auction purchases.")],
     [tx("Card processing — Marketplace"), tx("The buyer pays the applicable card processing fee, shown before payment.")],
     [tx("Card processing — Live Auctions"), tx("A buyer paying with a US credit card pays a card processing line of up to {{max}} of the charge, shown before payment. On any other card, or where a buyer may not be asked to pay it, the seller pays card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.", { max: feePct(S.cardProcessing.live.buyerMaxRate) })],

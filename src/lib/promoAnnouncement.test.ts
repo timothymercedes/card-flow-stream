@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE } from "./introPromotion";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE } from "./introPromotion";
 import {
   PROMO_ANNOUNCEMENT_LINES, PROMO_ANNOUNCEMENT_SCHEDULE, PROMO_TERMS_PATH, promoAnnouncementVisible, promoFigures, promoInSchedule, promoOfferActive, promoQuietPath,
 } from "./promoAnnouncement";
@@ -11,9 +11,9 @@ const on = { promoReleased: true, sellerSalesOpen: true };
 const now = Date.parse("2026-12-11T12:00:00Z");
 
 describe("seller launch promotion strip", () => {
-  it("advertises exactly the approved terms: 5% for 14 days on up to $3,000 (Owner, Dec 17 2026; in effect with the seller tiers)", () => {
-    expect([INTRO_PROMO_RATE, INTRO_PROMO_DAYS, INTRO_PROMO_CAP_CENTS]).toEqual([0.05, 14, 300_000]);
-    expect(promoFigures()).toEqual({ rate: "5%", days: 14, cap: "$3,000" });
+  it("advertises exactly the approved terms: 5%, at least 14 days, 15 completed sales, up to $3,000 (Owner, Dec 22 2026)", () => {
+    expect([INTRO_PROMO_RATE, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_CAP_CENTS]).toEqual([0.05, 14, 15, 300_000]);
+    expect(promoFigures()).toEqual({ rate: "5%", days: 14, sales: 15, cap: "$3,000" });
   });
 
   it("writes no figure by hand, so the strip cannot drift from the commission rules", () => {
@@ -31,13 +31,14 @@ describe("seller launch promotion strip", () => {
     expect(text).not.toMatch(/every|all (new )?(sellers|members|signups)|guaranteed|automatic(ally)? get/i);
   });
 
-  it("states both limits, when it starts and what does not change (Owner's confirmed terms, Dec 12 2026)", () => {
+  it("states the first-sale start, the 14 days, the 15 sales, the absolute limit and what does not change (Owner's terms, Dec 22 2026)", () => {
     const [first, second, third] = PROMO_ANNOUNCEMENT_LINES;
-    expect(first).toMatch(/\{\{rate\}\} commission for \{\{days\}\} days or on their first \{\{cap\}\} in delivered sales, whichever comes first/);
-    expect(second).toMatch(/approves your promotional enrollment/);
-    expect(third).toMatch(/Only sales up to \{\{cap\}\} get \{\{rate\}\}; standard commission applies after that/);
+    expect(first).toMatch(/\{\{rate\}\} commission from their first paid sale, for at least \{\{days\}\} days and until \{\{sales\}\} completed sales, on up to \{\{cap\}\} in delivered sales/);
+    expect(second).toMatch(/starts with your first paid sale after PullBid Live approves your promotional enrollment/);
+    expect(third).toMatch(/Only sales up to \{\{cap\}\} get \{\{rate\}\}, and that limit ends the offer even during an extension/);
     expect(third).toMatch(/Processing fees are unchanged/);
     expect(third).toMatch(/Terms apply/);
+    expect(PROMO_ANNOUNCEMENT_LINES.join(" ")).not.toMatch(/whichever comes first/);
   });
 
   it("shows only while the promotion AND real seller sales are both switched on", () => {

@@ -1,7 +1,7 @@
 // The top-of-site announcement for the seller launch promotion (pure, client-safe).
 // Every figure comes from src/lib/introPromotion.ts, the same constants the commission rules use, so the
 // strip can never advertise terms the promotion does not have. It does not enrol anyone or change a fee.
-import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE } from "./introPromotion";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE } from "./introPromotion";
 
 /** Where the strip's link goes: the page that states who qualifies and the full terms. */
 export const PROMO_TERMS_PATH = "/promotions/seller-launch";
@@ -18,14 +18,15 @@ export type PromoAnnouncementState = { promoReleased: boolean; sellerSalesOpen: 
 export const promoFigures = () => ({
   rate: `${Math.round(INTRO_PROMO_RATE * 100)}%`,
   days: INTRO_PROMO_DAYS,
+  sales: INTRO_PROMO_MIN_SALES,
   cap: `$${(INTRO_PROMO_CAP_CENTS / 100).toLocaleString("en-US")}`,
 });
 
 /** Sentences of the strip, in order. English keys of the p2 translations; {{…}} are filled from promoFigures(). */
 export const PROMO_ANNOUNCEMENT_LINES = [
-  "Seller launch offer: eligible new sellers pay {{rate}} commission for {{days}} days or on their first {{cap}} in delivered sales, whichever comes first.",
-  "It starts when PullBid Live approves your promotional enrollment, not when you sign up. Once per verified seller.",
-  "Only sales up to {{cap}} get {{rate}}; standard commission applies after that. Processing fees are unchanged. Terms apply.",
+  "Seller launch offer: eligible new sellers pay {{rate}} commission from their first paid sale, for at least {{days}} days and until {{sales}} completed sales, on up to {{cap}} in delivered sales.",
+  "It starts with your first paid sale after PullBid Live approves your promotional enrollment, not when you sign up. Once per verified seller.",
+  "Only sales up to {{cap}} get {{rate}}, and that limit ends the offer even during an extension; your regular selling fee applies after that. Processing fees are unchanged. Terms apply.",
 ] as const;
 export const PROMO_ANNOUNCEMENT_CTA = "See who qualifies";
 

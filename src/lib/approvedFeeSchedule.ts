@@ -8,10 +8,10 @@
  */
 import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIVE_PLATFORM_FEE_RATE, MARKETPLACE_BUYER_FEE_CENTS, VIP_THRESHOLD_CENTS } from "./feePolicy";
 import { DEFAULT_SURCHARGE_RULES } from "./processingPolicy";
-import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "./introPromotion";
+import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "./introPromotion";
 import { LOWEST_TIER, PROTECTION_DAYS, SELLER_TIERS, SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, TIER_WINDOW_DAYS, ratePct } from "./sellerTiers";
 
-export const FEE_SCHEDULE_VERSION = "2026-12-22";
+export const FEE_SCHEDULE_VERSION = "2026-12-22.2";
 export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[] = [
   { version: "2026-11-27", change: "Weekly commission 5% / 8%; Live 2% buyer fee (max $5) and buyer-paid processing on the first 5 payments per show." },
   { version: "2026-11-30", change: "First-time seller promotion approved: 3% for 14 days or $3,000, whichever comes first." },
@@ -20,6 +20,7 @@ export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[
   { version: "2026-12-17.2", change: "Live payment counters removed. Live card processing is the same on every payment: a permitted US credit card pays a capped processing line, otherwise the seller pays. One combined payment carries the fixed amount once." },
   { version: "2026-12-17.3", change: "First-time seller promotion limit worded as $3,000 in delivered sales: a paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than $3,000. No rate changed." },
   { version: "2026-12-22", change: "Seven seller tiers replace the weekly 5% / 8% commission: 8% to begin with, down to 3%, by eligible delivered sales of the last 30 days, with 30 days of rate protection. First-time seller promotion is 5% for sellers enrolled from this date; a seller enrolled earlier keeps the rate they were given. Sales charged before this date keep their fee." },
+  { version: "2026-12-22.2", change: "First-time seller promotion revised: 5% starting with the seller's first paid sale (no longer with approval), for at least 14 days; when fewer than 15 sales are completed after the 14 days it continues until the 15th; $3,000 in eligible delivered sales remains the absolute limit. A seller approved under the earlier terms keeps them. No rate changed." },
 ];
 
 export const COMPANY_RETAIL_DIVISIONS = ["PB Store", "PB Bazaar"] as const;
@@ -29,13 +30,20 @@ export const APPROVED_FEE_SCHEDULE = {
   /** The weekly rule charged until Dec 22 2026. Kept for the orders it priced and for the switch-off; the tiers in sellerTiers.ts price sales now. */
   commission: { baseRate: COMMISSION_BASE_RATE, weeklyTierCents: COMMISSION_TIER_CENTS, upperRate: COMMISSION_UPPER_RATE },
   vipReview: { weeklyDeliveredCents: VIP_THRESHOLD_CENTS, approvedRate: COMMISSION_BASE_RATE },
-  firstTimeSeller: { rate: INTRO_PROMO_RATE, days: INTRO_PROMO_DAYS, capCents: INTRO_PROMO_CAP_CENTS },
+  firstTimeSeller: { rate: INTRO_PROMO_RATE, days: INTRO_PROMO_DAYS, minSales: INTRO_PROMO_MIN_SALES, capCents: INTRO_PROMO_CAP_CENTS, startsWith: "first_paid_sale" as const },
   buyerPlatformFee: { marketplaceCents: MARKETPLACE_BUYER_FEE_CENTS, liveRate: LIVE_PLATFORM_FEE_RATE },
   cardProcessing: { marketplacePaidBy: "buyer" as const, live: { paymentCounter: null, buyerPaysOn: "permitted_us_credit_card" as const, buyerMaxRate: DEFAULT_SURCHARGE_RULES.maxRate, sellerPaysInStates: DEFAULT_SURCHARGE_RULES.prohibitedStates, fixedAmountPerCombinedPayment: 1 } },
 } as const;
 
 /** The new seller promotion that goes with the seller tiers (Owner, Dec 17 2026). Pages that present the tiers use this; pages that state what is charged today use APPROVED_FEE_SCHEDULE.firstTimeSeller. The two are the same once the tiers are active. */
-export const TIER_PROMOTION = { rate: INTRO_PROMO_RATE_REVISED, days: INTRO_PROMO_DAYS, capCents: INTRO_PROMO_CAP_CENTS } as const;
+export const TIER_PROMOTION = { rate: INTRO_PROMO_RATE_REVISED, days: INTRO_PROMO_DAYS, minSales: INTRO_PROMO_MIN_SALES, capCents: INTRO_PROMO_CAP_CENTS } as const;
+/** The figures every page fills into PROMO_SUMMARY / PROMO_SHORT. */
+export const promoVars = (p: { rate: number; days: number; minSales: number; capCents: number } = TIER_PROMOTION) => ({ rate: feePct(p.rate), days: p.days, sales: p.minSales, cap: feeUsd(p.capCents) });
+/** The first-time seller offer as the agreements state it (English, like the agreements). */
+export function firstTimeOfferTerms(): string {
+  const v = promoVars(APPROVED_FEE_SCHEDULE.firstTimeSeller);
+  return `where PullBid Live has approved your promotional enrollment, the selling fee is ${v.rate} starting with your first paid sale, for at least ${v.days} days counted from that sale. If you have completed fewer than ${v.sales} sales when the ${v.days} days end, the offer continues until you have completed ${v.sales}. ${v.cap} in eligible delivered merchandise sales is the absolute limit and ends the offer at any point, including during an extension. The offer is given once per verified person or business. Sales to yourself or to an account linked to you, and refunded, cancelled, disputed or fraudulent sales, do not get the offer rate and do not count as completed sales.`;
+}
 
 /**
  * The selling fee as agreements and notices state it: the seller tiers while they are charged, the weekly rule

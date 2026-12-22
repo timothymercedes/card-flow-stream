@@ -6,7 +6,8 @@ import { EcosystemDiagram } from "@/components/pricing/EcosystemDiagram";
 import { PlatformComparison } from "@/components/pricing/PlatformComparison";
 import { SellerEarningsCalculator } from "@/components/pricing/SellerEarningsCalculator";
 import { SellerTierTable, TierStatusNote } from "@/components/pricing/SellerTierTable";
-import { TIER_PROMOTION, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { feeUsd, promoVars } from "@/lib/approvedFeeSchedule";
+import { PROMO_SUMMARY } from "@/lib/introPromotion";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { LOWEST_TIER, PROTECTION_DAYS, SELLER_TIERS, STANDARD_RATE_BPS, TIER_WINDOW_DAYS, ratePct } from "@/lib/sellerTiers";
 
@@ -26,7 +27,7 @@ const Bullets = ({ items }: { items: string[] }) => <ul className="list-disc spa
 
 function SellerTiersPage() {
   useTxLanguage();
-  const top = LOWEST_TIER, bronze = SELLER_TIERS[1]!, promo = { rate: feePct(TIER_PROMOTION.rate), days: TIER_PROMOTION.days, cap: feeUsd(TIER_PROMOTION.capCents) };
+  const top = LOWEST_TIER, bronze = SELLER_TIERS[1]!, promo = promoVars();
   const v = { days: PROTECTION_DAYS, window: TIER_WINDOW_DAYS };
   const faq: [string, string][] = [
     [tx("Do I have to apply for a tier?"), tx("No. Every tier, including {{tier}}, is unlocked automatically the moment your eligible delivered sales reach it. There is no invitation and no approval.", { tier: tx(top.name) })],
@@ -69,7 +70,7 @@ function SellerTiersPage() {
             ]} />
           </Block>
           <Block title={tx("New seller promotion")}>
-            <p className="text-lg font-bold text-gold">{tx("{{rate}} selling fee for your first {{days}} days or {{cap}} in eligible delivered sales, whichever comes first.", promo)}</p>
+            <p className="text-lg font-bold text-gold">{tx(PROMO_SUMMARY, promo)}</p>
             <Bullets items={[
               tx("A paid order holds its place toward the {{cap}} until it is delivered, so the promotional rate never applies to more than {{cap}}.", promo),
               tx("Promotional sales also count toward your regular tier."),

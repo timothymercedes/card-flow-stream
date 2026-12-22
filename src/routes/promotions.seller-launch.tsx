@@ -41,7 +41,7 @@ function SellerLaunchOffer() {
   };
   const facts = [
     { icon: BadgePercent, label: tx("Commission"), value: f.rate },
-    { icon: CalendarDays, label: tx("Length"), value: tx("{{days}} days", f) },
+    { icon: CalendarDays, label: tx("Length"), value: tx("At least {{days}} days", f) },
     { icon: CircleDollarSign, label: tx("Sales covered"), value: tx("Up to {{cap}}", f) },
   ];
   return (
@@ -68,19 +68,22 @@ function SellerLaunchOffer() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
             <li>{tx("You must be an approved seller with verified identity and completed payout setup, and you must not have made a sale on PullBid Live before.")}</li>
             <li>{tx("The offer is given once per verified seller, meaning once per person or business, not once per account. Opening another account, or changing your email or phone number, does not give it again.")}</li>
-            <li>{tx("Signing up does not start the offer. PullBid Live approves each promotional enrollment; the {{days}} days start from that approval.", f)}</li>
+            <li>{tx("Signing up does not start the offer. PullBid Live approves each promotional enrollment, and the offer period starts with your first paid sale after that approval.")}</li>
           </ul>
         </section>
 
         <section aria-labelledby="terms" className="pb-panel mt-4 p-5">
           <h2 id="terms" className="text-base font-bold">{tx("Full terms")}</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
-            <li>{tx("Seller commission is {{rate}} for {{days}} calendar days from the moment PullBid Live approves your promotional enrollment.", f)}</li>
+            <li>{tx("Seller commission is {{rate}} starting with your first paid sale after PullBid Live approves your promotional enrollment, for at least {{days}} calendar days counted from that sale's payment.", f)}</li>
+            <li>{tx("If you have fewer than {{sales}} completed sales when the {{days}} days end, the offer continues until you have {{sales}} completed sales. A completed sale is a paid sale that was delivered and was not refunded, cancelled or disputed.", f)}</li>
+            <li>{tx("The {{cap}} limit is absolute: once it is reached the offer ends, even inside the {{days}} days or during an extension.", f)}</li>
             <li>{tx("It applies to at most {{cap}} of eligible merchandise sales. A sale that passes {{cap}} is charged {{rate}} on the part inside the limit and standard commission on the rest.", f)}</li>
-            <li>{SELLER_TIERS_ACTIVE ? tx("After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.", { ...f, start: ratePct(STANDARD_RATE_BPS) }) : tx("After {{days}} days or {{cap}}, whichever comes first, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", { ...f, ...standard })}</li>
+            <li>{SELLER_TIERS_ACTIVE ? tx("When the offer ends, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.", { start: ratePct(STANDARD_RATE_BPS) }) : tx("When the offer ends, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", standard)}</li>
             {SELLER_TIERS_ACTIVE && <li>{tx("When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.")}</li>}
             <li>{tx("If this offer changes, a seller who is already enrolled keeps the rate they were given.")}</li>
-            <li>{tx("A sale gets {{rate}} only when its payment succeeds inside the {{days}} days. Opening checkout only holds part of the {{cap}}; it counts as used once the payment succeeds.", f)}</li>
+            <li>{tx("Sales to yourself or to an account linked to you, and sales removed after a fraud review, never get {{rate}} and never count as completed sales. PullBid Live may withdraw the offer where it was obtained through duplicate accounts or artificial transactions.", f)}</li>
+            <li>{tx("A sale gets {{rate}} only when its payment succeeds while the offer is open. Opening checkout only holds part of the {{cap}}; it counts as used once the payment succeeds.", f)}</li>
             <li>{tx("It covers Marketplace (including accepted Vault offers), Live Auction and Local Pickup merchandise. PB Store, PB Bazaar, PB Trade, shipping, taxes and tips are not included.")}</li>
             <li>{tx("The {{cap}} limit counts delivered sales. A paid sale holds its place toward the limit until it is delivered, so {{rate}} never applies to more than {{cap}}.", f)}</li>
             <li>{tx("Refunded, cancelled and returned sales do not count toward the {{cap}} limit.", f)}</li>

@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
 import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
 import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isRelatedSession, isUnfamiliarDevice, loginAlertBody, shouldAnnounce } from "./loginAlert";
-import { promoDeliveryProgress, promoDisplayStatus, promoExpiresAt, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
+import { promoDeliveryProgress, promoDisplayStatus, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
 const db = supabaseAdmin as any;
 
@@ -183,7 +183,7 @@ export function promotionReleased(): boolean {
   return process.env.INTRO_PROMO_RELEASED === "true";
 }
 
-/** Starting the 14-day clock changes commission, so it stays off until the owner releases it. */
+/** Approving gives the seller the offer; the 14 days start with their first paid sale (the database starts them). It changes commission, so it stays off until the owner releases it. */
 export async function activateEnrollment(adminId: string, id: string, note: string) {
   await assertOwnerOrAdmin(adminId);
   if (!promotionReleased()) return { ok: false as const, reason: "not_released" as const };
@@ -213,7 +213,7 @@ export async function activateEnrollment(adminId: string, id: string, note: stri
     return { ok: false as const, reason: "not_qualified" as const, blockers };
   }
   const at = new Date();
-  const started = await db.from("promotion_enrollments").update({ status: "active", activated_at: at.toISOString(), expires_at: promoExpiresAt(at).toISOString(), activated_by: adminId }).eq("id", id).eq("status", "eligible").select("id");
+  const started = await db.from("promotion_enrollments").update({ status: "active", activated_at: at.toISOString(), activated_by: adminId }).eq("id", id).eq("status", "eligible").select("id");
   // The database repeats the same checks (0201) and has the final say.
   if (started.error?.code === "23514") return { ok: false as const, reason: "not_qualified" as const, blockers: await promoBlockers(e.user_id, (e.linked_user_ids ?? []) as string[]) };
   if (started.error) throw new Error("activate_failed");
@@ -256,7 +256,7 @@ async function names(ids: string[]): Promise<Map<string, string | null>> {
   return new Map((data ?? []).map((p: any) => [p.id, p.username]));
 }
 
-export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; /** Part of usedCents confirmed by delivery; null when the sales could not be read. */ deliveredCents: number | null; onTheWayCents: number | null; capCents: number; remainingCents: number; activatedAt: string | null; expiresAt: string | null; note: string | null };
+export type PromoEnrollmentRow = { id: string; userId: string | null; username: string | null; linkedAccounts: number; status: string; usedCents: number; /** Part of usedCents confirmed by delivery; null when the sales could not be read. */ deliveredCents: number | null; onTheWayCents: number | null; capCents: number; remainingCents: number; activatedAt: string | null; /** When the first paid sale started the 14 days; null while waiting for it (or under the earlier rule). */ firstSaleAt: string | null; /** End of the guaranteed 14 days. */ expiresAt: string | null; /** Completed sales toward the 15; null when they could not be read. */ completedSales: number | null; minSales: number; note: string | null };
 export type LinkReviewRow = { id: string; a: string; b: string; reasons: string[]; score: number; context: string; status: string; note: string | null; createdAt: string };
 export type SecurityEventRow = { id: string; username: string | null; event: string; level: string; country: string | null; status: string; note: string | null; createdAt: string };
 export type PromoHistoryRow = { id: string; action: string; username: string | null; actor: string | null; note: string | null; createdAt: string };
@@ -266,7 +266,7 @@ export type PromotionOverview = { released: boolean; enrollments: PromoEnrollmen
 export async function promotionOverview(adminId: string): Promise<PromotionOverview> {
   await assertOwnerOrAdmin(adminId);
   const [en, links, evs, hist] = await Promise.all([
-    db.from("promotion_enrollments").select("id,user_id,linked_user_ids,status,cap_cents,used_cents,activated_at,expires_at,note,created_at").order("created_at", { ascending: false }).limit(200),
+    db.from("promotion_enrollments").select("*").order("created_at", { ascending: false }).limit(200),
     db.from("account_link_reviews").select("id,user_a,user_b,reasons,score,context,status,note,created_at").order("created_at", { ascending: false }).limit(100),
     db.from("security_events").select("id,user_id,event,risk_level,details,status,resolution_note,created_at").order("created_at", { ascending: false }).limit(100),
     db.from("promotion_enrollment_events").select("id,enrollment_id,user_id,actor_id,action,note,created_at").order("created_at", { ascending: false }).limit(50),
@@ -297,11 +297,20 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
     for (const u of usage.data ?? []) progress.set(u.enrollment_id, [...(progress.get(u.enrollment_id) ?? []), { promoCents: Number(u.promo_cents), returnedCents: Number(u.returned_cents ?? 0), delivered: delivered.has(u.order_id) }]);
   } catch (e) { progressRead = false; console.error("promotion delivery progress unreadable", (e as Error).message); }
   const at = new Date();
+  // Completed sales are counted by the database step that decides the extension, never re-counted here.
+  const completed = new Map<string, number>();
+  await Promise.all((en.data ?? []).filter((e: any) => e.first_sale_at && e.user_id).map(async (e: any) => {
+    const r = await db.rpc("intro_promo_progress", { _seller_id: e.user_id });
+    if (r.error) console.error("promotion progress unreadable", r.error.message);
+    else if (r.data && r.data.enrollment_id === e.id) completed.set(e.id, Number(r.data.completed_sales));
+  }));
   return {
     released: promotionReleased(),
     enrollments: (en.data ?? []).map((e: any) => {
-      const p = { status: e.status, activatedAt: e.activated_at, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents) };
-      return { id: e.id as string, userId: e.user_id as string | null, username: n.get(e.user_id) ?? null, linkedAccounts: (e.linked_user_ids ?? []).length as number, status: promoDisplayStatus(p, at), usedCents: p.usedCents, ...(progressRead ? promoDeliveryProgress(progress.get(e.id) ?? []) : { deliveredCents: null, onTheWayCents: null }), capCents: p.capCents, remainingCents: e.status === "active" ? promoRemainingCents(p, at) : e.status === "eligible" ? p.capCents : 0, activatedAt: e.activated_at as string | null, expiresAt: e.expires_at as string | null, note: e.note as string | null };
+      const minSales = Number(e.min_sales ?? 15), done = completed.get(e.id) ?? null;
+      // Unread completed sales count as "enough", so the screen never promises an extension it cannot confirm.
+      const p = { status: e.status, activatedAt: e.activated_at, capCents: Number(e.cap_cents), usedCents: Number(e.used_cents), firstSaleAt: e.first_sale_at ?? null, minimumEndsAt: e.expires_at ?? null, completedSales: done ?? minSales, minSales };
+      return { id: e.id as string, userId: e.user_id as string | null, username: n.get(e.user_id) ?? null, linkedAccounts: (e.linked_user_ids ?? []).length as number, status: promoDisplayStatus(p, at), usedCents: p.usedCents, ...(progressRead ? promoDeliveryProgress(progress.get(e.id) ?? []) : { deliveredCents: null, onTheWayCents: null }), capCents: p.capCents, remainingCents: e.status === "active" ? promoRemainingCents(p, at) : e.status === "eligible" ? p.capCents : 0, activatedAt: e.activated_at as string | null, firstSaleAt: (e.first_sale_at ?? null) as string | null, expiresAt: e.expires_at as string | null, completedSales: e.first_sale_at ? done : 0, minSales, note: e.note as string | null };
     }),
     links: (links.data ?? []).map((l: any) => ({ id: l.id as string, a: n.get(l.user_a) ?? l.user_a, b: n.get(l.user_b) ?? l.user_b, reasons: (l.reasons ?? []) as string[], score: l.score as number, context: l.context as string, status: l.status as string, note: l.note as string | null, createdAt: l.created_at as string })),
     events: (evs.data ?? []).map((e: any) => ({ id: e.id as string, username: n.get(e.user_id) ?? null, event: e.event as string, level: e.risk_level as string, country: (e.details?.country ?? e.details?.to ?? null) as string | null, status: e.status as string, note: e.resolution_note as string | null, createdAt: e.created_at as string })),

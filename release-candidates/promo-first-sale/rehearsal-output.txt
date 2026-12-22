@@ -1,0 +1,33 @@
+ok 1 - the eleven promotion steps used here are the ones running live (hashes)
+ok 2 - today's rule reproduced: an approval must start exactly 14 days, so the period cannot wait for the first sale
+ok 3 - the change applies
+ok 4 - approval gives 5% and starts no clock: 60 days later, with no sale yet, the full offer is still waiting
+ok 5 - the seller's own purchase and a PB Hub sale pay the regular 8% and do not start the period
+ok 6 - the first paid sale is charged 5% ($5.00 on $100) and starts exactly 14 days from its payment
+ok 7 - a sale in the last minute of the 14 days is charged 5%
+ok 8 - 41 days after the first sale with 2 completed sales the offer is extended: 5%
+ok 9 - with 14 completed sales the next sale (the 15th) is still charged 5%
+ok 10 - once 15 sales are completed after the 14 days the offer ends: the next sale pays the regular 8%
+ok 11 - a seller with 20 completed sales keeps 5% for the full 14 days, and pays 8% from day 15
+ok 12 - undelivered, refunded, cancelled, disputed, fraud-excluded, own or linked-account, PB Bazaar, giveaway and shipping-only orders are not completed sales (14 of 24 count)
+ok 13 - purchases between the seller's own accounts never get 5%, and after the 15th completed sale a linked account pays 8% too
+ok 14 - $3,000 is absolute: the sale that crosses it gets 5% only on the part inside ($50 at 5% + $50 at 8% = $6.50), and everything after pays 8% inside the 14 days and with fewer than 15 sales alike
+ok 15 - a refunded sale gives its part of the $3,000 back and stops counting as completed
+ok 16 - a Live sale already paid when its fee is worked out starts the period too, and repeating the step charges and counts nothing twice
+ok 17 - an enrollment approved under the earlier rule keeps its 3% and its 14 days from approval, with no extension
+ok 18 - the offer is still given once: a second enrollment for the seller or for an account linked to one is refused
+ok 19 - a seller who already has a successful sale still cannot be approved for it
+ok 20 - nobody can move the start, lengthen the 14 days, or change the 15 sales, the $3,000 or the rate of an enrollment
+ok 21 - a withdrawn offer charges the regular fee and cannot be restarted
+ok 22 - when an offer step fails, the buyer's payment is still recorded as paid
+ok 23 - the progress answer gives completed sales, allowance used and whether the offer is open, by the same steps that set the fee
+ok 24 - signed-out and signed-in browsers cannot run the four new steps even though the database hands new steps to them by default; the server can
+ok 25 - undo puts back the exact live steps (hashes) and changes no enrollment, sale, fee or history line
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:8: NOTICE:  column "first_sale_at" of relation "promotion_enrollments" already exists, skipping
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:9: NOTICE:  column "first_sale_order_id" of relation "promotion_enrollments" already exists, skipping
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:10: NOTICE:  column "min_sales" of relation "promotion_enrollments" already exists, skipping
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:8: NOTICE:  column "first_sale_at" of relation "promotion_enrollments" already exists, skipping
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:9: NOTICE:  column "first_sale_order_id" of relation "promotion_enrollments" already exists, skipping
+psql:/tmp/tmp.RTVYLM1k5f/schema.sql:10: NOTICE:  column "min_sales" of relation "promotion_enrollments" already exists, skipping
+ok 26 - applying it again (twice) is safe and the rules still hold
+ALL PASS: 26 checks
