@@ -1,6 +1,12 @@
+# Real payments opened — Dec 22 2026
+- [x] Owner chose "Open to everyone now" (12:20 UTC): LIVE_SELLER_SALES_RELEASED set to true. Takes effect on pullbidlive.com with the publish that follows.
+- [ ] Open, Owner aware: legal sign-off on the buyer card-processing line; one real sale followed through delivery to a confirmed bank payout; one real New York purchase with tax collected.
+- [ ] Waiting on the Owner: iPhone and Android builds are started in Codemagic (cannot be started from here); first real label bought in Seller Hub.
+- [ ] Project monitoring finding left open (not requested): a year plus the word "pickup" is read as a vehicle and blocks ordinary listings.
+
 # Real EasyPost postage — Dec 22 2026 (docs/verification/easypost-live-release-2026-12-22.md)
 - [x] Owner authorized and EASYPOST_LIVE_RELEASED set to true. Preview: production key, 11 real rates quoted, signed real notices processed, wrong or missing signatures refused, wallet unchanged at $6.93, nothing bought.
-- [ ] Waiting on the Owner: publish, so pullbidlive.com gets the setting and tracking notices are processed (it still ignores them). Do not buy real labels from the preview before that.
+- [x] Publish requested by the Owner Dec 22 2026 12:15 UTC; live-site check recorded in the verification file.
 - [ ] Waiting on the Owner: wallet holds $6.93 (refill $20 at $0); first real Seller Hub label end to end is unobserved.
 
 # PB Bazaar popularity and recheck capacity — Dec 21 2026

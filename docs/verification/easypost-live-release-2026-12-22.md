@@ -14,3 +14,7 @@ Owner authorized setting `EASYPOST_LIVE_RELEASED` to `true` (07:00 UTC). Set the
 - The published site (pullbidlive.com) still answered `ignored: real postage is not released`: it receives the setting at the next publish. EasyPost sends notices only to the published site, so tracking for real labels is automatic only after publishing.
 - No real label has been bought through Seller Hub, so a full order-to-delivery run is still unobserved.
 - One paid order is waiting for a label; the postage ledger is empty.
+
+## Dec 22 2026, 12:15–12:25 UTC
+- Owner asked to publish. Publish requested 12:15 UTC. Up to 12:19 UTC the published site still answered `ignored: real postage is not released` to a production-signed notice (unsigned: 401), and still reported the Dec 21 version.
+- 12:20 UTC: Owner chose to open real payments to every member; `LIVE_SELLER_SALES_RELEASED` set to `true`. A second publish follows so the site receives both settings.
