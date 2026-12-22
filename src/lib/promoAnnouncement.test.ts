@@ -11,9 +11,9 @@ const on = { promoReleased: true, sellerSalesOpen: true };
 const now = Date.parse("2026-12-11T12:00:00Z");
 
 describe("seller launch promotion strip", () => {
-  it("advertises exactly the approved terms: 3% for 14 days on up to $3,000", () => {
-    expect([INTRO_PROMO_RATE, INTRO_PROMO_DAYS, INTRO_PROMO_CAP_CENTS]).toEqual([0.03, 14, 300_000]);
-    expect(promoFigures()).toEqual({ rate: "3%", days: 14, cap: "$3,000" });
+  it("advertises exactly the approved terms: 5% for 14 days on up to $3,000 (Owner, Dec 17 2026; in effect with the seller tiers)", () => {
+    expect([INTRO_PROMO_RATE, INTRO_PROMO_DAYS, INTRO_PROMO_CAP_CENTS]).toEqual([0.05, 14, 300_000]);
+    expect(promoFigures()).toEqual({ rate: "5%", days: 14, cap: "$3,000" });
   });
 
   it("writes no figure by hand, so the strip cannot drift from the commission rules", () => {

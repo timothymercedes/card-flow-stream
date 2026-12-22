@@ -9,8 +9,9 @@
 import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE, LIVE_PLATFORM_FEE_RATE, MARKETPLACE_BUYER_FEE_CENTS, VIP_THRESHOLD_CENTS } from "./feePolicy";
 import { DEFAULT_SURCHARGE_RULES } from "./processingPolicy";
 import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_RATE, INTRO_PROMO_RATE_REVISED } from "./introPromotion";
+import { LOWEST_TIER, PROTECTION_DAYS, SELLER_TIERS, SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, TIER_WINDOW_DAYS, ratePct } from "./sellerTiers";
 
-export const FEE_SCHEDULE_VERSION = "2026-12-17.3";
+export const FEE_SCHEDULE_VERSION = "2026-12-22";
 export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[] = [
   { version: "2026-11-27", change: "Weekly commission 5% / 8%; Live 2% buyer fee (max $5) and buyer-paid processing on the first 5 payments per show." },
   { version: "2026-11-30", change: "First-time seller promotion approved: 3% for 14 days or $3,000, whichever comes first." },
@@ -18,12 +19,14 @@ export const FEE_SCHEDULE_HISTORY: readonly { version: string; change: string }[
   { version: "2026-12-17", change: "Live buyer platform fee removed. Live card processing: buyer pays on the first 3 payments per show, seller from the 4th. Company retail named PB Store and PB Bazaar." },
   { version: "2026-12-17.2", change: "Live payment counters removed. Live card processing is the same on every payment: a permitted US credit card pays a capped processing line, otherwise the seller pays. One combined payment carries the fixed amount once." },
   { version: "2026-12-17.3", change: "First-time seller promotion limit worded as $3,000 in delivered sales: a paid sale holds its place toward the limit until it is delivered, so 3% never applies to more than $3,000. No rate changed." },
+  { version: "2026-12-22", change: "Seven seller tiers replace the weekly 5% / 8% commission: 8% to begin with, down to 3%, by eligible delivered sales of the last 30 days, with 30 days of rate protection. First-time seller promotion is 5% for sellers enrolled from this date; a seller enrolled earlier keeps the rate they were given. Sales charged before this date keep their fee." },
 ];
 
 export const COMPANY_RETAIL_DIVISIONS = ["PB Store", "PB Bazaar"] as const;
 
 export const APPROVED_FEE_SCHEDULE = {
   version: FEE_SCHEDULE_VERSION,
+  /** The weekly rule charged until Dec 22 2026. Kept for the orders it priced and for the switch-off; the tiers in sellerTiers.ts price sales now. */
   commission: { baseRate: COMMISSION_BASE_RATE, weeklyTierCents: COMMISSION_TIER_CENTS, upperRate: COMMISSION_UPPER_RATE },
   vipReview: { weeklyDeliveredCents: VIP_THRESHOLD_CENTS, approvedRate: COMMISSION_BASE_RATE },
   firstTimeSeller: { rate: INTRO_PROMO_RATE, days: INTRO_PROMO_DAYS, capCents: INTRO_PROMO_CAP_CENTS },
@@ -33,6 +36,25 @@ export const APPROVED_FEE_SCHEDULE = {
 
 /** The new seller promotion that goes with the seller tiers (Owner, Dec 17 2026). Pages that present the tiers use this; pages that state what is charged today use APPROVED_FEE_SCHEDULE.firstTimeSeller. The two are the same once the tiers are active. */
 export const TIER_PROMOTION = { rate: INTRO_PROMO_RATE_REVISED, days: INTRO_PROMO_DAYS, capCents: INTRO_PROMO_CAP_CENTS } as const;
+
+/**
+ * The selling fee as agreements and notices state it: the seller tiers while they are charged, the weekly rule
+ * otherwise. Built from the same lists the fee calculation uses, so an agreement can never state another rate.
+ */
+export function sellingFeeTerms(who: "you" | "seller"): string {
+  const your = who === "you" ? "your" : "the seller's";
+  if (!SELLER_TIERS_ACTIVE) {
+    const c = APPROVED_FEE_SCHEDULE.commission;
+    return `${feePct(c.baseRate)} on the first ${feeUsd(c.weeklyTierCents)} ${who === "you" ? "you sell" : "a seller sells"} in a week and ${feePct(c.upperRate)} on sales above ${feeUsd(c.weeklyTierCents)}. The week starts Monday at 12:00 am Eastern Time.`;
+  }
+  const steps = SELLER_TIERS.filter((t) => t.minCents > 0).map((t) => `${t.name} ${ratePct(t.rateBps)} from ${feeUsd(t.minCents)}`).join(", ");
+  return `${ratePct(STANDARD_RATE_BPS)} of the eligible merchandise price of each Marketplace and Live Auction sale to begin with. The rate is lower once ${your} eligible delivered sales of the last ${TIER_WINDOW_DAYS} days reach a seller tier: ${steps}. A tier that is reached keeps its rate for ${PROTECTION_DAYS} days, after which the last ${TIER_WINDOW_DAYS} days are reviewed again. A new rate applies only to later sales; a fee already charged does not change. Shipping, sales tax, refunded, cancelled and disputed sales do not count toward a tier.`;
+}
+/** The same rule in a few words, for a line inside another sentence. */
+export function sellingFeeShort(): string {
+  const c = APPROVED_FEE_SCHEDULE.commission;
+  return SELLER_TIERS_ACTIVE ? `${ratePct(STANDARD_RATE_BPS)} to begin with, down to ${ratePct(LOWEST_TIER.rateBps)} by seller tier` : `${feePct(c.baseRate)} on your first ${feeUsd(c.weeklyTierCents)} of sales each week, ${feePct(c.upperRate)} above`;
+}
 
 export const feePct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
 export const feeUsd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: cents % 100 ? 2 : 0 })}`;

@@ -73,7 +73,7 @@ describe("jobHealth", () => {
     expect(jobHealth({ intervalMinutes: 60, lastOkAt: null, lastRunAt: null, lastRunOk: null, now })).toBe("never_ran");
   });
   it("knows every scheduled endpoint that is wrapped", () => {
-    expect(Object.keys(EXPECTED_INTERVAL_MINUTES).sort()).toEqual(["auction-ending", "bazaar-cj-scan", "bazaar-shopify-sync", "daily-buyer-digest", "expire-offers", "financial-reconciliation", "fraud-sweep", "live-tracking-sync", "payout-control-monitor", "pickup-safe-exit", "shipping-reminders", "show-reminders", "stripe-reconciliation", "withdrawal-sender"]);
+    expect(Object.keys(EXPECTED_INTERVAL_MINUTES).sort()).toEqual(["auction-ending", "bazaar-cj-scan", "bazaar-shopify-sync", "daily-buyer-digest", "expire-offers", "financial-reconciliation", "fraud-sweep", "live-tracking-sync", "payout-control-monitor", "pickup-safe-exit", "seller-tier-review", "shipping-reminders", "show-reminders", "stripe-reconciliation", "withdrawal-sender"]);
   });
 });
 

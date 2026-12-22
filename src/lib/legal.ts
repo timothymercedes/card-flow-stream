@@ -2,7 +2,8 @@ import type { User } from "@supabase/supabase-js";
 
 export const REQUIRED_LEGAL_VERSION = "1.2";
 /** 1.1 (Dec 18 2026): 100% payout rule with temporary, appealable reductions. Covers the Seller Agreement and the Seller & Host Agreement. */
-export const SELLER_AGREEMENT_VERSION = "1.1";
+/** 1.2 (Dec 22 2026): selling fee set by the seven seller tiers instead of the weekly commission; first-time seller offer 5%. */
+export const SELLER_AGREEMENT_VERSION = "1.2";
 
 export type SellerAgreementState = "not_seller" | "accepted" | "first_time" | "update";
 

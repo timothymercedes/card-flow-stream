@@ -118,8 +118,12 @@ describe("universal seller tiers, rolling 30 days with rate protection (Owner, D
     expect(sql).toContain("ALTER COLUMN rate_bps SET DEFAULT 500");
     expect(readFileSync("release-candidates/seller-rolling-tiers/rehearsal-output.txt", "utf8")).toMatch(/ALL PASS: 35 checks/);
   });
-  it("is prepared, not active: real sales keep the weekly rule and new enrollments keep 3% until the Owner approves", () => {
-    expect(SELLER_TIERS_ACTIVE).toBe(false);
+  it("the package running live is the rehearsed one, byte for byte (migration 0281)", () => {
+    expect(readFileSync("drizzle/migrations/0281_seller_rolling_tiers.sql", "utf8")).toBe(readFileSync("release-candidates/seller-rolling-tiers/apply.sql", "utf8"));
+  });
+  it("is active (Owner, Dec 22 2026): real sales are priced by the tiers and new enrollments get 5%", () => {
+    expect(SELLER_TIERS_ACTIVE).toBe(true);
+    expect(INTRO_PROMO_RATE).toBe(0.05);
     expect([INTRO_PROMO_RATE_TODAY, INTRO_PROMO_RATE_REVISED]).toEqual([0.03, 0.05]);
     expect(INTRO_PROMO_RATE).toBe(SELLER_TIERS_ACTIVE ? 0.05 : 0.03);
   });

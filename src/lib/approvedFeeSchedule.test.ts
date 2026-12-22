@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { APPROVED_FEE_SCHEDULE as S, FEE_SCHEDULE_HISTORY, FEE_SCHEDULE_VERSION } from "./approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, FEE_SCHEDULE_HISTORY, FEE_SCHEDULE_VERSION, sellingFeeShort, sellingFeeTerms } from "./approvedFeeSchedule";
 import { marketplaceBuyerPlatformFeeCents, tieredCommissionCents, vipCreditCents } from "./feePolicy";
 import { liveFeeRules, marketplaceProcessingMode } from "./processingPolicy";
 
@@ -32,8 +32,21 @@ describe("approved fee schedule: what members read is what the payment calculati
     expect(vipCreditCents(649_999)).toBe(0);
     expect(vipCreditCents(650_000)).toBe(2_500 + 48_000 - 32_500);
   });
-  it("first-time seller promotion is 3% for 14 days or $3,000, whichever comes first", () => {
-    expect(S.firstTimeSeller).toEqual({ rate: 0.03, days: 14, capCents: 300_000 });
+  it("first-time seller promotion is 5% for 14 days or $3,000, whichever comes first", () => {
+    expect(S.firstTimeSeller).toEqual({ rate: 0.05, days: 14, capCents: 300_000 });
+  });
+  it("agreements state the seven tiers that are charged, never the retired weekly rule", () => {
+    for (const who of ["you", "seller"] as const) {
+      const text = sellingFeeTerms(who);
+      for (const part of ["8%", "Bronze 7% from $15,000", "Silver 6% from $35,000", "Gold 5% from $65,000", "Platinum 4.5% from $100,000", "Diamond 4% from $150,000", "Elite 3% from $200,000", "keeps its rate for 30 days", "a fee already charged does not change"]) expect(text, part).toContain(part);
+      expect(text).not.toMatch(/week|\$500|Monday/);
+    }
+    expect(sellingFeeShort()).toBe("8% to begin with, down to 3% by seller tier");
+    for (const file of ["src/routes/legal.seller-agreement.tsx", "src/routes/legal.seller-host-agreement.tsx", "src/routes/legal.important-notice.tsx", "src/routes/profile.tsx", "src/routes/seller.shipping-analytics.tsx"]) {
+      const code = readFileSync(file, "utf8");
+      expect(code, file).toMatch(/sellingFee(Terms|Short)\(/);
+      expect(code, file).not.toMatch(/weeklyTierCents|upperRate/);
+    }
   });
   it("the current version is the newest history line", () => {
     expect(FEE_SCHEDULE_HISTORY.at(-1)?.version).toBe(FEE_SCHEDULE_VERSION);

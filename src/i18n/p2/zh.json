@@ -3676,5 +3676,13 @@
   "Hidden from your Photos. It still shows where you use it elsewhere.": "已在你的照片中隐藏。在你其他使用它的地方仍会显示。",
   "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "已在你的照片中隐藏，但其直接地址尚未关闭。请重试。",
   "This picture is in use now. Change or remove it first.": "此图片正在使用中。请先更换或移除。",
-  "Picture not found.": "未找到图片。"
+  "Picture not found.": "未找到图片。",
+  "After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "在{{days}}天或{{cap}}（以先到者为准）之后，将自动适用您的常规销售费：起始为{{start}}，随着已送达销售额达到卖家等级而降低。",
+  "When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.": "当卖家等级给您的费率已与本优惠一样低时，将按较低费率收取，优惠会保留给对您有帮助的销售。",
+  "If this offer changes, a seller who is already enrolled keeps the rate they were given.": "如果本优惠发生变化，已加入的卖家将保留其获得的费率。",
+  "What changed in selling fees": "销售费的变化",
+  "Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.": "您的销售费现在由七个卖家等级决定：起始为{{start}}，根据您最近{{window}}天符合条件的已送达销售额最低可降至{{low}}。这取代了每周佣金。",
+  "A tier you reach keeps its rate for {{days}} days.": "您达到的等级将保持其费率{{days}}天。",
+  "Fees on sales you already made do not change. A new rate applies only to later sales.": "您已完成销售的费用不会改变。新费率仅适用于之后的销售。",
+  "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "新卖家优惠为{{rate}}，为期{{days}}天或已送达销售额达到{{cap}}，以先到者为准。已加入的卖家将保留其获得的费率。"
 }

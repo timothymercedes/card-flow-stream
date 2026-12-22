@@ -11,9 +11,14 @@ const admin = (answers: Record<string, unknown>) => {
 };
 
 describe("which rule prices a real sale", () => {
-  it("today (rolling tiers not activated) every sale goes through the weekly rule only", async () => {
+  it("a real sale is priced by the tier step unless told otherwise (tiers active since Dec 22 2026)", async () => {
+    const db = admin({ allocate_seller_tier_commission: { commission_cents: 800, rate_bps: 800, tier: "standard", source: "tier" } });
+    expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true)).get("o1")).toBe(800);
+    expect(pricing(db.calls).map((c) => c.fn)).toEqual(["allocate_seller_tier_commission"]);
+  });
+  it("with the tiers switched off (the kept fallback) every sale goes through the weekly rule only", async () => {
     const db = admin({ allocate_seller_weekly_commission: [{ commission_cents: 500 }] });
-    const out = await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true);
+    const out = await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true, false);
     expect(out.get("o1")).toBe(500);
     expect(pricing(db.calls).map((c) => c.fn)).toEqual(["allocate_seller_weekly_commission"]);
   });
@@ -63,9 +68,9 @@ describe("new-seller promotion beside the tiers: the lower valid rate", () => {
     const db = admin({ allocate_seller_tier_commission: { commission_cents: 600, rate_bps: 600 }, intro_promo_rate_bps: 500, apply_intro_promo_commission: 900 });
     expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true, true)).get("o1")).toBe(600);
   }));
-  it("today's weekly rule still passes every sale to the promotion, unchanged", () => released(async () => {
+  it("the weekly fallback still passes every sale to the promotion, unchanged", () => released(async () => {
     const db = admin({ allocate_seller_weekly_commission: [{ commission_cents: 500 }], apply_intro_promo_commission: 300 });
-    expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true)).get("o1")).toBe(300);
+    expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true, false)).get("o1")).toBe(300);
     expect(names(db.calls)).toEqual(["allocate_seller_weekly_commission", "apply_intro_promo_commission"]);
   }));
 });

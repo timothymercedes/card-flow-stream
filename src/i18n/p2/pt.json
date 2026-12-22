@@ -3321,5 +3321,13 @@
   "Hidden from your Photos. It still shows where you use it elsewhere.": "Oculta nas suas Fotos. Ela continua aparecendo onde você a usa em outros lugares.",
   "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "Oculta nas suas Fotos, mas o endereço direto ainda não pôde ser fechado. Tente novamente.",
   "This picture is in use now. Change or remove it first.": "Esta imagem está em uso. Troque-a ou remova-a primeiro.",
-  "Picture not found.": "Imagem não encontrada."
+  "Picture not found.": "Imagem não encontrada.",
+  "After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "Após {{days}} dias ou {{cap}}, o que ocorrer primeiro, a sua taxa de venda normal aplica-se automaticamente: {{start}} para começar, e menos à medida que as suas vendas entregues atingem os níveis de vendedor.",
+  "When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.": "Quando um nível de vendedor já lhe dá uma taxa tão baixa como esta oferta, é cobrada a taxa mais baixa e a oferta fica guardada para as vendas em que ajuda.",
+  "If this offer changes, a seller who is already enrolled keeps the rate they were given.": "Se esta oferta mudar, um vendedor já inscrito mantém a taxa que lhe foi atribuída.",
+  "What changed in selling fees": "O que mudou nas taxas de venda",
+  "Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.": "A sua taxa de venda é agora definida por sete níveis de vendedor: {{start}} para começar, até {{low}}, conforme as suas vendas entregues elegíveis dos últimos {{window}} dias. Isto substitui a comissão semanal.",
+  "A tier you reach keeps its rate for {{days}} days.": "Um nível que atinge mantém a sua taxa durante {{days}} dias.",
+  "Fees on sales you already made do not change. A new rate applies only to later sales.": "As taxas das vendas que já fez não mudam. Uma nova taxa aplica-se apenas às vendas seguintes.",
+  "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "A oferta para novos vendedores é de {{rate}} durante {{days}} dias ou {{cap}} em vendas entregues, o que ocorrer primeiro. Um vendedor já inscrito mantém a taxa que lhe foi atribuída."
 }

@@ -3280,5 +3280,13 @@
   "Hidden from your Photos. It still shows where you use it elsewhere.": "In deinen Fotos ausgeblendet. Es ist weiterhin dort sichtbar, wo du es sonst verwendest.",
   "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "In deinen Fotos ausgeblendet, aber die direkte Adresse konnte noch nicht geschlossen werden. Bitte versuche es erneut.",
   "This picture is in use now. Change or remove it first.": "Dieses Bild wird gerade verwendet. Ändere oder entferne es zuerst.",
-  "Picture not found.": "Bild nicht gefunden."
+  "Picture not found.": "Bild nicht gefunden.",
+  "After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "Nach {{days}} Tagen oder {{cap}}, je nachdem, was zuerst eintritt, gilt automatisch deine reguläre Verkaufsgebühr: zunächst {{start}} und weniger, sobald deine zugestellten Verkäufe die Verkäuferstufen erreichen.",
+  "When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.": "Wenn dir eine Verkäuferstufe bereits einen so niedrigen Satz wie dieses Angebot gibt, wird der niedrigere Satz berechnet und das Angebot für Verkäufe aufgespart, bei denen es hilft.",
+  "If this offer changes, a seller who is already enrolled keeps the rate they were given.": "Wenn sich dieses Angebot ändert, behält ein bereits eingeschriebener Verkäufer den Satz, der ihm gewährt wurde.",
+  "What changed in selling fees": "Was sich bei den Verkaufsgebühren geändert hat",
+  "Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.": "Deine Verkaufsgebühr richtet sich jetzt nach sieben Verkäuferstufen: zunächst {{start}}, bis hinunter zu {{low}}, nach deinen berechtigten zugestellten Verkäufen der letzten {{window}} Tage. Das ersetzt die wöchentliche Provision.",
+  "A tier you reach keeps its rate for {{days}} days.": "Eine erreichte Stufe behält ihren Satz {{days}} Tage lang.",
+  "Fees on sales you already made do not change. A new rate applies only to later sales.": "Gebühren für bereits getätigte Verkäufe ändern sich nicht. Ein neuer Satz gilt nur für spätere Verkäufe.",
+  "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "Das Angebot für neue Verkäufer beträgt {{rate}} für {{days}} Tage oder {{cap}} an zugestellten Verkäufen, je nachdem, was zuerst eintritt. Ein bereits eingeschriebener Verkäufer behält den Satz, der ihm gewährt wurde."
 }

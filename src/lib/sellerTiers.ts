@@ -8,11 +8,12 @@
  * reassessed: still qualifying renews it, otherwise the seller moves to the tier the balance earns. Marketplace and
  * Live count together and every category follows the same table. Separate from payout release tiers and any reserve.
  *
- * PREPARED, NOT ACTIVE: real sales are still charged under the weekly rule in feePolicy.ts until the Owner approves
- * activation. Activation is three things done together: the seller-rolling-tiers database package, this switch, and a
- * release. The numbers and the walk below are the same as the database package (sellerTiers.test.ts keeps them equal).
+ * ACTIVE since Dec 22 2026 (Owner approval): the database package is live as migration 0281 and every real sale is
+ * priced by these tiers. Orders charged before that keep the weekly fee they were given. Switch off only with
+ * release-candidates/seller-rolling-tiers/recovery.sql together with setting this back to false (keeps every record).
+ * The numbers and the walk below are the same as the database package (sellerTiers.test.ts keeps them equal).
  */
-export const SELLER_TIERS_ACTIVE = false;
+export const SELLER_TIERS_ACTIVE = true;
 export const SELLER_TIERS_VERSION = "2026-12-17.2";
 export const TIER_WINDOW_DAYS = 30;
 export const PROTECTION_DAYS = 30;

@@ -15647,6 +15647,52 @@ export type Database = {
           },
         ]
       }
+      seller_custom_rates: {
+        Row: {
+          created_at: string
+          created_by: string
+          ends_at: string | null
+          id: string
+          rate_bps: number
+          reason: string
+          request_id: string
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          seller_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          ends_at?: string | null
+          id?: string
+          rate_bps: number
+          reason: string
+          request_id: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          seller_id: string
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          ends_at?: string | null
+          id?: string
+          rate_bps?: number
+          reason?: string
+          request_id?: string
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          seller_id?: string
+          starts_at?: string
+        }
+        Relationships: []
+      }
       seller_debt_recoveries: {
         Row: {
           amount_cents: number
@@ -15733,6 +15779,46 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      seller_fee_allocations: {
+        Row: {
+          created_at: string
+          fee_cents: number
+          order_id: string
+          rate_bps: number
+          rate_source: string
+          rated_at: string
+          sale_cents: number
+          seller_id: string
+          tier: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fee_cents: number
+          order_id: string
+          rate_bps: number
+          rate_source: string
+          rated_at: string
+          sale_cents: number
+          seller_id: string
+          tier: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          fee_cents?: number
+          order_id?: string
+          rate_bps?: number
+          rate_source?: string
+          rated_at?: string
+          sale_cents?: number
+          seller_id?: string
+          tier?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       seller_payout_control: {
         Row: {
@@ -16262,6 +16348,140 @@ export type Database = {
             referencedColumns: ["user_id"]
           },
         ]
+      }
+      seller_tier_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          created_at: string
+          from_rate_bps: number | null
+          from_tier: string | null
+          id: string
+          kind: string
+          note: string | null
+          protected_until: string | null
+          request_id: string | null
+          rolling_cents: number
+          seller_id: string
+          to_rate_bps: number
+          to_tier: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          at: string
+          created_at?: string
+          from_rate_bps?: number | null
+          from_tier?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          protected_until?: string | null
+          request_id?: string | null
+          rolling_cents: number
+          seller_id: string
+          to_rate_bps: number
+          to_tier: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          created_at?: string
+          from_rate_bps?: number | null
+          from_tier?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          protected_until?: string | null
+          request_id?: string | null
+          rolling_cents?: number
+          seller_id?: string
+          to_rate_bps?: number
+          to_tier?: string
+        }
+        Relationships: []
+      }
+      seller_tier_excluded_orders: {
+        Row: {
+          created_at: string
+          excluded_by: string
+          order_id: string
+          reason: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          excluded_by: string
+          order_id: string
+          reason: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          excluded_by?: string
+          order_id?: string
+          reason?: string
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      seller_tier_notices: {
+        Row: {
+          created_at: string
+          kind: string
+          ref: string
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          kind: string
+          ref: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          ref?: string
+          seller_id?: string
+        }
+        Relationships: []
+      }
+      seller_tier_status: {
+        Row: {
+          earned_at: string
+          evaluated_at: string
+          protected_until: string | null
+          rate_bps: number
+          rolling_cents: number
+          seller_id: string
+          tier: string
+          updated_at: string
+          seller_tier_state_json: Json | null
+        }
+        ComputedFields: "seller_tier_state_json"
+        Insert: {
+          earned_at: string
+          evaluated_at: string
+          protected_until?: string | null
+          rate_bps: number
+          rolling_cents?: number
+          seller_id: string
+          tier: string
+          updated_at?: string
+        }
+        Update: {
+          earned_at?: string
+          evaluated_at?: string
+          protected_until?: string | null
+          rate_bps?: number
+          rolling_cents?: number
+          seller_id?: string
+          tier?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       seller_trust: {
         Row: {
@@ -21800,6 +22020,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      allocate_seller_tier_commission: {
+        Args: {
+          _at?: string
+          _order_id: string
+          _sale_cents: number
+          _seller_id: string
+        }
+        Returns: Json
+      }
       allocate_seller_weekly_commission: {
         Args: {
           _at?: string
@@ -22317,6 +22546,10 @@ export type Database = {
       }
       claim_security_request: {
         Args: { _key_hash: string; _max: number; _seconds: number }
+        Returns: boolean
+      }
+      claim_seller_tier_notice: {
+        Args: { _kind: string; _ref: string; _seller_id: string }
         Returns: boolean
       }
       clear_hold_admin: {
@@ -23326,6 +23559,10 @@ export type Database = {
         Args: { _enrollment_id: string; _source: string; _user_id: string }
         Returns: boolean
       }
+      intro_promo_rate_bps: {
+        Args: { _at?: string; _seller_id: string }
+        Returns: number
+      }
       intro_promo_release_reservation: {
         Args: { _order_id: string; _reason: string }
         Returns: boolean
@@ -23855,6 +24092,10 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_end_seller_custom_rate: {
+        Args: { _agreement_id: string; _reason: string }
+        Returns: boolean
+      }
       owner_idle_review_decide: {
         Args: { _accept: boolean; _note?: string; _review: string }
         Returns: Json
@@ -23986,6 +24227,17 @@ export type Database = {
           _require_verified: boolean
         }
         Returns: Json
+      }
+      owner_set_seller_custom_rate: {
+        Args: {
+          _ends_at: string
+          _rate_bps: number
+          _reason: string
+          _request_id: string
+          _seller_id: string
+          _starts_at: string
+        }
+        Returns: string
       }
       owner_set_vehicle_marketplace: {
         Args: { _confirm?: string; _enabled: boolean; _reason: string }
@@ -25568,7 +25820,37 @@ export type Database = {
         Args: { _kind: string; _order: string }
         Returns: boolean
       }
+      seller_rolling_eligible_cents: {
+        Args: { _at?: string; _seller_id: string }
+        Returns: number
+      }
       seller_sales_paused: { Args: { _seller: string }; Returns: boolean }
+      seller_selling_rate: {
+        Args: { _at?: string; _seller_id: string }
+        Returns: Json
+      }
+      seller_tier_for: {
+        Args: { _eligible_cents: number }
+        Returns: Record<string, unknown>
+      }
+      seller_tier_rank: { Args: { _tier: string }; Returns: number }
+      seller_tier_refresh: {
+        Args: { _at?: string; _seller_id: string }
+        Returns: Json
+      }
+      seller_tier_review_due: {
+        Args: { _at?: string; _limit?: number }
+        Returns: number
+      }
+      seller_tier_state_json: {
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["seller_tier_status"]["Row"],
+            Database["public"]["Tables"]["seller_tier_status"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
       seller_withdrawal_allowed: { Args: { _seller: string }; Returns: boolean }
       send_chat_group_media: {
         Args: { _attachment: Json; _group_id: string; _reply_to_id?: string }
@@ -25945,6 +26227,15 @@ export type Database = {
       }
       staff_presence_beat: {
         Args: { _interacted?: boolean; _session: string; _visible?: boolean }
+        Returns: Json
+      }
+      staff_remove_seller_qualification: {
+        Args: {
+          _order_ids: string[]
+          _reason: string
+          _request_id: string
+          _seller_id: string
+        }
         Returns: Json
       }
       staff_restrict_private_calls: {

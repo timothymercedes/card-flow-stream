@@ -14,6 +14,7 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   "pickup-safe-exit": 1,
   "show-reminders": 10,
   "shipping-reminders": 60,
+  "seller-tier-review": 60,
   "bazaar-shopify-sync": 180,
   "fraud-sweep": 360,
   "financial-reconciliation": 1440,

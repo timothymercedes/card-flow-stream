@@ -6,18 +6,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 /**
  * The Seller Growth Dashboard with sales in it, in isolation. No genuine seller sale exists yet, so the live dashboard
  * correctly shows zero. This feeds a made-up seller's orders to the same code the Seller Hub runs and checks the
- * figures and the screen. It reads and writes no database and proves nothing about a real sale.
+ * figures and the screen. The saved tier is the answer the database step would give for these orders, supplied here by
+ * hand. It reads and writes no database and proves nothing about a real sale.
  */
 const NOW = new Date("2027-03-01T12:00:00Z"), DAY = 86_400_000, ago = (d: number) => new Date(NOW.getTime() - d * DAY).toISOString();
-const fake = vi.hoisted(() => ({ orders: [] as Record<string, unknown>[], followers: { all: 0, new30: 0, new60: 0 }, delivered: 0, cut30: 0 }));
+const fake = vi.hoisted(() => ({ orders: [] as Record<string, unknown>[], followers: { all: 0, new30: 0, new60: 0 }, delivered: 0, cut30: 0, saved: null as Record<string, unknown> | null, events: [] as Record<string, unknown>[] }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: async (fn: string) => (fn === "seller_selling_rate" ? { data: fake.saved, error: null } : { data: null, error: { message: `unexpected ${fn}` } }),
     from(table: string) {
       const st = { head: false, gte: null as string | null, range: null as [number, number] | null };
       const answer = () => {
         if (table === "orders") return st.head ? { count: fake.delivered, error: null } : { data: st.range ? fake.orders.slice(st.range[0], st.range[1] + 1) : fake.orders, error: null };
         if (table === "follows") return { count: !st.gte ? fake.followers.all : Date.parse(st.gte) >= fake.cut30 ? fake.followers.new30 : fake.followers.new60, error: null };
+        if (table === "seller_tier_events") return { data: fake.events, error: null };
         return { data: [], error: null };
       };
       const q: Record<string, unknown> = {};
@@ -56,13 +59,18 @@ async function populated() {
     order("f", 500, 8, 9, { refunded_at: ago(2), status: "refunded" }),     // refunded: never counts
     order("g", 300, 7, 8, { is_giveaway: true }),                           // giveaway: never counts
   ];
+  // Bronze reached on the delivery 25 days ago, protected for 30 days from then.
+  const until = new Date(NOW.getTime() + 5 * DAY).toISOString();
+  fake.saved = { tier: "bronze", rate_bps: 700, tier_rate_bps: 700, source: "tier", earned_at: ago(25), protected_until: until, evaluated_at: NOW.toISOString(), rolling_cents: 1_800_000 };
+  fake.events = [{ at: ago(25), kind: "upgrade", from_tier: "standard", to_tier: "bronze", from_rate_bps: 800, to_rate_bps: 700, rolling_cents: 1_900_000, protected_until: until }];
   return mySellingRate("sim-seller", NOW);
 }
 
 describe("Seller Growth Dashboard with sales (isolated, made-up seller)", () => {
   it("works out tier, protection, outlook, fees and pace from the orders", async () => {
     const r = await populated();
-    expect(r.tiersActive).toBe(false);
+    expect(r.tiersActive).toBe(true);
+    expect(r.weeklyRule).toBeNull();
     expect(r.current.tier).toBe("bronze");
     expect(r.current.rateBps).toBe(700);
     // Bronze was reached on the delivery 25 days ago, so the rate is protected for 5 more days.
@@ -97,7 +105,8 @@ describe("Seller Growth Dashboard with sales (isolated, made-up seller)", () => 
     expect(html).not.toContain("could not be loaded");
   });
   it("shows zero, not an error, for a seller with no sales (today's real state)", async () => {
-    fake.orders = []; fake.delivered = 0; fake.followers = { all: 0, new30: 0, new60: 0 };
+    fake.orders = []; fake.delivered = 0; fake.followers = { all: 0, new30: 0, new60: 0 }; fake.events = [];
+    fake.saved = { tier: "standard", rate_bps: 800, tier_rate_bps: 800, source: "tier", earned_at: NOW.toISOString(), protected_until: null, evaluated_at: NOW.toISOString(), rolling_cents: 0 };
     const r = await mySellingRate("sim-seller", NOW);
     expect(r.current.tier).toBe("standard");
     expect(r.outlook.rollingCents).toBe(0);

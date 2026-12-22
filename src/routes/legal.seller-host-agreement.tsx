@@ -1,4 +1,4 @@
-import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, sellingFeeTerms } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
@@ -76,7 +76,7 @@ function SellerHostAgreement() {
       <h2>7. Payouts, Chargebacks & Disputes</h2>
       <ul>
         <li><strong>Live buyer fees:</strong> buyers pay no platform fee in live shows. A buyer paying with a US credit card pays a card processing line of up to {feePct(S.cardProcessing.live.buyerMaxRate)} of the charge, shown before payment; on any other card, or where a buyer may not be asked to pay it, you pay card processing. The rule is the same for every payment in a show, and one combined payment for several wins carries the fixed processing amount once.</li>
-        <li><strong>Commission:</strong> {feePct(S.commission.baseRate)} on the first {feeUsd(S.commission.weeklyTierCents)} you sell in a week and {feePct(S.commission.upperRate)} above {feeUsd(S.commission.weeklyTierCents)} (week starts Monday 12:00 am Eastern Time).</li>
+        <li><strong>Selling fee:</strong> {sellingFeeTerms("you")}</li>
         <li><strong>Payouts:</strong> 100% of each delivered order's eligible net earnings is available after its release time. A temporary reduction to 30% or 10% applies only for documented excessive refunds, disputes, late shipments or fraud indicators; you are told the reason, can appeal, and the full share returns automatically. See the Seller Agreement for release timing and details.</li>
         <li>Payouts are sent through your connected payout account.</li>
         <li>Payouts may be held during open disputes, chargebacks, or suspected fraud.</li>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyWeeklyCommission } from "@/lib/vipReview.functions";
 import { COMMISSION_TIER_CENTS, VIP_THRESHOLD_CENTS, weeklyStandardCommissionCents } from "@/lib/feePolicy";
+import { SELLER_TIERS_ACTIVE } from "@/lib/sellerTiers";
 
 const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "America/New_York" });
@@ -10,7 +11,12 @@ const STATUS: Record<string, string> = {
   approved: "VIP approved", rejected: "VIP not approved",
 };
 
+/** The weekly rule's card. Under the seller tiers the Seller Growth Dashboard on the Overview shows the rate instead, so this never states a rule that is not charged. */
 export function SellerCommissionCard() {
+  return SELLER_TIERS_ACTIVE ? null : <WeeklyCommissionCard />;
+}
+
+function WeeklyCommissionCard() {
   const load = useServerFn(getMyWeeklyCommission);
   const [data, setData] = useState<Awaited<ReturnType<typeof getMyWeeklyCommission>> | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,4 +1,4 @@
-import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { APPROVED_FEE_SCHEDULE as S, feePct, sellingFeeTerms } from "@/lib/approvedFeeSchedule";
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalLayout } from "@/components/LegalLayout";
 import { LegalAppealPolicy } from "@/components/LegalAppealPolicy";
@@ -38,7 +38,7 @@ function ImportantNotice() {
         <li><strong>Marketplace:</strong> buyers pay <strong>no platform fee</strong> on Marketplace purchases, whatever the order total.</li>
         <li><strong>Live shows:</strong> buyers pay <strong>no platform fee</strong> on live show purchases.</li>
         <li>Card processing fees (about 2.9% + $0.30) are charged by our payment provider on top of any platform fee. On Marketplace the buyer pays them. In a live show a buyer paying with a US credit card pays a card processing line of up to {feePct(S.cardProcessing.live.buyerMaxRate)} of the charge, shown before payment; otherwise the seller pays them. One combined payment for several wins carries the fixed amount once.</li>
-        <li><strong>Seller commission:</strong> {feePct(S.commission.baseRate)} on the first {feeUsd(S.commission.weeklyTierCents)} a seller sells in a week and {feePct(S.commission.upperRate)} on sales above {feeUsd(S.commission.weeklyTierCents)}. The week starts Monday at 12:00 am Eastern Time.</li>
+        <li><strong>Seller selling fee:</strong> {sellingFeeTerms("seller")}</li>
         <li><strong>Sales tax:</strong> applicable US sales tax is calculated and collected by PullBid Live at checkout, on items and shipping.</li>
         <li>Tips and shoutouts are subject to a <strong>10% platform fee</strong>.</li>
         <li>These Marketplace and Live platform fees and seller commissions do not apply to PB Store or PB Bazaar purchases, which are PullBid Live's own company retail divisions.</li>

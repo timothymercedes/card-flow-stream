@@ -3285,5 +3285,13 @@
   "Hidden from your Photos. It still shows where you use it elsewhere.": "Oculta en tus Fotos. Sigue viéndose donde la usas en otros lugares.",
   "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "Oculta en tus Fotos, pero su dirección directa aún no se pudo cerrar. Inténtalo de nuevo.",
   "This picture is in use now. Change or remove it first.": "Esta imagen está en uso. Cámbiala o quítala primero.",
-  "Picture not found.": "No se encontró la imagen."
+  "Picture not found.": "No se encontró la imagen.",
+  "After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "Después de {{days}} días o {{cap}}, lo que ocurra primero, se aplica automáticamente tu comisión por venta habitual: {{start}} para empezar, y menos a medida que tus ventas entregadas alcancen los niveles de vendedor.",
+  "When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.": "Cuando un nivel de vendedor ya te da una tarifa tan baja como esta oferta, se cobra la tarifa más baja y la oferta se reserva para las ventas en las que te ayuda.",
+  "If this offer changes, a seller who is already enrolled keeps the rate they were given.": "Si esta oferta cambia, un vendedor ya inscrito conserva la tarifa que se le dio.",
+  "What changed in selling fees": "Qué cambió en las comisiones por venta",
+  "Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.": "Tu comisión por venta ahora se fija según siete niveles de vendedor: {{start}} para empezar, hasta {{low}}, según tus ventas entregadas elegibles de los últimos {{window}} días. Esto sustituye a la comisión semanal.",
+  "A tier you reach keeps its rate for {{days}} days.": "Un nivel que alcanzas mantiene su tarifa durante {{days}} días.",
+  "Fees on sales you already made do not change. A new rate applies only to later sales.": "Las comisiones de las ventas que ya hiciste no cambian. Una tarifa nueva se aplica solo a las ventas posteriores.",
+  "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "La oferta para vendedores nuevos es {{rate}} durante {{days}} días o {{cap}} en ventas entregadas, lo que ocurra primero. Un vendedor ya inscrito conserva la tarifa que se le dio."
 }

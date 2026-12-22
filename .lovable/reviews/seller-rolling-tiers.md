@@ -1,6 +1,6 @@
 # Seller tiers: rolling 30 days with selling rate protection
 
-Prepared and tested on a separate copy. Not applied to the live database, not charged on any sale.
+Applied to the live database and switched on Dec 22 2026 with the Owner's approval (Option B). The ten choices below are in effect as written.
 
 ## What the database change adds
 - Seven tiers: Standard 8% from $0, Bronze 7% from $15,000, Silver 6% from $35,000, Gold 5% from $65,000, Platinum 4.5% from $100,000, Diamond 4% from $150,000, Elite 3% from $200,000. Elite is automatic.

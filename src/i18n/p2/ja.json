@@ -3310,5 +3310,13 @@
   "Hidden from your Photos. It still shows where you use it elsewhere.": "写真では非表示にしました。ほかで使用している場所では引き続き表示されます。",
   "Hidden from your Photos, but its direct address could not be closed yet. Please try again.": "写真では非表示にしましたが、直接のアドレスはまだ閉じられませんでした。もう一度お試しください。",
   "This picture is in use now. Change or remove it first.": "この画像は現在使用中です。先に変更または削除してください。",
-  "Picture not found.": "画像が見つかりません。"
+  "Picture not found.": "画像が見つかりません。",
+  "After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.": "{{days}}日間または{{cap}}のいずれか早い方の後は、通常の販売手数料が自動的に適用されます。最初は{{start}}で、配達済みの売上がセラーティアに達するほど低くなります。",
+  "When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.": "セラーティアですでにこのオファーと同じかそれより低い料率になっている場合は、低い方の料率が適用され、オファーは役立つ販売のために残されます。",
+  "If this offer changes, a seller who is already enrolled keeps the rate they were given.": "このオファーが変更された場合でも、すでに登録済みのセラーには付与された料率が維持されます。",
+  "What changed in selling fees": "販売手数料の変更点",
+  "Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.": "販売手数料は7つのセラーティアで決まるようになりました。最初は{{start}}で、直近{{window}}日間の対象となる配達済み売上に応じて{{low}}まで下がります。これは週次の手数料に代わるものです。",
+  "A tier you reach keeps its rate for {{days}} days.": "到達したティアの料率は{{days}}日間維持されます。",
+  "Fees on sales you already made do not change. A new rate applies only to later sales.": "すでに成立した販売の手数料は変わりません。新しい料率は以後の販売にのみ適用されます。",
+  "The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.": "新規セラー向けオファーは、{{days}}日間または配達済み売上{{cap}}のいずれか早い方まで{{rate}}です。すでに登録済みのセラーには付与された料率が維持されます。"
 }

@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
 import { DELIVERY_RELEASE_HOURS } from "@/lib/payoutTiers";
+import { APPROVED_FEE_SCHEDULE as S, feePct, feeUsd } from "@/lib/approvedFeeSchedule";
+import { LOWEST_TIER, PROTECTION_DAYS, STANDARD_RATE_BPS, TIER_WINDOW_DAYS, ratePct } from "@/lib/sellerTiers";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { useSellerAgreementStatus } from "@/hooks/useSellerAgreementStatus";
 import { useTutorialMode } from "@/lib/tutorialMode";
@@ -61,7 +63,14 @@ export function SellerAgreementGate({ children, mode = "block" }: { children: Re
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 text-sm">
-          <h3 className="text-sm font-bold">{tx("What changed in payouts")}</h3>
+          <h3 className="text-sm font-bold">{tx("What changed in selling fees")}</h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] text-muted-foreground" data-testid="selling-fee-summary">
+            <li>{tx("Your selling fee is now set by seven seller tiers: {{start}} to begin with, down to {{low}}, by your eligible delivered sales of the last {{window}} days. This replaces the weekly commission.", { start: ratePct(STANDARD_RATE_BPS), low: ratePct(LOWEST_TIER.rateBps), window: TIER_WINDOW_DAYS })}</li>
+            <li>{tx("A tier you reach keeps its rate for {{days}} days.", { days: PROTECTION_DAYS })}</li>
+            <li>{tx("Fees on sales you already made do not change. A new rate applies only to later sales.")}</li>
+            <li>{tx("The first-time seller offer is {{rate}} for {{days}} days or {{cap}} in delivered sales, whichever comes first. A seller already enrolled keeps the rate they were given.", { rate: feePct(S.firstTimeSeller.rate), days: S.firstTimeSeller.days, cap: feeUsd(S.firstTimeSeller.capCents) })}</li>
+          </ul>
+          <h3 className="mt-4 text-sm font-bold">{tx("What changed in payouts")}</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] text-muted-foreground" data-testid="payout-policy-summary">
             <li>{tx("You can withdraw 100% of your eligible earnings from an order {{hours}} hours after the carrier confirms delivery, whatever your experience or sales volume.", { hours: DELIVERY_RELEASE_HOURS })}</li>
             <li>{tx("The 10%, 30%, 70% and 95% payout levels and the reserved 5% no longer apply.")}</li>

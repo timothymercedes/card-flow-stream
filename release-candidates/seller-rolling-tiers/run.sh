@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearsal on a throwaway local Postgres. Touches no shared database.
 set -euo pipefail
-export PATH=/nix/store/g34jfcy2rxdyiikz77hvcl8a9z4bnvj2-postgresql-17.12/bin:$PATH
+for d in /nix/store/*-postgresql-1[5-9]*/bin; do [ -x "$d/initdb" ] && { export PATH="$d:$PATH"; break; }; done
 unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ "$(id -u)" = 0 ]; then

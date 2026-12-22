@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { COMMISSION_BASE_RATE, COMMISSION_TIER_CENTS, COMMISSION_UPPER_RATE } from "@/lib/feePolicy";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
+import { SELLER_TIERS_ACTIVE, STANDARD_RATE_BPS, ratePct } from "@/lib/sellerTiers";
 import { promoFigures, promoOfferActive } from "@/lib/promoAnnouncement";
 import { promoAnnouncementQuery } from "@/lib/promoAnnouncement.functions";
 
@@ -76,7 +77,9 @@ function SellerLaunchOffer() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed">
             <li>{tx("Seller commission is {{rate}} for {{days}} calendar days from the moment PullBid Live approves your promotional enrollment.", f)}</li>
             <li>{tx("It applies to at most {{cap}} of eligible merchandise sales. A sale that passes {{cap}} is charged {{rate}} on the part inside the limit and standard commission on the rest.", f)}</li>
-            <li>{tx("After {{days}} days or {{cap}}, whichever comes first, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", { ...f, ...standard })}</li>
+            <li>{SELLER_TIERS_ACTIVE ? tx("After {{days}} days or {{cap}}, whichever comes first, your regular selling fee applies automatically: {{start}} to begin with, and lower as your delivered sales reach the seller tiers.", { ...f, start: ratePct(STANDARD_RATE_BPS) }) : tx("After {{days}} days or {{cap}}, whichever comes first, standard commission applies automatically: {{base}} on the first {{tier}} you sell in a week and {{upper}} above that.", { ...f, ...standard })}</li>
+            {SELLER_TIERS_ACTIVE && <li>{tx("When a seller tier already gives you a rate as low as this offer, the lower rate is charged and the offer is kept for sales it helps.")}</li>}
+            <li>{tx("If this offer changes, a seller who is already enrolled keeps the rate they were given.")}</li>
             <li>{tx("A sale gets {{rate}} only when its payment succeeds inside the {{days}} days. Opening checkout only holds part of the {{cap}}; it counts as used once the payment succeeds.", f)}</li>
             <li>{tx("It covers Marketplace (including accepted Vault offers), Live Auction and Local Pickup merchandise. PB Store, PB Bazaar, PB Trade, shipping, taxes and tips are not included.")}</li>
             <li>{tx("The {{cap}} limit counts delivered sales. A paid sale holds its place toward the limit until it is delivered, so {{rate}} never applies to more than {{cap}}.", f)}</li>

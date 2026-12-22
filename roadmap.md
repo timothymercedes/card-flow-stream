@@ -86,6 +86,18 @@ Report: docs/verification/live-streaming-performance-2026-12-20.md
 - [ ] Not started from the authorization file: sized picture versions, page-by-page cached returns, server start-up time, Bazaar title search lookup (database change, needs rehearsal and approval)
 
 # My Purchases & Orders and label prices — Owner requests Dec 20 2026 02:02 / 02:10 UTC (preview only; nothing published)
+## Seller tiers and 5% first-time seller offer activated — Dec 22 2026 (Owner, Option B)
+- [x] Rehearsal re-run against today's live database: 35/35
+- [x] Tier package applied live byte for byte (0281); orders, weekly fee records and existing promotion steps verified unchanged
+- [x] Live fee step checked for a real seller without saving anything: $100.00 -> 8% -> $8.00; repeat identical; unpaid re-price keeps the rate
+- [x] Real sales priced by the tiers; first-time seller offer 5% for new enrollments (0 earlier enrollments existed; each enrollment keeps its own rate)
+- [x] Seller Agreement, Seller & Host Agreement, Important Notice, seller application terms, Seller Fees page, offer terms and banner state the same rules from one source
+- [x] Seller Agreement version 1.2: existing sellers accept once before their next sale (Owner rule, Dec 18 2026)
+- [x] Hourly tier upkeep and notices job scheduled (24 runs a day)
+- [ ] Release to pullbidlive.com: waits on the Owner (until then the website still shows and charges the weekly rule and 3%)
+- [ ] First real sale under the tiers followed from checkout to the fee on the order
+- [ ] Weekly VIP review screens are obsolete under the tiers; kept for past weeks, retirement not decided
+
 ## Live streaming camera failure (Dec 20 2026)
 - Done: camera opens without a microphone, cause-specific camera messages, pre-live check releases the camera, saved/default camera fallbacks, accurate round-refusal wording (bid safety rule unchanged). 4,061 tests pass; simulated-camera browser checks pass.
 - Open, needs the Owner: publish, then a real host-to-viewer test on the Owner's computer (Edge) and phone. From this workspace the video service accepted the broadcast request but video could not be carried (network limit of the workspace), so end-to-end video is NOT verified. Live streaming is not marked production-ready.
@@ -218,7 +230,7 @@ Status words: Built = in the saved code and checked by automated tests or the bu
 - [x] I. Create Shipping Label first; item check separate with a by-hand choice; More actions menu. Built.
 - [x] J. Buyer-paid faster shipping at real rates on real checkouts; label limited to that service. Built; needs one real checkout quote and label.
 - [x] K. Gross paid, refunds, net sales, fees and earnings shown apart. Built.
-- [ ] K2. Tiers replacing the weekly 5%/8% rule: waits on the Owner's release review (release-candidates/seller-rolling-tiers).
+- [x] K2. Tiers replaced the weekly 5%/8% rule (Owner approval Dec 22 2026, migration 0281).
 - [x] L. Picture and name changes reach other members' open screens; optional Community Feed post. Built; needs two devices.
 - [ ] Waiting on the Owner's release review: release-candidates/auction-win-payment (22 of 22 rehearsal checks) — seller "awaiting payment" notice and no deleting of unpaid wins.
 - [ ] New seller and host screen wording in the six other languages (buyer payment, orders and shipping choices are translated).
@@ -1763,8 +1775,9 @@ The full profile/community corrections and private-calling roadmap remain author
 - [x] Personal notices (close to the next tier, protection ending, upgrade, renewal, change) built; switched off until the tiers start.
 - [x] All page texts, comparison rows, tier names and diagram labels in seven languages (machine-translated).
 - [x] Processing Reserve daily run skips fully recorded payments (tested with 500 payments).
-- [ ] Waits on the Owner: approval to add the tier package to the live database, to switch real sales to it and to start the hourly notices job (see .lovable/reviews/seller-rolling-tiers.md, ten choices to confirm).
-- [ ] After that approval: Owner screens for personal agreements and the fraud review; Seller Hub weekly commission card replaced.
+- [x] Owner approved Dec 22 2026 (Option B): tier package applied live (0281), real sales switched to the tiers, hourly upkeep job started.
+- [x] Seller Hub weekly commission card no longer shown under the tiers (the Growth Dashboard shows the rate).
+- [ ] Owner screens for personal agreements and the fraud review (database steps exist and are tested; no screen yet).
 - [ ] Waits on the Owner (unchanged): email test, Codemagic builds, Apple Developer credentials, Stripe "Sellers" test destination, release approval.
 
 ## Live video failure in the Owner's real-device test (Dec 17 2026, 20:24 UTC)
