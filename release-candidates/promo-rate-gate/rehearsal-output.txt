@@ -1,0 +1,15 @@
+ok 1 - the enrollment check used here is the one running live (hash)
+ok 2 - the fault is reproduced: with the 5% default no seller can be enrolled under the live check
+ok 3 - after the change a new enrollment is accepted at 5%
+ok 4 - a new enrollment cannot be given any rate but the one in force (3%, 0% and 8% refused)
+ok 5 - a new enrollment cannot be given another limit
+ok 6 - an enrollment made at 3% keeps 3% while its allowance is used and when it is activated
+ok 7 - no enrollment's rate or limit can be changed afterwards, up or down
+ok 8 - the 14 days are still exact
+ok 9 - a seller who does not qualify still cannot be started
+ok 10 - a revoked promotion still cannot be restarted
+ok 11 - other programs are not touched
+ok 12 - after the tier switch-off new enrollments are 3% again and a 5% enrollment keeps 5%
+ok 13 - undo restores the exact live check and changes no record
+ok 14 - applying it again is safe
+ALL PASS: 14 checks

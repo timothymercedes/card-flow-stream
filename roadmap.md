@@ -92,8 +92,10 @@ Report: docs/verification/live-streaming-performance-2026-12-20.md
 - [x] Live fee step checked for a real seller without saving anything: $100.00 -> 8% -> $8.00; repeat identical; unpaid re-price keeps the rate
 - [x] Real sales priced by the tiers; first-time seller offer 5% for new enrollments (0 earlier enrollments existed; each enrollment keeps its own rate)
 - [x] Seller Agreement, Seller & Host Agreement, Important Notice, seller application terms, Seller Fees page, offer terms and banner state the same rules from one source
-- [x] Seller Agreement version 1.2: existing sellers accept once before their next sale (Owner rule, Dec 18 2026)
+- [x] Seller Agreement version 1.2 written and asked for on selling pages (the pause before the next sale needs the account step below)
 - [x] Hourly tier upkeep and notices job scheduled (24 runs a day)
+- [ ] Review finding: no seller can be enrolled in the 5% offer until the enrollment check is corrected (release-candidates/promo-rate-gate, rehearsed 14/14): waits on the Owner's approval to apply
+- [ ] Review finding: existing sellers are stopped from selling before accepting version 1.2 only once the account step is run with the release (release-candidates/seller-agreement-1-2)
 - [ ] Release to pullbidlive.com: waits on the Owner (until then the website still shows and charges the weekly rule and 3%)
 - [ ] First real sale under the tiers followed from checkout to the fee on the order
 - [ ] Weekly VIP review screens are obsolete under the tiers; kept for past weeks, retirement not decided
