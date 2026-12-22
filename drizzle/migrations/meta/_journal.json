@@ -1982,6 +1982,13 @@
       "when": 1797945696455,
       "tag": "0282_promo_rate_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797976327466,
+      "tag": "0283_intro_promo_first_paid_sale",
+      "breakpoints": true
     }
   ]
 }

@@ -14303,9 +14303,12 @@ export type Database = {
           created_at: string
           created_by: string | null
           expires_at: string | null
+          first_sale_at: string | null
+          first_sale_order_id: string | null
           id: string
           identity_keys: string[]
           linked_user_ids: string[]
+          min_sales: number
           note: string | null
           program: string
           rate_bps: number
@@ -14323,9 +14326,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
+          first_sale_at?: string | null
+          first_sale_order_id?: string | null
           id?: string
           identity_keys?: string[]
           linked_user_ids?: string[]
+          min_sales?: number
           note?: string | null
           program?: string
           rate_bps?: number
@@ -14342,9 +14348,12 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
+          first_sale_at?: string | null
+          first_sale_order_id?: string | null
           id?: string
           identity_keys?: string[]
           linked_user_ids?: string[]
+          min_sales?: number
           note?: string | null
           program?: string
           rate_bps?: number
@@ -23547,6 +23556,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      intro_promo_completed_sales: {
+        Args: { _at?: string; _enrollment_id: string }
+        Returns: number
+      }
       intro_promo_eligibility: {
         Args: { _linked?: string[]; _user_id: string }
         Returns: string[]
@@ -23559,6 +23572,14 @@ export type Database = {
         Args: { _enrollment_id: string; _source: string; _user_id: string }
         Returns: boolean
       }
+      intro_promo_open: {
+        Args: { _at?: string; _enrollment_id: string }
+        Returns: boolean
+      }
+      intro_promo_progress: {
+        Args: { _at?: string; _seller_id: string }
+        Returns: Json
+      }
       intro_promo_rate_bps: {
         Args: { _at?: string; _seller_id: string }
         Returns: number
@@ -23566,6 +23587,10 @@ export type Database = {
       intro_promo_release_reservation: {
         Args: { _order_id: string; _reason: string }
         Returns: boolean
+      }
+      intro_promo_start_clock: {
+        Args: { _order_id: string; _paid_at: string }
+        Returns: string
       }
       invite_to_chat_group: {
         Args: { _group_id: string; _user_id: string }

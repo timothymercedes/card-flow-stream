@@ -1,8 +1,9 @@
 # New Seller Launch Promotion revised — Owner directive Dec 22 2026 13:59 UTC
 - [x] Seven seller tiers confirmed active in the database and on pullbidlive.com (the earlier release reached the site; it shows 5% and the tiers).
 - [x] Owner decisions: the first paid sale gets 5% and starts the 14 days; each eligible successful payment counts toward the 15 completed sales before delivery; the separate $3,000 eligible delivered-sales limit stays absolute. Apply and publish together approved.
-- [ ] Revise the prepared database rules and every public/Seller Hub/staff description to paid-sale counting, including the already-paid Live 15th-sale boundary; rehearse again with exact undo.
-- [ ] Apply the re-rehearsed database package and publish together; verify production guards/calculations and confirm the live pages.
+- [x] Paid-sale revision: 26/26 isolated PostgreSQL checks, including already-paid Live 15th-sale boundary and exact undo; 36 focused app tests; four desktop page checks and phone no-overflow check; independent review clean (0 critical/high).
+- [x] Owner-approved database package applied as 0283, byte-identical to the 26-check rehearsal. New columns/defaults and service-only permissions confirmed; 0 enrollments and all 11 historical orders unchanged by fingerprint.
+- [ ] Publish the matching website and confirm live pages. Basic security scan passed; deep scan not run.
 - [ ] Not observed: a real enrollment through first sale, extension and the Seller Hub offer panel (no seller is enrolled).
 
 # Local pickup wording repair — Dec 22 2026
