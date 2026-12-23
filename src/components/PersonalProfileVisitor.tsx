@@ -32,7 +32,7 @@ import { StaffAccessBanner, StaffAccessForm, StaffAccessSessionProvider, useStaf
 import { accessDeniedText, accessEndedText } from '@/lib/staffAccess';
 import { loadPersonalVisitor, interactPersonalVisitor, staffOpenPrivateProfile } from '@/lib/personalProfileVisitor.functions';
 import { CommunityProfilePosts } from '@/components/CommunityProfilePosts';
-import { ProfileReposts } from './PostShare';
+import { ProfileReposts } from './RepostItem';
 import { AvatarLightbox } from '@/components/AvatarLightbox';
 import { ActivityDot } from '@/components/ActivityDot';
 import { PersonalPhotoViewer } from './PersonalPhotoViewer';

@@ -15,6 +15,28 @@ export function FlexCameraPicker({ selected, onChange, disabled, onScanningChang
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const chosen = useRef(selected); chosen.current = selected;
+  // When the browser already allows the camera, every connected camera is listed without a tap and the list follows
+  // cameras being plugged in or removed. No camera is opened and no permission is asked for here.
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.enumerateDevices) return;
+    const list = async () => {
+      try {
+        const status = await navigator.permissions?.query({ name: 'camera' as PermissionName });
+        if (status?.state !== 'granted') return;
+        const next = (await media.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+        if (!alive.current) return;
+        setDevices(next); setScanned(true);
+        const kept = chosen.current.filter(id => next.some(d => d.deviceId === id));
+        if (kept.length !== chosen.current.length) onChange(kept);
+      } catch { /* the Scan button remains */ }
+    };
+    void list();
+    media.addEventListener?.('devicechange', list);
+    return () => media.removeEventListener?.('devicechange', list);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function scan() {
     setScanning(true); onScanningChange(true); setError(null);
     let probe: MediaStream | null = null;
@@ -45,6 +67,7 @@ export function FlexCameraPicker({ selected, onChange, disabled, onScanningChang
       <input type="checkbox" checked={selected.includes(d.deviceId)} disabled={disabled || scanning || !d.deviceId || (!selected.includes(d.deviceId) && selected.length >= 3)} onChange={() => onChange(selected.includes(d.deviceId) ? selected.filter(id => id !== d.deviceId) : [...selected, d.deviceId].slice(0, 3))} />
       <Camera className="h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{sellerCameraName(d.label, i + 1)}</span>
     </label>)}
+    {devices.length > 1 && <p data-testid="flex-cameras-found" className="rounded-lg border border-primary/40 bg-primary/10 p-2 text-xs font-semibold">{devices.length} cameras found. Tick each camera you want in your Flex Live{selected.length === 0 ? '; with none ticked, only your default camera starts' : ''}. You can add the others later from Cameras in the room.</p>}
     <p className="text-xs text-muted-foreground">{scanned && devices.length === 0 ? 'No cameras found. Connect a camera and scan again.' : selected.length ? `${selected.length} selected. These cameras stay connected when you enter your Flex Live.` : 'No selection: Go Flex Live starts your default camera. Scan cameras to choose another.'} Fit keeps the whole picture; Fill is optional in camera controls.</p>
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
   </section>;

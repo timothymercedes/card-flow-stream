@@ -116,7 +116,7 @@ import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency
 import { envelopeAllowed } from "@/lib/smartShipping";
 import { classifyShipItem } from "@/lib/shippingRules";
 import { HIDE_ACTIVITY_KEY, newActivityState, stepActivity, type ActivityNotice } from "@/lib/liveActivity";
-import { audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
+import { flexHostVideoInsets, audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
 import { CameraManager } from "@/components/live/CameraManager";
@@ -192,6 +192,7 @@ import { FloatingBox, type FloatingBoxRect } from "@/components/FloatingBox";
 import { FreeformOverlay } from "@/components/FreeformOverlay";
 import { useStudio, type StudioScene } from "@/hooks/useStudio";
 import { takeStudioCameraStreams } from "@/lib/studioCameraHandoff";
+import { sellerCameraName } from "@/lib/liveCompanion";
 import { useIntlAck, IntlWarningBanner } from "@/components/InternationalShippingWarning";
 import { InternationalBadge } from "@/components/InternationalBadge";
 import { HostInactivityCheckModal } from "@/components/HostInactivityCheckModal";
@@ -2891,7 +2892,12 @@ function LiveDetail() {
   const chatStripH = requestedChatStripH;
   const sideOn = !stacked && (showChat || hostSections) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
   const sideW = sideOn ? sideWidth({ mode: showChat ? chatMode : "expanded", device, viewportW, preferred: chatWidthPref }) : 0;
-  const videoBoxStyle: React.CSSProperties = videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
+  // A Flex host's own picture gets the same kind of box as the Auction Live host's (beside the chat, above the
+  // controls); Flex viewers and "full screen" keep the picture behind the controls.
+  const flexHostBoxed = !!isSeller && stream?.mode === "show_off" && !flexImmersive;
+  const videoBoxStyle: React.CSSProperties = flexHostBoxed
+    ? flexHostVideoInsets({ stacked, side: sideW, panelH: bottomPanelHeight, device, viewportH })
+    : videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
   const dragChatWidth = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const move = (ev: PointerEvent) => setChatWidthPref(Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, window.innerWidth - ev.clientX))));
@@ -4838,7 +4844,7 @@ function LiveDetail() {
           )}
           <div
             className="pointer-events-auto absolute left-2 right-2 flex items-center gap-1.5"
-            style={{ bottom: boxed ? 8 : bottomPanelHeight + 8 }}
+            style={{ bottom: boxed || flexHostBoxed ? 8 : bottomPanelHeight + 8 }}
           >
             {!isSeller && viewerCameras.length > 0 && (
               <button type="button" onClick={() => setFocusKey(null)} aria-pressed={!focusTile}
@@ -4965,6 +4971,18 @@ function LiveDetail() {
                 {...(typeof window !== "undefined" && window.self === window.top ? { detected: hostStudio.cameraDevices.length } : {})}
                 onReconnect={hostStudio.reconnectSource} onReplace={hostStudio.replaceCamera} onRemove={(sid) => hostStudio.removeSource(sid)}
                 onAdd={(deviceId) => hostStudio.addCamera(deviceId)} onDismissError={hostStudio.clearError} />
+              {/* Flex only: every other camera this device offers, one tap each. Auction Live keeps its own list below. */}
+              {stream.mode === "show_off" && hostStudioCameras.length > 0 && hostStudioCameras.length < 3 && hostSpareCameras.length > 0 && (
+                <div data-testid="flex-spare-cameras" className="mb-2 space-y-1 rounded-lg border border-primary/40 bg-primary/10 p-2">
+                  <p className="text-[11px] font-bold">{hostSpareCameras.length === 1 ? "1 more camera is connected" : `${hostSpareCameras.length} more cameras are connected`}</p>
+                  {hostSpareCameras.map((d, i) => (
+                    <button key={d.deviceId} type="button" disabled={startingHostCameras} onClick={() => void startHostCameras([d.deviceId])}
+                      className="flex min-h-9 w-full items-center gap-1.5 rounded-md bg-primary px-2 text-left text-[11px] font-bold text-primary-foreground disabled:opacity-60">
+                      <Plus className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate">Add {sellerCameraName(d.label, hostStudioCameras.length + i + 1)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               <BroadcastMeasurements read={hostStudio.readBroadcastStats} />
               <div className="mb-2 grid grid-cols-4 gap-1">
                 {hostStudioScenes.map(({ id: sceneId, label, Icon }) => (

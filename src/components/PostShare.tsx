@@ -7,7 +7,7 @@ import { isFeedVideoUrl } from "@/lib/feedVideo";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ImageIcon, Loader2, Mail, MessageCircle, MessageSquareText, Repeat2, RotateCcw, Search, Send, Share2, X, ArrowLeft, Play, Users } from "lucide-react";
+import { Check, Copy, ImageIcon, Loader2, Mail, MessageCircle, MessageSquareText, Repeat2, Search, Send, Share2, X, ArrowLeft, Play, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -146,7 +146,7 @@ export function PostRepostButton({ source, postId, className = "", rail = false,
   const label = r.reposted ? "Undo repost" : "Repost";
   return (
     <span ref={holder} className="inline-flex min-h-px min-w-px items-center">
-      {!r.available ? null
+      {!r.available ? (r.count ? <span data-testid="repost-count" title="Reposts" aria-label={`Reposts: ${r.count}`} className={rail ? className : "inline-flex h-8 items-center gap-1 px-2 text-sm text-muted-foreground"}><Repeat2 className={rail ? "h-5 w-5" : "size-4"} /><span className="text-xs tabular-nums">{r.count}</span></span> : null)
         : rail ? <button type="button" data-testid="repost-button" aria-label={label} aria-pressed={r.reposted} title={label} disabled={r.busy} onClick={(e) => { e.stopPropagation(); void r.toggle(); }} className={`${className} ${r.reposted ? "text-primary" : ""}`}><Repeat2 className="h-5 w-5" />{r.count ? <span className="tabular-nums">{r.count}</span> : null}</button>
         : <Button type="button" size="sm" variant="ghost" data-testid="repost-button" aria-label={label} aria-pressed={r.reposted} title={label} disabled={r.busy} className={`h-8 min-w-11 gap-1 px-2 ${r.reposted ? "text-primary" : ""} ${className}`} onClick={(e) => { e.stopPropagation(); void r.toggle(); }}><Repeat2 className="size-4" />{r.reposted ? "Reposted" : "Repost"}{r.count ? <span className="text-xs tabular-nums">{r.count}</span> : null}</Button>}
     </span>
@@ -327,27 +327,4 @@ function SendInMessage({ senderId, senderName, url, onSent }: { senderId: string
 export function useReposts(viewer: string | undefined, userId?: string) {
   const load = useServerFn(listPostReposts);
   return useQuery({ queryKey: ["post-reposts", viewer, userId ?? "feed"], queryFn: () => load({ data: userId ? { userId } : {} }), enabled: !!viewer, staleTime: 0, refetchInterval: 20_000, refetchOnWindowFocus: "always", retry: 1 });
-}
-
-/** A repost always names both people and links to the original; it never looks like the reposter's own post. */
-export function RepostItemView({ entry }: { entry: RepostEntry }) {
-  const client = useQueryClient();
-  const undo = useServerFn(setPostRepost);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div data-testid="repost-item" className="pb-panel relative p-4">
-      <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><FeedAuthorAvatar userId={entry.reposterId} username={entry.reposterUsername} sizeClass="h-8 w-8" /><Repeat2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="min-w-0 break-words">Reposted by <Link to="/@{$username}" params={{ username: entry.reposterUsername }} className="font-bold text-foreground hover:underline">@{entry.reposterUsername}</Link> · <PostTime iso={entry.createdAt} /></span></div>
-        {entry.mine && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={async () => { setBusy(true); try { await undo({ data: { source: entry.source, postId: entry.postId, on: false } }); await client.invalidateQueries({ queryKey: ["post-reposts"] }); await client.invalidateQueries({ queryKey: ["post-share"] }); toast.success("Repost removed"); } catch (e) { toast.error(e instanceof Error ? e.message : "The repost could not be removed."); } finally { setBusy(false); } }}><RotateCcw className="size-3.5" />Undo repost</Button>}
-      </div>
-      <SharedPostCardView card={entry.card} source={entry.source} postId={entry.postId} large />
-    </div>
-  );
-}
-
-export function ProfileReposts({ userId }: { userId: string }) {
-  const { user } = useAuth();
-  const query = useReposts(user?.id, userId);
-  if (!query.data?.enabled || !query.data.items.length) return null;
-  return <section aria-label="Reposts" data-testid="profile-reposts" className="mb-6 space-y-3"><h3 className="text-sm font-bold">Reposts</h3>{query.data.items.map((entry) => <RepostItemView key={entry.id} entry={entry} />)}</section>;
 }

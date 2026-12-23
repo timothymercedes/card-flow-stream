@@ -65,6 +65,15 @@ export function videoInsets(input: { boxed: boolean; stacked: boolean; side: num
   return { top: 0, left: 0, right: input.stacked ? 0 : input.side, bottom: Math.max(0, input.panelH) + (input.stacked ? input.strip : 0) };
 }
 
+/**
+ * A Flex host's own picture: beside the chat column and above the Flex controls, like the Auction Live host's, so
+ * the whole camera layout is in view. The floating phone chat stays over the picture, and it keeps a least height.
+ */
+export function flexHostVideoInsets(input: { stacked: boolean; side: number; panelH: number; device: RoomDevice; viewportH: number }): Insets {
+  const most = Math.max(0, input.viewportH - minVideoHeight(input.device, input.viewportH));
+  return { top: 0, left: 0, right: input.stacked ? 0 : Math.max(0, input.side), bottom: Math.round(Math.min(Math.max(0, input.panelH), most)) };
+}
+
 /** True when two boxes (left, top, width, height in px) share any area. Used by the layout tests. */
 export function boxesOverlap(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
   return a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;

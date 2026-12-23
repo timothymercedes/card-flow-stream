@@ -47,7 +47,7 @@ import { emptyLinkFields, fieldsToLinks, linkFields, personalLinksProblem } from
 import { SOCIAL_LABEL, SOCIAL_PLATFORMS } from '@/lib/siteContent';
 import { loadPersonalCandidate, savePersonalSocialLinks, savePersonalIdentity, savePersonalPost, controlPersonalPost, changePersonalComment, savePersonalActivityAudience, removePersonalPostPhoto } from '@/lib/personalProfileCandidate.functions';
 import { PersonalCandidateMedia } from './PersonalCandidateMedia';
-import { ProfileReposts } from './PostShare';
+import { ProfileReposts } from './RepostItem';
 import { PersonalProfileVisitor } from './PersonalProfileVisitor';
 import { loadPersonalVisitor } from '@/lib/personalProfileVisitor.functions';
 import { PersonalDesignStudio } from './PersonalDesignStudio';
