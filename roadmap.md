@@ -1,3 +1,8 @@
+# Flex layout and settings alignment — Dec 23 2026
+- [x] Flex uses separate video/chat/tool sections on phones and upright tablets; existing desktop column and host Watchers/Mods retained without commerce tabs. Consolidated camera/microphone/co-host/filter/sound/full-screen entries; Auction Live branches unchanged.
+- [x] 93 targeted Flex/camera/live-room tests pass; clean build. Read-only network-simulated host checks pass at 1280×1800, 1435×851, 390×844, 820×1180, 1180×820; viewer checks at phone/tablet/desktop preserve Full screen. Settings, filters, Soundboard, Watchers/Mods exercised without broadcast/settings writes. No physical camera or live media proof.
+- [ ] Physical multi-camera detection/startup and device latency remain Owner-hardware checks; no publishing.
+
 # Flex camera parity — Dec 23 2026
 - [x] Flex-only selection and live-track handoff, default camera startup, shared camera opener/settings; Auction Live behavior untouched.
 - [x] 146 camera/Flex/Auction regression tests pass; signed-in camera picker checked at 1280/390/820px with simulated cameras. Settings entry checked in a network-simulated paused Flex room (actual current show ended). Build OK. Private playback unchanged; companion guards preserved.

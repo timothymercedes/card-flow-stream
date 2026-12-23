@@ -50,6 +50,7 @@ import {
   Radio,
   Send,
   Sparkles,
+  Music2,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
@@ -2883,20 +2884,22 @@ function LiveDetail() {
   // Sellers get the same boxes as buyers; only full-screen video and Flex rooms put the picture behind the controls.
   const hostSections = !!isSeller && !!stream && stream.mode !== "show_off";
   const [toolsOpen, setToolsOpen] = useState(false);
-  const boxed = sectioned || hostSections;
+  const flexBoxed = stream?.mode === "show_off" && !flexImmersive;
+  const boxed = sectioned || hostSections || flexBoxed;
+  const [flexFiltersOpen, setFlexFiltersOpen] = useState(false);
+  const [flexSoundRequest, setFlexSoundRequest] = useState(0);
   const device = roomDevice(viewportW, viewportH);
   const stacked = stackedRoom(device);
   const mobileHost = hostSections && (device === "phone" || device === "phone-landscape");
   const hostTools = (isStaff || !!isSeller) && device === "phone";
   const requestedChatStripH = boxed ? chatStripHeight({ mode: chatMode, device, viewportH, panelH: bottomPanelHeight }) : 0;
   const chatStripH = requestedChatStripH;
-  const sideOn = !stacked && (showChat || hostSections) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
+  const sideOn = !stacked && (showChat || hostSections || (flexBoxed && isSeller)) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
   const sideW = sideOn ? sideWidth({ mode: showChat ? chatMode : "expanded", device, viewportW, preferred: chatWidthPref }) : 0;
   // The picture of a Flex room gets its own box (beside the chat, above the controls) for the host and for viewers,
   // so no panel covers part of a camera; only "full screen" puts the picture behind the controls.
-  const flexBoxed = stream?.mode === "show_off" && !flexImmersive;
   const videoBoxStyle: React.CSSProperties = flexBoxed
-    ? flexVideoInsets({ stacked, side: sideW, panelH: bottomPanelHeight, device, viewportH })
+    ? flexVideoInsets({ stacked, side: sideW, panelH: bottomPanelHeight, device, viewportH, strip: chatStripH })
     : videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
   const dragChatWidth = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -4954,7 +4957,7 @@ function LiveDetail() {
             box={videoBoxStyle}
           />}
           {hostCameraPanelCollapsed ? null : (
-            <div className="absolute inset-x-3 top-16 z-50 max-h-[min(46dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80">
+            <div className="absolute inset-x-3 top-16 z-50 max-h-[min(46dvh,28rem)] overflow-y-auto overscroll-contain rounded-2xl bg-card/95 p-3 text-foreground shadow-2xl backdrop-blur sm:left-auto sm:w-80" style={stream.mode === "show_off" && sideOn ? { right: sideW + 12 } : undefined}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-xs font-extrabold">
                   <Layout className="h-3.5 w-3.5" /> Cameras
@@ -6092,7 +6095,7 @@ function LiveDetail() {
 
       {/* Flex Live settings panel — host controls chat + co-hosts (no auction stuff) */}
       {isSeller && showSettings && !ended && stream.mode === "show_off" && (
-        <div className="absolute inset-x-2 bottom-24 z-[60] max-h-[55dvh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur">
+        <div role="dialog" aria-label="Flex settings" className="absolute inset-x-2 z-[60] max-h-[55dvh] overflow-y-auto rounded-2xl bg-card/95 p-4 text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur" style={{ bottom: bottomPanelHeight + 8, right: sideW + 8 }}>
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-bold">✨ Flex settings</p>
             <button type="button" aria-label="Close live settings" onClick={() => setShowSettings(false)}>
@@ -6107,6 +6110,12 @@ function LiveDetail() {
               openHostCameraControls();
             }}><Camera className="h-4 w-4" />Camera settings</button>
             <p className="text-xs text-muted-foreground">Use the same camera controls as Auction Live: add or replace cameras, Solo, Split, Grid, move, resize and microphone selection.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={hostStudioCameras.length === 0} aria-pressed={!hostMicMuted} onClick={toggleHostMic} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-secondary px-2 text-xs font-bold text-secondary-foreground disabled:opacity-50">{hostMicMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}{hostMicMuted ? "Unmute microphone" : "Mute microphone"}</button>
+              <button type="button" onClick={() => { setShowSettings(false); setFlexFiltersOpen(true); }} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-secondary px-2 text-xs font-bold text-secondary-foreground"><Sparkles className="h-4 w-4" />Video filters</button>
+              <button type="button" onClick={() => { setShowSettings(false); setFlexSoundRequest((n) => n + 1); }} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-secondary px-2 text-xs font-bold text-secondary-foreground"><Music2 className="h-4 w-4" />Soundboard</button>
+              <button type="button" onClick={() => { setShowSettings(false); setFlexImmersive((v) => !v); }} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-secondary px-2 text-xs font-bold text-secondary-foreground"><IconFull className="h-4 w-4" />{flexImmersive ? "Show panels" : "Full screen"}</button>
+            </div>
             <button
               onClick={() => {
                 setShowSettings(false);
@@ -6921,7 +6930,7 @@ function LiveDetail() {
       {/* Pinned auction card removed per request */}
 
       {/* 🆕 Live Seller Dashboard — docked to the right edge, independent from auction card. */}
-      {!ended && isSeller && (
+      {!ended && isSeller && !(stream.mode === "show_off" && flexImmersive) && (
         <div ref={dashboardRef} data-testid="live-dashboard" className="pointer-events-none absolute z-[41] flex justify-end" style={sideOn ? { top: 56, right: 8, width: sideW - 16, maxHeight: audienceHeightLimit(viewportH, showChat) } : { top: 56, right: 0, maxHeight: Math.max(64, Math.min(viewportH - bottomPanelHeight - (chatStripH || (!boxed && showChat ? 128 : 0)) - 64, audienceHeightLimit(viewportH, showChat), showChat ? Math.floor((chatStripH || viewportH * 0.24) * 0.8) : viewportH)) }}>
           <LiveSellerDashboard
             fill={sideOn}
@@ -7083,6 +7092,7 @@ function LiveDetail() {
             {/* Host: one compact toolbar. Its panels open in this area, and End Flex sits apart from the tools. */}
             {isSeller && !ended && (
               <FlexHostToolbar
+                soundRequest={flexSoundRequest}
                 micMuted={hostMicMuted}
                 micAvailable={hostStudioCameras.length > 0}
                 onToggleMic={toggleHostMic}
@@ -7116,6 +7126,8 @@ function LiveDetail() {
             {!flexImmersive && (
               <>
                 <FlexLiveControls
+                  filtersOpen={flexFiltersOpen}
+                  onFiltersOpenChange={setFlexFiltersOpen}
                   streamId={id}
                   isHost={isSeller}
                   userId={user?.id || null}

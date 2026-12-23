@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Camera, Mic, MicOff, MoreHorizontal, Music2, Settings, Sparkles, Square, Users2, Maximize2 } from 'lucide-react';
 import { FLEX_SOUNDS, fireFlexSound } from '@/components/FlexLoungeTools';
 import { tx } from '@/lib/phase2Text';
@@ -10,12 +10,14 @@ type Panel = 'sound' | 'more' | null;
  * open inside the toolbar's own area (each scrolls by itself), so nothing floats over the camera panel or chat.
  * End Flex sits apart at the far side and only opens the confirmation; it never ends the broadcast by itself.
  */
-export function FlexHostToolbar({ micMuted, micAvailable, onToggleMic, camerasOpen, onCameras, onGuests, onVault, onSettings, immersive, onImmersive, onEnd, ending }: {
+export function FlexHostToolbar({ micMuted, micAvailable, onToggleMic, camerasOpen, onCameras, onGuests, onVault, onSettings, immersive, onImmersive, onEnd, ending, soundRequest = 0 }: {
   micMuted: boolean; micAvailable: boolean; onToggleMic: () => void;
   camerasOpen: boolean; onCameras: () => void; onGuests: () => void; onVault: () => void; onSettings: () => void;
   immersive: boolean; onImmersive: () => void; onEnd: () => void; ending: boolean;
+  soundRequest?: number;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
+  useEffect(() => { if (soundRequest > 0) setPanel('sound'); }, [soundRequest]);
   const tool = 'flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold ring-1 ring-white/15 active:scale-95';
   const idle = 'bg-white/10 text-white', on = 'bg-primary text-primary-foreground';
   return <div data-testid="flex-host-toolbar" className="space-y-2">

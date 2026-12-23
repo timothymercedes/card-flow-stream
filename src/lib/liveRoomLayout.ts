@@ -67,11 +67,11 @@ export function videoInsets(input: { boxed: boolean; stacked: boolean; side: num
 
 /**
  * The picture in a Flex room, for the host and for viewers: beside the chat column and above the Flex controls, so
- * the whole camera layout is in view. The floating phone chat stays over the picture, and it keeps a least height.
+ * the whole camera layout is in view. Phone and upright-tablet chat have their own strip below the picture.
  */
-export function flexVideoInsets(input: { stacked: boolean; side: number; panelH: number; device: RoomDevice; viewportH: number }): Insets {
+export function flexVideoInsets(input: { stacked: boolean; side: number; panelH: number; device: RoomDevice; viewportH: number; strip?: number }): Insets {
   const most = Math.max(0, input.viewportH - minVideoHeight(input.device, input.viewportH));
-  return { top: 0, left: 0, right: input.stacked ? 0 : Math.max(0, input.side), bottom: Math.round(Math.min(Math.max(0, input.panelH), most)) };
+  return { top: 0, left: 0, right: input.stacked ? 0 : Math.max(0, input.side), bottom: Math.round(Math.min(Math.max(0, input.panelH) + (input.stacked ? Math.max(0, input.strip ?? 0) : 0), most)) };
 }
 
 /** True when two boxes (left, top, width, height in px) share any area. Used by the layout tests. */

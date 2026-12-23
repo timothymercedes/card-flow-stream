@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flexVideoInsets, minVideoHeight, videoInsets } from "@/lib/liveRoomLayout";
+import { chatStripHeight, flexVideoInsets, minVideoHeight, roomDevice, stackedRoom, videoInsets } from "@/lib/liveRoomLayout";
 
 describe("Flex picture box", () => {
   it("sits beside the chat column and above the controls on a computer, like the Auction Live host's", () => {
@@ -15,5 +15,14 @@ describe("Flex picture box", () => {
   it("leaves the Auction Live boxes as they were", () => {
     expect(videoInsets({ boxed: false, stacked: false, side: 320, strip: 0, panelH: 150 })).toEqual({ top: 0, left: 0, right: 0, bottom: 0 });
     expect(videoInsets({ boxed: true, stacked: true, side: 0, strip: 180, panelH: 150 })).toEqual({ top: 0, left: 0, right: 0, bottom: 330 });
+  });
+  it.each([[390, 844], [820, 1180], [1180, 820], [1435, 851]])("%sx%s: chat occupies its own space, like Auction Live", (w, h) => {
+    const device = roomDevice(w, h), stacked = stackedRoom(device);
+    for (const mode of ["compact", "expanded", "hidden"] as const) {
+      const strip = chatStripHeight({ mode, device, viewportH: h, panelH: 190 });
+      const flex = flexVideoInsets({ stacked, side: stacked ? 0 : 320, panelH: 190, device, viewportH: h, strip });
+      expect(flex).toEqual(videoInsets({ boxed: true, stacked, side: stacked ? 0 : 320, panelH: 190, strip }));
+      expect(h - flex.bottom).toBeGreaterThanOrEqual(minVideoHeight(device, h));
+    }
   });
 });

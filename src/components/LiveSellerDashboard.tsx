@@ -348,7 +348,7 @@ export function LiveSellerDashboard({
       <button
         onClick={() => setHidden(false)}
         className="pointer-events-auto flex items-center gap-1 rounded-l-lg bg-primary/90 px-2 py-2 text-[10px] font-bold text-primary-foreground shadow-lg backdrop-blur"
-        title="Open Seller Dashboard" aria-label="Open Seller Dashboard"
+        title={isFlex ? "Open Flex Dashboard" : "Open Seller Dashboard"} aria-label={isFlex ? "Open Flex Dashboard" : "Open Seller Dashboard"}
         style={{ minHeight: 44, minWidth: 44 }}
       >
         📊 <span className="hidden md:inline">Dashboard</span>
@@ -409,7 +409,7 @@ export function LiveSellerDashboard({
         <StatTile icon={Gift} label="Tips" value={fmtMoney(stats.tipsAndPromo)} accent="ring-purple-500/20" onClick={() => setOpenStat("tips")} />
         <StatTile icon={Share2} label="Shares" value={String(shareCount)} onClick={() => setOpenStat("shares")} />
         <StatTile icon={Bookmark} label="Saves" value={String(stats.bookmarks)} onClick={() => setOpenStat("saves")} />
-        <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />
+        {!isFlex && <StatTile icon={CreditCard} label="Pending" value={String(stats.pendingPayments)} accent={stats.pendingPayments > 0 ? "ring-rose-500/30" : ""} onClick={() => { setCollapsed(false); setTab("pending"); }} />}
       </div>
 
   </>;
@@ -423,7 +423,7 @@ export function LiveSellerDashboard({
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-live" />
           </span>
-          Live Dashboard
+          {isFlex ? "Flex Dashboard" : "Live Dashboard"}
 
         </p>
         <div className="flex items-center gap-1">
@@ -438,8 +438,8 @@ export function LiveSellerDashboard({
 
 
       {/* The statistics panel stays in view on every screen; only the weekly boost moves into its own tab when space is short. */}
-      {!collapsed && summary}
-      {!collapsed && !compact && boost}
+      {!collapsed && (!isFlex || !compact) && summary}
+      {!collapsed && !compact && !isFlex && boost}
 
       {!collapsed && (
         <>
@@ -448,17 +448,17 @@ export function LiveSellerDashboard({
           <div ref={tabsRef} onScroll={updateTabEdges} role="tablist" aria-label="Live Dashboard sections" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         <TabBtn id="watchers" icon={Users} label={`Watchers`} count={livePresenceCount} />
             <TabBtn id="mods" icon={Shield} label="Mods" count={mods.length} />
-            <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />
-            <TabBtn id="pending" icon={CreditCard} label="Pending" count={pendingOrders.length} />
-            <TabBtn id="winners" icon={Trophy} label="Winners" count={winners.length} />
+            {!isFlex && <TabBtn id="buyers" icon={ShoppingBag} label="Buyers" count={distinctBuyers.length} />}
+            {!isFlex && <TabBtn id="pending" icon={CreditCard} label="Pending" count={pendingOrders.length} />}
+            {!isFlex && <TabBtn id="winners" icon={Trophy} label="Winners" count={winners.length} />}
             <TabBtn id="activity" icon={Activity} label="Activity" />
-            {compact && <TabBtn id="stats" icon={Gift} label="Boost" />}
+            {compact && <TabBtn id="stats" icon={Gift} label={isFlex ? "Stats" : "Boost"} />}
           </div>
           <button type="button" aria-label="Scroll dashboard tabs right" disabled={!tabEdges.right} onClick={() => scrollTabs(1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-25"><ChevronRight className="h-4 w-4" /></button>
           </div>
 
           <div id="live-audience-list" role="tabpanel" aria-label="Live audience list" data-testid="live-audience-list" className="mt-1 h-[280px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg bg-black/40 p-1 ring-1 ring-white/5">
-            {tab === "stats" && boost}
+            {tab === "stats" && (isFlex ? summary : boost)}
             {tab === "watchers" && activityNotices.some((notice) => notice.kind === "leave") && (
               <div role="log" aria-label="Watcher departures" className="mb-2 border-b border-white/10 px-2 py-2">
                 {activityNotices.filter((notice) => notice.kind === "leave").slice(-10).reverse().map((notice) => (

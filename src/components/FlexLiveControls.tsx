@@ -22,6 +22,8 @@ export function FlexLiveControls({
   currentFilter,
   onShoutout,
   onBoost,
+  filtersOpen,
+  onFiltersOpenChange,
 }: {
   streamId: string;
   isHost: boolean;
@@ -30,9 +32,13 @@ export function FlexLiveControls({
   currentFilter: string;
   onShoutout?: () => void;
   onBoost?: () => void;
+  filtersOpen?: boolean;
+  onFiltersOpenChange?: (open: boolean) => void;
 }) {
   const { requireAuth } = useAuthGate();
-  const [showFilters, setShowFilters] = useState(false);
+  const [localFilters, setLocalFilters] = useState(false);
+  const showFilters = filtersOpen ?? localFilters;
+  const setShowFilters = (open: boolean) => { setLocalFilters(open); onFiltersOpenChange?.(open); };
   const [floats, setFloats] = useState<FloatingReaction[]>([]);
   const vibe = weeklyVibe();
 
@@ -109,7 +115,7 @@ export function FlexLiveControls({
           ))}
           {isHost && (
             <button
-              onClick={() => setShowFilters((v) => !v)}
+              onClick={() => setShowFilters(!showFilters)}
               className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/90 px-3 py-2 text-[11px] font-bold text-white"
               title="AI filters"
             >
@@ -138,7 +144,7 @@ export function FlexLiveControls({
 
         {/* Host-only filter picker */}
         {isHost && showFilters && (
-          <div className="rounded-xl bg-black/70 p-2 ring-1 ring-white/15 backdrop-blur">
+          <div className="max-h-40 overflow-y-auto overscroll-contain rounded-xl bg-black/70 p-2 ring-1 ring-white/15 backdrop-blur">
             <div className="mb-1 flex items-center justify-between">
               <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">Live filter</p>
               <button onClick={() => setShowFilters(false)} className="rounded-full bg-white/10 p-1 text-white/70">
