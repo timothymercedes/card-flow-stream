@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const authorizeSocial = vi.fn();
 vi.mock("@/lib/socialInteractions.server", () => ({ authorizeSocial: (...a: unknown[]) => authorizeSocial(...a) }));
 const authorizeMedia = vi.fn();
+const relationship = vi.fn(async (..._a: unknown[]) => "follower");
 const adminDb = { from: vi.fn() };
-vi.mock("@/lib/personalProfileVisitor.server", () => ({ admin: async () => adminDb, authorizeMedia: (...a: unknown[]) => authorizeMedia(...a), assertIsolatedPersonalProfile: () => {}, relationship: async () => "follower" }));
+vi.mock("@/lib/personalProfileVisitor.server", () => ({ admin: async () => adminDb, authorizeMedia: (...a: unknown[]) => authorizeMedia(...a), assertIsolatedPersonalProfile: () => {}, relationship: (...a: unknown[]) => relationship(...a) }));
+const testerHiddenFrom = vi.fn(async () => false);
+vi.mock("@/lib/testerScope.server", () => ({ testerHiddenFrom: () => testerHiddenFrom() }));
 
-import { applyRepost, loadShareCard, readShareState, recordShare } from "@/lib/postShare.server";
+import { applyRepost, listReposts, loadShareCard, readShareState, recordShare } from "@/lib/postShare.server";
 
 const request = new Request("https://pullbidlive.com/");
 const caller = {} as never;
@@ -58,5 +61,35 @@ describe("repost records", () => {
   it("never lets share counting fail the share itself", async () => {
     expect(await recordShare({ from: () => table({ error: { code: "PGRST205" } }) } as never, "me", "feed", "p1", "link", null)).toBe(false);
     expect(await recordShare({ from: () => table({ error: null }) } as never, "me", "feed", "p1", "message", "them")).toBe(true);
+  });
+});
+
+describe("reposts on a member's profile", () => {
+  const repost = { id: "r1", user_id: "shop", source: "feed", post_id: "p1", created_at: "2026-12-23T05:17:02Z" };
+  const named = { rpc: async () => ({ data: [{ id: "shop", username: "TheOnePieceShop" }] }) } as never;
+  /** identity: the saved social profile row (null when the member never customized one). */
+  function profileDb(identity: { audience: string } | null, account: { id: string } | null = { id: "shop" }) {
+    return { from: (name: string) => name === "personal_social_identities" ? table({ data: identity, error: null }) : name === "profiles" ? table({ data: account, error: null }) : table({ data: [repost], error: null }) } as never;
+  }
+  beforeEach(() => {
+    relationship.mockReset(); relationship.mockResolvedValue("follower"); testerHiddenFrom.mockReset(); testerHiddenFrom.mockResolvedValue(false);
+    authorizeSocial.mockReset(); authorizeSocial.mockResolvedValue({ user_id: "author", username: "ann", caption: "my pull", created_at: "2026-12-01T00:00:00Z", moderation_status: "approved" });
+  });
+
+  it("shows a member's reposts to visitors even when they never customized a social profile", async () => {
+    const out = await listReposts(named, profileDb(null), "reader", { kind: "user", userId: "shop" }, request);
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0]).toMatchObject({ reposterUsername: "TheOnePieceShop", mine: false, postId: "p1", card: { available: true, authorUsername: "ann" } });
+  });
+  it("keeps them hidden when the member chose Only me, from a blocked viewer and for an unknown account", async () => {
+    expect((await listReposts(named, profileDb({ audience: "only_me" }), "reader", { kind: "user", userId: "shop" }, request)).items).toEqual([]);
+    expect((await listReposts(named, profileDb(null, null), "reader", { kind: "user", userId: "shop" }, request)).items).toEqual([]);
+    relationship.mockResolvedValue("blocked");
+    expect((await listReposts(named, profileDb(null), "reader", { kind: "user", userId: "shop" }, request)).items).toEqual([]);
+  });
+  it("never shows the original when the visitor may not see it", async () => {
+    authorizeSocial.mockRejectedValue(new Error("This post is not available to you."));
+    const out = await listReposts(named, profileDb(null), "reader", { kind: "user", userId: "shop" }, request);
+    expect(out.items[0]?.card).toEqual({ available: false });
   });
 });

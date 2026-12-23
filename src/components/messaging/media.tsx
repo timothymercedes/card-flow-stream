@@ -5,7 +5,7 @@ import { managedStorageUpload } from "@/lib/uploadTasks";
 import { Download, FileText, Mic, Pause, Play, RotateCcw, Square, Trash2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ZoomablePhotoDialog } from "@/components/ZoomablePhoto";
 import { attachmentKindOf, attachmentObjectName, MAX_VOICE_SECONDS } from "@/lib/messaging";
 
 /** Loads one attachment through the authorization check and exposes it as a temporary in-memory link. */
@@ -86,9 +86,7 @@ export function MessageAttachment({ message, scope = "dm" }: { message: { id: st
       <button type="button" onClick={() => setOpen(true)} className="block overflow-hidden rounded-xl" aria-label="Open photo">
         <StorageImage src={src} alt={att.name || "Photo"} className="max-h-64 w-auto max-w-full object-cover" loading="lazy" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl border-0 bg-black/90 p-2"><DialogTitle className="sr-only">Photo</DialogTitle><StorageImage src={src} alt={att.name || "Photo"} className="max-h-[85dvh] w-full object-contain" /></DialogContent>
-      </Dialog>
+      <ZoomablePhotoDialog src={src} alt={att.name || "Photo"} open={open} onOpenChange={setOpen} />
     </>
   );
   if (kind === "video") return <StorageVideo src={src} controls playsInline preload="metadata" className="max-h-64 max-w-full rounded-xl" />;

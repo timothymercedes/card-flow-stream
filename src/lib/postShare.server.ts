@@ -70,11 +70,17 @@ export async function listReposts(caller: Caller, db: Admin, viewer: string, sco
     if (scope.userId !== viewer) {
       try { visitor.assertIsolatedPersonalProfile(request); } catch { return { enabled: true, items: [] }; }
       const { canSeeIdentity } = await import("./personalProfileAudience");
-      const [identity, tier] = await Promise.all([
+      const { testerHiddenFrom } = await import("./testerScope.server");
+      const [identity, account, tier, hidden] = await Promise.all([
         db.from("personal_social_identities").select("audience").eq("user_id", scope.userId).maybeSingle(),
+        db.from("profiles").select("id").eq("id", scope.userId).maybeSingle(),
         visitor.relationship(db, viewer, scope.userId),
+        testerHiddenFrom(db, viewer, scope.userId).catch(() => true),
       ]);
-      if (!identity.data || !canSeeIdentity(tier, identity.data.audience)) return { enabled: true, items: [] };
+      // A member who has not customized a social profile yet is public, exactly as their profile page treats them;
+      // a saved audience (such as Only me) still decides. Every read that fails hides the list.
+      if (identity.error || account.error || hidden || tier === "blocked" || (!identity.data && !account.data)) return { enabled: true, items: [] };
+      if (!canSeeIdentity(tier, identity.data?.audience ?? "public")) return { enabled: true, items: [] };
     }
     ids = [scope.userId];
   } else {
