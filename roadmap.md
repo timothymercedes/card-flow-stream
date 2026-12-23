@@ -1,3 +1,8 @@
+# Flex camera parity — Dec 23 2026
+- [x] Flex-only selection and live-track handoff, default camera startup, shared camera opener/settings; Auction Live behavior untouched.
+- [x] 146 camera/Flex/Auction regression tests pass; signed-in camera picker checked at 1280/390/820px with simulated cameras. Settings entry checked in a network-simulated paused Flex room (actual current show ended). Build OK. Private playback unchanged; companion guards preserved.
+- [ ] Physical Flex cameras and separate-device delay test: waits on Owner hardware; no automatic publication.
+
 # New Seller Launch Promotion revised — Owner directive Dec 22 2026 13:59 UTC
 - [x] Seven seller tiers confirmed active in the database and on pullbidlive.com (the earlier release reached the site; it shows 5% and the tiers).
 - [x] Owner decisions: the first paid sale gets 5% and starts the 14 days; each eligible successful payment counts toward the 15 completed sales before delivery; the separate $3,000 eligible delivered-sales limit stays absolute. Apply and publish together approved.

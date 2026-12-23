@@ -6082,7 +6082,13 @@ function LiveDetail() {
             </button>
           </div>
           <div className="space-y-3">
-
+            <button type="button" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground" onClick={() => {
+              setShowSettings(false);
+              if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
+              if (flexNeedsCameraSetup) { if (!switchingToBrowserCam) void enableFlexCameraStudio(); return; }
+              openHostCameraControls();
+            }}><Camera className="h-4 w-4" />Camera settings</button>
+            <p className="text-xs text-muted-foreground">Use the same camera controls as Auction Live: add or replace cameras, Solo, Split, Grid, move, resize and microphone selection.</p>
             <button
               onClick={() => {
                 setShowSettings(false);
@@ -7064,9 +7070,10 @@ function LiveDetail() {
                 onToggleMic={toggleHostMic}
                 camerasOpen={showHostCameraEditor && !hostCameraPanelCollapsed}
                 onCameras={() => {
-                  if (flexNeedsCameraSetup) { void enableFlexCameraStudio(); return; }
-                  if (!showHostCameraEditor) { setShowHostCameraEditor(true); setHostCameraPanelCollapsed(false); }
-                  else setHostCameraPanelCollapsed((v) => !v);
+                  // Match Auction Live's camera opener, but never provision over another device's broadcast.
+                  if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
+                  if (flexNeedsCameraSetup) { if (!switchingToBrowserCam) void enableFlexCameraStudio(); return; }
+                  openHostCameraControls();
                 }}
                 onGuests={() => setShowCollabPanel(true)}
                 onVault={() => setFlexVaultOpen(true)}

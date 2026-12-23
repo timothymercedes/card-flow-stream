@@ -3,6 +3,11 @@ import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
 import { discoveryAllowed } from "@/lib/discoveryPreferences";
 import { PageTitle } from "@/components/PageKit";
 import { Sparkles as HeroIcon } from "lucide-react";
+import { FlexCameraPicker } from '@/components/flex/FlexCameraPicker';
+import { prepareFlexCameras } from '@/lib/flexCameraSetup';
+import { rememberBroadcastDevice } from '@/lib/liveCompanion';
+import { releaseStudioCameraStreams, stashStudioCameraStreams, type StudioCameraHandoff } from '@/lib/studioCameraHandoff';
+import { cameraHelp, cameraProblem } from '@/lib/liveCameraManager';
 import { CameraCheck } from "@/components/CameraCheck";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
@@ -50,6 +55,15 @@ function ShowOff() {
   const [tagRes, setTagRes] = useState<any[]>([]);
   const [tagged, setTagged] = useState<{ id: string; username: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [selectedCameraIds, setSelectedCameraIds] = useState<string[]>([]);
+  const [cameraScanning, setCameraScanning] = useState(false);
+  const starting = useRef(false);
+  const mounted = useRef(false);
+  const heldCameras = useRef<StudioCameraHandoff[]>([]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; releaseStudioCameraStreams(heldCameras.current); heldCameras.current = []; };
+  }, []);
   const [mature, setMature] = useState(false);
   const [streams, setStreams] = useState<ShowStream[]>([]);
   const [streamsLoading, setStreamsLoading] = useState(false);
@@ -94,80 +108,113 @@ function ShowOff() {
   }
 
   async function startShowOff(overrideTags?: TcgTag[]) {
+    if (starting.current || cameraScanning) return;
     if (!user || !profile) return toast.error("Sign in first");
     if (!title.trim()) return toast.error("Add a title");
     if (!tutorial && !verified) return toast.error("Get verified by an admin to host live");
     const tags = overrideTags ?? tcgTags;
     if (!tags || tags.length === 0) return toast.error("Pick at least one category");
-    // Block if host already has an open stream
-    const { data: openStream, error: openStreamError } = await supabase.from("live_streams")
-      .select("id, mode").eq("seller_id", user.id).in("status", ["live", "paused"]).maybeSingle();
-    if (openStreamError) return toast.error("Could not check for an existing stream. No new stream was created.");
-    if (openStream) {
-      toast.error(`You already have an open ${openStream.mode === "show_off" ? "Flex" : "auction"} — end it first`);
-      return;
-    }
+    starting.current = true;
     setBusy(true);
-    // The camera check on this page lets go of the camera before the Flex room takes it.
-    try { window.dispatchEvent(new CustomEvent("pb:release-cameras")); } catch { /* older browsers */ }
-
-    // Provision Cloudflare Stream input (HLS + WHIP) so Flex Live gets the same
-    // multi-camera browser compositor as auction live. Do not silently fall
-    // back to a non-camera Flex stream — that hides the camera panel from hosts.
-    let cf: ProvisionedLiveInput;
+    let handedOff = false;
     try {
-      cf = await invokeProvisionedInput(backendInvoke, title.trim(), isPrivate);
-    } catch (e: any) {
-      setBusy(false);
-      return toast.error(e?.message || "Could not set up Flex cameras");
-    }
-    const cfPublic = publicPlaybackFields(cf);
-    const cleanupFailedSetup = async (streamId?: string) => rollbackProvisionedStream({
-      inputId: cf.live_input_id,
-      ...(streamId ? { streamId } : {}),
-      deleteStream: async id => {
-        await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), id);
-      },
-      disableInput: id => disableProvisionedInput(id, backendInvoke),
-    });
+      // Block if host already has an open stream
+      const { data: openStream, error: openStreamError } = await supabase.from("live_streams")
+        .select("id, mode").eq("seller_id", user.id).in("status", ["live", "paused"]).maybeSingle();
+      if (openStreamError) return toast.error("Could not check for an existing stream. No new stream was created.");
+      if (openStream) {
+        toast.error(`You already have an open ${openStream.mode === "show_off" ? "Flex" : "auction"} — end it first`);
+        return;
+      }
+      // The camera check on this page lets go of the camera before the Flex room takes it.
+      try { window.dispatchEvent(new CustomEvent("pb:release-cameras")); } catch { /* older browsers */ }
 
-    const { data, error } = await createShow((row) => supabase.from("live_streams").insert(row as any), {
-      seller_id: user.id,
-      title: title.trim(),
-      mode: "show_off",
-      stream_type: "show_off",
-      tcg_tags: mature ? [...tags, MATURE_TAG] : tags,
-      is_private: isPrivate,
-      allow_collab_requests: !isPrivate,
-      max_collab_count: 6,
-      listing_type: "auction",
-      ...connectingStreamFields(),
-      ...cfPublic,
-    });
-    if (error) {
-      setBusy(false);
-      try { await cleanupFailedSetup(); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : error.message); }
-      return toast.error(error.message);
-    }
+      // Open cameras before provider work, reusing the selected live tracks in the room.
+      try {
+        heldCameras.current = await prepareFlexCameras(selectedCameraIds, {
+          getUserMedia: c => navigator.mediaDevices.getUserMedia(c),
+          enumerateDevices: () => navigator.mediaDevices.enumerateDevices(),
+        }, () => mounted.current);
+      } catch (e) {
+        if (mounted.current) {
+          const help = cameraHelp(cameraProblem(e, { requestedDevice: selectedCameraIds.length > 0, embedded: window.self !== window.top }));
+          toast.error([help.title, ...help.steps].join(' '));
+        }
+        return;
+      }
 
-    const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(privateCredentialRow(data.id, cf)).select('stream_id').single();
-    if (credentialError) {
-      setBusy(false);
-      try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }
-      return toast.error(`Flex setup was rolled back because private credentials could not be saved: ${credentialError.message}`);
-    }
+      // Provision Cloudflare Stream input (HLS + WHIP) so Flex Live gets the same
+      // multi-camera browser compositor as auction live. Do not silently fall
+      // back to a non-camera Flex stream — that hides the camera panel from hosts.
+      let cf: ProvisionedLiveInput;
+      try {
+        cf = await invokeProvisionedInput(backendInvoke, title.trim(), isPrivate);
+      } catch (e: any) {
+        setBusy(false);
+        return toast.error(e?.message || "Could not set up Flex cameras");
+      }
+      if (!mounted.current) { await disableProvisionedInput(cf.live_input_id, backendInvoke); return; }
+      const cfPublic = publicPlaybackFields(cf);
+      const cleanupFailedSetup = async (streamId?: string) => rollbackProvisionedStream({
+        inputId: cf.live_input_id,
+        ...(streamId ? { streamId } : {}),
+        deleteStream: async id => {
+          await cancelUnstartedStreamSafe((fn, args) => supabase.rpc(fn as any, args), id);
+        },
+        disableInput: id => disableProvisionedInput(id, backendInvoke),
+      });
 
-    // Pre-invite tagged users as collab participants
-    if (tagged.length) {
-      const invites = tagged.map((t) => ({
-        stream_id: data.id, host_id: user.id, host_username: profile.username,
-        invitee_id: t.id, invitee_username: t.username,
-      }));
-      await supabase.from("stream_collab_invites").insert(invites);
-      await Promise.all(tagged.map((t) =>
-        notifyActivity({ data: { event: "collab_invite", streamId: data.id, inviteeId: t.id, variant: "flex" } }).catch(() => null)));
+      const { data, error } = await createShow((row) => supabase.from("live_streams").insert(row as any), {
+        seller_id: user.id,
+        title: title.trim(),
+        mode: "show_off",
+        stream_type: "show_off",
+        tcg_tags: mature ? [...tags, MATURE_TAG] : tags,
+        is_private: isPrivate,
+        allow_collab_requests: !isPrivate,
+        max_collab_count: 6,
+        listing_type: "auction",
+        ...connectingStreamFields(),
+        ...cfPublic,
+      });
+      if (error) {
+        setBusy(false);
+        try { await cleanupFailedSetup(); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : error.message); }
+        return toast.error(error.message);
+      }
+
+      const { error: credentialError } = await supabase.from("live_stream_credentials" as any).insert(privateCredentialRow(data.id, cf)).select('stream_id').single();
+      if (credentialError) {
+        setBusy(false);
+        try { await cleanupFailedSetup(data.id); } catch (cleanupError) { return toast.error(cleanupError instanceof Error ? cleanupError.message : credentialError.message); }
+        return toast.error(`Flex setup was rolled back because private credentials could not be saved: ${credentialError.message}`);
+      }
+
+      if (!mounted.current) { await cleanupFailedSetup(data.id); return; }
+      // Pre-invite tagged users as collab participants
+      if (tagged.length) {
+        const invites = tagged.map((t) => ({
+          stream_id: data.id, host_id: user.id, host_username: profile.username,
+          invitee_id: t.id, invitee_username: t.username,
+        }));
+        await supabase.from("stream_collab_invites").insert(invites);
+        await Promise.all(tagged.map((t) =>
+          notifyActivity({ data: { event: "collab_invite", streamId: data.id, inviteeId: t.id, variant: "flex" } }).catch(() => null)));
+      }
+      if (!mounted.current) { await cleanupFailedSetup(data.id); return; }
+      // Reuse the exact Auction Live handoff; no camera reopening or competing publisher in the room.
+      stashStudioCameraStreams(data.id, heldCameras.current);
+      heldCameras.current = [];
+      try { rememberBroadcastDevice(data.id, window.localStorage); } catch { /* room checks the provider if storage is unavailable */ }
+      handedOff = true;
+      nav({ to: "/live/$id", params: { id: data.id } });
+    } catch (error) {
+      if (mounted.current) toast.error(error instanceof Error ? error.message : 'Could not start Flex Live.');
+    } finally {
+      releaseStudioCameraStreams(heldCameras.current);
+      heldCameras.current = [];
+      if (!handedOff) { starting.current = false; if (mounted.current) setBusy(false); }
     }
-    nav({ to: "/live/$id", params: { id: data.id } });
   }
 
   const shownStreams = streams.filter(s => s.seller_id === user?.id || discoveryAllowed(preferences, s.title, s.tcg_tags ?? []));
@@ -209,6 +256,7 @@ function ShowOff() {
         )}
 
         <div className="mb-3"><CameraCheck /></div>
+        <FlexCameraPicker selected={selectedCameraIds} onChange={setSelectedCameraIds} disabled={busy} onScanningChange={setCameraScanning} />
 
         {/* ── Section 1: Title ── */}
         <div className="mb-3 space-y-2 pb-panel p-4">
@@ -318,7 +366,7 @@ function ShowOff() {
 
           <button
             onClick={() => startShowOff()}
-            disabled={busy || !title.trim() || !verified || tcgTags.length === 0}
+            disabled={busy || cameraScanning || !title.trim() || !verified || tcgTags.length === 0}
             className="w-full rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-500 py-3 text-sm font-bold text-white disabled:opacity-50"
           >
             {busy ? "Starting…" : "🎉 Go Flex Live"}
