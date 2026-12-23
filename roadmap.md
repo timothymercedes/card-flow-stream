@@ -1908,6 +1908,6 @@ Built in preview, not published. Real-device tests are still open.
 
 ## Reposts and Flex cameras — Dec 23 2026
 - [x] A repost carries the original post's reaction bar: reactions and comments made on a repost count on the original and show on every repost; the repost count shows on the original, for its author too.
-- [x] Flex host picture has its own box beside the chat and above the controls (Auction Live boxes unchanged); the Flex start page lists every connected camera once the browser allows the camera; the Flex room offers each other connected camera with one tap.
+- [x] Flex picture (host and viewers) has its own box beside the chat and above the controls (Auction Live boxes unchanged); own Reels show their repost count; the Flex start page lists every connected camera once the browser allows the camera; the Flex room offers each other connected camera with one tap.
 - [ ] Real two-camera check of Flex on the Owner's computer (cannot be simulated here), plus what Flex viewers see.
 

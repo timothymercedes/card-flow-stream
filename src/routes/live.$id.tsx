@@ -116,7 +116,7 @@ import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency
 import { envelopeAllowed } from "@/lib/smartShipping";
 import { classifyShipItem } from "@/lib/shippingRules";
 import { HIDE_ACTIVITY_KEY, newActivityState, stepActivity, type ActivityNotice } from "@/lib/liveActivity";
-import { flexHostVideoInsets, audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
+import { flexVideoInsets, audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
 import { CameraManager } from "@/components/live/CameraManager";
@@ -2892,11 +2892,11 @@ function LiveDetail() {
   const chatStripH = requestedChatStripH;
   const sideOn = !stacked && (showChat || hostSections) && !(buyerSections && viewerFull) && !(stream?.mode === "show_off" && flexImmersive);
   const sideW = sideOn ? sideWidth({ mode: showChat ? chatMode : "expanded", device, viewportW, preferred: chatWidthPref }) : 0;
-  // A Flex host's own picture gets the same kind of box as the Auction Live host's (beside the chat, above the
-  // controls); Flex viewers and "full screen" keep the picture behind the controls.
-  const flexHostBoxed = !!isSeller && stream?.mode === "show_off" && !flexImmersive;
-  const videoBoxStyle: React.CSSProperties = flexHostBoxed
-    ? flexHostVideoInsets({ stacked, side: sideW, panelH: bottomPanelHeight, device, viewportH })
+  // The picture of a Flex room gets its own box (beside the chat, above the controls) for the host and for viewers,
+  // so no panel covers part of a camera; only "full screen" puts the picture behind the controls.
+  const flexBoxed = stream?.mode === "show_off" && !flexImmersive;
+  const videoBoxStyle: React.CSSProperties = flexBoxed
+    ? flexVideoInsets({ stacked, side: sideW, panelH: bottomPanelHeight, device, viewportH })
     : videoInsets({ boxed, stacked, side: sideW, strip: chatStripH, panelH: bottomPanelHeight });
   const dragChatWidth = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -4844,7 +4844,7 @@ function LiveDetail() {
           )}
           <div
             className="pointer-events-auto absolute left-2 right-2 flex items-center gap-1.5"
-            style={{ bottom: boxed || flexHostBoxed ? 8 : bottomPanelHeight + 8 }}
+            style={{ bottom: boxed || flexBoxed ? 8 : bottomPanelHeight + 8 }}
           >
             {!isSeller && viewerCameras.length > 0 && (
               <button type="button" onClick={() => setFocusKey(null)} aria-pressed={!focusTile}

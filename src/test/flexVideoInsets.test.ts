@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { flexHostVideoInsets, minVideoHeight, videoInsets } from "@/lib/liveRoomLayout";
+import { flexVideoInsets, minVideoHeight, videoInsets } from "@/lib/liveRoomLayout";
 
-describe("Flex host picture box", () => {
+describe("Flex picture box", () => {
   it("sits beside the chat column and above the controls on a computer, like the Auction Live host's", () => {
-    const flex = flexHostVideoInsets({ stacked: false, side: 320, panelH: 150, device: "desktop", viewportH: 851 });
+    const flex = flexVideoInsets({ stacked: false, side: 320, panelH: 150, device: "desktop", viewportH: 851 });
     expect(flex).toEqual({ top: 0, left: 0, right: 320, bottom: 150 });
     expect(flex).toEqual(videoInsets({ boxed: true, stacked: false, side: 320, strip: 0, panelH: 150 }));
   });
   it("uses the full width on a phone and never shrinks the picture below its least height", () => {
-    const flex = flexHostVideoInsets({ stacked: true, side: 0, panelH: 700, device: "phone", viewportH: 844 });
+    const flex = flexVideoInsets({ stacked: true, side: 0, panelH: 700, device: "phone", viewportH: 844 });
     expect(flex.right).toBe(0);
     expect(844 - flex.bottom).toBeGreaterThanOrEqual(minVideoHeight("phone", 844));
   });

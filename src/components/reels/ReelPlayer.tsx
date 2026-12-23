@@ -87,7 +87,7 @@ function ReelCard({ reel, active, near, muted, onMute, onComments, onShare, onHi
           {media.url && <button type="button" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)} className={rail}>{paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}</button>}
           <button type="button" aria-label={muted ? "Turn sound on" : "Mute"} onClick={onMute} className={rail}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>
           <button type="button" aria-label="Likes and comments" onClick={onComments} className={rail}><MessageCircle className="h-5 w-5" /></button>
-          {!reel.mine && viewer && <PostRepostButton rail source="personal" postId={reel.postId} enabled={near} className={rail} />}
+          {viewer && <PostRepostButton rail source="personal" postId={reel.postId} enabled={near} className={rail} />}
           {near && <SaveItemButton rail source="reel" itemId={reel.id} className={rail} />}
           <button type="button" aria-label="Share" onClick={onShare} className={rail}><Share2 className="h-5 w-5" /></button>
           {!reel.mine && viewer && onHide && <button type="button" data-testid="reel-hide" aria-label={tx("Hide this post")} title={tx("Hide this post")} onClick={onHide} className={rail}><EyeOff className="h-5 w-5" /></button>}
