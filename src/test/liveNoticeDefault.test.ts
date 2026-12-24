@@ -1,36 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { liveNoticeMember } from "@/lib/liveNoticePreference";
-import { newActivityState, stepActivity, NOTICE_WINDOW_MS, LEAVE_GRACE_MS } from "@/lib/liveActivity";
+import { activityLine, newActivityState, stepActivity, NOTICE_WINDOW_MS, LEAVE_GRACE_MS } from "@/lib/liveActivity";
 
-describe.each(["Flex Live", "Auction Live"])("%s default participation notices", () => {
-  it.each(["host", "viewer"])("shows non-opted-in joins and departures to the %s without leaking names", (self) => {
-    const member = liveNoticeMember("member", [{ username: "PrivateName", liveNoticeOptIn: false }]);
+describe.each(["Flex Live", "Auction Live"])("%s join and leave lines", () => {
+  it.each(["host", "viewer"])("shows the member's username to the %s without any opt-in", (self) => {
+    const member = liveNoticeMember("member-id", [{ username: "johndoe" }]);
     let state = stepActivity(newActivityState(), [], 0, self).state;
     const join = stepActivity(state, [member], NOTICE_WINDOW_MS, self);
-    expect(join.notices.map((n) => n.text)).toEqual(["Someone joined the live."]);
+    expect(join.notices.map((n) => n.text)).toEqual(["johndoe joined live"]);
+    expect(join.notices[0]?.members).toEqual([{ key: "member-id", name: "johndoe" }]);
     state = stepActivity(join.state, [], NOTICE_WINDOW_MS + 1, self).state;
-    expect(stepActivity(state, [], NOTICE_WINDOW_MS + 1 + LEAVE_GRACE_MS, self).notices.map((n) => n.text)).toEqual(["Someone left the live."]);
+    const left = stepActivity(state, [], NOTICE_WINDOW_MS + 1 + LEAVE_GRACE_MS, self).notices;
+    expect(left.map((n) => n.text)).toEqual(["johndoe left live"]);
+    expect(left[0]?.members).toEqual([{ key: "member-id", name: "johndoe" }]);
   });
-  it("still uses a consented name", () => {
-    expect(liveNoticeMember("member", [{ username: "PublicName", liveNoticeOptIn: true }]).name).toBe("PublicName");
+  it("never says Someone: the old opt-in no longer hides a name", () => {
+    expect(liveNoticeMember("m", [{ username: "johndoe", liveNoticeOptIn: false, quiet: true } as { username: string }]).name).toBe("johndoe");
+    expect(liveNoticeMember("m", [{ username: "viewer" }, { username: "johndoe" }]).name).toBe("johndoe");
   });
-  it("keeps conflicting devices anonymous and blocks excluded members", () => {
-    const member = liveNoticeMember("blocked", [{ username: "PrivateName", liveNoticeOptIn: true }, { liveNoticeOptIn: false }]);
-    expect(member.name).toBe("Someone");
+  it("waits for a real name instead of announcing a nameless member", () => {
     const state = stepActivity(newActivityState(), [], 0, "host").state;
-    expect(stepActivity(state, [member], NOTICE_WINDOW_MS, "host", new Set(["blocked"])).notices).toEqual([]);
+    expect(stepActivity(state, [liveNoticeMember("m", [{ username: "viewer" }])], NOTICE_WINDOW_MS, "host").notices).toEqual([]);
+    expect(stepActivity(state, [liveNoticeMember("m", [{}])], NOTICE_WINDOW_MS, "host").notices).toEqual([]);
   });
-  it("does not duplicate anonymous joins when the name resolves or the member reconnects", () => {
-    let state = stepActivity(newActivityState(), [liveNoticeMember("member", [{}])], 0, "host").state;
+  it("never announces guests, blocked or removed members", () => {
+    const state = stepActivity(newActivityState(), [], 0, "host").state;
+    const roster = [liveNoticeMember("guest-1", [{ username: "visitor" }]), liveNoticeMember("blocked", [{ username: "blockedone" }])];
+    expect(stepActivity(state, roster, NOTICE_WINDOW_MS, "host", new Set(["blocked"])).notices).toEqual([]);
+  });
+  it("does not announce a brief reconnection twice", () => {
+    const member = liveNoticeMember("m", [{ username: "johndoe" }]);
+    let state = stepActivity(newActivityState(), [member], 0, "host").state;
     state = stepActivity(state, [], 1000, "host").state;
-    const back = stepActivity(state, [liveNoticeMember("member", [{ username: "PublicName", liveNoticeOptIn: true }])], NOTICE_WINDOW_MS, "host");
+    const back = stepActivity(state, [member], NOTICE_WINDOW_MS, "host");
     expect(back.notices).toEqual([]);
     expect(back.state.leaving.size).toBe(0);
   });
-  it("removes a now-private name from a join still waiting to appear", () => {
-    let state = stepActivity(newActivityState(), [], 0, "host").state;
-    state = stepActivity(state, [liveNoticeMember("member", [{ username: "PrivateName", liveNoticeOptIn: true }])], 1000, "host").state;
-    const changed = stepActivity(state, [liveNoticeMember("member", [{ username: "PrivateName", liveNoticeOptIn: false }])], NOTICE_WINDOW_MS, "host");
-    expect(changed.notices.map((notice) => notice.text)).toEqual(["Someone joined the live."]);
+  it("names two people, then counts the rest, and each shown name keeps its account", () => {
+    const people = ["ann", "bob", "cy", "dee"].map((n) => liveNoticeMember(`id-${n}`, [{ username: n }]));
+    const state = stepActivity(newActivityState(), [], 0, "host").state;
+    const notice = stepActivity(state, people, NOTICE_WINDOW_MS, "host").notices[0];
+    expect(notice?.text).toBe("ann, bob and 2 others joined live");
+    expect(activityLine("join", notice?.names ?? [])).toEqual({ shown: ["ann", "bob"], rest: 2, verb: "joined live" });
+    expect(notice?.members.slice(0, 2)).toEqual([{ key: "id-ann", name: "ann" }, { key: "id-bob", name: "bob" }]);
   });
 });

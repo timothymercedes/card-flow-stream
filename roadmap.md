@@ -1,3 +1,11 @@
+# Live chat usernames, user card and @ suggestions — Dec 24 2026 (Flex Live and Auction Live; nothing published; no database change)
+- [x] Owner decision: usernames always show on join and leave lines ("johndoe joined live" / "johndoe left live"); the opt-in and its two settings are removed. Guests, blocked and removed members are not announced.
+- [x] One card behind every username (join/leave lines, chat senders, @mentions) that opens over the show: Follow, Message sent from the card, Block, Report, Collab and moderator actions for host/mods, profile link in a new tab.
+- [x] @ suggestions in live chat ordered: in this live, people you follow, other members; never yourself, blocked or removed members.
+- [x] Preview checks with a simulated watcher, host and viewer in both show types (and signed out): username on the join line, card contents by role, quick message (stubbed, nothing sent), @ insert. 4 check runs pass.
+- [ ] Not verified: a real second member joining/leaving on a separate device, a real private message or block sent from the card, and the alert a tagged member receives.
+- [x] Owner reported Dec 24 2026 18:10 UTC that both EasyPost packages were delivered (Owner-reported; not read from the carrier here).
+
 # Live watcher actions and notices — Dec 24 2026
 - [x] Shared Collab panel, viewer list and watcher actions no longer read other members’ private verification fields; server age/host checks retained. Invite control tested with success and refusal; no real invites sent.
 - [x] Collab and pinned Back to dashboard in the watcher action menu; shared dialog opens above room controls. Desktop and 390×844 preview checks pass, including simulated invite click.
@@ -62,7 +70,7 @@
 - [x] Seller payouts on request: all 3 real seller accounts confirmed on request at 21:12 UTC; nothing to change.
 - [x] PB Bazaar: live CJ stock, cost and delivery quote match stored figures for one product (3 options).
 - [x] Owner decision: supplier checks stay valid for 72 hours; popular products go first and listed products receive three recheck turns per new-product turn. Product views are counted since Dec 21 (above).
-- [ ] Waiting on the carrier: USPS acceptance scan for 9400136208192325875717 (still "label created" at 21:17 UTC).
+- [x] Test package 9400136208192325875717: Owner reported both EasyPost packages delivered on Dec 24 2026 (Owner-reported; carrier record not re-read).
 - [x] Two-device live room test: Owner reported it good on Dec 21 2026 21:40 UTC (Owner-reported, not independently observed; individual items not itemised).
 - [ ] Waiting on the Owner: tax registrations; /admin/shipping-health reading; app builds.
 

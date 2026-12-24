@@ -13,7 +13,6 @@ import { messageSoundOn } from "@/lib/messageRules";
 import { isActivityVisibility, isMissingActivityStep, type ActivityVisibility } from "@/lib/memberActivity";
 import { refreshMemberActivity } from "@/lib/memberActivityStore";
 import { tx } from "@/lib/phase2Text";
-import { LiveNoticeChoice } from "@/components/live/LiveNoticePrivacy";
 import { preserveLiveChoices } from "@/lib/koRules";
 
 const CHANNELS: { key: NotifyChannel; label: string }[] = [{ key: "push", label: "Push" }, { key: "email", label: "Email" }, { key: "sms", label: "Text" }];
@@ -132,7 +131,6 @@ export function CommunicationPrefs({ userId, emailOn, onEmailMaster }: { userId:
 
   return (
     <>
-      <div className="rounded-xl bg-card p-4"><p className="mb-2 text-sm font-bold">Live notice privacy</p><LiveNoticeChoice userId={userId} /></div>
       <div className="rounded-xl bg-card p-4">
         <p className="text-sm font-bold">Choose alerts for each activity</p>
         <p className="mt-0.5 text-xs text-muted-foreground">Messages alert you in Chat with their own count; everything else shows in the bell. Pick which ones also reach you by push, email or text. Quiet hours and Do Not Disturb apply to all three.</p>

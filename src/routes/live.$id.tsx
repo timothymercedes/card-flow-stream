@@ -35,7 +35,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { recordPolicyAcceptance } from "@/lib/policy.functions";
 import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { useAuth } from "@/hooks/useAuth";
-import { useLiveNoticePreference } from "@/hooks/useLiveNoticePreference";
 import { useLiveChatNote } from "@/hooks/useLiveChatNote";
 import { LiveNoteBanner, LiveNoteComposer } from "@/components/live/LiveChatNote";
 import { KoRequestDialog } from "@/components/live/KoRequestDialog";
@@ -43,7 +42,9 @@ import { useKoAcceptPreference } from "@/hooks/useKoAcceptPreference";
 import { useKoIncomingRequests } from "@/hooks/useKoIncomingRequests";
 import { koAcceptForShow } from "@/lib/koRules";
 import { liveNoticeMember } from "@/lib/liveNoticePreference";
-import { LiveNoticePrivacy } from "@/components/live/LiveNoticePrivacy";
+import { UserAvatar } from "@/components/UserAvatar";
+import { LiveUserCard } from "@/components/live/LiveUserCard";
+import { MENTION_GROUP_LABEL, applyMention, mentionQuery, rankMentions, type MentionPerson } from "@/lib/liveMentions";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useRequireCardOnFile } from "@/hooks/useRequireCardOnFile";
 import {
@@ -116,7 +117,7 @@ import { broadcastReport, shouldSendReport, type BroadcastInput, type BroadcastR
 import { useCurrency, SUPPORTED_CURRENCIES, type Currency } from "@/lib/currency";
 import { envelopeAllowed } from "@/lib/smartShipping";
 import { classifyShipItem } from "@/lib/shippingRules";
-import { HIDE_ACTIVITY_KEY, newActivityState, stepActivity, type ActivityNotice } from "@/lib/liveActivity";
+import { HIDE_ACTIVITY_KEY, activityLine, newActivityState, stepActivity, type ActivityNotice } from "@/lib/liveActivity";
 import { flexVideoInsets, audienceHeightLimit, chatStripHeight, defaultChatMode, isChatMode, roomDevice, sideWidth, stackedRoom, videoInsets, SIDE_MAX, SIDE_MIN, type ChatMode } from "@/lib/liveRoomLayout";
 import { liveShippingCents } from "@/lib/liveEstimate";
 import { BuyerViewPanel, SecondCamera } from "@/components/live/BuyerCameraView";
@@ -340,6 +341,20 @@ function LiveDetail() {
   const snapshotRef = useRef(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [tagResults, setTagResults] = useState<any[]>([]);
+  // People this member follows, read once the first time they type "@" in a show.
+  const [followingForTags, setFollowingForTags] = useState<MentionPerson[]>([]);
+  const followingForTagsAsked = useRef<string | null>(null);
+  function loadFollowingForTags() {
+    if (!user || followingForTagsAsked.current === user.id) return;
+    followingForTagsAsked.current = user.id;
+    void (async () => {
+      const { data: rows, error } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id).order("created_at", { ascending: false }).limit(200);
+      const ids = (rows ?? []).map((r) => r.followee_id);
+      if (error || ids.length === 0) { if (error) followingForTagsAsked.current = null; return; }
+      const { data: people } = await supabase.rpc("public_profiles_by_ids", { _ids: ids });
+      setFollowingForTags((people ?? []).map((p) => ({ id: p.id, username: p.username, avatar_url: p.avatar_url })));
+    })();
+  }
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUsers, setShareUsers] = useState<any[]>([]);
   const [shareQuery, setShareQuery] = useState("");
@@ -497,7 +512,7 @@ function LiveDetail() {
   const [snipeOpen, setSnipeOpen] = useState(false);
   // 🆕 Chat moderation actions
   const [chatActions, setChatActions] = useState<any[]>([]);
-  const [chatActionMenu, setChatActionMenu] = useState<{ userId: string; username: string } | null>(
+  const [chatActionMenu, setChatActionMenu] = useState<{ userId?: string | null; username: string } | null>(
     null,
   );
   // 🆕 Mystery break (numbered slots 1..N)
@@ -1195,7 +1210,6 @@ function LiveDetail() {
   const toggleHideActivity = () => setHideActivity((v) => { try { window.localStorage.setItem(HIDE_ACTIVITY_KEY, v ? "0" : "1"); } catch { /* private browsing */ } return !v; });
   const activityExcludedRef = useRef<Set<string>>(new Set());
   const presenceNameRef = useRef("viewer");
-  const liveNoticeChoice = useLiveNoticePreference(user?.id);
   // K.O.: the host's saved "Accept KickOut Requests" choice is applied to each show they open, so it never resets.
   const koHostActive = !!isSeller && !!stream && stream.status !== "ended" && stream.mode !== "show_off";
   const koAcceptChoice = useKoAcceptPreference(user?.id, koHostActive);
@@ -1227,15 +1241,11 @@ function LiveDetail() {
       throw error;
     }
   }
-  const presenceConsentRef = useRef(false);
-  const presenceChoiceReadyRef = useRef(false);
   const presenceTrackRef = useRef<((name: string) => void) | null>(null);
   useEffect(() => {
     presenceNameRef.current = profile?.username || "viewer";
-    presenceConsentRef.current = liveNoticeChoice.on;
-    presenceChoiceReadyRef.current = liveNoticeChoice.ready;
     presenceTrackRef.current?.(presenceNameRef.current);
-  }, [profile?.username, liveNoticeChoice.on, liveNoticeChoice.ready]);
+  }, [profile?.username]);
   useEffect(() => {
     if (!id) return;
     const myKey = user?.id || `guest-${Math.random().toString(36).slice(2, 10)}`;
@@ -1260,9 +1270,8 @@ function LiveDetail() {
     // A member who leaves is announced only after the grace time, so the roster is rechecked on a timer.
     const timer = window.setInterval(step, 5000);
     presenceTrackRef.current = (name) => {
-      // Unknown/private consent sends anonymous presence, not a private name. The account key preserves reconnect dedupe.
-      const named = presenceChoiceReadyRef.current && presenceConsentRef.current;
-      if (subscribed && !cancelled) void ch.track({ username: named ? name : "viewer", liveNoticeOptIn: named, quiet: !named });
+      // Usernames always show on join and leave lines (Owner rule). The account key preserves reconnect dedupe.
+      if (subscribed && !cancelled) void ch.track({ username: name, liveNoticeOptIn: true, quiet: false });
     };
     ch.subscribe((status) => {
       if (status !== "SUBSCRIBED") { subscribed = false; synced = false; return; }
@@ -2732,9 +2741,22 @@ function LiveDetail() {
   activityExcludedRef.current = new Set([...myBlockedIds, ...streamBannedIds]);
   const publicChatRows = useMemo(() => {
     if (hideActivity || activityNotices.length === 0) return publicChatMessages;
-    const rows = [...publicChatMessages, ...activityNotices.map((n) => ({ id: n.id, is_activity: true, content: n.text, created_at: new Date(n.at).toISOString() }))];
+    const rows = [...publicChatMessages, ...activityNotices.map((n) => ({ id: n.id, is_activity: true, content: n.text, kind: n.kind, members: n.members, created_at: new Date(n.at).toISOString() }))];
     return rows.sort((x: any, y: any) => String(x.created_at).localeCompare(String(y.created_at)));
   }, [publicChatMessages, activityNotices, hideActivity]);
+  // "@" suggestions: people in this show first, then people the member follows, then everyone else.
+  const liveMentionPeople = useMemo(() => {
+    const people = new Map<string, MentionPerson>();
+    for (const v of liveViewers) people.set(v.user_id, { id: v.user_id, username: v.username, avatar_url: v.avatar_url });
+    for (const m of publicChatMessages.slice(-80)) if (m.user_id && m.username && !(m as any).is_system && !people.has(m.user_id)) people.set(m.user_id, { id: m.user_id, username: m.username });
+    return [...people.values()];
+  }, [liveViewers, publicChatMessages]);
+  const mentionSuggestions = useMemo(() => {
+    const tag = tagOpen ? mentionQuery(input) : null;
+    if (tag === null) return [];
+    return rankMentions(tag, { live: liveMentionPeople, following: followingForTags, members: tagResults as MentionPerson[] }, { selfId: user?.id, hidden: new Set([...myBlockedIds, ...streamBannedIds]) });
+  }, [tagOpen, input, liveMentionPeople, followingForTags, tagResults, user?.id, myBlockedIds, streamBannedIds]);
+
   const teamChatMessages = useMemo(() => mergeLiveTeamMessages(isStaff, shownChatMessages.filter((m) => ((m as any).audience || "public") !== "public"), modChat), [shownChatMessages, modChat, isStaff]);
 
   // The phone chat sits directly above the controls, whatever their height (host controls are much taller than a
@@ -4500,7 +4522,14 @@ function LiveDetail() {
   const chatTime = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
   const renderChatRow = (m: any) => {
                 if (m.legacyMod) return <div key={m.id} className="max-w-full rounded-lg bg-white/10 px-2 py-1 text-xs text-white"><span className="font-bold">@{m.username}</span><time className="ml-2 text-[10px] text-white/50" dateTime={m.created_at}>{chatTime(m.created_at)}</time><p className="whitespace-pre-wrap break-words">{m.content}</p></div>;
-                if (m.is_activity) return <p key={m.id} data-testid="activity-notice" className="w-full px-1 text-center text-[10px] italic leading-tight text-white/45">{m.content}</p>;
+                if (m.is_activity) {
+                  const line = activityLine(m.kind, (m.members as { name: string }[]).map((x) => x.name));
+                  const shown = (m.members as { key: string; name: string }[]).filter((x) => line.shown.includes(x.name));
+                  return <p key={m.id} data-testid="activity-notice" className="w-full px-1 text-center text-[11px] leading-tight text-white/55">
+                    {shown.map((member, i) => <span key={member.name}>{i > 0 && (line.rest === 0 ? " and " : ", ")}<button type="button" onClick={() => setChatActionMenu({ userId: member.key || null, username: member.name })} className="min-h-6 font-semibold text-white/85 underline-offset-2 hover:underline">{member.name}</button></span>)}
+                    {line.rest > 0 && ` and ${line.rest} ${line.rest === 1 ? "other" : "others"}`} {line.verb}
+                  </p>;
+                }
                 const parts = String(m.content).split(/(@[A-Za-z0-9_]+)/g);
                 const isBlocked = m.user_id && chatBlockSet.has(m.user_id);
                 const aud = (m as any).audience || "public";
@@ -4527,22 +4556,18 @@ function LiveDetail() {
                         {isHostMods ? "Host+Mods" : "Mods"}
                       </span>
                     )}
-                    {isStaff &&
-                    m.user_id &&
-                    m.user_id !== user?.id &&
-                    m.user_id !== stream.seller_id ? (
+                    {m.user_id ? (
                       <button
-                        onClick={() =>
-                          setChatActionMenu({ userId: m.user_id, username: m.username })
-                        }
+                        type="button"
+                        onClick={() => setChatActionMenu({ userId: m.user_id, username: m.username })}
                         className="mr-1.5 font-semibold text-live-foreground hover:underline"
-                        title="Mod actions"
+                        title={`Options for @${m.username}`}
                       >
                         @{m.username} <ActivityDot inline userId={m.user_id} />
                       </button>
                     ) : (
                       <span className="mr-1.5 font-semibold text-live-foreground">
-                        @{m.username} <ActivityDot inline userId={m.user_id} />
+                        @{m.username}
                       </span>
                     )}
                     {role && <span data-testid="chat-role-badge" title={role === "host" ? "Host of this show" : "Moderator of this show"} className={`mr-1.5 inline-flex items-center gap-0.5 rounded px-1 py-0.5 align-middle text-[9px] font-black uppercase tracking-wider ${role === "host" ? "bg-live text-live-foreground" : "bg-primary text-primary-foreground"}`}>{role === "mod" && <Shield className="h-2.5 w-2.5" />}{role === "host" ? "Host" : "Mod"}</span>}
@@ -4550,14 +4575,14 @@ function LiveDetail() {
                     {gifIdFromMessage(String(m.content)) ? <GifMessage compact content={String(m.content)} /> : <span className="break-words">
                       {parts.map((p, i) =>
                         p.startsWith("@") ? (
-                          <Link
+                          <button
                             key={i}
-                            to="/seller/$username"
-                            params={{ username: p.slice(1) }}
+                            type="button"
+                            onClick={() => setChatActionMenu({ username: p.slice(1) })}
                             className="font-semibold text-primary hover:underline"
                           >
                             {p}
-                          </Link>
+                          </button>
                         ) : (
                           <span key={i}>{p}</span>
                         ),
@@ -4607,7 +4632,6 @@ function LiveDetail() {
     <>
             <LiveComposerExtras extras={chatExtras} isStaff={isStaff} signedIn={!!user && !meBlockedOrBanned} />
             <form onSubmit={handleSend} className="relative flex gap-2">
-              <LiveNoticePrivacy userId={user?.id} />
               {isStaff && <LiveChatTools streamId={id} extras={chatExtras} isHost={!!isSeller}>
                 <LiveNoteComposer notes={liveNotes} />
                 <fieldset className="space-y-2 rounded-xl bg-muted p-3">
@@ -4628,22 +4652,22 @@ function LiveDetail() {
                   </div>
                 </fieldset>}
               </LiveChatTools>}
-              {tagOpen && tagResults.length > 0 && (
-                <div className="absolute bottom-full left-0 right-12 mb-2 max-h-48 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl">
-                  {tagResults.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        const next = input.replace(/@([A-Za-z0-9_]*)$/, `@${u.username} `);
-                        setInput(next);
-                        setTagOpen(false);
-                        setTagResults([]);
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
-                    >
-                      @{u.username}
-                    </button>
+              {tagOpen && mentionSuggestions.length > 0 && (
+                <div role="listbox" aria-label="People to tag" data-testid="mention-suggestions" className="absolute bottom-full left-0 right-12 z-20 mb-2 max-h-56 overflow-y-auto rounded-xl bg-card text-foreground shadow-xl ring-1 ring-border">
+                  {mentionSuggestions.map((s, i) => (
+                    <div key={s.person.id}>
+                      {mentionSuggestions[i - 1]?.group !== s.group && <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{MENTION_GROUP_LABEL[s.group]}</p>}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => { setInput(applyMention(input, s.person.username)); setTagOpen(false); setTagResults([]); }}
+                        className="flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted"
+                      >
+                        <UserAvatar username={s.person.username} avatarUrl={s.person.avatar_url ?? null} size="xs" noLink />
+                        <span className="min-w-0 truncate font-semibold">@{s.person.username}</span>
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -4657,10 +4681,11 @@ function LiveDetail() {
                 onChange={(e) => {
                   const v = e.target.value;
                   setInput(v);
-                  const m = v.match(/@([A-Za-z0-9_]*)$/);
-                  if (m) {
+                  const tag = chatAudience === "public" ? mentionQuery(v) : null;
+                  if (tag !== null) {
                     setTagOpen(true);
-                    searchUsers(m[1], setTagResults);
+                    loadFollowingForTags();
+                    searchUsers(tag, setTagResults);
                   } else {
                     setTagOpen(false);
                     setTagResults([]);
@@ -8118,61 +8143,22 @@ function LiveDetail() {
         />
       )}
 
-      {/* Chat-action menu (mod taps a username) */}
-      {chatActionMenu && isStaff && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
-          onClick={() => setChatActionMenu(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-card p-4 text-foreground shadow-2xl"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-bold">Mod actions · @{chatActionMenu.username}</p>
-              <button onClick={() => setChatActionMenu(null)}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                data-testid="mod-warn"
-                onClick={async () => { const target = chatActionMenu; setChatActionMenu(null); await sendMsg(moderatorWarningText(target.username), false, { audience: "public" }); toast.success(`Warning sent to @${target.username}`); }}
-                className="col-span-2 flex items-center justify-center gap-1 rounded-lg bg-yellow-500/20 py-2 text-xs font-bold text-yellow-200"
-              >
-                ⚠️ Send warning
-              </button>
-              {liveRestriction(chatActions, chatActionMenu.userId, Date.now()) !== "removed" && <><button
-                onClick={() => chatAction(chatActionMenu, "mute")}
-                className="flex items-center justify-center gap-1 rounded-lg bg-amber-500/20 py-2 text-xs font-bold text-amber-300"
-              >
-                <VolumeX className="h-3.5 w-3.5" /> Mute
-              </button>
-              <button
-                onClick={() => chatAction(chatActionMenu, "timeout", 5)}
-                className="flex items-center justify-center gap-1 rounded-lg bg-amber-600/20 py-2 text-xs font-bold text-amber-200"
-              >
-                <ClockIcon className="h-3.5 w-3.5" /> 5m timeout
-              </button>
-              <button
-                onClick={() => chatAction(chatActionMenu, "ban")}
-                className="flex items-center justify-center gap-1 rounded-lg bg-red-500/20 py-2 text-xs font-bold text-red-300"
-              >
-                <Ban className="h-3.5 w-3.5" /> Remove from this live
-              </button></>}
-              <button
-                onClick={() => chatAction(chatActionMenu, liveRestriction(chatActions, chatActionMenu.userId, Date.now()) === "removed" ? "unban" : "unmute")}
-                className="flex items-center justify-center gap-1 rounded-lg bg-primary/20 py-2 text-xs font-bold text-primary"
-              >
-                ✅ {liveRestriction(chatActions, chatActionMenu.userId, Date.now()) === "removed" ? "Let back in" : "Lift mute"}
-              </button>
-            </div>
-            <p className="mt-3 text-[10px] text-muted-foreground">
-              A warning is posted in Public Chat and alerts that member. Mute hides their chat & blocks bidding. Timeout expires automatically. A removal is for this live only and can be lifted any time.
-            </p>
-          </div>
-        </div>
-      )}
+      {/* One card behind every username in the room: join and leave lines, chat senders and @mentions. */}
+      <LiveUserCard
+        target={chatActionMenu}
+        onClose={() => setChatActionMenu(null)}
+        viewer={user && profile?.username ? { id: user.id, username: profile.username } : null}
+        streamId={id}
+        hostId={stream.seller_id}
+        isHost={!!isSeller}
+        modIds={modUserIdSet}
+        blockedIds={myBlockedIds}
+        mod={isStaff ? {
+          restriction: (userId) => liveRestriction(chatActions, userId, Date.now()),
+          warn: async (target) => { setChatActionMenu(null); await sendMsg(moderatorWarningText(target.username), false, { audience: "public" }); toast.success(`Warning sent to @${target.username}`); },
+          act: async (target, action) => { await chatAction(target, action, 5); },
+        } : undefined}
+      />
 
       {/* 🆕 Mystery Break panel — character editor + live claims + spin reveal */}
       {showBreakPanel && isSeller && (

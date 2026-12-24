@@ -88,7 +88,7 @@ describe("join and leave notices", () => {
     expect(run([[0, [m("a", "JohnDoe")]], [1000, [{ ...m("a", "JohnDoe"), quiet: true }]], [60000, []]])).toEqual([]);
   });
   it("announces a name that loads after presence connects", () => {
-    expect(run([[0, [m("a", "viewer")]], [NOTICE_WINDOW_MS, [m("a", "JohnDoe")]]])).toEqual(["JohnDoe joined the live."]);
+    expect(run([[0, [m("a", "viewer")]], [NOTICE_WINDOW_MS, [m("a", "JohnDoe")]]])).toEqual(["JohnDoe joined live"]);
   });
   it("cancels a pending departure when that member is blocked", () => {
     let state = stepActivity(newActivityState(), [m("a", "JohnDoe")], 0, "me").state;
@@ -97,7 +97,7 @@ describe("join and leave notices", () => {
   });
   it("announces a join and, after the grace time, a leave", () => {
     const t = NOTICE_WINDOW_MS;
-    expect(run([[0, []], [t, [m("a", "JohnDoe")]], [2 * t, []], [2 * t + LEAVE_GRACE_MS + t, []]])).toEqual(["JohnDoe joined the live.", "JohnDoe left the live."]);
+    expect(run([[0, []], [t, [m("a", "JohnDoe")]], [2 * t, []], [2 * t + LEAVE_GRACE_MS + t, []]])).toEqual(["JohnDoe joined live", "JohnDoe left live"]);
   });
   it("stays silent for a refresh or a short reconnection", () => {
     const t = NOTICE_WINDOW_MS;
@@ -105,17 +105,17 @@ describe("join and leave notices", () => {
   });
   it("provides one departure notice for Watchers when an existing viewer leaves", () => {
     expect(run([[0, [m("a", "JohnDoe")]], [1_000, []], [1_000 + LEAVE_GRACE_MS, []], [60_000, []]]))
-      .toEqual(["JohnDoe left the live."]);
+      .toEqual(["JohnDoe left live"]);
   });
   it("counts one account once, whatever number of devices it has open", () => {
     const t = NOTICE_WINDOW_MS;
-    expect(run([[0, []], [t, [m("a", "JohnDoe"), m("a", "JohnDoe")]], [2 * t, [m("a", "JohnDoe")]]])).toEqual(["JohnDoe joined the live."]);
+    expect(run([[0, []], [t, [m("a", "JohnDoe"), m("a", "JohnDoe")]], [2 * t, [m("a", "JohnDoe")]]])).toEqual(["JohnDoe joined live"]);
   });
   it("never announces guests, the viewer themself, quiet members or excluded members", () => {
     let state = newActivityState();
     state = stepActivity(state, [], 0, "me").state;
     const r = stepActivity(state, [m("guest-123", "x"), m("me", "Me"), { key: "q", name: "Quiet", quiet: true }, m("blocked", "Blocked"), m("ok", "Okay")], NOTICE_WINDOW_MS, "me", new Set(["blocked"]));
-    expect(r.notices.map((n) => n.text)).toEqual(["Okay joined the live."]);
+    expect(r.notices.map((n) => n.text)).toEqual(["Okay joined live"]);
   });
   it("groups a busy show into one line and limits how often lines appear", () => {
     const names = ["A1", "B2", "C3", "D4", "E5"].map((n) => m(n));
@@ -124,9 +124,9 @@ describe("join and leave notices", () => {
     const quick = stepActivity(state, names.slice(0, 2), 1_000, "me"); state = quick.state;
     expect(quick.notices).toEqual([]); // inside the window: held back
     const later = stepActivity(state, names, NOTICE_WINDOW_MS, "me");
-    expect(later.notices.map((n) => n.text)).toEqual(["A1, B2 and 3 others joined the live."]);
-    expect(activityText("leave", ["A", "B"])).toBe("A and B left the live.");
-    expect(activityText("join", ["A", "B", "C"])).toBe("A, B and 1 other joined the live.");
+    expect(later.notices.map((n) => n.text)).toEqual(["A1, B2 and 3 others joined live"]);
+    expect(activityText("leave", ["A", "B"])).toBe("A and B left live");
+    expect(activityText("join", ["A", "B", "C"])).toBe("A, B and 1 other joined live");
   });
   it("says nothing when someone joins and leaves within one window", () => {
     let state = newActivityState();

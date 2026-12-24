@@ -465,7 +465,7 @@ export function LiveSellerDashboard({
             {tab === "watchers" && activityNotices.some((notice) => notice.kind === "leave") && (
               <div role="log" aria-label="Watcher departures" className="mb-2 border-b border-white/10 px-2 py-2">
                 {activityNotices.filter((notice) => notice.kind === "leave").slice(-10).reverse().map((notice) => (
-                  <p key={notice.id} className="break-words py-1 text-xs text-white/60">{notice.text.replace(/left the live\.$/, "left the chat.")}</p>
+                  <p key={notice.id} className="break-words py-1 text-xs text-white/60">{notice.text.replace(/left live$/, "left the chat")}</p>
                 ))}
               </div>
             )}
