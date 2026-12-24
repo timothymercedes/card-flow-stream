@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterInvestigations, groupAlerts, groupSessions, sessionForEvent, type SecurityEvent } from "./signInAlerts";
-import { isRelatedSession, isUnfamiliarDevice, shouldAnnounce } from "./loginAlert";
+import { isRelatedSession, isUnfamiliarDevice, requestNetworkAddress, shouldAnnounce } from "./loginAlert";
 
 const ev = (id: string, user: string, event: string, risk: string, at: string, status = "open"): SecurityEvent => ({ id, user_id: user, event, risk_level: risk, status, created_at: at, country: null, resolved_at: null, resolution_note: null });
 const events = [
@@ -53,6 +53,20 @@ describe("repeated new-device alerts from one browser", () => {
     expect(isRelatedSession(history, "chrome", "home")).toBe(true);
     expect(isRelatedSession(history, null, "home")).toBe(false);
     expect(isUnfamiliarDevice(history, "d2")).toBe(true); // still an alert either way
+  });
+  it("groups sign-ins that report no network only with each other, so they are announced once a day too", () => {
+    const history = [{ device_hash: "d1", ua_hash: "chrome", network_hash: null }, { device_hash: "d0", ua_hash: "chrome", network_hash: "home" }];
+    expect(isRelatedSession(history, "chrome", null)).toBe(true);
+    expect(isRelatedSession(history, "firefox", null)).toBe(false);
+    expect(isRelatedSession([{ device_hash: "d0", ua_hash: "chrome", network_hash: "home" }], "chrome", null)).toBe(false);
+    expect(isRelatedSession([{ device_hash: "d1", ua_hash: "chrome", network_hash: null }], "chrome", "cafe")).toBe(false);
+    expect(shouldAnnounce({ newCountry: false, related: true, announcedInLastDay: true })).toBe(false);
+  });
+  it("takes the network from the address the hosting edge saw before a forwarded one", () => {
+    expect(requestNetworkAddress("203.0.113.9", "198.51.100.1")).toBe("203.0.113.9");
+    expect(requestNetworkAddress(null, "198.51.100.1, 10.0.0.1")).toBe("198.51.100.1");
+    expect(requestNetworkAddress(undefined, undefined)).toBeNull();
+    expect(requestNetworkAddress("not an address", "")).toBeNull();
   });
   it("announces a related session once a day, and a new country or unrelated device every time", () => {
     expect(shouldAnnounce({ newCountry: false, related: true, announcedInLastDay: true })).toBe(false);

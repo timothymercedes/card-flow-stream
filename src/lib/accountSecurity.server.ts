@@ -20,9 +20,10 @@ function networkOf(ip: string): string {
   if (ip.includes(":")) return ip.split(":").slice(0, 4).join(":");
   return ip.split(".").slice(0, 3).join(".");
 }
-/** A short label for "this kind of browser on this network", built from the two one-way hashes; null when either is unknown. */
+/** A short label for "this kind of browser on this network", built from the two one-way hashes; null when the browser is unknown.
+ *  A sign-in with no network reported gets its own label ("none"), so those are grouped only with each other. */
 export function sessionKey(uaHash: string | null, networkHash: string | null): string | null {
-  return uaHash && networkHash ? `${uaHash.slice(0, 10)}.${networkHash.slice(0, 10)}` : null;
+  return uaHash ? `${uaHash.slice(0, 10)}.${networkHash ? networkHash.slice(0, 10) : "none"}` : null;
 }
 async function event(userId: string | null, name: string, level: string, details: Record<string, unknown>) {
   await db.from("security_events").insert({ user_id: userId, event: name, risk_level: level, details });
@@ -51,12 +52,14 @@ async function alertOwnersOfStaffLogin(userId: string, what: string) {
 export async function recordSessionSignal(s: SignalInput) {
   const device_hash = protectId("device", s.deviceId);
   const since6h = new Date(Date.now() - 6 * 3_600_000).toISOString();
-  const { data: recent } = await db.from("account_security_signals").select("id").eq("user_id", s.userId).eq("device_hash", device_hash).gte("created_at", since6h).limit(1);
+  const [{ data: recent }, { data: prior }] = await Promise.all([
+    db.from("account_security_signals").select("id").eq("user_id", s.userId).eq("device_hash", device_hash).gte("created_at", since6h).limit(1),
+    db.from("account_security_signals").select("device_hash,ua_hash,network_hash,country,lat,lon,created_at").eq("user_id", s.userId).order("created_at", { ascending: false }).limit(200),
+  ]);
   if (recent?.length) return { recorded: false };
 
   const ip_hash = s.ip ? protectId("ip", s.ip) : null;
   const network_hash = s.ip ? protectId("net", networkOf(s.ip)) : null;
-  const { data: prior } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash,country,lat,lon,created_at").eq("user_id", s.userId).order("created_at", { ascending: false }).limit(200);
   const now = new Date().toISOString();
   const ua_hash = s.userAgent ? protectId("ua", s.userAgent) : null;
   await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon });

@@ -21,9 +21,17 @@ export type SignalHistory = { device_hash: string | null; ua_hash?: string | nul
  * A new device ID from the same kind of browser on the same network this account already used. It is still
  * recorded as an alert and is never treated as trusted; it only lets repeated alerts from one browser be shown
  * together and announced once a day instead of every time. A shared network alone never counts.
+ * Where no network is reported at all (the preview and test browsers), a sign-in can only match earlier sign-ins
+ * that also had none: it is never matched to a known network, and a known network is never matched to it.
  */
 export function isRelatedSession(history: readonly SignalHistory[], uaHash: string | null, networkHash: string | null): boolean {
-  return !!uaHash && !!networkHash && history.some((h) => h.ua_hash === uaHash && h.network_hash === networkHash);
+  if (!uaHash) return false;
+  return history.some((h) => h.ua_hash === uaHash && (h.network_hash ?? null) === (networkHash ?? null));
+}
+/** The network a request came from: the address the hosting edge saw, which a caller cannot rewrite, before any forwarded one. */
+export function requestNetworkAddress(edgeAddress: string | null | undefined, forwarded: string | null | undefined): string | null {
+  const pick = (v: string | null | undefined) => { const t = (v ?? "").split(",")[0]?.trim() ?? ""; return /^[0-9a-fA-F.:]{3,45}$/.test(t) ? t : null; };
+  return pick(edgeAddress) ?? pick(forwarded);
 }
 /** Whether to announce this alert: always for a new country or an unrelated device; a related session once per day. */
 export function shouldAnnounce(input: { newCountry: boolean; related: boolean; announcedInLastDay: boolean }): boolean {

@@ -5,6 +5,7 @@ import { useRealtimeChannel } from "@/lib/realtime";
 import type { Notice } from "@/lib/notificationCenter";
 import { createNotificationFeed, type NoticeFeedState } from "@/lib/notificationFeed";
 import { recallPage, rememberPage } from "@/lib/pageMemory";
+import { forgetRecent, recentRead } from "@/lib/recentRead";
 
 // General alerts exclude private/group messages, invitations, replies and reactions by destination.
 // Chat alerts retain their independent count and history.
@@ -31,7 +32,8 @@ export function useNotifications(limit = 200) {
     const shown = userId ? recallPage<NoticeFeedState>(userId, memoryKey) : null;
     setResult({ userId, state: shown ?? { ...blank, loading: !!userId } });
     if (!userId) { feed.current = null; return; }
-    const current = createNotificationFeed(async (offset, size) => {
+    // A page that mounts the bell twice while it opens gets one read; a change or a live update always reads again.
+    const current = createNotificationFeed((offset, size) => recentRead(`notices:${userId}:${limit}:${offset}:${size}`, 3_000, async () => {
       const [rows, unread] = await Promise.all([
         supabase.from("notifications").select("id,type,body,link,read,created_at")
           .eq("user_id", userId).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS)
@@ -43,7 +45,7 @@ export function useNotifications(limit = 200) {
       if (rows.error || unread.error) throw new Error("Notification read failed");
       const items = (rows.data ?? []) as Notice[];
       return { items: items.slice(0, size), unreadCount: unread.count ?? 0, hasMore: items.length > size };
-    }, limit, next => { if (!next.loading && !next.loadingMore && !next.error) rememberPage(userId, memoryKey, next); setResult({ userId, state: next }); }, shown);
+    }), limit, next => { if (!next.loading && !next.loadingMore && !next.error) rememberPage(userId, memoryKey, next); setResult({ userId, state: next }); }, shown);
     feed.current = current;
     let asked = Date.now();
     void current.reload();
@@ -60,13 +62,20 @@ export function useNotifications(limit = 200) {
     };
   }, [userId, limit, memoryKey]);
 
-  const reload = useCallback(async () => { await feed.current?.reload(); }, []);
+  const reload = useCallback(async () => { if (userId) forgetRecent(`notices:${userId}:`); await feed.current?.reload(); }, [userId]);
+  // Several notices written together (one event often writes more than one) are read once, not once each.
+  const burst = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reloadSoon = useCallback(() => {
+    if (burst.current) return;
+    burst.current = setTimeout(() => { burst.current = null; void reload(); }, 400);
+  }, [reload]);
+  useEffect(() => () => { if (burst.current) { clearTimeout(burst.current); burst.current = null; } }, [userId]);
   const loadMore = useCallback(async () => { await feed.current?.loadMore(); }, []);
   useRealtimeChannel(
     { name: `notif-center-${userId ?? "none"}-${channelId}`, enabled: !!userId },
     channel => channel.on("postgres_changes" as any,
       { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId ?? ""}` },
-      () => { void reload(); }),
+      () => { reloadSoon(); }),
   );
 
   const markRead = useCallback(async (ids: string[]) => {
@@ -75,6 +84,7 @@ export function useNotifications(limit = 200) {
     const { error } = await supabase.from("notifications").update({ read: true })
       .eq("user_id", userId).eq("read", false).in("id", ids);
     if (error) throw new Error("The notice couldn’t be marked as read.");
+    forgetRecent(`notices:${userId}:`);
     await current?.reload();
   }, [userId]);
   const markAllRead = useCallback(async () => {
@@ -83,6 +93,7 @@ export function useNotifications(limit = 200) {
     const { error } = await supabase.from("notifications").update({ read: true })
       .eq("user_id", userId).eq("read", false).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
     if (error) throw new Error("Notices couldn’t be marked as read.");
+    forgetRecent(`notices:${userId}:`);
     await current?.reload();
   }, [userId]);
   // Clearing only takes a notice off the member's own notification screens: the row is kept (dismissed_at) and
@@ -93,6 +104,7 @@ export function useNotifications(limit = 200) {
     const { error } = await supabase.from("notifications").update({ dismissed_at: new Date().toISOString(), read: true })
       .eq("user_id", userId).is("dismissed_at", null).in("id", ids);
     if (error) throw new Error("The notice couldn’t be cleared.");
+    forgetRecent(`notices:${userId}:`);
     await current?.reload();
   }, [userId]);
   const clearAll = useCallback(async () => {
@@ -101,6 +113,7 @@ export function useNotifications(limit = 200) {
     const { error } = await supabase.from("notifications").update({ dismissed_at: new Date().toISOString(), read: true })
       .eq("user_id", userId).is("dismissed_at", null).not("type", "in", GENERAL_EXCLUDED_TYPES).or(GENERAL_LINKS);
     if (error) throw new Error("Notices couldn’t be cleared.");
+    forgetRecent(`notices:${userId}:`);
     await current?.reload();
   }, [userId]);
 

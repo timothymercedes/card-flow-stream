@@ -6,8 +6,10 @@
 - [x] Posts near the screen ask for their reactions and comments in one combined request (each post still checked separately on the server); applies to feed, profiles, reposts and picture views. Checked in preview: feed 6 posts in 1 request, profile 4 posts in 1 request, none unavailable.
 - [x] Incoming-call check backs off from 5 to 15 seconds while no call is ringing or running; the instant signal is unchanged.
 - [x] Biggest shared delay found by timing profile, Home, Marketplace, feed, Vault and orders: every signed-in background request checked the sign-in and account status twice, one after another. Now checked once (both answers still required) and handed to the beta rule for the same token only. Simplest requests 1.2-1.3s -> about 0.7s; profile read 3.2s -> 1.8-2.1s; profile settles 7.4s -> 5.8s. 4,425 tests pass; independent review clean.
-- [ ] Still slow, not changed: three checks remain one after another on every request (merging them needs a database change and Owner approval); notifications are read 8 times per page; the session record takes about 2s in the background on every page.
-- [ ] Not measured: timings on the published site. The combined request itself still took 1.3-3.9s in preview. Not published.
+- [x] Dec 24 (platform-wide, every member): alerts are read once when a page opens (was twice) and bursts of live updates are read once; the background sign-in record waits 4s so it no longer competes with the page.
+- [x] Dec 24: repeated new-device sign-in alerts. Sign-ins that report no network (preview, test browsers) are grouped with each other by browser kind and announced once a day; every one is still recorded; a new country or unrelated device still announces every time; network taken from the hosting edge's address first. Checked in preview with 4 fresh browsers: 1 announced, 3 recorded without a notice.
+- [ ] Still slow, not prepared: three checks remain one after another on every signed-in request; merging them needs a database change with a rehearsal and Owner approval.
+- [ ] Not measured: timings on the published site. Not published.
 
 # Flex layout and settings alignment — Dec 23 2026
 - [x] Flex uses separate video/chat/tool sections on phones and upright tablets; existing desktop column and host Watchers/Mods retained without commerce tabs. Consolidated camera/microphone/co-host/filter/sound/full-screen entries; Auction Live branches unchanged.

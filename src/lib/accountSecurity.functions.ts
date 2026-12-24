@@ -10,13 +10,14 @@ export const recordSessionSignalFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { getRequest, getRequestIP, getRequestHeader } = await import("@tanstack/react-start/server");
     const { recordSessionSignal } = await import("./accountSecurity.server");
+    const { requestNetworkAddress } = await import("./loginAlert");
     const cf = (getRequest() as any)?.cf ?? {};
     const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
     try {
       return await recordSessionSignal({
         userId: context.userId,
         deviceId: data.deviceId,
-        ip: getRequestIP({ xForwardedFor: true }) ?? null,
+        ip: requestNetworkAddress(getRequestHeader("cf-connecting-ip"), getRequestIP({ xForwardedFor: true })),
         userAgent: getRequestHeader("user-agent") ?? null,
         country: (cf.country ?? getRequestHeader("cf-ipcountry") ?? null) as string | null,
         lat: num(cf.latitude),
