@@ -61,7 +61,7 @@ export function StripeCheckout(props: Props) {
     })();
     return () => { cancelled = true; };
   }, [props.sellerId, ids, create, version, delivery, testDelivery, environment]);
-  if (testDelivery && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} environment={environment ?? "sandbox"} onContinue={(selection, option) => setDelivery({ selection, option })} />;
+  if (environment && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} environment={environment} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
     {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">{tx("Delivery")}: {delivery.option.buyerCents === 0 ? tx("Free") : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>{tx("Change")}</Button></div>}
     {testCheckout && <p className="border-b border-border pb-3 text-sm text-muted-foreground" role="status">{tx("Test mode — no real money charged; your orders remain unpaid.")}</p>}

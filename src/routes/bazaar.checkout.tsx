@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs, useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -20,9 +20,8 @@ import { Lock as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
-// PB Bazaar is sandbox-only here. Both the browser key and payment environment come from the
-// server's verified test configuration, never a missing build-time token or a caller-selected mode.
-const stripePromise = typeof window !== "undefined" ? checkoutStripeJs("sandbox").catch(() => null) : null;
+// PB Bazaar payments exist only as test payments so far. The server says which environment this address uses:
+// the published site takes real payments only, so there this page says checkout isn't open and loads no payment form.
 const PENDING_CART_ORDER_KEY = "pbl-bazaar-pending-cart-order";
 
 type Search = { product?: string; variant?: string; qty?: number; from?: "cart" };
@@ -50,11 +49,13 @@ function CheckoutPage() {
     ? [{ productId: search.product!, variantId: search.variant!, quantity: search.qty ?? 1 }]
     : search.from === "cart" ? cart.items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })) : [];
   const ready = buyNow || cart.ready;
+  const environment = useCheckoutEnvironment();
   return <AppShell><div className="mx-auto max-w-3xl space-y-6 px-3 py-5 sm:px-5">
     <Button asChild variant="ghost" size="sm"><Link to={buyNow ? "/bazaar/products/$id" : "/bazaar/cart"} params={{ id: search.product ?? "" }}><ArrowLeft />{tx("Back")}</Link></Button>
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Checkout</>} subtitle={<>{tx("PB Bazaar retail order")}</>} /></div>
-    <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">{tx("Test mode — use card 4242 4242 4242 4242. No real money is charged.")}</p>
-    {loading || !ready ? <p>{tx("Loading…")}</p>
+    {environment === "sandbox" && <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">{tx("Test mode — use card 4242 4242 4242 4242. No real money is charged.")}</p>}
+    {environment === "live" ? <section role="status" className="space-y-3 border-t border-border pt-5"><h2 className="font-semibold">{tx("PB Bazaar checkout isn't open yet")}</h2><p className="text-muted-foreground">{tx("You can browse and save items to your cart. Nothing can be charged here until checkout opens.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
+      : loading || !ready || !environment ? <p>{tx("Loading…")}</p>
       : !user ? <section className="space-y-3 border-t border-border pt-5"><p>{tx("Sign in to check out. Your cart stays saved.")}</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>{tx("Sign in")}</Link></Button></section>
       : !lines.length ? <section className="space-y-3 border-t border-border pt-5"><p className="text-muted-foreground">{tx("Nothing to check out.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
       : <CheckoutForm source={source} lines={lines} email={user.email ?? ""} />}
@@ -70,6 +71,7 @@ function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; li
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [secret, setSecret] = useState<string>();
+  const stripePromise = useMemo(() => checkoutStripeJs("sandbox").catch(() => null), []);
   const rows = useMemo(() => lines.map((l) => {
     const p = products.data?.find((x) => x.id === l.productId);
     return { ...l, product: p, variant: p?.bazaar_product_variants.find((v) => v.id === l.variantId) };

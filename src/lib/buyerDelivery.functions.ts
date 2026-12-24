@@ -8,6 +8,9 @@ export const getBuyerDeliveryChoices = createServerFn({method:"POST"})
     const {supabaseAdmin} = await import("@/integrations/supabase/client.server");
     const {quoteBuyerDelivery,resetLiveDeliveryChoice} = await import("./buyerDelivery.server");
     try {
+      // The address decides the environment; a request for the other one is refused.
+      const {assertCheckoutEnvironment,onLiveSite} = await import("./paymentClients.server");
+      assertCheckoutEnvironment(data.environment ?? (onLiveSite() ? "live" : "sandbox"));
       if (data.environment==="live") await resetLiveDeliveryChoice(supabaseAdmin,context.userId,data.orderIds);
       return {ok:true as const,...await quoteBuyerDelivery(supabaseAdmin,context.userId,data.orderIds,{live:data.environment==="live"})}; }
     catch(error) { return {ok:false as const,error:error instanceof Error?error.message:"Delivery choices unavailable"}; }

@@ -43,7 +43,8 @@ export const createSafeCheckoutTest = createServerFn({ method: "POST" })
     if (error || !roles?.length) return { error: "Admin access required." };
     try { data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]); }
     catch { return { error: "Invalid return address." }; }
-    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
+    const { createStripeClient, getStripeErrorMessage, onLiveSite } = await import("@/lib/paymentClients.server");
+    if (onLiveSite()) return { error: "Test checkouts run only in the private test environment, never on the live site." };
     try {
       const stripe = createStripeClient("sandbox");
       const found = await stripe.customers.search({ query: `metadata['userId']:'${context.userId}'`, limit: 1 });

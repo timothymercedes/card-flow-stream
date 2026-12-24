@@ -1,3 +1,11 @@
+# Production payments only — Owner directive Dec 24 2026 20:21 UTC (preview; nothing published; no database change)
+- [x] The published site refuses every test payment on the server: test checkout, test payment client, test browser key and test notices; a caller can no longer ask for the other environment (Marketplace checkout, cart totals, delivery choices, boosts, staff test checkout).
+- [x] PB Bazaar checkout and cart, Local Pickup checkout and the staff Checkout test screen no longer show test wording or a test payment form on the published site; they say checkout isn't open yet. Seven languages.
+- [x] Read-only production check: go-live complete; real account PullBid Live takes charges and payouts (manual schedule); three real notice destinations enabled; real and test keys stored under separate names; New York the only tax registration.
+- [ ] Takes effect on pullbidlive.com only after publishing (Owner approval). Until then the published PB Bazaar checkout still shows the test-card line.
+- [ ] Not verified: a real purchase end to end on the published site; the value of the sales release setting (only its presence is visible).
+- [ ] Owner decision 20:49 UTC: switch PB Bazaar and Local Pickup to real payments. Needs a rehearsed database change each (PB Bazaar orders accept only test payments; Local Pickup payment steps are test-only), real payment notices, refunds and accounting for both, then Owner approval. Supplier ordering and paid identity checks are separate decisions.
+
 # Remaining work pass — Dec 24 2026 evening (preview only; no database change; nothing published)
 - [x] Flex/Auction Companion Mode cameras: the host's second device now lists the broadcasting device's cameras and can change layout (Solo/Split/Grid), main camera and microphone there. It never starts, stops or moves a broadcast. Correction: Flex shows DO have a browser-camera link (kept in the private credentials table); the earlier "no link" reading was wrong.
 - [x] Safety fix: a companion device no longer shows "Set up Flex cameras" (that button replaced the broadcast address and would have cut the running broadcast).

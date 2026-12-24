@@ -17,6 +17,20 @@ export const NO_REQUEST_MESSAGE = "The payment environment could not be determin
 export const LIVE_ONLY_MESSAGE = "Real payments run only on the published site. Nothing was charged.";
 export const SHARED_RECORDS_MESSAGE = "This payment step is test-only here and needs the separate test environment, because this preview shares the app's real records. Nothing was charged or saved.";
 export const TEST_NOT_SET_UP_MESSAGE = "Test payments are not set up, so no payment step was run.";
+export const TEST_NOT_ON_LIVE_SITE_MESSAGE = "Test payments are not available on the live site. Nothing was charged.";
+
+/**
+ * Each address has exactly one payment environment: the published site takes real payments only, every other
+ * address test payments only. A caller can never choose the other one and nothing switches between them (Owner rule, Dec 24 2026).
+ */
+export function checkoutEnvironmentFor(mode: PaymentMode): "sandbox" | "live" {
+  return mode === "live" ? "live" : "sandbox";
+}
+/** Null when the requested environment is the one this address uses. */
+export function environmentProblem(mode: PaymentMode, environment: "sandbox" | "live"): string | null {
+  if (environment === checkoutEnvironmentFor(mode)) return null;
+  return mode === "live" ? TEST_NOT_ON_LIVE_SITE_MESSAGE : LIVE_ONLY_MESSAGE;
+}
 
 /** Decided from the build and the request's own address; never from caller input. No address outside development means refuse. */
 export function paymentModeFor(development: boolean, hostname: string | null): PaymentMode {

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { availabilityLabel, deliveryWindow } from "@/lib/bazaarPricing";
 import { ShoppingCart as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
+import { useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
 
 export const Route = createFileRoute("/bazaar/cart")({
   head: () => ({ meta: [{ title: "Your Multi-Store Cart — PB Bazaar" }, { name: "description", content: "Review your PB Bazaar products, selected options, stock and shipping by store." }, { property: "og:title", content: "Your PB Bazaar Cart" }, { property: "og:description", content: "A separate multi-store shopping cart for PB Bazaar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -29,6 +30,7 @@ function CartPage() {
   </div></AppShell>;
 }
 function CartContents({ items, update }: { items: CartItem[]; update: (transform: (previous: CartItem[]) => CartItem[]) => void }) {
+  const environment = useCheckoutEnvironment();
   const ids = [...new Set(items.map((i) => i.productId))].sort();
   const { user } = useAuth();
   const options = queryOptions({ queryKey: ["bazaar-cart-check", ids, !!user], queryFn: () => loadCheckoutProducts(ids, !!user), staleTime: 0, refetchOnWindowFocus: "always" as const, refetchOnMount: "always" as const, refetchInterval: 60000 });
@@ -56,6 +58,6 @@ function CartContents({ items, update }: { items: CartItem[]; update: (transform
         </article>)}</div>
       </section>)}
     </div>
-    <aside className="space-y-4 border-t border-border pt-4"><h2 className="text-lg font-bold">Summary</h2><div className="flex justify-between gap-3"><span>{needsReview ? "Available items subtotal" : "Items subtotal"}</span><strong>{formatCents(total)}</strong></div><p className="text-sm text-muted-foreground">Shipping is shown for your address at checkout, before you pay. Items may arrive in separate packages.</p>{needsReview && <p className="text-sm text-destructive">Some items need your review.</p>}{needsReview || !total ? <Button className="w-full" disabled>Review items to check out</Button> : <Button asChild className="w-full"><Link to="/bazaar/checkout" search={{ from: "cart" }}>Checkout</Link></Button>}<p className="text-xs text-muted-foreground">Sales tax is calculated for your address at checkout. Test mode only — no real money is charged.</p></aside>
+    <aside className="space-y-4 border-t border-border pt-4"><h2 className="text-lg font-bold">Summary</h2><div className="flex justify-between gap-3"><span>{needsReview ? "Available items subtotal" : "Items subtotal"}</span><strong>{formatCents(total)}</strong></div><p className="text-sm text-muted-foreground">Shipping is shown for your address at checkout, before you pay. Items may arrive in separate packages.</p>{needsReview && <p className="text-sm text-destructive">Some items need your review.</p>}{needsReview || !total ? <Button className="w-full" disabled>Review items to check out</Button> : environment === "live" ? <Button className="w-full" disabled>Checkout isn't open yet</Button> : <Button asChild className="w-full"><Link to="/bazaar/checkout" search={{ from: "cart" }}>Checkout</Link></Button>}<p className="text-xs text-muted-foreground">{environment === "live" ? "Your cart is saved. Nothing can be charged until PB Bazaar checkout opens." : `Sales tax is calculated for your address at checkout.${environment === "sandbox" ? " Test mode only — no real money is charged." : ""}`}</p></aside>
   </div>;
 }

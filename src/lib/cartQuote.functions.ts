@@ -8,6 +8,8 @@ export const getCartQuote = createServerFn({ method: "POST" }).middleware([requi
   .inputValidator((input: unknown) => z.object({ sellerId: z.string().uuid(), orderIds: z.array(z.string().uuid()).min(1).max(50), environment: z.enum(["sandbox", "live"]) }).parse(input))
   .handler(async ({ data, context }): Promise<CartQuote> => {
     try {
+      const { assertCheckoutEnvironment } = await import("./paymentClients.server");
+      assertCheckoutEnvironment(data.environment);
       const { quoteCart } = await import("./cartQuote.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       return await quoteCart(context.supabase, supabaseAdmin, context.userId, data);

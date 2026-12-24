@@ -11,6 +11,8 @@ export const CHECKOUT_HOLD_SECONDS = 33 * 60; // > Stripe's 30-minute minimum, l
 export const STRIPE_MIN_SESSION_SECONDS = 30 * 60;
 export const MAX_LINE_QUANTITY = 50;
 export const MAX_CART_LINES = 50;
+/** Shown wherever PB Bazaar cannot take a payment yet: real payments are not switched on, and the live site never offers test ones. */
+export const BAZAAR_CHECKOUT_NOT_OPEN = "PB Bazaar checkout isn't open yet. No payment was taken.";
 export const BAZAAR_TAX_CODE = "txcd_99999999"; // general tangible goods
 
 export type CheckoutSource = "buy_now" | "cart";

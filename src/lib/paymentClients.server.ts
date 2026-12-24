@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import {
   identityProblem, isProductionBackend, isTestSecretKey, paymentModeFor,
-  LIVE_ONLY_MESSAGE, SHARED_RECORDS_MESSAGE, TEST_NOT_SET_UP_MESSAGE, type PaymentMode,
+  environmentProblem, LIVE_ONLY_MESSAGE, SHARED_RECORDS_MESSAGE, TEST_NOT_ON_LIVE_SITE_MESSAGE, TEST_NOT_SET_UP_MESSAGE, type PaymentMode,
 } from "./paymentMode";
 
 /**
@@ -11,7 +11,9 @@ import {
  *    never read there, and nothing falls back to them.
  */
 export function currentPaymentMode(): PaymentMode {
-  const development = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
+  // Read as import.meta.env so the build replaces it; scripts run outside the build have no env at all, which is not development.
+  const buildEnv = import.meta.env as { DEV?: boolean } | undefined;
+  const development = buildEnv?.DEV === true;
   if (development) return "test";
   let host: string | null = null;
   try { host = new URL(currentRequestUrl()).hostname || null; } catch { host = null; }
@@ -32,6 +34,16 @@ function currentRequestUrl(): string {
   return url;
 }
 
+/** True only where the request's own address is the published site. An address that cannot be read is never the live site. */
+export function onLiveSite(): boolean {
+  try { return currentPaymentMode() === "live"; } catch { return false; }
+}
+/** Every checkout entry point calls this: the published site refuses test payments, every other address refuses real ones. */
+export function assertCheckoutEnvironment(environment: "sandbox" | "live"): void {
+  const problem = environmentProblem(currentPaymentMode(), environment);
+  if (problem) throw new Error(problem);
+}
+
 const TEST_KEY_SETTING = "STRIPE_TEST_SECRET_KEY";
 /**
  * Test-mode client. Before its first request leaves, it confirms the key is a test key AND that it belongs to the
@@ -39,6 +51,8 @@ const TEST_KEY_SETTING = "STRIPE_TEST_SECRET_KEY";
  */
 const _test = new Map<string, Stripe>();
 function testStripe(apiVersion: string): Stripe {
+  // The published site never builds a test client, so no step there can end up in test mode.
+  if (onLiveSite()) throw new Error(TEST_NOT_ON_LIVE_SITE_MESSAGE);
   const key = process.env[TEST_KEY_SETTING];
   if (!isTestSecretKey(key)) throw new Error(TEST_NOT_SET_UP_MESSAGE);
   const cached = _test.get(apiVersion);
@@ -116,12 +130,11 @@ export function createStripeClient(env: StripeEnv): Stripe {
     }),
   });
 }
-/** Payment accounts an open checkout page could belong to here: test always (when set up), real only on the published site. */
+/** The payment account an open checkout page belongs to here: the real one on the published site, the test one (when set up) elsewhere. */
 export function checkoutStripes(): Stripe[] {
   const out: Stripe[] = [];
-  if (isTestSecretKey(process.env[TEST_KEY_SETTING])) out.push(createStripeClient('sandbox'));
-  let live = false;
-  try { live = currentPaymentMode() === 'live'; } catch { live = false; }
+  const live = onLiveSite();
+  if (!live && isTestSecretKey(process.env[TEST_KEY_SETTING])) out.push(createStripeClient('sandbox'));
   if (live && process.env['STRIPE_LIVE_API_KEY']) out.push(createStripeClient('live'));
   return out;
 }
@@ -135,6 +148,8 @@ export function getStripeErrorMessage(error: unknown): string {
 /** Signature check only; no request is sent. Real events are accepted only on the published site. */
 export async function verifyManagedStripeEvent(request: Request, env: StripeEnv) {
   if (env === 'live' && currentPaymentMode() !== 'live') throw new Error(LIVE_ONLY_MESSAGE);
+  // Test notices are never accepted, let alone applied, on the published site.
+  if (env === 'sandbox' && onLiveSite()) throw new Error(TEST_NOT_ON_LIVE_SITE_MESSAGE);
   const secret = getEnv(env === 'sandbox' ? 'PAYMENTS_SANDBOX_WEBHOOK_SECRET' : 'PAYMENTS_LIVE_WEBHOOK_SECRET');
   const signature = request.headers.get('stripe-signature');
   if (!signature) throw new Error('Missing signature');

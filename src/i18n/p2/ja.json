@@ -3385,5 +3385,10 @@
   "Coupons": "クーポン",
   "Connect your payout account": "出金用アカウントを接続",
   "Required to receive your earnings. Selling fees start at 8% and go down to 3% as your delivered sales in the last 30 days grow.": "収益を受け取るために必要です。販売手数料は8%から始まり、直近30日間の配達済み売上が増えると最低3%まで下がります。",
-  "Set up payouts": "出金を設定"
+  "Set up payouts": "出金を設定",
+  "PB Bazaar checkout isn't open yet": "PB Bazaar の購入手続きはまだ開始されていません",
+  "PB Bazaar checkout isn't open yet. No payment was taken.": "PB Bazaar の購入手続きはまだ開始されていません。お支払いは発生していません。",
+  "You can browse and save items to your cart. Nothing can be charged here until checkout opens.": "商品を見て、カートに保存できます。購入手続きが開始されるまで、ここで請求されることはありません。",
+  "Nothing can be charged here until checkout opens.": "購入手続きが開始されるまで、ここで請求されることはありません。",
+  "Paid boosts are not open yet. Use your free weekly boost for now.": "有料ブーストはまだ開始されていません。今は毎週の無料ブーストをご利用ください。"
 }

@@ -3,14 +3,17 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 
+import { BAZAAR_CHECKOUT_NOT_OPEN } from "./bazaarCheckout";
+
 const line = z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(50) });
 const address = z.object({ name: z.string().max(120), line1: z.string().max(200), line2: z.string().max(200).optional(), city: z.string().max(100), state: z.string().max(2), postalCode: z.string().max(10), country: z.literal("US"), phone: z.string().max(30).optional() });
 
-/** Shared by Buy Now and cart checkout. Test mode only. */
+/** Shared by Buy Now and cart checkout. Test payments only, so it runs only off the published site; the published site answers "not open yet". */
 export const startBazaarCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ source: z.enum(["buy_now", "cart"]), items: z.array(line).min(1).max(50), address, environment: z.enum(["sandbox", "live"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    if (data.environment !== "sandbox") return { error: "PB Bazaar checkout is in test mode only right now." };
+    const { onLiveSite } = await import("./paymentClients.server");
+    if (onLiveSite() || data.environment !== "sandbox") return { error: BAZAAR_CHECKOUT_NOT_OPEN };
     const origin = trustedCheckoutOrigin(process.env["PUBLIC_APP_URL"]);
     const email = (context.claims as { email?: string } | undefined)?.email ?? null;
     // Private test items: only verified admins/owners, and this function is already sandbox-only.

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
-import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs, useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
 import { createSafeCheckoutTest } from "@/lib/checkoutConfirmation.functions";
 import { Button } from "@/components/ui/button";
 import { FlaskConical as HeroIcon } from "lucide-react";
@@ -22,7 +22,9 @@ function CheckoutTest() {
   const [busy, setBusy] = useState(false);
   // Loaded after the page is on screen: a value that differs between the server's page and the browser left the button switched off.
   const [stripe, setStripe] = useState<ReturnType<typeof checkoutStripeJs> | null>(null);
-  useEffect(() => { setStripe(checkoutStripeJs("sandbox").catch(() => null) as ReturnType<typeof checkoutStripeJs>); }, []);
+  const environment = useCheckoutEnvironment();
+  useEffect(() => { if (environment === "sandbox") setStripe(checkoutStripeJs("sandbox").catch(() => null) as ReturnType<typeof checkoutStripeJs>); }, [environment]);
+  if (environment === "live") return <main className="mx-auto max-w-3xl px-6 py-10 space-y-6"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Checkout test</>} subtitle={<>Test checkouts run only in the private test environment. The live site takes real payments only.</>} /></div></main>;
   return <main className="mx-auto max-w-3xl px-6 py-10 space-y-6">
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>Checkout test</>} subtitle={<>Test mode only. No real money is charged and no orders are changed.</>} /></div>
     {error && <p role="alert" className="text-destructive">{error}</p>}

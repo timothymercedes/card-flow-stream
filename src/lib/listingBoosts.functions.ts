@@ -12,7 +12,8 @@ async function isStaff(supabase: any, userId: string) {
 export const startPaidBoostCheckout = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ listingId: z.string().uuid(), packageKey: z.string().regex(/^[a-z0-9_]{1,20}$/), hours: z.number().int().min(1).max(24).optional(), environment: z.enum(["sandbox", "live"]) }).parse(i))
   .handler(async ({ data, context }): Promise<{ clientSecret: string; boostId: string } | { error: string }> => {
-    if (data.environment !== "sandbox") return { error: "Paid boosts are in test mode only right now." };
+    const { onLiveSite } = await import("./paymentClients.server");
+    if (onLiveSite() || data.environment !== "sandbox") return { error: "Paid boosts are not open yet. Use your free weekly boost for now." };
     const origin = trustedCheckoutOrigin(process.env["PUBLIC_APP_URL"]);
     // Test mode: test cards would make boosts free on the shared feed, so only staff can run test purchases.
     if (!(await isStaff(context.supabase, context.userId))) return { error: "Paid boosts open when live payments are switched on. Use your free weekly boost for now." };

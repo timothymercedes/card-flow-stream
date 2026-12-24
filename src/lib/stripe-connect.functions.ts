@@ -295,11 +295,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
+    const { assertCheckoutEnvironment, createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
     // Set while a production test payment is reserved but its checkout has not opened yet; a failure in between gives the amount back.
     let productionTestKey: string | null = null;
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
+    // The published site takes real payments only; a caller cannot ask for a test checkout there.
+    assertCheckoutEnvironment(data.environment);
     // Stage 1: real Marketplace checkout stays closed until the owner releases it.
     // The one exception is an owner-approved controlled test between two named test accounts.
     const { controlledSalesSettings, liveSalesClosedMessage } = await import("./liveTestAccounts.server");

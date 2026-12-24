@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs, useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, MapPin, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -13,8 +13,8 @@ import { cancelPickupCheckoutFn, startPickupCheckoutFn } from "@/lib/pickupCheck
 import { getCompensationWalletFn } from "@/lib/pickupCenter.functions";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
-// Local Pickup is Test Mode only (server and database refuse real payments), so the sandbox key always comes from the server.
-const stripePromise = typeof window !== "undefined" ? checkoutStripeJs("sandbox").catch(() => null) : null;
+// Local Pickup payments exist only as test payments so far (server and database refuse real ones). The published site
+// never offers a test payment, so there this page says checkout isn't open and loads no payment form.
 
 export const Route = createFileRoute("/pickup_/checkout/$listingId")({
   component: PickupCheckout,
@@ -33,6 +33,8 @@ function PickupCheckout() {
   const { user, loading } = useAuth();
   const start = useServerFn(startPickupCheckoutFn), cancel = useServerFn(cancelPickupCheckoutFn);
   const wallet = useServerFn(getCompensationWalletFn);
+  const environment = useCheckoutEnvironment();
+  const stripePromise = useMemo(() => (environment === "sandbox" ? checkoutStripeJs("sandbox").catch(() => null) : null), [environment]);
   const [credit, setCredit] = useState(0);
   const [useCredit, setUseCredit] = useState(false);
   useEffect(() => {
@@ -69,8 +71,10 @@ function PickupCheckout() {
         <PageTitle icon={MapPin} tone="gold" title={<>{tx("Local Pickup checkout")}</>} subtitle={<>{tx("You see the full price, sales tax included, before you pay.")}</>} />
         {!user ? (
           <EmptyPanel icon={MapPin} title={loading ? tx("Loading…") : tx("Sign in to check out")} actions={loading ? undefined : <Link to="/auth" search={{ returnTo: "/pickup" }} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">{tx("Sign in")}</Link>} />
+        ) : !environment ? (
+          <EmptyPanel icon={MapPin} title={tx("Loading…")} />
         ) : !stripePromise ? (
-          <EmptyPanel icon={ShieldCheck} tone="gold" title={tx("Local Pickup checkout isn't open yet")} role="status">{tx("Pickup payments are being tested and are not available for real purchases yet. Nothing can be charged here.")}</EmptyPanel>
+          <EmptyPanel icon={ShieldCheck} tone="gold" title={tx("Local Pickup checkout isn't open yet")} role="status">{tx("Nothing can be charged here until checkout opens.")}</EmptyPanel>
         ) : !started || !b || !options ? (
           <Panel title={tx("Before you pay")}>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
