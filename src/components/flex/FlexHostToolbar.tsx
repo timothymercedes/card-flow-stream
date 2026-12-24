@@ -23,7 +23,7 @@ export function FlexHostToolbar({ micMuted, micAvailable, onToggleMic, camerasOp
   return <div data-testid="flex-host-toolbar" className="space-y-2">
     {panel === 'sound' && <section aria-label={tx("Soundboard")} className="max-h-40 overflow-y-auto overscroll-contain rounded-2xl bg-black/80 p-2 ring-1 ring-white/15">
       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-        {FLEX_SOUNDS.map((s) => <button key={s.key} type="button" onClick={() => fireFlexSound(s.key)} className="flex min-h-11 flex-col items-center justify-center rounded-xl bg-white/10 px-1 py-1.5 text-[10px] font-bold text-white active:scale-95"><span className="text-xl" aria-hidden>{s.emoji}</span>{s.label}</button>)}
+        {FLEX_SOUNDS.map((s) => <button key={s.key} type="button" onClick={() => fireFlexSound(s.key)} className="flex min-h-11 flex-col items-center justify-center rounded-xl bg-white/10 px-1 py-1.5 text-[10px] font-bold text-white active:scale-95"><span className="text-xl" aria-hidden>{s.emoji}</span>{tx(s.label)}</button>)}
       </div>
     </section>}
     {panel === 'more' && <section aria-label={tx("More tools")} className="max-h-40 overflow-y-auto overscroll-contain rounded-2xl bg-black/80 p-2 ring-1 ring-white/15">

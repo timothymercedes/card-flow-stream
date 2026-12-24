@@ -1,3 +1,11 @@
+# Remaining work pass — Dec 24 2026 evening (preview only; no database change; nothing published)
+- [x] Flex/Auction Companion Mode cameras: the host's second device now lists the broadcasting device's cameras and can change layout (Solo/Split/Grid), main camera and microphone there. It never starts, stops or moves a broadcast. Correction: Flex shows DO have a browser-camera link (kept in the private credentials table); the earlier "no link" reading was wrong.
+- [x] Safety fix: a companion device no longer shows "Set up Flex cameras" (that button replaced the broadcast address and would have cut the running broadcast).
+- [x] Checked in two signed-in test browsers over the real live-update service: phone enters Companion Mode, receives the list, Grid and Solo chosen on the phone are applied on the computer and reported back. No camera or broadcast was real. [ ] Real computer + phone check with cameras still needed.
+- [x] Every signed-in request: the two independent gate writes run together instead of one after another (both still required before the database rule is asked). The combined database change is therefore not prepared: it would now save about one more short trip.
+- [x] Seven languages: Flex Insights page, camera status words, Soundboard names, Seller Hub quick actions and payout card, the new phone camera panel (45 sentences). Shipping Center and the Live package picker were already translated. [ ] Owner Finance stays English (Owner-only screens).
+- [x] Seller Hub payout card no longer states the retired weekly 5%/8% rule; it states the active 8% to 3% rule.
+
 # Live chat usernames, user card and @ suggestions — Dec 24 2026 (Flex Live and Auction Live; nothing published; no database change)
 - [x] Owner decision: usernames always show on join and leave lines ("johndoe joined live" / "johndoe left live"); the opt-in and its two settings are removed. Guests, blocked and removed members are not announced.
 - [x] One card behind every username (join/leave lines, chat senders, @mentions) that opens over the show: Follow, Message sent from the card, Block, Report, Collab and moderator actions for host/mods, profile link in a new tab.
@@ -23,7 +31,7 @@
 - [x] Biggest shared delay found by timing profile, Home, Marketplace, feed, Vault and orders: every signed-in background request checked the sign-in and account status twice, one after another. Now checked once (both answers still required) and handed to the beta rule for the same token only. Simplest requests 1.2-1.3s -> about 0.7s; profile read 3.2s -> 1.8-2.1s; profile settles 7.4s -> 5.8s. 4,425 tests pass; independent review clean.
 - [x] Dec 24 (platform-wide, every member): alerts are read once when a page opens (was twice) and bursts of live updates are read once; the background sign-in record waits 4s so it no longer competes with the page.
 - [x] Dec 24: repeated new-device sign-in alerts. Sign-ins that report no network (preview, test browsers) are grouped with each other by browser kind and announced once a day; every one is still recorded; a new country or unrelated device still announces every time; network taken from the hosting edge's address first. Checked in preview with 4 fresh browsers: 1 announced, 3 recorded without a notice.
-- [ ] Still slow, not prepared: three checks remain one after another on every signed-in request; merging them needs a database change with a rehearsal and Owner approval.
+- [x] Dec 24 evening: the gate's two independent writes run together; one final database answer still follows them.
 - [ ] Not measured: timings on the published site. Not published.
 
 # Flex layout and settings alignment — Dec 23 2026
@@ -217,7 +225,7 @@ Scope, verbatim: docs/development/final-launch-readiness-authorization-2026-12-1
 - [x] Shipping ledger lines from payment (three paths), label purchase, confirmed label refund and full refund; Owner Finance shows line count and unassigned total. No backfill.
 - [x] Profile-picture album: replaced pictures stay in Photos for visitors; owner Show / Hide / Delete; picture in use not deletable. Checked in the preview as the Owner and as a visitor (no earlier public picture exists yet to view).
 - [x] Seven languages for: picture album, Flex summary and toolbar, buyer camera view, Camera Manager, envelope mailing, Smart Bundles (130 sentences).
-- [ ] Still English only: Shipping Center, Live package picker, seller phone menu, Flex Insights page, camera status words, Soundboard sound names, Owner Finance.
+- [x] Translated Dec 24: seller phone menu, Flex Insights page, camera status words, Soundboard names (Shipping Center and Live package picker were already done). [ ] Owner Finance stays English.
 - [ ] Not built: profile and bundle pricing at checkout; PB Store / PB Trade shipping screens; store logo/banner Community announcements with Visit Store; media audit of messages, notifications, comments, follower lists, search, admin; Flex viewer grid with per-viewer move/pin; tablet Flex layouts.
 - [ ] Not done this round: Bazaar supplier sandbox fulfilment run, payout and tax reconciliation runs, staff permission audit, Android/iOS build preparation, the deep security scan (basic scan: no issues).
 - [ ] Owner-dependent: real devices (phones, tablets, USB cameras, OBS, Companion Mode, eight-person Flex); one real New York taxed purchase; one delivered sale to bank payout; sender domain for email; app-store builds; postage route; PB-001079's $0.80; expiry activation.

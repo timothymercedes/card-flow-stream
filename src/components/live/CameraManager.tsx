@@ -61,7 +61,7 @@ export function CameraManager(props: {
                 <p className="truncate text-xs font-bold">{row.name}</p>
                 <p className="truncate text-[10px] text-muted-foreground">{row.device}</p>
               </div>
-              <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold"><span className={`h-2 w-2 rounded-full ${DOT[row.state]}`} />{row.stateLabel}</span>
+              <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold"><span className={`h-2 w-2 rounded-full ${DOT[row.state]}`} />{tx(row.stateLabel)}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               {row.canReconnect && (

@@ -200,6 +200,8 @@ import { InternationalBadge } from "@/components/InternationalBadge";
 import { HostInactivityCheckModal } from "@/components/HostInactivityCheckModal";
 import { LiveActivityFeed } from "@/components/LiveActivityFeed";
 import { LiveMobileHostCard } from "@/components/LiveMobileHostCard";
+import { LiveRemoteBridge } from "@/components/LiveCompanionCameras";
+import type { RemoteCommand, RemoteState } from "@/lib/liveRemote";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useBreakWheel } from "@/hooks/useBreakWheel";
 import { previewBuyerFee } from "@/lib/buyerFeePreview.functions";
@@ -325,6 +327,7 @@ function LiveDetail() {
   const [mobileItemSetup, setMobileItemSetup] = useState(false);
   // The Companion Mode explanation is shown once, then stays as a small label the host can tap to read again.
   const [companionNoteOpen, setCompanionNoteOpen] = useState(true);
+  const [companionCamerasOpen, setCompanionCamerasOpen] = useState(false);
   const [flexImmersive, setFlexImmersive] = useState(false);
   const [flexVaultOpen, setFlexVaultOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -1726,7 +1729,7 @@ function LiveDetail() {
   // A real outside encoder (OBS). A companion device shows the running broadcast the same way but is not one.
   const externalEncoderShow = usingObs && companionState === "host";
   const flexNeedsCameraSetup =
-    stream?.mode === "show_off" && !!isSeller && stream?.status !== "ended" && !usingCompositor;
+    stream?.mode === "show_off" && !!isSeller && stream?.status !== "ended" && !usingCompositor && companionState === "host";
   const hostStudio = useStudio({
     whipUrl: isSeller ? stream?.cf_whip_url ?? null : null,
     autoPublish: !!stream && canAutoPublishBrowser(stream.status, !!isSeller && usingCompositor, !!stream?.cf_whip_url),
@@ -4503,6 +4506,19 @@ function LiveDetail() {
     }
     toast.message(nextMuted ? "Host mic muted" : "Host mic on");
   }
+  // Companion Mode camera control. The broadcasting device publishes its cameras to the host's other device and
+  // applies its layout, main-camera and microphone requests; nothing here starts, stops or moves a broadcast.
+  const remoteRole = !isSeller || ended ? "off" : usingCompositor ? "broadcaster" : companionMode ? "companion" : "off";
+  const remoteState: RemoteState | null = remoteRole === "broadcaster" ? {
+    scene: hostStudio.scene === "solo" || hostStudio.scene === "split" || hostStudio.scene === "grid" ? hostStudio.scene : "freeform",
+    micMuted: hostMicMuted, micAvailable: hostStudioCameras.length > 0,
+    cameras: hostCameraRows.map((row, i) => ({ key: row.id, name: sellerCameraName(row.name, i + 1), state: row.state, stateLabel: row.stateLabel, main: hostStudio.activeId === row.id })),
+  } : null;
+  const applyRemoteCommand = (command: RemoteCommand) => {
+    if (command.kind === "scene") hostStudio.setScene(command.scene);
+    else if (command.kind === "main") hostStudio.setActiveId(command.key);
+    else if (command.kind === "mic" && command.muted !== hostMicMuted) toggleHostMic();
+  };
   const hostStudioScenes: { id: StudioScene; label: string; Icon: typeof Square }[] = [
     { id: "solo", label: "Solo", Icon: Square },
     { id: "split", label: "Split", Icon: SplitSquareHorizontal },
@@ -4942,6 +4958,10 @@ function LiveDetail() {
       {/* Pinned card overlay (host scan → broadcast) */}
       {/* Pinned-card overlay removed — the AI Spotlight is the single source of truth for the scanned card. */}
 
+      {remoteRole !== "off" && (
+        <LiveRemoteBridge streamId={id} secret={stream.cf_whip_url ?? null} role={remoteRole} state={remoteState} onCommand={applyRemoteCommand}
+          open={companionCamerasOpen} onOpenChange={setCompanionCamerasOpen} onTakeOver={takeOverBroadcast} />
+      )}
       {/* Host broadcast notices: said plainly, never hidden, and they clear by themselves. */}
       <div data-live-section="host-notices" className="pointer-events-none absolute z-[45] flex flex-col items-center gap-1 px-2" style={{ top: 52, left: 0, right: sideW }}>
       {isSeller && companionMode && !ended && (companionNoteOpen ? (
@@ -5663,7 +5683,7 @@ function LiveDetail() {
                 if (isSeller) {
                   // If compositor not yet provisioned, set it up first so the
                   // editor panel actually has somewhere to render.
-                  if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
+                  if (companionState !== "host") { if (companionMode) setCompanionCamerasOpen(true); return; }
                   if (!usingCompositor) {
                     if (switchingToBrowserCam) return;
                     await enableFlexCameraStudio();
@@ -6131,7 +6151,7 @@ function LiveDetail() {
           <div className="space-y-3">
             <button type="button" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground" onClick={() => {
               setShowSettings(false);
-              if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
+              if (companionState !== "host") { if (companionMode) setCompanionCamerasOpen(true); return; }
               if (flexNeedsCameraSetup) { if (!switchingToBrowserCam) void enableFlexCameraStudio(); return; }
               openHostCameraControls();
             }}><Camera className="h-4 w-4" />Camera settings</button>
@@ -7126,7 +7146,7 @@ function LiveDetail() {
                 camerasOpen={showHostCameraEditor && !hostCameraPanelCollapsed}
                 onCameras={() => {
                   // Match Auction Live's camera opener, but never provision over another device's broadcast.
-                  if (companionState !== "host") { if (companionMode) takeOverBroadcast(); return; }
+                  if (companionState !== "host") { if (companionMode) setCompanionCamerasOpen(true); return; }
                   if (flexNeedsCameraSetup) { if (!switchingToBrowserCam) void enableFlexCameraStudio(); return; }
                   openHostCameraControls();
                 }}

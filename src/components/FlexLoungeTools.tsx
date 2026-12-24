@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Music2, Sparkles, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { tx } from '@/lib/phase2Text';
 
 export type FlexSpotlight = { id: string; name: string; category: string; set_guess: string; rarity_vibe: string; image: string; hype_lines: string[] };
 
@@ -80,7 +81,7 @@ export function FlexSoundboard({ streamId, isHost, trigger = true }: { streamId:
     </div>
     {isHost && trigger && <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2">
       {open && <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-xl backdrop-blur">
-        {SOUNDS.map(s => <button key={s.key} type="button" onClick={() => fire(s.key)} className="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-xl bg-muted px-2 py-2 text-[11px] font-bold transition hover:scale-105 hover:bg-primary hover:text-primary-foreground active:scale-95"><span className="text-2xl">{s.emoji}</span>{s.label}</button>)}
+        {SOUNDS.map(s => <button key={s.key} type="button" onClick={() => fire(s.key)} className="flex w-[4.5rem] flex-col items-center gap-0.5 rounded-xl bg-muted px-2 py-2 text-[11px] font-bold transition hover:scale-105 hover:bg-primary hover:text-primary-foreground active:scale-95"><span className="text-2xl">{s.emoji}</span>{tx(s.label)}</button>)}
       </div>}
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-lg">{open ? <X className="h-4 w-4" /> : <Music2 className="h-4 w-4" />}Soundboard</button>
     </div>}

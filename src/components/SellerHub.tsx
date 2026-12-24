@@ -1,4 +1,5 @@
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
+import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { ListControls } from "@/components/ListControls";
 import { ORDER_SORTS, ORDER_SORT_LABEL, orderMatchesSearch, sortOrders, type OrderSort } from "@/lib/orderList";
 import { StaffPortalSwitch } from "@/components/StaffPortalSwitch";
@@ -302,6 +303,7 @@ function KpiDrillModal({
 }
 
 export function SellerHub() {
+  useTxLanguage();
   const inspection = useOwnerSellerInspection();
   const { user, profile } = useAuth();
   const notifyActivity = useServerFn(notifyActivityFn);
@@ -777,14 +779,14 @@ export function SellerHub() {
         {/* 2 · Quick Actions */}
         {!tutorial && !inspection && (
           <section aria-labelledby="quick-actions-title" data-testid="seller-quick-actions" className="pb-panel mb-4 p-3">
-            <h2 id="quick-actions-title" className="mb-2 text-sm font-bold text-primary">Quick Actions</h2>
+            <h2 id="quick-actions-title" className="mb-2 text-sm font-bold text-primary">{tx("Quick Actions")}</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              <Link to="/sell" className="flex min-h-11 items-center justify-center rounded-lg bg-primary px-2 text-center text-xs font-bold text-primary-foreground">New listing</Link>
-              <button type="button" onClick={() => setSection("live")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Live shows</button>
-              <button type="button" onClick={() => { setSection("orders"); setOrdersTab("to_ship"); }} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Ship orders</button>
-              <button type="button" onClick={() => setSection("shipping")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Shipping Center</button>
-              <button type="button" onClick={() => setSection("offers")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Offers</button>
-              <button type="button" onClick={() => setSection("coupons")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">Coupons</button>
+              <Link to="/sell" className="flex min-h-11 items-center justify-center rounded-lg bg-primary px-2 text-center text-xs font-bold text-primary-foreground">{tx("New listing")}</Link>
+              <button type="button" onClick={() => setSection("live")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Live shows")}</button>
+              <button type="button" onClick={() => { setSection("orders"); setOrdersTab("to_ship"); }} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Ship orders")}</button>
+              <button type="button" onClick={() => setSection("shipping")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Shipping Center")}</button>
+              <button type="button" onClick={() => setSection("offers")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Offers")}</button>
+              <button type="button" onClick={() => setSection("coupons")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Coupons")}</button>
             </div>
           </section>
         )}
@@ -793,9 +795,9 @@ export function SellerHub() {
 
         {!tutorial && !inspection && payoutStatus !== "complete" && (
           <div className="mb-4 rounded-xl border border-dashed border-primary/40 bg-card p-3">
-            <p className="text-sm font-bold">💳 Connect your payout account</p>
-            <p className="mt-1 text-xs text-muted-foreground">Required to receive funds when live payments turn on. 5% on the first $500 each week, 8% above.</p>
-            <Link to="/payouts" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Set up payouts</Link>
+            <p className="text-sm font-bold">💳 {tx("Connect your payout account")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{tx("Required to receive your earnings. Selling fees start at 8% and go down to 3% as your delivered sales in the last 30 days grow.")}</p>
+            <Link to="/payouts" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">{tx("Set up payouts")}</Link>
           </div>
         )}
 

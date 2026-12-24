@@ -23,22 +23,26 @@ export async function betaAccountAllowed(request: Request, verified?: VerifiedAc
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const secret = process.env["BETA_PASSWORD"] ?? "";
   const epoch = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)))).map(b => b.toString(16).padStart(2, "0")).join("");
-  const config = await supabaseAdmin.from("beta_runtime_config").update({ credential_epoch: epoch }).eq("id", true);
-  if (config.error) return false;
-  const claim = await readBetaClaim(request);
-  if (claim && (claim.via === "password" || claim.via === "code")) {
+  // The gate's current credential mark and this member's admission record do not depend on each other, so they
+  // are written together; both must succeed before the database rule below is asked, exactly as before.
+  const writeConfig = async () => !(await supabaseAdmin.from("beta_runtime_config").update({ credential_epoch: epoch }).eq("id", true)).error;
+  const writeGrant = async () => {
+    const claim = await readBetaClaim(request);
+    if (!claim || (claim.via !== "password" && claim.via !== "code")) return true;
     let valid = claim.via === "password";
     if (claim.via === "code" && claim.inviteId) {
       const invite = await supabaseAdmin.from("beta_invites").select("active").eq("id", claim.inviteId).maybeSingle();
       valid = !invite.error && invite.data?.active === true;
     }
-    if (valid) {
-      const grant = await supabaseAdmin.from("beta_account_grants").upsert({ user_id: actor.id, via: claim.via, invite_id: claim.via === "code" ? claim.inviteId ?? null : null, expires_at: new Date(claim.exp * 1000).toISOString(), credential_epoch: epoch });
-      if (grant.error) return false;
-      // An invitation is how a member joins the private testing program.
-      if (claim.via === "code") await supabaseAdmin.from("tester_accounts").upsert({ user_id: actor.id, note: "Joined with an invitation code" }, { onConflict: "user_id", ignoreDuplicates: true });
-    }
-  }
+    if (!valid) return true;
+    const grant = await supabaseAdmin.from("beta_account_grants").upsert({ user_id: actor.id, via: claim.via, invite_id: claim.via === "code" ? claim.inviteId ?? null : null, expires_at: new Date(claim.exp * 1000).toISOString(), credential_epoch: epoch });
+    if (grant.error) return false;
+    // An invitation is how a member joins the private testing program.
+    if (claim.via === "code") await supabaseAdmin.from("tester_accounts").upsert({ user_id: actor.id, note: "Joined with an invitation code" }, { onConflict: "user_id", ignoreDuplicates: true });
+    return true;
+  };
+  const [configOk, grantOk] = await Promise.all([writeConfig(), writeGrant()]);
+  if (!configOk || !grantOk) return false;
   const allowed = await caller.rpc("security_beta_actor_allowed");
   return !allowed.error && allowed.data === true;
 }
