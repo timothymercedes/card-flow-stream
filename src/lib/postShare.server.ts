@@ -10,26 +10,35 @@ type Admin = SupabaseClient<any>;
 /** The card one reader may see. Every call re-runs the post's own audience, block and moderation checks for that reader. */
 export async function loadShareCard(caller: Caller, actor: string, source: ShareSource, postId: string, request: Request): Promise<SharedPostCard> {
   const social = await import("./socialInteractions.server");
+  // The post's own access check and the details shown on the card are read together; the details are used only
+  // when the check passes, and thrown away unseen when it does not.
+  const details = source !== "feed" ? (async () => {
+    const visitor = await import("./personalProfileVisitor.server");
+    const db = await visitor.admin();
+    const rows = await db.from("personal_social_media").select("id,kind").eq("post_id", postId).eq("slot", "post").order("created_at").limit(10);
+    return { visitor, db, rows };
+  })() : null;
+  details?.catch(() => undefined);
   let post: Record<string, any>;
   try { post = await social.authorizeSocial(caller, actor, source, postId, request); } catch { return { available: false }; }
   const authorId = String(post["user_id"]);
   const base = { available: true as const, source, postId, authorId, caption: String(post["caption"] ?? ""), createdAt: String(post["created_at"]), allowComments: post["allow_comments"] !== false, mine: authorId === actor };
-  if (source === "feed") {
+  if (!details) {
     if (authorId !== actor && post["moderation_status"] && post["moderation_status"] !== "approved") return { available: false };
     return { ...base, authorUsername: String(post["username"] ?? "member"), imageUrl: typeof post["image_url"] === "string" ? post["image_url"] : null, media: [] };
   }
-  const visitor = await import("./personalProfileVisitor.server");
-  const db = await visitor.admin();
-  const [identity, rows] = await Promise.all([
+  const { visitor, db, rows } = await details;
+  const [identity, account] = await Promise.all([
     db.from("personal_social_identities").select("username").eq("user_id", authorId).maybeSingle(),
-    db.from("personal_social_media").select("id,kind").eq("post_id", postId).eq("slot", "post").order("created_at").limit(10),
+    db.from("profiles").select("username").eq("id", authorId).maybeSingle(),
   ]);
-  const username = identity.data?.username ?? (await db.from("profiles").select("username").eq("id", authorId).maybeSingle()).data?.username;
+  const username = identity.data?.username ?? account.data?.username;
   if (!username) return { available: false };
+  // Every picture is still checked for this reader; the checks run together instead of one after another.
+  const list = rows.data ?? [];
+  const allowed = await Promise.all(list.map((row) => visitor.authorizeMedia(db, actor, row.id)));
   const media: { id: string; kind: "image" | "video" }[] = [];
-  for (const row of rows.data ?? []) {
-    if (await visitor.authorizeMedia(db, actor, row.id)) media.push({ id: row.id, kind: row.kind === "video" ? "video" : "image" });
-  }
+  list.forEach((row, i) => { if (allowed[i]) media.push({ id: row.id, kind: row.kind === "video" ? "video" : "image" }); });
   return { ...base, authorUsername: String(username), imageUrl: null, media };
 }
 
@@ -99,11 +108,14 @@ export async function listReposts(caller: Caller, db: Admin, viewer: string, sco
   // Names are read as the signed-in member: the lookup only names non-seller members to signed-in callers.
   const names = await caller.rpc("public_profiles_by_ids", { _ids: [...new Set(list.map((r) => r.user_id))] });
   const nameOf = new Map(((names.data ?? []) as { id: string; username: string | null }[]).map((p) => [p.id, p.username]));
-  const items: RepostEntry[] = [];
-  for (const r of list) {
-    const username = nameOf.get(r.user_id);
-    if (!username) continue;
-    items.push({ id: r.id, reposterId: r.user_id, reposterUsername: username, createdAt: r.created_at, mine: r.user_id === viewer, source: r.source, postId: r.post_id, card: await loadShareCard(caller, viewer, r.source, r.post_id, request) });
+  // Each original post is checked once for this reader, and all of them at the same time: a post reposted by
+  // several people used to be checked once per repost, and every repost waited for the one before it.
+  const named = list.filter((r) => nameOf.get(r.user_id));
+  const cards = new Map<string, Promise<SharedPostCard>>();
+  for (const r of named) {
+    const key = `${r.source}:${r.post_id}`;
+    if (!cards.has(key)) cards.set(key, loadShareCard(caller, viewer, r.source, r.post_id, request));
   }
+  const items: RepostEntry[] = await Promise.all(named.map(async (r) => ({ id: r.id, reposterId: r.user_id, reposterUsername: nameOf.get(r.user_id)!, createdAt: r.created_at, mine: r.user_id === viewer, source: r.source, postId: r.post_id, card: await cards.get(`${r.source}:${r.post_id}`)! })));
   return { enabled: true, items };
 }

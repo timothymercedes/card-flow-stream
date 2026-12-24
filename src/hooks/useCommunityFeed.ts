@@ -6,12 +6,12 @@ import { FEED_ACTIVITY_COLUMNS, FEED_COLUMNS, FEED_PAGE_SIZE, escapedFeedSearch,
 import { communityActivitySchemaMissing } from '@/lib/communityActivity';
 
 /** Only caller-scoped reads. Realtime is a refetch hint, never a source of post bytes. */
-export function useCommunityFeed(viewerId: string | undefined, search = '', followingIds: string[] | null = null) {
+export function useCommunityFeed(viewerId: string | undefined, search = '', followingIds: string[] | null = null, /** False while the sign-in is still being read, so the page is not loaded once as a guest and again as the member. */ ready = true) {
   const queryClient = useQueryClient();
   const instance = useId();
   const key = ['community-feed', viewerId ?? 'guest', search.trim(), followingIds?.join(',') ?? 'all'];
   const query = useInfiniteQuery({
-    queryKey: key, initialPageParam: 0, staleTime: 15_000, refetchInterval: 30_000,
+    queryKey: key, enabled: ready, initialPageParam: 0, staleTime: 15_000, refetchInterval: 30_000,
     queryFn: async ({ pageParam }) => {
       if (followingIds?.length === 0) return [] as CommunityFeedPost[];
       const page = (columns: string) => {

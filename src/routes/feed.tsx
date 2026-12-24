@@ -72,7 +72,7 @@ const PROFILE_AUDIENCE_NOTE: Record<string, string> = { only_me: "Only you see t
 type HypePost = { id: string; title: string; body: string; category: string | null; image_url: string | null; created_at: string; source: string };
 
 function Feed() {
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   // One private hide list shared with Reels; it changes only this member's own view.
   const { preferences, setHidden } = useHidePost();
   const { requireAuth } = useAuthGate();
@@ -89,7 +89,7 @@ function Feed() {
       if (result.error) throw new Error('Following list unavailable.');
       return (result.data ?? []).map(row => row.followee_id);
     } });
-  const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null);
+  const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null, !authLoading);
   const posts = feed.posts;
   const hubPosts = usePbHubPosts(feed.posts);
   // One compact announcement per member for their Public Vault activity; the other posts of that group are folded into it.
@@ -124,7 +124,7 @@ function Feed() {
   const fetchProfilePosts = useServerFn(loadFeedProfilePosts);
   const saveOwn = useServerFn(saveOwnPost);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const profilePostsQuery = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchProfilePosts(), staleTime: 30_000, refetchInterval: 60_000 });
+  const profilePostsQuery = useQuery({ queryKey: ["feed-profile-posts", user?.id ?? "guest"], queryFn: () => fetchProfilePosts(), enabled: !authLoading, staleTime: 30_000, refetchInterval: 60_000 });
   const profilePosts = profilePostsQuery.data?.posts;
 
   useEffect(() => {

@@ -1,3 +1,10 @@
+# Loading speed on every page — Dec 24 2026
+- [x] Reposts load together instead of one after another (feed and profiles); a post reposted by several people is checked once.
+- [x] The same protected picture downloads once per page (feed, profiles, repost cards); permission checks read together.
+- [x] Follow buttons share one answer per member; feed lists and Stories wait for sign-in instead of loading twice; alerts read once on return to the page.
+- [x] Measured in preview (feed): picture downloads 6 -> 4 and 11.0s -> 4.4s combined; reposts 5.2s -> 3.8s. 4,416 tests pass; independent review clean. Not published.
+- [ ] Still slow, not yet changed: each post asks separately for its reactions/comments; a profile loads its posts before their reactions; the call check repeats every 5 seconds on every page. Timings on the published site not measured.
+
 # Flex layout and settings alignment — Dec 23 2026
 - [x] Flex uses separate video/chat/tool sections on phones and upright tablets; existing desktop column and host Watchers/Mods retained without commerce tabs. Consolidated camera/microphone/co-host/filter/sound/full-screen entries; Auction Live branches unchanged.
 - [x] 93 targeted Flex/camera/live-room tests pass; clean build. Read-only network-simulated host checks pass at 1280×1800, 1435×851, 390×844, 820×1180, 1180×820; viewer checks at phone/tablet/desktop preserve Full screen. Settings, filters, Soundboard, Watchers/Mods exercised without broadcast/settings writes. No physical camera or live media proof.

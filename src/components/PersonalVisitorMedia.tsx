@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { PersonalPhotoViewer, type PhotoMeta } from './PersonalPhotoViewer';
 import type { PicturePost } from './PictureDetails';
 import { useStaffAccessHeaders } from './security/StaffAccessGate';
+import { personalMediaStore } from '@/lib/personalMediaStore';
 
 /** Media fetched through the server authorization route only. */
 export function PersonalVisitorMedia({ id, kind, viewer, meta, postId, post, children }: { /** Who posted the picture, its caption and its post, shown when it is opened. */ post?: PicturePost | null | undefined; id: string; kind: string; viewer: string | undefined; meta?: PhotoMeta; /** The picture's own Community post, so it can be reacted to, commented on and shared where it opens. */ postId?: string | null; /** Draws the authorized picture itself instead of the standard enlargeable one. */ children?: (url: string) => ReactNode }) {
@@ -18,28 +19,15 @@ export function PersonalVisitorMedia({ id, kind, viewer, meta, postId, post, chi
   const staffSession = staffHeaders['X-Staff-Access'] ?? null;
   useEffect(() => {
     if (!near) return;
-    let blob: string | null = null; let cancelled = false; let generation = 0; let inFlight: AbortController | null = null;
-    const clear = () => { if (blob) URL.revokeObjectURL(blob); blob = null; if (!cancelled) setUrl(null); };
-    clear(); setUnavailable(false);
-    const reload = async () => {
-      const current = ++generation;
-      inFlight?.abort(); const controller = inFlight = new AbortController();
-      try {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}`, ...(staffSession ? { 'X-Staff-Access': staffSession } : {}) } : {}, cache: 'no-store', signal: controller.signal });
-        if (cancelled || current !== generation) return;
-        if (!res.ok) { clear(); setUnavailable(true); return; }
-        const bytes = await res.blob();
-        if (cancelled || current !== generation) return;
-        clear(); blob = URL.createObjectURL(bytes); setUrl(blob); setUnavailable(false);
-      } catch { if (!cancelled && current === generation) { clear(); setUnavailable(true); } }
+    // Cards showing the same picture share one download; the key names the viewer so accounts never share bytes.
+    const load = async (signal: AbortSignal) => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}`, ...(staffSession ? { 'X-Staff-Access': staffSession } : {}) } : {}, cache: 'no-store', signal });
+      return res.ok ? res.blob() : null;
     };
-    const recheck = () => { if (document.hidden) { ++generation; inFlight?.abort(); clear(); } else void reload(); };
-    void reload();
-    const timer = window.setInterval(recheck, 60_000);
-    window.addEventListener('focus', recheck); document.addEventListener('visibilitychange', recheck);
-    return () => { cancelled = true; ++generation; inFlight?.abort(); clear(); window.clearInterval(timer); window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
+    const off = personalMediaStore.subscribe(`${viewer ?? 'guest'}|${staffSession ?? ''}|${id}`, load, (s) => { setUrl(s.url); setUnavailable(s.unavailable); });
+    return () => { off(); setUrl(null); setUnavailable(false); };
   }, [id, viewer, near, staffSession]);
   if (!url) return <div ref={holder} className="personal-empty" role="status">{unavailable ? 'Media unavailable' : 'Loading media…'}</div>;
   if (children && kind !== 'video') return <>{children(url)}</>;

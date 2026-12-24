@@ -230,11 +230,17 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   if (raw.error || !raw.data) return null;
   const r: any = raw.data;
   const m = { data: { id: r.id as string, user_id: r.user_id as string, post_id: (r.post_id ?? null) as string | null, slot: r.slot as string, kind: r.kind as string, object_path: r.object_path as string, photo_visibility: effectivePhotoVisibility(r) } };
-  const ident = await db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle();
+  // The same four facts as before, read together instead of one after another; every rule below is unchanged.
+  const [ident, testerHidden, firstTier, post] = await Promise.all([
+    db.from('personal_social_identities').select('audience').eq('user_id', m.data.user_id).maybeSingle(),
+    testerHiddenFrom(db, viewerId, m.data.user_id),
+    relationship(db, viewerId, m.data.user_id),
+    m.data.post_id ? db.from('personal_social_posts').select('audience,user_id').eq('id', m.data.post_id).maybeSingle() : Promise.resolve(null),
+  ]);
   const identityAudience = mediaIdentityAudience(ident.data, !!ident.error);
   if (!identityAudience) return null;
-  if (await testerHiddenFrom(db, viewerId, m.data.user_id)) return null;
-  let tier = await relationship(db, viewerId, m.data.user_id);
+  if (testerHidden) return null;
+  let tier = firstTier;
   // Staff Portal only: the named access must be this staff member's, for this member, open and under 30 minutes idle.
   if (staffAccessFor && viewerId && tier !== 'owner' && tier !== 'blocked' && !canSeeIdentity(tier, identityAudience)) {
     const open = await (db as any).rpc('staff_access_active_for', { _staff: viewerId, _target: m.data.user_id });
@@ -243,8 +249,7 @@ export async function authorizeMedia(db: Admin, viewerId: string | null, mediaId
   if (!m.data.post_id && m.data.slot === 'avatar' && canSeeProfilePhoto(tier)) return m.data;
   if (tier === 'blocked' || !canSeeIdentity(tier, identityAudience)) return null;
   if (!m.data.post_id) return (PUBLIC_MEDIA_SLOTS as readonly string[]).includes(m.data.slot) ? m.data : null;
-  const post = await db.from('personal_social_posts').select('audience,user_id').eq('id', m.data.post_id).maybeSingle();
-  if (post.error || !post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSeePhoto(tier, m.data.photo_visibility, post.data.audience)) return null;
+  if (!post || post.error || !post.data || post.data.user_id !== m.data.user_id || m.data.slot !== 'post' || !canSeePhoto(tier, m.data.photo_visibility, post.data.audience)) return null;
   // R-rated and unrated videos play only for their creator and verified adults (18+).
   if (m.data.kind === 'video' && tier !== 'owner') {
     const rating = reelRatingFromPath(m.data.object_path);

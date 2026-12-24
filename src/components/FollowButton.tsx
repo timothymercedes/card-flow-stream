@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAuthGate } from "@/hooks/useAuthGate";
@@ -15,14 +16,16 @@ interface Props {
 export function FollowButton({ userId, size = "sm", className = "", onChange }: Props) {
   const { user } = useAuth();
   const { requireAuth } = useAuthGate();
-  const [following, setFollowing] = useState(false);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!user || user.id === userId) return;
-    supabase.from("follows").select("follower_id").eq("follower_id", user.id).eq("followee_id", userId).maybeSingle()
-      .then(({ data }) => setFollowing(!!data));
-  }, [user?.id, userId]);
+  // One answer per member per page: a feed showing the same person on many posts used to ask once for every post.
+  const client = useQueryClient();
+  const key = ["follow-state", user?.id ?? null, userId];
+  const state = useQuery({ queryKey: key, enabled: !!user && user.id !== userId, staleTime: 30_000, queryFn: async () => {
+    const { data } = await supabase.from("follows").select("follower_id").eq("follower_id", user?.id ?? "").eq("followee_id", userId).maybeSingle();
+    return !!data;
+  } });
+  const following = state.data === true;
+  const setFollowing = (value: boolean) => { client.setQueryData(key, value); };
 
   // Hide only on your own profile. Guests still see the button so we can prompt signup.
   if (user && user.id === userId) return null;

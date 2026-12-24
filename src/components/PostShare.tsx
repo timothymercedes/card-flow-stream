@@ -21,6 +21,7 @@ import { readFeedGif } from '@/lib/feedGif';
 import { GifMessage } from '@/components/messaging/GifPicker';
 import { gifMessage } from '@/lib/gifs';
 import { FeedAuthorAvatar } from '@/components/FeedAuthorAvatar';
+import { personalMediaStore } from '@/lib/personalMediaStore';
 
 type Recipient = { id: string; username: string; avatar_url: string | null };
 type SendStatus = "sending" | "sent" | "failed";
@@ -30,20 +31,15 @@ const shareKey = (viewer: string | undefined, source: ShareSource, postId: strin
 function MediaThumb({ id, viewer }: { id: string; viewer: string | undefined }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    let blob: string | null = null, cancelled = false;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal: controller.signal });
-        if (!res.ok) return;
-        const bytes = await res.blob();
-        if (cancelled) return;
-        blob = URL.createObjectURL(bytes); setUrl(blob);
-      } catch { /* the tile stays a plain picture icon */ }
-    })();
-    return () => { cancelled = true; controller.abort(); if (blob) URL.revokeObjectURL(blob); };
+    // Shares the one download the full-size picture of the same post already makes on this page.
+    const load = async (signal: AbortSignal) => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      const res = await fetch(`/api/personal-media/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store", signal });
+      return res.ok ? res.blob() : null;
+    };
+    const off = personalMediaStore.subscribe(`${viewer ?? "guest"}||${id}`, load, (state) => setUrl(state.url));
+    return () => { off(); setUrl(null); };
   }, [id, viewer]);
   return url ? <StorageImage src={url} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground" aria-label="Photo"><ImageIcon className="h-5 w-5" /></span>;
 }
@@ -326,5 +322,5 @@ function SendInMessage({ senderId, senderName, url, onSent }: { senderId: string
 /** Reposts by the people the viewer follows (feed) or by one member (their profile). Empty until reposting is turned on. */
 export function useReposts(viewer: string | undefined, userId?: string) {
   const load = useServerFn(listPostReposts);
-  return useQuery({ queryKey: ["post-reposts", viewer, userId ?? "feed"], queryFn: () => load({ data: userId ? { userId } : {} }), enabled: !!viewer, staleTime: 0, refetchInterval: 20_000, refetchOnWindowFocus: "always", retry: 1 });
+  return useQuery({ queryKey: ["post-reposts", viewer, userId ?? "feed"], queryFn: () => load({ data: userId ? { userId } : {} }), enabled: !!viewer, staleTime: 15_000, refetchInterval: 60_000, refetchOnWindowFocus: true, retry: 1 });
 }

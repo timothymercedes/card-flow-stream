@@ -13,7 +13,7 @@ import { signStories, groupStories, firstUnreadIndex, loadSeen, type Story } fro
 
 /** Horizontal story circles. Pass userId to show only one member's stories (profiles). */
 export function StoryRail({ userId, label, variant = "circles", gold = false, limit }: { userId?: string; label?: string; variant?: "circles" | "cards"; /** Gold rings for unviewed stories (Home). */ gold?: boolean; /** Most other members shown (Home: 10); the Add Story control and the View All card are not counted. */ limit?: number } = {}) {
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const { requireAuth } = useAuthGate();
   const [stories, setStories] = useState<Story[]>([]);
   const [seen, setSeen] = useState<Set<string>>(new Set());
@@ -30,11 +30,13 @@ export function StoryRail({ userId, label, variant = "circles", gold = false, li
   }, [userId, user?.id]);
 
   useEffect(() => {
+    // Wait for the sign-in, so Stories are not read once as a guest and again as the member.
+    if (authLoading) return;
     void load();
     const ch = supabase.channel(`stories-rail-${userId || "all"}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => void load()).subscribe();
     return () => { void supabase.removeChannel(ch); };
-  }, [load, userId]);
+  }, [load, userId, authLoading]);
 
   const groups = groupStories(stories, seen, user?.id);
   const myGroup = groups.findIndex((g) => g.stories[0]!.user_id === user?.id);

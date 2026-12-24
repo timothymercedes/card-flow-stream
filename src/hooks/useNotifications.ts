@@ -45,8 +45,10 @@ export function useNotifications(limit = 200) {
       return { items: items.slice(0, size), unreadCount: unread.count ?? 0, hasMore: items.length > size };
     }, limit, next => { if (!next.loading && !next.loadingMore && !next.error) rememberPage(userId, memoryKey, next); setResult({ userId, state: next }); }, shown);
     feed.current = current;
+    let asked = Date.now();
     void current.reload();
-    const refresh = () => { void current.reload(); };
+    // Returning to the page fires both "focus" and "visible"; one read answers both.
+    const refresh = () => { if (Date.now() - asked < 2_000) return; asked = Date.now(); void current.reload(); };
     const visible = () => { if (document.visibilityState === "visible") refresh(); };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", visible);
