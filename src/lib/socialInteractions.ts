@@ -19,6 +19,8 @@ export type SocialSource = z.infer<typeof socialSource>;
 export type ReactionKey = typeof SOCIAL_REACTIONS[number]['key'];
 export type ReactionSummary = { kind: string; target_id: string; reaction: string; count: number; mine: boolean };
 export type SocialComment = { id: string; user_id: string; username: string; content: string; parent_comment_id: string | null; created_at: string };
+/** One post's answer inside a combined read: `ok: false` means the reader may not see that post. */
+export type SocialThreadResult = { ok: true; owner: boolean; comments: SocialComment[]; reactions: ReactionSummary[]; hasMore: boolean } | { ok: false };
 export function isSoldListing(l: { closed_at?: string | null; closed_by?: string | null; auction_status?: string | null; quantity?: number | null; sold_count?: number | null }) {
   return (!!l.closed_at && ['buy_now', 'offer', 'auction', 'trade', 'sellout'].includes(l.closed_by ?? '')) || l.auction_status === 'sold' || Number(l.sold_count ?? 0) >= Math.max(1, Number(l.quantity ?? 1));
 }

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import type { SocialSource, SocialComment, ReactionSummary } from './socialInteractions';
+import type { SocialSource, SocialComment, ReactionSummary, SocialThreadResult } from './socialInteractions';
 import { canSeeIdentity, canInteract } from './personalProfileAudience';
 
 export const commentTable = (source: SocialSource) => source === 'feed' ? 'post_comments' : source === 'community' ? 'community_comments' : 'personal_social_comments';
@@ -58,12 +58,13 @@ export async function checkSocialChild(source: SocialSource, postId: string, act
 // `asMember` is the signed-in member's own connection. Names are looked up through it so the identity rule sees a
 // member is asking: asked without one, the rule treats the request as a guest's and hides everyone who is not a
 // seller, which showed members' comments under the placeholder name "Collector".
-export async function readSocialThread(source: SocialSource, postId: string, actor: string, limit: number, asMember?: { rpc: (fn: 'public_profiles_by_ids', args: { _ids: string[] }) => PromiseLike<{ data: unknown; error: unknown }> }) {
+type BlockRows = { data: { blocker_id: string; blocked_id: string }[] | null; error: unknown };
+export async function readSocialThread(source: SocialSource, postId: string, actor: string, limit: number, asMember?: { rpc: (fn: 'public_profiles_by_ids', args: { _ids: string[] }) => PromiseLike<{ data: unknown; error: unknown }> }, sharedBlocks?: Promise<BlockRows>) {
   const db = await socialAdmin();
   const [cs, rs, blocks] = await Promise.all([
     db.from(commentTable(source)).select('*', { count: 'exact' }).eq('post_id', postId).order('created_at').order('id').limit(limit),
     db.rpc('social_reaction_summary', { _source: source, _post: postId, _actor: actor }),
-    db.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`),
+    sharedBlocks ?? db.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`),
   ]);
   if (cs.error || rs.error || blocks.error) throw new Error('Reactions and comments could not load. Please retry.');
   const hidden = new Set((blocks.data ?? []).map(b => b.blocker_id === actor ? b.blocked_id : b.blocker_id));
@@ -87,6 +88,25 @@ export async function readSocialThread(source: SocialSource, postId: string, act
     reactions = reactions.filter(r => r.kind !== 'photo' || allowed.has(r.target_id));
   }
   return { comments, reactions, hasMore: (cs.count ?? 0) > limit };
+}
+/**
+ * Several posts' reactions and comments in one request. Every post is still checked on its own, with the same rule
+ * as a single read: a post the reader may not see answers `ok: false` and carries nothing, whatever the others answer.
+ * The reader's block list is read once for the whole request.
+ */
+export async function readSocialThreads(caller: SupabaseClient<Database>, actor: string, items: { source: SocialSource; postId: string; limit: number }[], request: Request): Promise<SocialThreadResult[]> {
+  const db = await socialAdmin();
+  const blocks: Promise<BlockRows> = Promise.resolve(db.from('user_blocks').select('blocker_id,blocked_id').or(`blocker_id.eq.${actor},blocked_id.eq.${actor}`)).then(r => ({ data: r.data, error: r.error }));
+  return Promise.all(items.map(async (item): Promise<SocialThreadResult> => {
+    try {
+      // The check and the read run together; the read is used only when the check passes.
+      const [post, thread] = await Promise.all([
+        authorizeSocial(caller, actor, item.source, item.postId, request),
+        readSocialThread(item.source, item.postId, actor, item.limit, caller as never, blocks),
+      ]);
+      return { ok: true, ...thread, owner: post['user_id'] === actor };
+    } catch { return { ok: false }; }
+  }));
 }
 export type SocialReactor = { user_id: string; username: string; avatar_url: string | null; reaction: string; kind: string };
 /**

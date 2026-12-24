@@ -3,7 +3,9 @@
 - [x] The same protected picture downloads once per page (feed, profiles, repost cards); permission checks read together.
 - [x] Follow buttons share one answer per member; feed lists and Stories wait for sign-in instead of loading twice; alerts read once on return to the page.
 - [x] Measured in preview (feed): picture downloads 6 -> 4 and 11.0s -> 4.4s combined; reposts 5.2s -> 3.8s. 4,416 tests pass; independent review clean. Not published.
-- [ ] Still slow, not yet changed: each post asks separately for its reactions/comments; a profile loads its posts before their reactions; the call check repeats every 5 seconds on every page. Timings on the published site not measured.
+- [x] Posts near the screen ask for their reactions and comments in one combined request (each post still checked separately on the server); applies to feed, profiles, reposts and picture views. Checked in preview: feed 6 posts in 1 request, profile 4 posts in 1 request, none unavailable.
+- [x] Incoming-call check backs off from 5 to 15 seconds while no call is ringing or running; the instant signal is unchanged.
+- [ ] Not measured: timings on the published site. The combined request itself still took 1.3-3.9s in preview. Not published.
 
 # Flex layout and settings alignment — Dec 23 2026
 - [x] Flex uses separate video/chat/tool sections on phones and upright tablets; existing desktop column and host Watchers/Mods retained without commerce tabs. Consolidated camera/microphone/co-host/filter/sound/full-screen entries; Auction Live branches unchanged.

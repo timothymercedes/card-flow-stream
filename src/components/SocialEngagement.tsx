@@ -11,8 +11,8 @@ import { useElementNear, useElementOnScreen } from '@/hooks/useNearViewport';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
-import { SOCIAL_REACTIONS, threadComments, type SocialSource, type ReactionSummary, type ReactionKey, type SocialComment } from '@/lib/socialInteractions';
-import { getSocialThread, getSocialReactors, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
+import { SOCIAL_REACTIONS, threadComments, type SocialSource, type ReactionSummary, type ReactionKey, type SocialComment, type SocialThreadResult } from '@/lib/socialInteractions';
+import { getSocialThreads, getSocialReactors, setSocialReaction, addSocialComment, changeSocialComment } from '@/lib/socialInteractions.functions';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { UserAvatar } from '@/components/UserAvatar';
 import { PostRepostButton, PostShareButton } from '@/components/PostShare';
@@ -20,11 +20,16 @@ import { SaveItemButton } from '@/components/SaveItemButton';
 import { EmojiPicker, insertAtCursor } from '@/components/EmojiPicker';
 import { GifMessage, GifPicker } from '@/components/messaging/GifPicker';
 import { gifIdFromMessage, gifMessage } from '@/lib/gifs';
+import { createRequestBatch } from '@/lib/requestBatch';
+
+type ThreadAsk = { source: SocialSource; postId: string; limit: number };
+// Posts that come near the screen together ask for their reactions and comments in one request, not one each.
+const loadThread = createRequestBatch<ThreadAsk, SocialThreadResult>({ key: a => `${a.source}:${a.postId}:${a.limit}` });
 
 function useEngagement(source: SocialSource, postId: string) {
   const { user } = useAuth();
   const [limit, setLimit] = useState(100);
-  const get = useServerFn(getSocialThread);
+  const getMany = useServerFn(getSocialThreads);
   const client = useQueryClient();
   const prefix = ['social-engagement', user?.id, source, postId];
   // A long page of posts used to ask for every post's reactions and comments at once and again every 15 seconds.
@@ -33,7 +38,11 @@ function useEngagement(source: SocialSource, postId: string) {
   // sign-in arrives after the first draw gets an element only then.
   const [element, anchor] = useState<HTMLDivElement | null>(null);
   const near = useElementNear(element), onScreen = useElementOnScreen(element);
-  const query = useQuery({ queryKey: [...prefix, limit], queryFn: () => get({ data: { source, postId, limit } }), enabled: !!user && near, retry: false, staleTime: 10_000, refetchInterval: onScreen ? 15_000 : false });
+  const query = useQuery({ queryKey: [...prefix, limit], queryFn: async () => {
+    const answer = await loadThread(user?.id ?? '', { source, postId, limit }, items => getMany({ data: { items } }));
+    if (!answer.ok) throw new Error('This post is not available to you.');
+    return answer;
+  }, enabled: !!user && near, retry: false, staleTime: 10_000, refetchInterval: onScreen ? 15_000 : false });
   const refresh = () => client.invalidateQueries({ queryKey: prefix });
   return { user, query, refresh, limit, setLimit, anchor };
 }

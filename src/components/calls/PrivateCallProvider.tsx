@@ -112,15 +112,17 @@ export function PrivateCallProvider({ children }: { children: ReactNode }) {
   }, [me]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  const callBusy = !!call || (status?.live.length ?? 0) > 0;
   useEffect(() => {
     if (!me) return;
     const again = () => { if (document.visibilityState === 'visible' && navigator.onLine !== false) void refresh(); };
     // Realtime is a hint, not the only delivery path: reconnects can miss an invitation or its cancellation.
-    const timer = window.setInterval(again, 5_000);
+    // While a call is ringing or running the check stays at 5 seconds; with nothing going on it backs off to 15.
+    const timer = window.setInterval(again, callBusy ? 5_000 : 15_000);
     document.addEventListener('visibilitychange', again); window.addEventListener('focus', again);
     window.addEventListener('online', again);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again); window.removeEventListener('online', again); };
-  }, [me, refresh]);
+  }, [me, refresh, callBusy]);
   // A new ring, an answer on another device or a cancelled call reaches this member's own row.
   useRealtimeChannel({ name: `private-call-ring-${me ?? 'none'}`, enabled: !!me }, ch =>
     ch.on('postgres_changes' as never, { event: '*', schema: 'public', table: 'private_call_participants', filter: `user_id=eq.${me}` } as never, () => { void refresh(); }));

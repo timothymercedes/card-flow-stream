@@ -13,6 +13,13 @@ export const getSocialThread = createServerFn({ method: 'POST' }).middleware([re
     // The person who posted may open the list of who reacted; everyone else sees counts only.
     return { ...thread, owner: post['user_id'] === context.userId };
   });
+/** Reactions and comments for several posts at once; each post is checked separately on the server. */
+export const getSocialThreads = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ items: z.array(socialTarget.extend({ limit: z.number().int().min(100).max(2000).default(100) })).min(1).max(20) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const s = await import('./socialInteractions.server');
+    return s.readSocialThreads(context.supabase, context.userId, data.items, getRequest());
+  });
 export const getSocialReactors = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => socialTarget.parse(input))
   .handler(async ({ data, context }) => {
