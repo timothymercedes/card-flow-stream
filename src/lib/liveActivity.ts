@@ -65,6 +65,11 @@ export function stepActivity(prev: ActivityState, roster: readonly Member[], now
   for (const m of roster) if (announceable(m, selfKey, excluded)) current.set(m.key, cleanName(m.name));
   if (!state.ready) { state.ready = true; state.present = current; state.lastEmit = now; return { state, notices: [] }; }
   for (const [key, name] of current) {
+    const oldName = state.present.get(key) ?? state.leaving.get(key)?.name;
+    if (oldName && oldName !== name) {
+      // Consent can change during the batching window: never emit the earlier, now-private name.
+      state.joins = state.joins.map((pending) => pending === oldName ? name : pending);
+    }
     if (state.present.has(key)) continue;
     if (state.leaving.delete(key)) continue; // back within the grace time: neither a leave nor a join
     state.joins.push(name);

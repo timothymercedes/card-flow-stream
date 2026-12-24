@@ -12,6 +12,8 @@
  * Top stats strip: Gross, Orders, Show time, Tips+Promo, Shares, Bookmarks, Watchers.
  * Everything subscribes to `dash-${streamId}` so the badges flip in real time.
  */
+import { useCollabInvite } from "@/hooks/useCollabInvite";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { moderatorGrantRow, promotionProblem } from "@/lib/liveModerators";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -107,6 +109,7 @@ export function LiveSellerDashboard({
   /** Start folded to its tab (phones and upright tablets), so it never covers the video. */
   startHidden?: boolean;
 }) {
+  const sendInvite = useCollabInvite(streamId, hostId, currentUsername || "host");
   const [collapsed, setCollapsed] = useState(false);
   const [hidden, setHidden] = useState(false);
   // On a phone the open dashboard covered the bid and the auction controls, so it starts as a small tab on the
@@ -637,13 +640,19 @@ export function LiveSellerDashboard({
       {openOrderId && <BuyerOrderPopover orderId={openOrderId} onClose={() => setOpenOrderId(null)} />}
 
       {openUser && (
-        <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={() => setOpenUser(null)}>
-          <div className="w-full max-w-xs rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-extrabold">@{openUser.username}</p>
-              <button onClick={() => setOpenUser(null)} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+        <Dialog open onOpenChange={(on) => { if (!on) setOpenUser(null); }}>
+          <DialogContent aria-label="Watcher actions" aria-describedby={undefined} className="z-[210] flex max-h-[85dvh] max-w-xs flex-col gap-0 overflow-hidden rounded-2xl p-4">
+            <button type="button" onClick={() => setOpenUser(null)} className="mb-2 flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-bold hover:bg-muted"><ChevronLeft className="h-4 w-4" />Back to dashboard</button>
+            <div className="mb-3 flex shrink-0 items-center justify-between">
+              <DialogTitle className="text-sm font-extrabold">@{openUser.username}</DialogTitle>
             </div>
-            <div className="space-y-1.5">
+            <div className="min-h-0 space-y-1.5 overflow-y-auto overscroll-contain">
+              {currentUserId === hostId && openUser.id !== hostId && !removedIds.has(openUser.id) && (
+                <button type="button" disabled={sendInvite.isPending} onClick={async () => {
+                  try { await sendInvite.mutateAsync(openUser); setOpenUser(null); }
+                  catch { /* Keep the menu open when the invite is refused. */ }
+                }} className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"><UserPlus className="h-4 w-4" />{sendInvite.isPending ? "Sending…" : "Collab"}</button>
+              )}
               {removedIds.has(openUser.id) ? (
                 <button onClick={() => { void act(openUser, "unban"); setOpenUser(null); }}
                   className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25">
@@ -686,8 +695,8 @@ export function LiveSellerDashboard({
                 Open profile
               </a>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {openStat && (() => {
@@ -793,7 +802,7 @@ export function LiveSellerDashboard({
         const c = cfg[openStat];
         return (
           <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={() => setOpenStat(null)}>
-            <div className="w-full max-w-xs rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
+            <div role="dialog" aria-label="Watcher actions" className="flex max-h-[85dvh] w-full max-w-xs flex-col overflow-hidden rounded-2xl bg-card p-4 shadow-2xl ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-sm font-extrabold">{c.title}</p>
                 <button onClick={() => setOpenStat(null)} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button>

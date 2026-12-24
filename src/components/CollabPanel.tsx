@@ -4,10 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { X, Search, UserPlus, Check, Trash2, Mic, MicOff, BadgeCheck, Users2, RotateCcw, XCircle } from "lucide-react";
+import { X, Search, UserPlus, Check, Trash2, Mic, MicOff, Users2, RotateCcw, XCircle } from "lucide-react";
+import { useCollabInvite } from "@/hooks/useCollabInvite";
 import { useRealtimeChannel } from "@/lib/realtime";
 
-type Profile = { id: string; username: string; avatar_url: string | null; age_verified?: boolean };
+type Profile = { id: string; username: string; avatar_url: string | null };
 type Participant = { id: string; user_id: string; username: string; avatar_url: string | null; is_muted: boolean };
 type Invite = { id: string; invitee_id: string; invitee_username: string; status: string; created_at: string };
 type JoinReq = { id: string; requester_id: string; requester_username: string; requester_avatar_url: string | null; status: string; created_at: string };
@@ -25,6 +26,7 @@ export function CollabPanel({
   maxParticipants?: number;
 }) {
   const notifyActivity = useServerFn(notifyActivityFn);
+  const sendInvite = useCollabInvite(streamId, hostId, hostUsername);
   const [tab, setTab] = useState<"invite" | "requests" | "participants">(isHost ? "invite" : "participants");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Profile[]>([]);
@@ -34,18 +36,15 @@ export function CollabPanel({
   const [allow, setAllow] = useState<boolean>(allowRequests);
   const [myReqStatus, setMyReqStatus] = useState<string | null>(null);
 
-  // Search profiles (verified only for invite UX)
+  // Search public identities; the invitation write checks eligibility on the server.
   useEffect(() => {
     if (!q.trim()) { setResults([]); return; }
     let cancelled = false;
     const t = setTimeout(async () => {
-      const { data } = await (supabase.rpc as any)("search_public_profiles", { _query: q, _limit: 10 });
+      const { data, error } = await (supabase.rpc as any)("search_public_profiles", { _query: q, _limit: 10 });
       if (cancelled) return;
-      const ids = (data || []).map((r: any) => r.id);
-      if (ids.length === 0) { setResults([]); return; }
-      const { data: verif } = await supabase.from("profiles").select("id, age_verified").in("id", ids);
-      const map = new Map((verif || []).map((v: any) => [v.id, v.age_verified]));
-      setResults((data || []).map((r: any) => ({ ...r, age_verified: !!map.get(r.id) })));
+      if (error) { setResults([]); toast.error("People search could not load. Please try again."); return; }
+      setResults(data || []);
     }, 200);
     return () => { cancelled = true; clearTimeout(t); };
   }, [q]);
@@ -72,26 +71,19 @@ export function CollabPanel({
     load();
     return () => { cancelled = true; };
   }, [streamId, currentUserId, isHost, reloadTick]);
-  useRealtimeChannel({ name: `collab-${streamId}` }, (ch) => ch
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_participants", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1))
-    .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_invites", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1))
+  useRealtimeChannel({ name: `collab-participants-${streamId}` }, (ch) => ch
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_participants", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1)));
+  useRealtimeChannel({ name: `collab-invites-${streamId}` }, (ch) => ch
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_invites", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1)));
+  useRealtimeChannel({ name: `collab-requests-${streamId}` }, (ch) => ch
     .on("postgres_changes" as any, { event: "*", schema: "public", table: "stream_collab_join_requests", filter: `stream_id=eq.${streamId}` } as any, () => setReloadTick((n) => n + 1)));
 
   async function invite(u: Profile) {
-    if (!u.age_verified) return toast.error(`@${u.username} isn't 18+ verified yet (needs approved ID or seller verification)`);
-    if (u.id === hostId) return toast.error("That's you");
-    const { error } = await supabase.from("stream_collab_invites").insert({
-      stream_id: streamId, host_id: hostId, host_username: hostUsername,
-      invitee_id: u.id, invitee_username: u.username,
-    });
-    if (error) {
-      if (/duplicate|unique/i.test(error.message)) return toast.error(`@${u.username} already has a pending invite`);
-      if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
-      return toast.error(error.message);
-    }
-    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: u.id, variant: "collab" } }).catch(() => {});
-    toast.success(`Invite sent to @${u.username}`);
-    setQ(""); setResults([]);
+    try {
+      await sendInvite.mutateAsync(u);
+      setQ(""); setResults([]);
+      setReloadTick((n) => n + 1);
+    } catch { /* Shared invitation control shows the refusal. */ }
   }
 
   async function cancelInvite(inv: Invite) {
@@ -114,18 +106,12 @@ export function CollabPanel({
   }
 
   async function reinvite(inv: Invite) {
-    // Clear old row first so the unique constraint doesn't block re-sending.
-    await supabase.from("stream_collab_invites").delete().eq("id", inv.id);
-    const { error } = await supabase.from("stream_collab_invites").insert({
-      stream_id: streamId, host_id: hostId, host_username: hostUsername,
-      invitee_id: inv.invitee_id, invitee_username: inv.invitee_username,
-    });
-    if (error) {
-      if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
-      return toast.error(error.message);
-    }
-    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: inv.invitee_id, variant: "collab" } }).catch(() => {});
-    toast.success(`Re-invited @${inv.invitee_username}`);
+    const { error } = await supabase.from("stream_collab_invites").delete().eq("id", inv.id);
+    if (error) return toast.error("The earlier invite could not be cleared. Please try again.");
+    try {
+      await sendInvite.mutateAsync({ id: inv.invitee_id, username: inv.invitee_username });
+      setReloadTick((n) => n + 1);
+    } catch { setReloadTick((n) => n + 1); }
   }
 
   async function respondJoin(r: JoinReq, status: "accepted" | "declined") {
@@ -179,7 +165,7 @@ export function CollabPanel({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-sm flex-col rounded-2xl bg-card text-foreground shadow-2xl" style={{ maxHeight: "85vh" }}>
+      <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-sm flex-col rounded-2xl bg-card text-foreground shadow-2xl" style={{ maxHeight: "85dvh" }}>
         <div className="flex items-center justify-between border-b border-border p-3">
           <p className="flex items-center gap-1.5 text-sm font-bold"><Users2 className="h-4 w-4 text-primary" /> Collab</p>
           <button onClick={onClose}><X className="h-4 w-4" /></button>
@@ -233,13 +219,12 @@ export function CollabPanel({
                         <div className="flex min-w-0 items-center gap-2">
                           {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-6 w-6 rounded-full object-cover" alt="" /> : <div className="h-6 w-6 rounded-full bg-muted-foreground/30" />}
                           <span className="truncate">@{u.username}</span>
-                          {u.age_verified && <BadgeCheck className="h-3 w-3 text-primary" />}
                         </div>
                         <button
-                          disabled={already || invited || atMax || !u.age_verified}
+                          disabled={already || invited || atMax || sendInvite.isPending}
                           onClick={() => invite(u)}
                           className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground disabled:opacity-50"
-                          title={!u.age_verified ? "Not verified" : ""}
+                          title="Eligibility is checked when sending"
                         >
                           <UserPlus className="h-3 w-3" /> {already ? "In" : invited ? "Sent" : "Invite"}
                         </button>

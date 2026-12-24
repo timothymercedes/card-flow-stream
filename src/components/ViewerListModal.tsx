@@ -1,15 +1,12 @@
 import { StorageImage } from '@/components/StorageMedia';
 import { WithActivity } from "@/components/ActivityDot";
 import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { notifyActivityFn } from "@/lib/activityNotify.functions";
+import { useCollabInvite } from "@/hooks/useCollabInvite";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-import { X, Search, Users, BadgeCheck, Shield, UserPlus } from "lucide-react";
+import { X, Search, Users, Shield, UserPlus } from "lucide-react";
 import type { PresenceUser } from "@/hooks/useStreamPresence";
 import { useRealtimeChannel } from "@/lib/realtime";
 
-type Enrich = { id: string; age_verified: boolean };
 
 function fmtWatching(joinedAtMs: number) {
   const s = Math.max(0, Math.floor((Date.now() - joinedAtMs) / 1000));
@@ -31,9 +28,9 @@ export function ViewerListModal({
   modIds: Set<string>;
   onClose: () => void;
 }) {
-  const notifyActivity = useServerFn(notifyActivityFn);
+  const sendInvite = useCollabInvite(streamId, hostId, hostUsername);
   const [viewers, setViewers] = useState<(PresenceUser & { joined_at_ms: number })[]>([]);
-  const [verifiedMap, setVerifiedMap] = useState<Record<string, boolean>>({});
+
   const [q, setQ] = useState("");
   const [, setTick] = useState(0);
 
@@ -64,16 +61,7 @@ export function ViewerListModal({
       });
       setViewers(enriched);
 
-      const ids = rows.map((r) => r.user_id).filter((id) => !(id in verifiedMap));
-      if (ids.length) {
-        const { data: profs } = await supabase.from("profiles").select("id, age_verified").in("id", ids);
-        if (cancelled || !profs) return;
-        setVerifiedMap((m) => {
-          const next = { ...m };
-          (profs as Enrich[]).forEach((p) => { next[p.id] = !!p.age_verified; });
-          return next;
-        });
-      }
+
     }
     load();
     const refresh = setInterval(load, 25_000);
@@ -93,19 +81,8 @@ export function ViewerListModal({
 
   async function inviteToCollab(v: PresenceUser) {
     if (!isHost || !currentUserId) return;
-    if (v.user_id === hostId) return toast.error("That's you");
-    if (!verifiedMap[v.user_id]) return toast.error(`@${v.username} isn't age-verified (18+)`);
-    const { error } = await supabase.from("stream_collab_invites").insert({
-      stream_id: streamId, host_id: hostId, host_username: hostUsername,
-      invitee_id: v.user_id, invitee_username: v.username,
-    });
-    if (error) {
-      if (/duplicate|unique/i.test(error.message)) return toast.error(`Already invited @${v.username}`);
-      if (/verified/i.test(error.message)) return toast.error("Only age-verified (18+) users can collab");
-      return toast.error(error.message);
-    }
-    void notifyActivity({ data: { event: "collab_invite", streamId, inviteeId: v.user_id, variant: "collab" } }).catch(() => {});
-    toast.success(`Invite sent to @${v.username}`);
+    try { await sendInvite.mutateAsync({ id: v.user_id, username: v.username }); }
+    catch { /* Shared invitation control shows the refusal. */ }
   }
 
   return (
@@ -113,7 +90,7 @@ export function ViewerListModal({
       <div
         onClick={(e) => e.stopPropagation()}
         className="flex w-full max-w-sm flex-col rounded-2xl bg-card text-foreground shadow-2xl animate-in slide-in-from-bottom-4 duration-200"
-        style={{ maxHeight: "80vh" }}
+        style={{ maxHeight: "80dvh" }}
       >
         <div className="flex items-center justify-between border-b border-border p-3">
           <p className="flex items-center gap-1.5 text-sm font-bold">
@@ -144,7 +121,6 @@ export function ViewerListModal({
             {filtered.map((v) => {
               const isHostRow = v.user_id === hostId;
               const isMod = modIds.has(v.user_id);
-              const verified = !!verifiedMap[v.user_id];
               return (
                 <div key={v.user_id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-muted">
                   <WithActivity userId={v.user_id}>{v.avatar_url
@@ -155,16 +131,15 @@ export function ViewerListModal({
                       <span className="truncate font-semibold">@{v.username}</span>
                       {isHostRow && <span className="rounded bg-live px-1 text-[8px] font-bold uppercase text-live-foreground">Host</span>}
                       {!isHostRow && isMod && <Shield className="h-3 w-3 text-primary" aria-label="Moderator" />}
-                      {verified && <BadgeCheck className="h-3 w-3 text-primary" aria-label="Verified" />}
                     </div>
                     <p className="text-[10px] text-muted-foreground">Watching · {fmtWatching(v.joined_at_ms)}</p>
                   </div>
                   {isHost && !isHostRow && (
                     <button
                       onClick={() => inviteToCollab(v)}
-                      disabled={!verified}
+                      disabled={sendInvite.isPending}
                       className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground disabled:opacity-50"
-                      title={verified ? "Invite to collab" : "Not age-verified (18+)"}
+                      title="Invite to collab — eligibility checked when sending"
                     >
                       <UserPlus className="h-3 w-3" /> Collab
                     </button>

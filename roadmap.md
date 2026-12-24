@@ -1,3 +1,10 @@
+# Live watcher actions and notices — Dec 24 2026
+- [x] Shared Collab panel, viewer list and watcher actions no longer read other members’ private verification fields; server age/host checks retained. Invite control tested with success and refusal; no real invites sent.
+- [x] Collab and pinned Back to dashboard in the watcher action menu; shared dialog opens above room controls. Desktop and 390×844 preview checks pass, including simulated invite click.
+- [x] Both Flex Live and Auction Live: notices without opt-in, private names say Someone; block/reconnect protections retained. Simulated preview checks pass for host joins/departures and viewer joins in both modes; unit tests cover both roles’ departures and consent changes.
+- [x] Dec 24 preview: build OK; full suite 4,442 passed, 9 skipped. No publication, real invitations or database changes.
+- [ ] Real separate-device join/leave and invitation delivery remain unverified; require authorized member/device testing.
+
 # Loading speed on every page — Dec 24 2026
 - [x] Reposts load together instead of one after another (feed and profiles); a post reposted by several people is checked once.
 - [x] The same protected picture downloads once per page (feed, profiles, repost cards); permission checks read together.

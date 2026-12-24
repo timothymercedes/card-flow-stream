@@ -42,7 +42,7 @@ import { KoRequestDialog } from "@/components/live/KoRequestDialog";
 import { useKoAcceptPreference } from "@/hooks/useKoAcceptPreference";
 import { useKoIncomingRequests } from "@/hooks/useKoIncomingRequests";
 import { koAcceptForShow } from "@/lib/koRules";
-import { presenceNoticeAllowed } from "@/lib/liveNoticePreference";
+import { liveNoticeMember } from "@/lib/liveNoticePreference";
 import { LiveNoticePrivacy } from "@/components/live/LiveNoticePrivacy";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useRequireCardOnFile } from "@/hooks/useRequireCardOnFile";
@@ -1245,7 +1245,7 @@ function LiveDetail() {
     let subscribed = false;
     let cancelled = false;
     const ch = supabase.channel(`presence-${id}`, { config: { presence: { key: myKey } } });
-    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => ({ key, name: String(entries?.find((e: any) => e?.username && e.username !== "viewer")?.username ?? ""), quiet: !presenceNoticeAllowed(entries) }));
+    const roster = () => Object.entries(ch.presenceState() as Record<string, any[]>).map(([key, entries]) => liveNoticeMember(key, entries));
     const step = () => {
       if (!synced) return;
       const result = stepActivity(state, roster(), Date.now(), myKey, activityExcludedRef.current);
@@ -1260,8 +1260,9 @@ function LiveDetail() {
     // A member who leaves is announced only after the grace time, so the roster is rechecked on a timer.
     const timer = window.setInterval(step, 5000);
     presenceTrackRef.current = (name) => {
-      // Don't publish an unresolved preference as a revocation: a refresh must keep the grace-period identity.
-      if (subscribed && !cancelled && presenceChoiceReadyRef.current) void ch.track({ username: name, liveNoticeOptIn: presenceConsentRef.current, quiet: !presenceConsentRef.current });
+      // Unknown/private consent sends anonymous presence, not a private name. The account key preserves reconnect dedupe.
+      const named = presenceChoiceReadyRef.current && presenceConsentRef.current;
+      if (subscribed && !cancelled) void ch.track({ username: named ? name : "viewer", liveNoticeOptIn: named, quiet: !named });
     };
     ch.subscribe((status) => {
       if (status !== "SUBSCRIBED") { subscribed = false; synced = false; return; }
@@ -6945,6 +6946,7 @@ function LiveDetail() {
             scheduledShowId={(stream as any).scheduled_show_id || null}
             isFlex={stream.mode === "show_off"}
             currentUserId={user?.id ?? null}
+            currentUsername={sellerUsername || profile?.username || "host"}
           />
         </div>
       )}
