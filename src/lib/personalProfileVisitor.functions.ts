@@ -13,7 +13,7 @@ export const loadPersonalVisitor = createServerFn({ method: 'POST' })
     // A closed gate looks exactly like a private or missing profile.
     try { s.assertIsolatedPersonalProfile(request); } catch { return s.UNAVAILABLE; }
     const db = await s.admin();
-    return s.loadVisitorProfile(db, await s.optionalViewer(db, request), data.username, data.cursor);
+    return s.loadVisitorProfile(db, s.optionalViewer(db, request), data.username, data.cursor);
   });
 
 // The small author pictures of a page of posts, asked for together. Public like the profile read above: the viewer

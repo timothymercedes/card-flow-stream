@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ authorization: undefined as string | undefined, db: null as any, beta: true }));
+const state = vi.hoisted(() => ({ authorization: undefined as string | undefined, db: null as any, beta: true, handed: null as any }));
 vi.mock("@tanstack/react-start", () => ({ createMiddleware: () => ({ server: (handler: any) => handler }) }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequestHeader: () => state.authorization, getRequest: () => new Request("https://test.invalid", {headers: {authorization: state.authorization ?? ""}}) }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => state.db }));
-vi.mock("./betaAccess.server", () => ({ betaAccountAllowed: async () => state.beta }));
+vi.mock("./betaAccess.server", () => ({ betaAccountAllowed: async (_request: Request, actor: unknown) => { state.handed = actor; return state.beta; } }));
 import { assertActiveBearer, enforceActiveAccount } from "./securityAccount.server";
 
 beforeEach(() => {
@@ -36,6 +36,11 @@ describe("actual global account gate with fixture auth", () => {
     await expect(run(vi.fn())).rejects.toThrow("Access unavailable.");
     state.db.auth.getUser.mockResolvedValue({ data: { user: null }, error: {} });
     await expect(run(vi.fn())).rejects.toThrow("Access unavailable.");
+  });
+  it("asks who the caller is once per request and hands that answer to the beta rule", async () => {
+    await run(vi.fn(() => "allowed"));
+    expect(state.db.auth.getUser).toHaveBeenCalledOnce(); expect(state.db.rpc).toHaveBeenCalledOnce();
+    expect(state.handed).toMatchObject({ id: "caller", anonymous: false });
   });
   it("does not accept role claims or a malformed bearer instead of authoritative status", async () => {
     await expect(assertActiveBearer(state.db, "Basic fixture")).rejects.toThrow("Access unavailable.");

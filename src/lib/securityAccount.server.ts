@@ -19,13 +19,21 @@ export function requestReadClient(authorization?: string) {
   });
 }
 
-export async function assertActiveBearer(db: any, authorization: string): Promise<string> {
+/** A sign-in the auth server and the account-status rule have both confirmed for this exact token. */
+export type VerifiedActor = { token: string; id: string; anonymous: boolean };
+
+/** Both answers are required; they are asked together only to save a round trip, and any doubt refuses. */
+export async function verifyActiveBearer(db: any, authorization: string): Promise<VerifiedActor> {
   if (!authorization.startsWith("Bearer ") || !authorization.slice(7)) throw new Error("Access unavailable.");
-  const user = await db.auth.getUser(authorization.slice(7));
+  const token = authorization.slice(7);
+  const [user, active] = await Promise.all([db.auth.getUser(token), db.rpc("security_actor_active")]);
   if (user.error || !user.data?.user?.id) throw new Error("Access unavailable.");
-  const active = await db.rpc("security_actor_active");
   if (active.error || active.data !== true) throw new Error("Access unavailable.");
-  return user.data.user.id;
+  return { token, id: user.data.user.id, anonymous: user.data.user.is_anonymous === true };
+}
+
+export async function assertActiveBearer(db: any, authorization: string): Promise<string> {
+  return (await verifyActiveBearer(db, authorization)).id;
 }
 
 /** Global server-function gate covers old admin helpers that read role rows directly. */
@@ -33,9 +41,11 @@ export const enforceActiveAccount = createMiddleware({ type: "function" }).serve
   const authorization = getRequestHeader("authorization");
   if (authorization) {
     try {
-      await assertActiveBearer(requestReadClient(authorization), authorization);
+      const db = requestReadClient(authorization);
+      // Checked once here and handed on, so the beta rule does not ask the same two questions again.
+      const actor = await verifyActiveBearer(db, authorization);
       const { betaAccountAllowed } = await import("./betaAccess.server");
-      if (!await betaAccountAllowed(getRequest())) throw new Error("Beta access required.");
+      if (!await betaAccountAllowed(getRequest(), actor)) throw new Error("Beta access required.");
     }
     catch { throw new Error("Access unavailable."); }
   }

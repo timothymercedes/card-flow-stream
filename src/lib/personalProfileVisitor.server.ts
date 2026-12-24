@@ -121,8 +121,9 @@ export async function staffRoleOf(db: Admin, userId: string): Promise<string | n
 export async function resolveProfileOwner(db: Admin, username: string) { return findOwner(db, username); }
 
 /** staffAccess: set only after a staff reason was logged; gives close-friend level access (never 'only me'). */
-export async function loadVisitorProfile(db: Admin, viewerId: string | null, username: string, cursor?: number, staffAccess = false) {
-  const identity = await findOwner(db, username);
+export async function loadVisitorProfile(db: Admin, viewer: string | null | Promise<string | null>, username: string, cursor?: number, staffAccess = false) {
+  // Who is looking and whose profile it is do not depend on each other, so both are asked at once.
+  const [identity, viewerId] = await Promise.all([findOwner(db, username), viewer]);
   if (!identity) return UNAVAILABLE;
   // Private testing program: a tester's profile exists only for testers and staff.
   // Asked together: each answer is one trip to the database, and a profile used to make them one after another.
