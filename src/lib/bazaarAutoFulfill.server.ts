@@ -31,6 +31,7 @@ export function fulfillStore(): FulfillStore {
       return ids.filter((id) => !skip.has(id)).slice(0, limit);
     },
     claim: (orderId) => call<string>("bazaar_auto_claim", { _order_id: orderId }),
+    beginPlace: (id) => call<string>("bazaar_auto_begin_place", { _supplier_order_id: id }),
     async due(limit, stages: Stage[]) {
       const { data, error } = await db().from("bazaar_supplier_orders").select("id, order_id, supplier_id, reference, stage, supplier_order_ref, charge_cents")
         .is("held_reason", null).in("stage", stages).lte("next_attempt_at", new Date().toISOString()).order("next_attempt_at", { ascending: true }).limit(limit);

@@ -52,7 +52,7 @@ fp() { echo "select md5(coalesce(string_agg(x, ',' order by x),'')) from (
   union all select 'k:'||conrelid::regclass::text||conname||pg_get_constraintdef(oid) from pg_constraint where connamespace='public'::regnamespace and coalesce((select relname::text from pg_class where oid=conrelid),'') not in ('t_results',$3)
   union all select 'i:'||indexrelid::regclass::text from pg_index where indrelid::regclass::text not in (select 'bazaar_'||x from unnest(array[$4]) x) and indrelid in (select oid from pg_class where relnamespace='public'::regnamespace)
   union all select 'p:'||polname||polrelid::regclass::text||coalesce(pg_get_expr(polqual,polrelid),'') from pg_policy) q"; }
-NEWF="'bazaar_fulfillment_history_locked','bazaar_fulfillment_note_exception','bazaar_supplier_capability','bazaar_fulfillment_running','bazaar_record_supplier_capability','bazaar_auto_claim','bazaar_auto_placed','bazaar_auto_reserve_payment','bazaar_auto_payment_confirmed','bazaar_auto_payment_refused','bazaar_auto_shipped','bazaar_auto_delivered','bazaar_auto_attempt_failed','bazaar_auto_wait','bazaar_auto_exception','owner_bazaar_fulfillment','owner_set_bazaar_fulfillment','owner_pause_bazaar_fulfillment','owner_set_bazaar_supplier_automation','owner_resolve_bazaar_exception'"
+NEWF="'bazaar_fulfillment_history_locked','bazaar_fulfillment_note_exception','bazaar_supplier_capability','bazaar_auto_order_open','bazaar_fulfillment_running','bazaar_record_supplier_capability','bazaar_auto_claim','bazaar_auto_begin_place','bazaar_auto_placed','bazaar_auto_reserve_payment','bazaar_auto_payment_confirmed','bazaar_auto_payment_refused','bazaar_auto_shipped','bazaar_auto_delivered','bazaar_auto_attempt_failed','bazaar_auto_wait','bazaar_auto_exception','owner_bazaar_fulfillment','owner_set_bazaar_fulfillment','owner_pause_bazaar_fulfillment','owner_set_bazaar_supplier_automation','owner_resolve_bazaar_exception'"
 NEWT="'bazaar_fulfillment_control_history_locked','bazaar_supplier_capability_checks_locked'"
 NEWR="'bazaar_fulfillment_control','bazaar_fulfillment_control_history','bazaar_supplier_automation','bazaar_supplier_capability_checks','bazaar_supplier_orders','bazaar_supplier_payments','bazaar_fulfillment_exceptions'"
 NEWI="'fulfillment_control','fulfillment_control_history','supplier_automation','supplier_capability_checks','supplier_orders','supplier_payments','fulfillment_exceptions'"
@@ -61,7 +61,7 @@ FULL_BEFORE=$($P -At -c "$(fp "'-'" "'-'" "'-'" "'-'")")
 BEFORE=$($P -At -c "$(fp "$NEWF" "$NEWT" "$NEWR" "$NEWI")"); ROWS0=$($P -At -c "$ROWS")
 $P -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
 AFTER=$($P -At -c "$(fp "$NEWF" "$NEWT" "$NEWR" "$NEWI")")
-$P -c "insert into public.t_results(name, ok) values ('apart from the seven new tables, their twenty functions and two triggers, nothing in the database changed (no live function is replaced) -> $BEFORE / $AFTER', '$BEFORE' = '$AFTER' and length('$BEFORE') = 32)"
+$P -c "insert into public.t_results(name, ok) values ('apart from the seven new tables, their twenty-two functions and two triggers, nothing in the database changed (no live function is replaced) -> $BEFORE / $AFTER', '$BEFORE' = '$AFTER' and length('$BEFORE') = 32)"
 sqlcheck "applying changes no existing PB Bazaar order, fulfillment line, Marketplace order or supplier" "$ROWS" "$ROWS0"
 sqlcheck "after applying, the settlement and notice steps are still byte-for-byte the live ones" "$HASH" "$(cat live-hashes.txt)"
 sqlcheck "every new function fixes its search path" "select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in ($NEWF) and not coalesce(proconfig::text,'') like '%search_path=%'" "0"
@@ -84,6 +84,8 @@ $P -At -c "select public.rehearsal_order('40','live',ARRAY['00000000-0000-0000-0
 for n in 1 2 3; do $P -At -c "select public.bazaar_auto_claim(public.ord('40'))" > "$D/claim$n" & done; wait
 CLAIM=$(cat "$D/claim1" "$D/claim2" "$D/claim3" | sort | tr '\n' ' ')
 $P -c "insert into public.t_results(name, ok) values (\$n\$three attempts to take the same order at the same moment create one supplier order -> $CLAIM\$n\$, \$g\$$CLAIM\$g\$ = 'already_claimed already_claimed claimed ')"
+# Cancelled and refunded orders: never sent to a supplier, never paid for.
+$P -v ON_ERROR_STOP=1 -f scenarios-refunds.sql >/dev/null
 # Production switch-off: stops everything, keeps every record.
 KEEP="select (select count(*)::text from public.bazaar_supplier_orders)||'/'||(select md5(string_agg(o::text, ',' order by o.id)) from public.bazaar_supplier_orders o)||'/'||(select count(*)::text||coalesce(sum(amount_cents),0)::text from public.bazaar_supplier_payments)||'/'||(select count(*)::text from public.bazaar_fulfillment_exceptions)||'/'||(select count(*)::text from public.bazaar_supplier_capability_checks)"
 KEEP0=$($P -At -c "$KEEP"); HIST0=$($P -At -c "select count(*) from public.bazaar_fulfillment_control_history")

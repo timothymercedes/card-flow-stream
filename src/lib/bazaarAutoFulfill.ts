@@ -36,6 +36,8 @@ export interface FulfillStore {
   waitingOrders(limit: number): Promise<string[]>;
   claim(orderId: string): Promise<string>;
   due(limit: number, stages: Stage[]): Promise<SupplierOrder[]>;
+  /** Asked immediately before an order is sent to a supplier: "ok", "off" (not running) or "order_not_open" (cancelled or refunded). */
+  beginPlace(id: string): Promise<string>;
   orderFor(order: SupplierOrder): Promise<OrderForSupplier | null>;
   placed(id: string, supplierOrderRef: string, paymentGroupRef: string | null): Promise<void>;
   reserve(id: string, chargeCents: number, payRef: string): Promise<string>;
@@ -74,7 +76,7 @@ export const EXCEPTION_NOTICE: Record<string, string> = {
   price_increase: "was not paid: the supplier price went up since checkout.",
   unprofitable: "was not paid: paying the supplier would leave less than the minimum profit.",
   amount_changed: "was not paid: the supplier changed the amount after a payment was started.",
-  order_not_open: "was not paid: the customer's order is no longer open (cancelled or refunded).",
+  order_not_open: "was stopped: the customer's order was cancelled or refunded. Nothing more is ordered or paid; cancel anything already placed at the supplier.",
   fulfillment_failed: "could not be completed: the supplier did not answer after several tries.",
 };
 export const exceptionNotice = (orderNumber: string, code: string) => `PB Bazaar order ${orderNumber} ${EXCEPTION_NOTICE[code] ?? "needs a person to look at its fulfillment."}`;
@@ -91,6 +93,12 @@ async function hold(d: Deps, o: SupplierOrder, code: string, detail: string): Pr
 export async function advance(d: Deps, o: SupplierOrder): Promise<string> {
   let ref = o.supplierOrderRef;
   if (o.stage === "claimed") {
+    // The database decides, at this moment, whether the customer's order may still be sent to a supplier.
+    const go = await d.store.beginPlace(o.id);
+    if (go !== "ok") {
+      if (go !== "off" && await d.store.freshException(o.orderId, go)) await d.store.notifyStaff(o.orderId, go);
+      return go;
+    }
     const order = await d.store.orderFor(o);
     if (!order || !order.shippingMethod || !order.lines.length) return hold(d, o, "order_incomplete", "The order's shipping method, address or supplier item is missing.");
     // Re-check the supplier's stock now, not at checkout time.

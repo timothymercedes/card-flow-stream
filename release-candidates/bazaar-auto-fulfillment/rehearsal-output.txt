@@ -1,8 +1,8 @@
 psql:../bazaar-live-payments/setup.sql:16: NOTICE:  policy "Buyer or admin reads bazaar orders" for relation "public.bazaar_orders" does not exist, skipping
 PASS   1  before: the settlement step and the notice step this change relies on are byte-for-byte the ones live today -> bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
 notify_user c8b38f2914b4d94ea0baa2cd41e93491
-PASS   2  apart from the seven new tables, their twenty functions and two triggers, nothing in the database changed (no live function is replaced) -> 4a78760532738607fe0fa48075c793ed / 4a78760532738607fe0fa48075c793ed
-PASS   3  applying changes no existing PB Bazaar order, fulfillment line, Marketplace order or supplier -> 1/0d4494a60ce18b8e4514e570a0f97b60/0/1/3
+PASS   2  apart from the seven new tables, their twenty-two functions and two triggers, nothing in the database changed (no live function is replaced) -> 4a78760532738607fe0fa48075c793ed / 4a78760532738607fe0fa48075c793ed
+PASS   3  applying changes no existing PB Bazaar order, fulfillment line, Marketplace order or supplier -> 1/fb732d9828033d64a90a340fabfe798a/0/1/3
 PASS   4  after applying, the settlement and notice steps are still byte-for-byte the live ones -> bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
 notify_user c8b38f2914b4d94ea0baa2cd41e93491
 PASS   5  every new function fixes its search path -> 0
@@ -160,14 +160,40 @@ PASS 156  the dashboard shows the limits and each connected supplier with its la
 PASS 157  a resolved exception cannot be resolved twice -> already_resolved
 PASS 158  two $20 payments asked for at the same moment under a $30 limit: one is reserved, one waits -> over_daily_limit reserved 
 PASS 159  three attempts to take the same order at the same moment create one supplier order -> already_claimed already_claimed claimed 
-PASS 160  switch-off keeps every supplier order, payment, exception and check exactly as it was -> 11/6d90e84bbf49ca8eff25ad4a6aae25aa/58000/15/6
-PASS 161  switch-off stops automatic buying, pauses it, switches every supplier off and records it -> falsetrue/0/1/Switched off by recovery.sql (production switch-off)
-PASS 162  after switch-off the server cannot take an order -> ERROR: permission denied for function bazaar_auto_claim
-PASS 163  after switch-off the server cannot ask for a supplier payment -> ERROR: permission denied for function bazaar_auto_reserve_payment
-PASS 164  after switch-off the Owner control cannot switch it back on -> ERROR: permission denied for function owner_set_bazaar_fulfillment
-PASS 165  after switch-off a supplier that already shipped can still be recorded, so customers get their tracking -> delivered
-PASS 166  after switch-off the Owner still sees the dashboard -> false/3950
-PASS 167  undoing the switch-off gives the controls back, with everything still off -> false/true
-PASS 168  the destructive rollback refuses to run once records exist -> psql:rollback.sql:10: ERROR:  Fulfillment records exist. Use recovery.sql; this rollback is for rehearsals only.
-PASS 169  after the refused rollback every record is still there -> 11/2e34cae7c9e1533db8f1e631a483c0ba/58000/15/6
-ALL 169 CHECKS PASSED
+PASS 160  members cannot ask whether an order may be sent to a supplier -> ERROR: permission denied for function bazaar_auto_begin_place
+PASS 161  the server cannot call the internal order check -> ERROR: permission denied for function bazaar_auto_order_open
+PASS 162  an open order that was taken may be sent to the supplier -> ok
+PASS 163  (a refund is started for order 31 before it is sent) -> requested
+PASS 164  an order with a refund under way is never sent to the supplier -> order_not_open
+PASS 165  asking again gives the same answer -> order_not_open
+PASS 166  it is held and staff are told once -> order_not_open/1
+PASS 167  a cancelled order is never sent to the supplier -> order_not_open
+PASS 168  (order 40 is sent and accepted) -> okplaced
+PASS 169  an order already sent is not sent again -> order_not_open
+PASS 170  (the customer of order 40 is refunded in full without cancelling the order) -> confirmed
+PASS 171  a refunded order is never paid for, although it is still approved for fulfillment -> fulfillment_authorized/order_not_open
+PASS 172  it is held and has no payment -> order_not_open/0
+PASS 173  (orders 41 and 42 are taken; 41 is sent and accepted) -> claimedclaimedokplaced
+PASS 174  (a refund for order 41 failed: the customer got nothing back) -> failed
+PASS 175  a failed refund does not stop the order -> reserved
+PASS 176  (now a refund for order 41 is under way) -> requested
+PASS 177  a payment already started is not sent again once the customer is being refunded -> order_not_open
+PASS 178  the started payment is kept as it is for a person to check, never given back blind -> reserved/order_not_open
+PASS 179  the Owner pauses -> true
+PASS 180  while paused, an order already taken is not sent to the supplier -> off
+PASS 181  while paused, a payment already started is not sent again -> off
+PASS 182  pausing holds nothing and tells no one -> not held/0
+PASS 183  the Owner resumes -> false
+PASS 184  after resuming, the order may be sent -> ok
+PASS 185  after resuming, the started payment continues for the same amount only -> already_reserved
+PASS 186  switch-off keeps every supplier order, payment, exception and check exactly as it was -> 13/51c9997502a7d8538020d77ee3ae5ab5/68500/19/6
+PASS 187  switch-off stops automatic buying, pauses it, switches every supplier off and records it -> falsetrue/0/1/Switched off by recovery.sql (production switch-off)
+PASS 188  after switch-off the server cannot take an order -> ERROR: permission denied for function bazaar_auto_claim
+PASS 189  after switch-off the server cannot ask for a supplier payment -> ERROR: permission denied for function bazaar_auto_reserve_payment
+PASS 190  after switch-off the Owner control cannot switch it back on -> ERROR: permission denied for function owner_set_bazaar_fulfillment
+PASS 191  after switch-off a supplier that already shipped can still be recorded, so customers get their tracking -> delivered
+PASS 192  after switch-off the Owner still sees the dashboard -> false/3950
+PASS 193  undoing the switch-off gives the controls back, with everything still off -> false/true
+PASS 194  the destructive rollback refuses to run once records exist -> psql:rollback.sql:10: ERROR:  Fulfillment records exist. Use recovery.sql; this rollback is for rehearsals only.
+PASS 195  after the refused rollback every record is still there -> 13/34afc5298a2e94049aac5326c80b92d9/68500/19/6
+ALL 195 CHECKS PASSED

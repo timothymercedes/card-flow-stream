@@ -19,13 +19,14 @@ function supplier(over: { stock?: number; status?: string; quote?: { result: num
   return { s, log, set: (v: string) => { status = v; } };
 }
 
-function store(over: { reserve?: string; running?: boolean; waiting?: string[]; claim?: string; due?: SupplierOrder[]; fresh?: boolean; confirmFails?: boolean } = {}) {
+function store(over: { begin?: string; reserve?: string; running?: boolean; waiting?: string[]; claim?: string; due?: SupplierOrder[]; fresh?: boolean; confirmFails?: boolean } = {}) {
   const log: string[] = [];
   const st: FulfillStore = {
     running: async () => over.running ?? true,
     waitingOrders: async () => over.waiting ?? [],
     claim: async (id) => { log.push(`claim ${id}`); return over.claim ?? "claimed"; },
     due: async (_limit, stages: Stage[]) => (over.due ?? []).filter((o) => stages.includes(o.stage)),
+    beginPlace: async () => over.begin ?? "ok",
     orderFor: async () => ORDER,
     placed: async (id, ref, group) => { log.push(`placed ${id} ${ref} ${group}`); },
     reserve: async (id, cents, payRef) => { log.push(`reserve ${id} ${cents} ${payRef}`); return over.reserve ?? "reserved"; },
@@ -48,6 +49,21 @@ describe("automatic supplier fulfillment: one paid order", () => {
     expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("paid");
     expect(sup.log).toEqual(["place PB-BZR-BZ-1", "confirm", "quote", "pay SD1 PAY1"]);
     expect(db.log).toEqual(["placed so1 CJ1 null", "placed so1 CJ1 SD1", "reserve so1 1050 PAY1", "confirmed so1"]);
+  });
+  it("a cancelled or refunded order is never sent to the supplier, and staff are told once", async () => {
+    const sup = supplier(), db = store({ begin: "order_not_open" });
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("order_not_open");
+    expect(sup.log).toEqual([]);
+    expect(db.log).toEqual(["notify o1 order_not_open"]);
+    const again = store({ begin: "order_not_open", fresh: false });
+    await advance({ store: again.st, supplier: supplier().s }, so());
+    expect(again.log).toEqual([]);
+  });
+  it("an order paused between being taken and being sent is not sent, and no one is told", async () => {
+    const sup = supplier(), db = store({ begin: "off" });
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("off");
+    expect(sup.log).toEqual([]);
+    expect(db.log).toEqual([]);
   });
   it("unavailable inventory: nothing is ordered or paid, and staff are told", async () => {
     const sup = supplier({ stock: 1 }), db = store();

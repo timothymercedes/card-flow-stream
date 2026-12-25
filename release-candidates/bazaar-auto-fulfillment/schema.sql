@@ -157,6 +157,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE c.supplier_id = _supplier_id AND c.checked_at > now() - interval '7 days' ORDER BY c.id DESC LIMIT 1 $$;
 REVOKE ALL ON FUNCTION public.bazaar_supplier_capability(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
+-- Is this customer order still one a supplier may be ordered from and paid for? It is not once it is cancelled, or
+-- once a refund is under way or done. The order is locked while this is decided, so a refund cannot slip in between.
+CREATE FUNCTION public.bazaar_auto_order_open(_order_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE o public.bazaar_orders%ROWTYPE;
+BEGIN
+  SELECT * INTO o FROM public.bazaar_orders WHERE id = _order_id FOR UPDATE;
+  RETURN FOUND AND o.environment = 'live' AND o.status = 'fulfillment_authorized'
+    AND NOT EXISTS (SELECT 1 FROM public.bazaar_order_refunds r WHERE r.order_id = _order_id AND r.state IN ('requested', 'confirmed'));
+END $$;
+REVOKE ALL ON FUNCTION public.bazaar_auto_order_open(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------- server steps (the app's backend only)
 
 -- Is automatic buying running right now?
@@ -229,6 +241,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.bazaar_auto_claim(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bazaar_auto_claim(uuid) TO service_role;
 
+-- Asked immediately before an order is sent to a supplier. Answers ok only while automatic buying is running and the
+-- customer's order is still open; a cancelled or refunded order is held and never sent. Answers: ok | off | order_not_open
+CREATE FUNCTION public.bazaar_auto_begin_place(_supplier_order_id uuid) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE s public.bazaar_supplier_orders%ROWTYPE;
+BEGIN
+  SELECT * INTO s FROM public.bazaar_supplier_orders WHERE id = _supplier_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'SUPPLIER_ORDER_NOT_FOUND'; END IF;
+  IF s.held_reason IS NOT NULL OR s.stage <> 'claimed' THEN RETURN 'order_not_open'; END IF;
+  IF NOT public.bazaar_fulfillment_running() THEN RETURN 'off'; END IF;
+  IF NOT public.bazaar_auto_order_open(s.order_id) THEN
+    PERFORM public.bazaar_fulfillment_note_exception(s.order_id, s.id, 'order_not_open', 'The customer''s order was cancelled or refunded before the supplier order was placed. Nothing was ordered.', true);
+    RETURN 'order_not_open';
+  END IF;
+  RETURN 'ok';
+END $$;
+REVOKE ALL ON FUNCTION public.bazaar_auto_begin_place(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.bazaar_auto_begin_place(uuid) TO service_role;
+
 -- The supplier accepted the order (not yet paid). Safe to repeat.
 CREATE FUNCTION public.bazaar_auto_placed(_supplier_order_id uuid, _supplier_order_ref text, _payment_group_ref text) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -267,7 +298,15 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'SUPPLIER_ORDER_NOT_FOUND'; END IF;
   SELECT * INTO p FROM public.bazaar_supplier_payments WHERE supplier_order_id = _supplier_order_id;
   IF FOUND AND p.state = 'confirmed' THEN RETURN 'already_paid'; END IF;
-  IF FOUND AND p.state = 'reserved' THEN
+  IF s.stage NOT IN ('placed', 'payment_ready') OR s.held_reason IS NOT NULL THEN RETURN 'order_not_open'; END IF;
+  IF NOT (c.auto_enabled AND NOT c.paused) THEN RETURN 'off'; END IF;
+  -- A cancelled or refunded order is never paid for. Checked before everything else, also when a payment was already
+  -- started: that payment is then left exactly as it is for a person to check, and is not sent again.
+  IF NOT public.bazaar_auto_order_open(s.order_id) THEN
+    PERFORM public.bazaar_fulfillment_note_exception(s.order_id, s.id, 'order_not_open', 'The customer''s order was cancelled or refunded, so the supplier was not paid.', true);
+    RETURN 'order_not_open';
+  END IF;
+  IF p.supplier_order_id IS NOT NULL AND p.state = 'reserved' THEN
     -- A payment was started for one amount; a different amount now is never paid without a person looking.
     IF p.amount_cents <> _charge_cents THEN
       PERFORM public.bazaar_fulfillment_note_exception(s.order_id, s.id, 'amount_changed', 'A payment of ' || p.amount_cents || ' cents was started, and the supplier now asks ' || _charge_cents || ' cents.', true);
@@ -275,8 +314,6 @@ BEGIN
     END IF;
     RETURN 'already_reserved';
   END IF;
-  IF s.stage NOT IN ('placed', 'payment_ready') OR s.held_reason IS NOT NULL THEN RETURN 'order_not_open'; END IF;
-  IF NOT (c.auto_enabled AND NOT c.paused) THEN RETURN 'off'; END IF;
 
   SELECT * INTO o FROM public.bazaar_orders WHERE id = s.order_id FOR UPDATE;
   SELECT * INTO a FROM public.bazaar_supplier_automation WHERE supplier_id = s.supplier_id;

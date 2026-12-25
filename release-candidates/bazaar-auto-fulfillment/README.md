@@ -4,13 +4,14 @@ Owner direction, Dec 25 2026. PREPARED AND REHEARSED, NOT APPLIED. Applying it s
 
 ## What it adds
 Seven tables (control, control history, supplier switches, supplier checks, supplier orders, supplier payments,
-exceptions) and twenty functions. It replaces no live function and changes no existing row or constraint.
+exceptions) and twenty-two functions. It replaces no live function and changes no existing row or constraint.
 
 ## What the database guarantees once it is on
 - One supplier order per paid order and supplier; one supplier payment per supplier order, ever.
 - No supplier payment while paused, above the per-order limit, above the 24-hour limit, after a price increase beyond
   the allowed percentage, below the minimum profit, for a supplier whose payment ability was not verified in the last
-  7 days, for a different amount than a payment already started, or for an order that is cancelled or refunded.
+  7 days, for a different amount than a payment already started, or for an order that is cancelled or has a refund under way
+  or done. Such an order is also never sent to the supplier in the first place.
 - Only real orders are bought. A test order is never sent to a supplier.
 - Every refusal is kept once as an exception until the Owner resolves it. Orders the automation cannot take (two
   suppliers in one order, a supplier that is not switched on, no recorded cost) stay in manual approval.
@@ -22,7 +23,7 @@ the rehearsal, not approved limits.
 
 ## Rehearsal
 `bash run.sh` builds a throwaway local database (structure snapshot, the live real-payments package 0285 and its
-repair 0286), applies schema.sql and runs scenarios.sql. Result: ALL 169 CHECKS PASSED (rehearsal-output.txt),
+repair 0286), applies schema.sql and runs scenarios.sql. Result: ALL 195 CHECKS PASSED (rehearsal-output.txt),
 including two simultaneous payments under one limit and three simultaneous attempts to take one order.
 
 ## Order to switch on (each step is the Owner's)
