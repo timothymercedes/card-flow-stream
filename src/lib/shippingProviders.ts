@@ -19,13 +19,12 @@ export function normalizeProviderSettings(rows: readonly { provider?: unknown; e
 
 export type ShipmentKind = "letter" | "package";
 /**
- * The providers to ask, in order. Letter postage exists only at EasyPost, so an envelope never falls back to a
- * provider that would turn it into a package. A provider is left out when the Owner switched it off, when it has no
- * usable key, or when it already declined this order.
+ * The provider that issues labels. Every seller and trade label is the original EasyPost label (Owner rule,
+ * Dec 25 2026): there is no backup provider, so when EasyPost cannot quote or issue a label the seller sees
+ * EasyPost's own answer and may try again. An earlier refusal therefore never removes EasyPost from the plan.
  */
-export function providerPlan(kind: ShipmentKind, s: ProviderSettings, usable: Record<ProviderKey, boolean>, declined: readonly ProviderKey[] = []): ProviderKey[] {
-  const order: ProviderKey[] = kind === "letter" ? ["easypost"] : ["easypost", "shippo"];
-  return order.filter((p) => s[p] && usable[p] && !declined.includes(p));
+export function providerPlan(_kind: ShipmentKind, s: ProviderSettings, usable: Record<ProviderKey, boolean>, _declined: readonly ProviderKey[] = []): ProviderKey[] {
+  return (["easypost"] as ProviderKey[]).filter((p) => s[p] && usable[p]);
 }
 
 export type ProviderMode = "test" | "production" | null;

@@ -50,19 +50,17 @@ const letter: EnvelopeFacts = { weightOz: 1, lengthIn: 6.5, heightIn: 3.6, thick
 const on = { easypost: true, shippo: true };
 
 describe("which provider is asked", () => {
-  it("asks EasyPost first and Shippo second for a tracked package", () => expect(providerPlan("package", on, on)).toEqual(["easypost", "shippo"]));
-  it("never offers an envelope to the backup, which would turn it into a package", () => {
+  it("issues every label through EasyPost only, with no backup provider (Owner rule, Dec 25 2026)", () => {
+    expect(providerPlan("package", on, on)).toEqual(["easypost"]);
     expect(providerPlan("letter", on, on)).toEqual(["easypost"]);
+    expect(providerPlan("package", { easypost: false, shippo: true }, on)).toEqual([]);
+    expect(providerPlan("package", on, { easypost: false, shippo: true })).toEqual([]);
     expect(providerPlan("letter", { easypost: false, shippo: true }, on)).toEqual([]);
-    expect(providerPlan("letter", on, on, ["easypost"])).toEqual([]);
   });
-  it("follows the Owner's switches and a missing key", () => {
-    expect(providerPlan("package", { easypost: false, shippo: true }, on)).toEqual(["shippo"]);
-    expect(providerPlan("package", { easypost: true, shippo: false }, on)).toEqual(["easypost"]);
-    expect(providerPlan("package", on, { easypost: false, shippo: true })).toEqual(["shippo"]);
-    expect(providerPlan("package", { easypost: false, shippo: false }, on)).toEqual([]);
+  it("lets the seller try EasyPost again after it refused, instead of switching provider", () => {
+    expect(providerPlan("package", on, on, ["easypost"])).toEqual(["easypost"]);
+    expect(providerPlan("letter", on, on, ["easypost"])).toEqual(["easypost"]);
   });
-  it("uses the backup once EasyPost clearly refused the order", () => expect(providerPlan("package", on, on, ["easypost"])).toEqual(["shippo"]));
   it("keeps both providers on until switches are stored, and ignores unknown rows", () => {
     expect(normalizeProviderSettings(null)).toEqual(DEFAULT_PROVIDER_SETTINGS);
     expect(normalizeProviderSettings([{ provider: "shippo", enabled: false }, { provider: "stamps", enabled: false }, { provider: "easypost", enabled: "no" }])).toEqual({ easypost: true, shippo: false });
@@ -195,7 +193,7 @@ describe("EasyPost purchases", () => {
     answer = (c) => (c.method === "POST" ? { status: 503, body: {} } : { status: 200, body: shipment() });
     expect(await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted)).toBeNull();
   });
-  it("records a clear refusal so the next quote goes to the backup, with no price in the history", async () => {
+  it("records a clear refusal with no price in the history, and the seller may try EasyPost again", async () => {
     answer = (c) => (c.method === "POST" ? { status: 422, body: { error: { message: "Unable to buy" } } } : { status: 200, body: shipment() });
     const tx = await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted);
     expect(tx?.status).toBe("ERROR");
@@ -203,7 +201,7 @@ describe("EasyPost purchases", () => {
     expect(ev).toMatchObject({ order_id: ORDER, source: "easypost_label_declined", raw: { provider: "easypost", shipment_id: "shp_test1" } });
     expect(JSON.stringify(ev)).not.toMatch(/7\.05|amount|cost/);
     // The refused shipment is read back without postage, so the backup may now serve this order.
-    expect(await (await server()).orderLabelPlan(fakeDb(), ORDER)).toEqual(["shippo"]);
+    expect(await (await server()).orderLabelPlan(fakeDb(), ORDER)).toEqual(["easypost"]);
   });
   it("refuses the backup while a refused shipment turns out to hold postage", async () => {
     state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_label_declined", raw: { shipment_id: "shp_test1" }, created_at: new Date().toISOString() }];
@@ -395,7 +393,7 @@ describe("test keys, bundles, trades and estimates", () => {
     answer = () => "timeout";
     expect(await s.purchaseEasyPostTrade(fakeDb(), TRADE, "from", ep)).toEqual({ outcome: "unknown" });
     expect(state.tables["financial_integrity_alerts"]).toEqual([expect.objectContaining({ kind: "shipping_provider_outcome_unknown", severity: "critical" })]);
-    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "from")).toEqual(["easypost", "shippo"]);
+    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "from")).toEqual(["easypost"]);
     // The same option pressed again finds the postage and finishes; a different option is refused.
     const bought = boughtShipment({ id: "shp_trade1", reference: `trade:${TRADE}:from`, selected_rate: { id: "rate_ga" } });
     answer = (c) => (c.method === "POST" ? { status: 422, body: { error: { message: "already purchased" } } } : { status: 200, body: bought });
@@ -404,12 +402,12 @@ describe("test keys, bundles, trades and estimates", () => {
     await expect(s.bindEasyPostTradeRate(TRADE, "to", ep)).rejects.toThrow(/doesn't match/);
     expect(await s.purchaseEasyPostTrade(fakeDb(), TRADE, "from", ep)).toMatchObject({ outcome: "bought", tracking: "9400100000000000000000", shipmentId: "shp_trade1" });
   });
-  it("sends a trade to the backup only after a clear refusal of that side", async () => {
+  it("keeps a trade on EasyPost after a clear refusal of that side", async () => {
     const s = await server();
     answer = (c) => (c.method === "POST" ? { status: 422, body: { error: { message: "no" } } } : { status: 200, body: shipment({ id: "shp_trade2", reference: `trade:${TRADE}:to` }) });
     expect(await s.purchaseEasyPostTrade(fakeDb(), TRADE, "to", { shipmentId: "shp_trade2", rateId: "rate_ga" })).toEqual({ outcome: "declined" });
-    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "to")).toEqual(["shippo"]);
-    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "from")).toEqual(["easypost", "shippo"]);
+    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "to")).toEqual(["easypost"]);
+    expect(await s.tradeLabelPlan(fakeDb(), TRADE, "from")).toEqual(["easypost"]);
     // The refused option is still unbought, so the buy step must see the refusal in the plan and stop before charging.
     expect(await s.bindEasyPostTradeRate(TRADE, "to", { shipmentId: "shp_trade2", rateId: "rate_ga" })).toMatchObject({ alreadyBought: false });
   });

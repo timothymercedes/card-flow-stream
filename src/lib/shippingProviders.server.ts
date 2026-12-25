@@ -158,7 +158,7 @@ export async function purchaseEasyPost(db: Db, orderId: string, ep: { shipmentId
     // Recorded so the next quote for this order goes to the backup. No price and no address in this history.
     await db.from("shipment_events").insert({ order_id: orderId, source: SRC.declined, message: "The first postage provider could not issue this label. No postage was bought.", raw: { provider: "easypost", shipment_id: ep.shipmentId } });
     await alertOwner(db, "shipping_provider_failed", orderId, { provider: "easypost", shipment_id: ep.shipmentId, error: r.error });
-    return { status: "ERROR", messages: [{ text: "the carrier could not issue this label. Refresh the options to use the backup carrier" }] };
+    return { status: "ERROR", messages: [{ text: `EasyPost could not issue this label: ${r.error ?? "no reason was given"}. Nothing was bought` }] };
   }
   const s = sh as EasyPostShipment;
   return {
@@ -294,7 +294,7 @@ export async function quoteEnvelopePostage(db: Db, userId: string, input: Envelo
   const prep = await prepareEnvelope(db, userId, input);
   if (!prep.ok) return prep;
   const created = await envelopeShipment(prep.order, prep.ret, input.weightOz, prep.decision.nonmachinable, `envelope-quote:${prep.order.id}`);
-  if (!created.ok || !created.body) return { ok: false, error: "Letter postage could not be quoted right now. Nothing was bought." };
+  if (!created.ok || !created.body) return { ok: false, error: `EasyPost could not price this envelope: ${created.error ?? "no answer"}. Nothing was bought.` };
   if (created.body.to_address?.verifications?.delivery?.success === false) return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." };
   const letter = letterRate(created.body);
   if (!letter) return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." };
@@ -326,7 +326,7 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
 
   const created = await envelopeShipment(order, ret, input.weightOz, decision.nonmachinable, `envelope:${order.id}`);
   // Nothing was bought yet, so the claim can be released on any failure up to here.
-  if (!created.ok || !created.body) { await release(); return { ok: false, error: "Letter postage could not be quoted right now. Nothing was bought." }; }
+  if (!created.ok || !created.body) { await release(); return { ok: false, error: `EasyPost could not price this envelope: ${created.error ?? "no answer"}. Nothing was bought.` }; }
   if (created.body.to_address?.verifications?.delivery?.success === false) { await release(); return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." }; }
   const letter = letterRate(created.body);
   // No letter rate means USPS will not carry this as a letter. Never a package service in its place.
@@ -334,7 +334,7 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
 
   const tx = await purchaseEasyPost(db, order.id, { shipmentId: created.body.id, rateId: letter.id }, 0, { provider: "USPS", servicelevel: { name: "First-Class Mail letter" } });
   if (!tx) return { ok: false, error: "USPS postage was not confirmed. Do not retry until this order is checked for printed postage." };
-  if (tx.status !== "SUCCESS" || !tx.label_url) { await release(); return { ok: false, error: "Letter postage could not be bought. Nothing was charged. Use your own stamp or tracked shipping." }; }
+  if (tx.status !== "SUCCESS" || !tx.label_url) { await release(); return { ok: false, error: `${(tx.messages ?? []).map((m) => m.text).join("; ") || "EasyPost did not return a label"}. Nothing was charged.` }; }
 
   // Both addresses exactly as printed are kept with each order in the envelope; later profile changes never reach them.
   for (const id of ids) await recordShipmentAddresses(db, { orderId: id, senderId: userId, returnAddress: ret, kind: "envelope", provider: "easypost", shipmentId: created.body.id, from: created.body.from_address ?? ret, to: created.body.to_address });

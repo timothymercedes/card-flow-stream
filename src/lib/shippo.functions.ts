@@ -197,7 +197,8 @@ export const getShippoRates = createServerFn({ method: "POST" })
       if (q.kind === "address") throw new Error(q.message);
       if (q.kind === "rates") { quotedShipmentId = q.shipmentId; rawRates = q.rates; easyPostVerified = q.addressVerified; }
       // A quote EasyPost could not give goes to the backup; nothing was bought, so nothing can be bought twice.
-      else if (!plan.includes("shippo")) throw new Error(NO_PROVIDER_MESSAGE);
+      // The seller is told what EasyPost actually answered, never a vague notice.
+      else if (!plan.includes("shippo")) throw new Error(`EasyPost could not price this package: ${q.reason}. Nothing was bought.`);
     }
     if (!rawRates) {
       if (!vr) await validateWithShippo();
@@ -948,7 +949,7 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
     if (plan[0] === "easypost") {
       const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...mine, email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
       if (ep) return { rates: sortRatesCheapestFirst(ep) };
-      if (!plan.includes("shippo")) throw new Error(NO_PROVIDER_MESSAGE);
+      if (!plan.includes("shippo")) throw new Error("EasyPost returned no rates for this package. Check both addresses, the weight and the size, then try again. Nothing was bought.");
     }
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",

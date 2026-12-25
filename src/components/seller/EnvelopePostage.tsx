@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { buyEnvelopePostageFn, quoteEnvelopePostageFn, envelopeBundleMatesFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn } from "@/lib/shippingProviders.functions";
 import { tx } from "@/lib/phase2Text";
+import { envelopeEstimate } from "@/lib/shippingRules";
 
 type Field = "weightOz" | "lengthIn" | "heightIn" | "thicknessIn";
 const FIELDS: { key: Field; label: string; step: string }[] = [
@@ -17,14 +18,18 @@ const FIELDS: { key: Field; label: string; step: string }[] = [
   { key: "heightIn", label: "Height (in)", step: "0.1" }, { key: "thicknessIn", label: "Thickness (in)", step: "0.01" },
 ];
 
-export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null }: { orderId: string; onPrinted: (printed: boolean) => void; returnAddressId?: string | null }) {
+export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, quantity = 1 }: { orderId: string; onPrinted: (printed: boolean) => void; returnAddressId?: string | null; quantity?: number | null }) {
   const access = useServerFn(envelopePostageAccessFn), buy = useServerFn(buyEnvelopePostageFn), quote = useServerFn(quoteEnvelopePostageFn), reprint = useServerFn(reprintEnvelopePostageFn), refund = useServerFn(refundEnvelopePostageFn), loadMates = useServerFn(envelopeBundleMatesFn);
   const [state, setState] = useState<{ available: boolean; test: boolean; reason: string | null } | null>(null);
   // The real price for the details entered. Any change to the details clears it, so the price shown is always the price bought.
   const [price, setPrice] = useState<{ amountUsd: string; nonmachinable: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [labelUrl, setLabelUrl] = useState<string | null>(null);
-  const [v, setV] = useState<Record<Field, string>>({ weightOz: "", lengthIn: "", heightIn: "", thicknessIn: "" });
+  const [v, setV] = useState<Record<Field, string>>(() => {
+    // Filled in with what this many items normally make; the seller confirms or corrects the finished envelope.
+    const e = envelopeEstimate(Number(quantity) || 1);
+    return { weightOz: String(e.weightOz), lengthIn: String(e.lengthIn), heightIn: String(e.heightIn), thicknessIn: String(e.thicknessIn) };
+  });
   const [bends, setBends] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   // The same buyer's other envelope orders: the seller chooses which ones go in this envelope on the same postage.
@@ -105,7 +110,7 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null }: 
         </>
       ) : (
         <>
-          <p className="text-[11px] leading-snug text-muted-foreground">{tx("Print USPS letter postage for this envelope. No stamp is needed.")} {tx("Measure the finished, sealed envelope. If the details are wrong and USPS charges more, the extra postage is yours to pay.")}</p>
+          <p className="text-[11px] leading-snug text-muted-foreground">{tx("Print USPS letter postage for this envelope. No stamp is needed.")} {tx("The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.")} {tx("Measure the finished, sealed envelope. If the details are wrong and USPS charges more, the extra postage is yours to pay.")}</p>
           {mates.length > 0 && (
             <div data-testid="envelope-bundle" className="space-y-1 rounded-md bg-background/60 p-2 text-xs">
               <p className="font-semibold">{tx("This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.")}</p>
@@ -146,4 +151,20 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null }: 
       )}
     </div>
   );
+}
+
+/** A mailed envelope's original EasyPost postage, opened again from EasyPost. Buys nothing and shows nothing when none was bought here. */
+export function EnvelopeLabelReprint({ orderId }: { orderId: string }) {
+  const reprint = useServerFn(reprintEnvelopePostageFn);
+  const [url, setUrl] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    reprint({ data: { orderId } }).then((r) => { if (!live) return; if (r.ok) setUrl(r.labelUrl); else setProblem(r.error); }).catch(() => undefined);
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId]);
+  if (problem) return <p role="alert" className="mt-1 text-[11px] font-semibold text-destructive">{problem}</p>;
+  if (!url) return null;
+  return <a data-testid="envelope-label-reprint" href={url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary">{tx("Print / Download label")}</a>;
 }

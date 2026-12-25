@@ -2025,3 +2025,5 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] PB Trade: return address picker on the trade label screen (today it uses the sender's default automatically).
 - [ ] Wallet reconciliation: adapt the itemized ledger idea to the 100% / four-hour rule (needs its own isolated rehearsal and approval). Sales & Wallet is already a Seller Hub section (Wallet & Payouts).
 - Premium UX draft: not merged, by Owner decision.
+- [x] Universal packaging on seller labels (envelope, padded/poly mailer, S/M/L box, custom; card envelopes only for eligible items; prefilled, seller confirms) — Dec 25 2026
+- [x] Seller labels come only from EasyPost (no Shippo backup label): no homemade address sheet as a substitute, real EasyPost errors shown (Dec 25 2026)

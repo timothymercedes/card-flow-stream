@@ -3575,5 +3575,6 @@
   "Reprinting never buys postage again.": "Réimprimer n'achète jamais un nouvel affranchissement.",
   "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Générez l'étiquette d'affranchissement ci-dessous. Si l'affranchissement prépayé n'est pas proposé pour cette commande, utilisez votre propre timbre USPS.",
   "Generating…": "Génération…",
-  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Cette enveloppe est rigide ou épaisse, donc USPS ajoute son supplément non mécanisable. Il est inclus dans ce prix."
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Cette enveloppe est rigide ou épaisse, donc USPS ajoute son supplément non mécanisable. Il est inclus dans ce prix.",
+  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "Les détails ci-dessous sont préremplis avec une enveloppe type pour cette commande. Corrigez tout ce qui diffère de votre enveloppe terminée et fermée."
 }

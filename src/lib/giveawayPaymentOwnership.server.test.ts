@@ -5,8 +5,8 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 vi.mock("@/lib/paymentClients.server", () => ({ getStripe: () => state.provider }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: (table: string) => {
   const row = table === "orders" ? { id: "order", seller_id: state.owner, buyer_id: "buyer", is_giveaway: true, ship_zip: "10001", ship_country: "US", tracking_number: null }
-    : table === "profiles" ? { address_zip: "90001", address_country: "US" } : { stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture" };
-  const q: any = { didUpdate: false, select: () => q, update: () => { q.didUpdate = true; return q; }, eq: () => q, is: () => q, single: async () => ({ data: row, error: null }), maybeSingle: async () => ({ data: q.didUpdate && !state.claim ? null : row, error: null }) }; return q;
+    : table === "profiles" ? { full_name: "Fixture Host", address_line1: "1 Fixture St", address_city: "Los Angeles", address_state: "CA", address_zip: "90001", address_country: "US" } : { stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture" };
+  const q: any = { didUpdate: false, select: () => q, update: () => { q.didUpdate = true; return q; }, eq: () => q, is: () => q, order: () => q, limit: () => (table === "seller_return_addresses" ? Promise.resolve({ data: [], error: null }) : q), single: async () => ({ data: row, error: null }), maybeSingle: async () => ({ data: q.didUpdate && !state.claim ? null : row, error: null }) }; return q;
 } } }));
 import { buyShippoLabel } from "./shippo.functions";
 const run = () => (buyShippoLabel as any)({ data: { orderId: "order", rateId: "rate" }, context: { userId: "caller" } });
@@ -18,7 +18,7 @@ beforeEach(() => {
     paymentMethods: { retrieve: vi.fn(async () => ({ id: "pm_fixture", customer: "cus_fixture" })) }, paymentIntents: { create: vi.fn() } };
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     if (input.includes("/rates/")) return Response.json({ shipment: "shipment" });
-    if (input.includes("/shipments/")) return Response.json({ object_id: "shipment", address_from: { zip: "90001", country: "US" }, address_to: { zip: "10001", country: "US" } });
+    if (input.includes("/shipments/")) return Response.json({ object_id: "shipment", address_from: { street1: "1 Fixture St", zip: "90001", country: "US" }, address_to: { zip: "10001", country: "US" } });
     if (input.includes("/transactions/")) { state.transactionRequests++; throw new Error("Fixture stopped before label purchase."); }
     throw new Error("Unexpected fixture request.");
   }));

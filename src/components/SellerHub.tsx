@@ -54,7 +54,7 @@ import { usePickupSummaries } from "@/components/pickup/usePickupSummaries";
 import { isLocalPickupOrder } from "@/lib/pickupOrder";
 import { labelRefundable } from "@/lib/shippingProtection";
 import { SignatureWaiverSetting } from "@/components/SignatureWaiverSetting";
-import { SHIPPING_PRESETS, suggestPreset, type ShippingPresetKey } from "@/lib/shippingPresets";
+import { LABEL_PACKAGES, missingMeasures, packageMeasure, packagesFor, recommendPackage, type LabelPackageKey, type Measure, type PackItem } from "@/lib/labelPackaging";
 import { OrderCancellation } from "@/components/OrderCancellation";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { useTutorialMode } from "@/lib/tutorialMode";
@@ -73,7 +73,8 @@ import { SellerGrowthDashboard } from "@/components/seller/SellerGrowthDashboard
 import { OrderProgress } from "@/components/OrderProgress";
 import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
-import { EnvelopeAddressSheet, EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
+import { EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
+import { EnvelopeLabelReprint } from "@/components/seller/EnvelopePostage";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
 import { hasShippingLabel } from "@/lib/shippingStages";
@@ -418,7 +419,9 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [protectionInfo, setProtectionInfo] = useState<Record<string, { insuredUsd: number; signature: boolean; required: boolean; addressVerified: boolean }>>({});
   const [ratesLoading, setRatesLoading] = useState<Record<string, boolean>>({});
   const [labelUrls, setLabelUrls] = useState<Record<string, string>>({});
-  const [preset, setPreset] = useState<Record<string, ShippingPresetKey>>({});
+  // Packaging: the package the seller picked per order, and what is known about each ordered product.
+  const [pkg, setPkg] = useState<Record<string, LabelPackageKey>>({});
+  const [listingFacts, setListingFacts] = useState<Record<string, any>>({});
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
   const [refunding, setRefunding] = useState<string | null>(null);
   const refundOrderServer = useServerFn(refundOrderAction);
@@ -575,34 +578,53 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     load();
   }
 
-  async function fetchRates(o: any, presetOverride?: ShippingPresetKey) {
+  /** What is known about the product in an order: its listing's kind, size and weight, and the method recorded at checkout. */
+  const packItem = (o: any): PackItem => {
+    const l = o.listing_id ? listingFacts[o.listing_id] : null;
+    return {
+      category: l?.category ?? null, department: l?.department ?? null, title: l?.title ?? o.title, gradingCompany: l?.product_details?.grading_company ?? null,
+      bulkLot: !!l?.product_details?.bulk_lot, quantity: o.quantity, valueUsd: Math.max(0, Number(o.amount || 0) - Number(o.shipping_amount || 0)),
+      weightOz: l?.weight_oz, lengthIn: l?.length_in, widthIn: l?.width_in, heightIn: l?.height_in,
+      checkoutEnvelope: /\benvelope\b/i.test(String(o.shipping_settings_snapshot?.shipping_method ?? "")),
+    };
+  };
+  /** The package for an order: the seller's pick, else what they confirmed before, else the suggestion from the product. Typed corrections win over filled-in values. */
+  const packFor = (o: any, override?: LabelPackageKey) => {
+    const item = packItem(o), seller = { enabled: pweSettings.enabled, maxValueUsd: pweSettings.max };
+    const d = o.parcel_dims as Partial<Measure> | null;
+    const confirmed = !override && !pkg[o.id] && Number(o.parcel_weight_oz) > 0 && d ? { weightOz: Number(o.parcel_weight_oz), lengthIn: d.lengthIn, widthIn: d.widthIn, heightIn: d.heightIn } : null;
+    const suggested = recommendPackage(item, seller);
+    const key = override ?? pkg[o.id] ?? (confirmed && suggested !== "envelope" ? "custom" : suggested);
+    const base = packageMeasure(key, item, confirmed);
+    const typed = override ? undefined : customDims[o.id];
+    const num = (v: string | undefined, fallback: number | null) => (v !== undefined ? (Number(v) > 0 ? Number(v) : null) : fallback);
+    const measure: Measure = { weightOz: num(typed?.weightOz, base.measure.weightOz), lengthIn: num(typed?.lengthIn, base.measure.lengthIn), widthIn: num(typed?.widthIn, base.measure.widthIn), heightIn: num(typed?.heightIn, base.measure.heightIn) };
+    return { key, suggested, options: packagesFor(item, seller), base, measure, typed: !!typed };
+  };
+
+  async function fetchRates(o: any, pkgOverride?: LabelPackageKey) {
     refuseSellerInspectionWrite(inspection);
     setRateProblem((s) => ({ ...s, [o.id]: null }));
-    const presetKey = presetOverride ?? preset[o.id] ?? suggestPreset({
-      category: o.category, quantity: o.quantity, title: o.title,
-      orderValueUsd: Number(o.amount || 0),
-      pweEnabled: pweSettings.enabled, pweMaxOrderValue: pweSettings.max,
-    });
-    const p = SHIPPING_PRESETS[presetKey];
-    if (!preset[o.id]) setPreset((s) => ({ ...s, [o.id]: presetKey }));
-
+    const pk = packFor(o, pkgOverride);
     // A letter envelope has its own panel: it asks for the finished envelope's details, shows the real USPS
     // price and generates the prepaid postage. No tracked carrier rates apply to it.
-    if (p.flatRate) {
+    if (pk.key === "envelope") {
       setRates((s) => ({ ...s, [o.id]: [] }));
       setEnvelopeOpen((m) => ({ ...m, [o.id]: true }));
       return;
     }
     setEnvelopeOpen((m) => ({ ...m, [o.id]: false }));
+    const missing = missingMeasures(pk.measure);
+    if (missing.length) {
+      setRates((s) => ({ ...s, [o.id]: [] }));
+      setRateProblem((s) => ({ ...s, [o.id]: `Still needed before a price can be shown: ${missing.join(", ")}.` }));
+      return;
+    }
 
     setRatesLoading((s) => ({ ...s, [o.id]: true }));
     try {
       const res = await getShippoRates({
-        data: (() => {
-          const c = customDims[o.id];
-          const n = (v: string | undefined, d: number) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : d; };
-          return { orderId: o.id, weightOz: n(c?.weightOz, p.weightOz), lengthIn: n(c?.lengthIn, p.lengthIn), widthIn: n(c?.widthIn, p.widthIn), heightIn: n(c?.heightIn, p.heightIn), ...(returnAddr[o.id] ? { returnAddressId: returnAddr[o.id]! } : {}) };
-        })(),
+        data: { orderId: o.id, weightOz: pk.measure.weightOz!, lengthIn: pk.measure.lengthIn!, widthIn: pk.measure.widthIn!, heightIn: pk.measure.heightIn!, ...(returnAddr[o.id] ? { returnAddressId: returnAddr[o.id]! } : {}) },
       });
       if (res.protection) setProtectionInfo((s) => ({ ...s, [o.id]: { ...res.protection, addressVerified: !!res.addressVerified } }));
       setRates((s) => ({ ...s, [o.id]: res.rates }));
@@ -707,6 +729,25 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     const cancelled = recent.filter((o) => o.status === "cancelled").reduce((s, o) => s + Number(o.amount || 0), 0);
     return { gross: sum.grossPaid, commission: sum.fees, net: sum.earnings, pending: sum.pending, refund: sum.refunds, netSales: sum.netSales, cancelled };
   }, [orders]);
+
+  // What is saved about each product waiting to ship (kind, size, weight), so its packaging is filled in for the seller.
+  useEffect(() => {
+    const ids = Array.from(new Set(orders.filter((o) => o.listing_id && o.payment_status === "paid" && !o.label_url && o.status !== "cancelled").map((o) => o.listing_id as string))).filter((id) => !listingFacts[id]).slice(0, 100);
+    if (ids.length === 0) return;
+    let live = true;
+    supabase.from("listings").select("id,category,department,title,weight_oz,length_in,width_in,height_in,product_details").in("id", ids).then(({ data }) => {
+      if (!live) return;
+      setListingFacts((m) => { const next = { ...m }; for (const id of ids) next[id] = { id }; for (const l of (data ?? []) as any[]) next[l.id] = l; return next; });
+    });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
+  // A label panel opened before the product's details arrived is priced again with them, so the suggested package and its price always agree.
+  useEffect(() => {
+    for (const o of orders) if (labelOpen[o.id] && !pkg[o.id] && !customDims[o.id] && !o.label_url && o.listing_id && listingFacts[o.listing_id]) void fetchRates(o);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listingFacts]);
 
   // Load buyer usernames/names for the KPI drill-down modal
   useEffect(() => {
@@ -1120,58 +1161,57 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                             </button>
                           </div>
                           <ReturnAddressPicker value={returnAddr[o.id]} onChange={(id) => { setReturnAddr((m) => (m[o.id] === id ? m : { ...m, [o.id]: id })); setRates((s) => (s[o.id]?.some((r: any) => !r.flat) ? { ...s, [o.id]: [] } : s)); }} />
-                          <div className="mt-2 grid grid-cols-4 gap-1">
-                            {(["weightOz", "lengthIn", "widthIn", "heightIn"] as const).map((k) => (
-                              <input
-                                key={k}
-                                aria-label={{ weightOz: "Actual weight (oz)", lengthIn: "Length (in)", widthIn: "Width (in)", heightIn: "Height (in)" }[k]}
-                                placeholder={{ weightOz: "oz", lengthIn: "L in", widthIn: "W in", heightIn: "H in" }[k]}
-                                inputMode="decimal"
-                                value={customDims[o.id]?.[k] ?? ""}
-                                onChange={(e) => { setCustomDims((s) => ({ ...s, [o.id]: { ...(s[o.id] ?? { weightOz: "", lengthIn: "", widthIn: "", heightIn: "" }), [k]: e.target.value } })); setRates((s) => ({ ...s, [o.id]: [] })); }}
-                                className="rounded-md bg-input px-1.5 py-1 text-[10px] outline-none"
-                              />
-                            ))}
-                          </div>
-                          <p className="mt-1 text-[9px] text-muted-foreground">Enter the real package weight and size, or pick a preset below.</p>
+                          {(() => {
+                            const pk = packFor(o);
+                            const FIELD = { weightOz: "Packed weight (oz)", lengthIn: "Length (in)", widthIn: "Width (in)", heightIn: "Height (in)" } as const;
+                            const shown = (k: keyof Measure) => customDims[o.id]?.[k] ?? (pk.base.measure[k] != null ? String(pk.base.measure[k]) : "");
+                            const missing = missingMeasures(pk.measure);
+                            return (
+                              <>
+                                <p className="mt-2 text-[11px] font-bold">Packaging</p>
+                                <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-4" role="radiogroup" aria-label="Packaging">
+                                  {pk.options.map((k) => {
+                                    const p = LABEL_PACKAGES[k], on = pk.key === k;
+                                    return (
+                                      <button key={k} type="button" role="radio" aria-checked={on} data-testid={`package-${k}`} title={p.holds}
+                                        onClick={() => { setPkg((m) => ({ ...m, [o.id]: k })); setCustomDims((m) => { const { [o.id]: _gone, ...rest } = m; return rest; }); setRates((m) => ({ ...m, [o.id]: [] })); void fetchRates(o, k); }}
+                                        className={`min-h-11 rounded-md px-1.5 py-1 text-[11px] font-semibold leading-tight ${on ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
+                                        {p.label}{k === pk.suggested ? " · Suggested" : ""}
+                                        <div className="text-[9px] font-normal opacity-80">{p.holds}</div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                {pk.key !== "envelope" && (
+                                  <>
+                                    <div className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-4">
+                                      {(Object.keys(FIELD) as (keyof Measure)[]).map((k) => (
+                                        <label key={k} className="space-y-0.5 text-[10px] text-muted-foreground">
+                                          <span>{FIELD[k]}</span>
+                                          <input data-testid={`package-${k}`} inputMode="decimal" value={shown(k)} aria-invalid={!(Number(pk.measure[k]) > 0)}
+                                            onChange={(e) => { setCustomDims((s) => ({ ...s, [o.id]: { weightOz: shown("weightOz"), lengthIn: shown("lengthIn"), widthIn: shown("widthIn"), heightIn: shown("heightIn"), [k]: e.target.value } })); setRates((s) => ({ ...s, [o.id]: [] })); setRateProblem((s) => ({ ...s, [o.id]: null })); }}
+                                            className="h-9 w-full rounded-md bg-input px-2 text-xs text-foreground outline-none aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-amber-400" />
+                                        </label>
+                                      ))}
+                                    </div>
+                                    <p data-testid="package-note" className={`mt-1 text-[10px] leading-snug ${missing.length ? "font-semibold text-amber-300" : "text-muted-foreground"}`}>
+                                      {missing.length ? `Still needed before a price can be shown: ${missing.join(", ")}.`
+                                        : pk.typed ? "Using the package details you entered."
+                                        : pk.base.source === "confirmed" ? "Filled in from the package details you confirmed for this order. Correct anything that changed."
+                                        : pk.base.source === "listing" ? "Filled in from this product's saved weight and the package you picked. Correct anything that differs from the real package."
+                                        : "Filled in with a typical packed weight for this kind of product. Weigh the package and correct it if it differs."}
+                                    </p>
+                                  </>
+                                )}
+                              </>
+                            );
+                          })()}
                           {protectionInfo[o.id] && (
                             <p className="mt-1 text-[10px] text-muted-foreground">
                               {protectionInfo[o.id]!.addressVerified ? "✅ Address verified" : "Address not verified"}
                               {protectionInfo[o.id]!.required && ` · insured $${protectionInfo[o.id]!.insuredUsd.toFixed(2)}${protectionInfo[o.id]!.signature ? " · signature required" : ""}`}
                             </p>
                           )}
-                          <div className="mt-2 grid grid-cols-4 gap-1">
-                            {(Object.keys(SHIPPING_PRESETS) as ShippingPresetKey[])
-                              .filter((k) => {
-                                const p = SHIPPING_PRESETS[k];
-                                if (!p.untracked) return true;
-                                if (!pweSettings.enabled) return false;
-                                // Auto-upgrade: hide untracked if order value above cap
-                                return Number(o.amount || 0) <= pweSettings.max;
-                              })
-                              .map((k) => {
-                                const p = SHIPPING_PRESETS[k];
-                                const active = (preset[o.id] ?? suggestPreset({
-                                  category: o.category, quantity: o.quantity, title: o.title,
-                                  orderValueUsd: Number(o.amount || 0),
-                                  pweEnabled: pweSettings.enabled, pweMaxOrderValue: pweSettings.max,
-                                })) === k;
-                                const flatPrice = k === "stamp" ? pweSettings.stamp : pweSettings.price;
-                                return (
-                                  <button
-                                    key={k}
-                                    onClick={() => { setPreset((s) => ({ ...s, [o.id]: k })); setRates((s) => ({ ...s, [o.id]: [] })); void fetchRates(o, k); }}
-                                    className={`rounded-md px-1.5 py-1 text-[10px] font-semibold leading-tight ${active ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}
-                                    title={p.description}
-                                  >
-                                    {p.label}
-                                    <div className="text-[9px] opacity-75">
-                                      {p.flatRate ? `~$${flatPrice.toFixed(2)} · untracked` : `${p.weightOz}oz · tracked`}
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                          </div>
                           {rateProblem[o.id] && !envelopeOpen[o.id] && (
                             <p data-testid="label-problem" role="alert" className="mt-2 rounded-md bg-destructive/15 px-2 py-1.5 text-[11px] font-semibold leading-snug text-destructive">{rateProblem[o.id]}</p>
                           )}
@@ -1214,7 +1254,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                           })()}
                           {envelopeOpen[o.id] && (
                             <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)}
-                              onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPreset((m) => ({ ...m, [o.id]: "bubble" })); setRates((m) => ({ ...m, [o.id]: [] })); void fetchRates(o, "bubble"); }} />
+                              onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPkg((m) => ({ ...m, [o.id]: "padded_mailer" })); setCustomDims((m) => { const { [o.id]: _gone, ...rest } = m; return rest; }); setRates((m) => ({ ...m, [o.id]: [] })); void fetchRates(o, "padded_mailer"); }} />
                           )}
                         </div>
                       </div>
@@ -1224,7 +1264,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         {o.envelope_mailed_at ? "Delivery is confirmed when the buyer says they received it." : "Delivery is confirmed by carrier tracking."}
                       </p>
                     )}
-                    {ordersTab !== "to_ship" && isUntrackedEnvelope(o) && orderAddressOpenToSeller(o) && <EnvelopeAddressSheet order={o} compact />}
+                    {ordersTab !== "to_ship" && isUntrackedEnvelope(o) && orderAddressOpenToSeller(o) && <EnvelopeLabelReprint orderId={o.id} />}
                     {ordersTab === "failed" && o.payment_status !== "resolved" && (
                       <button
                         onClick={() => markResolved(o)}

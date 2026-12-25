@@ -157,7 +157,7 @@
 
 - A member's activity dot is drawn only by ActivityDot/WithActivity, which read the one shared store (src/lib/memberActivityStore.ts: one batched request, private live-update channels, colours changed by a local timer); no screen asks for status itself or draws its own dot, so privacy and cost stay in one place.
 - SellerAgreementGate decides only through sellerAgreementState (src/lib/legal.ts): selling pages use the covering mode, while Sales & Wallet uses mode="notice" so orders, withdrawals and support are never blocked by a pending acceptance (Owner rule, Dec 18 2026).
-- An untracked envelope is handled only by EnvelopeMailing: choosing it opens instructions and the address sheet, and only the seller's ticked confirmation calls the mailing step; no rate button may change an order's status.
+- An untracked envelope is handled only by EnvelopeMailing: it shows the real EasyPost letter price, generates the original EasyPost postage on the seller's confirmation, and only the seller's ticked confirmation marks it mailed. No address sheet or other homemade label is ever produced (Owner rule, Dec 25 2026).
 - Seller Hub overview order is fixed: Needs Your Attention, Quick Actions, Wallet, Sales Performance, Recent Activity, Growth, Store Performance; SellerActionCenter counts each order once and shows an all-caught-up state.
 - Every enlarged picture shows MediaCaption under it (owner's /@username link, what the picture is, the date only when really known); new picture viewers reuse it instead of their own caption, so the details read the same everywhere.
 - The public Seller Earnings Calculator takes only sales, average sale and where the seller sells; transactions, tier, fees and card processing come from sellerEarningsEstimate (approved schedule), so inputs can never disagree and no rate is typed on the page.
@@ -169,3 +169,5 @@
 - Every enlarged post picture opens in PictureDialog/PictureDetails (src/components/PictureDetails.tsx) with the PicturePost its caller passes (author, date, caption, the post's own engagement); a new place that enlarges a post picture passes `post` instead of building its own window, because viewers without it showed the picture alone.
 
 - Protected personal pictures shown in cards (PersonalVisitorMedia, repost thumbnails) download through personalMediaStore (src/lib/personalMediaStore.ts), keyed by viewer and released when no card shows them, so one picture is fetched once per page while the server still authorizes every download.
+
+- Seller label packaging comes only from src/lib/labelPackaging.ts (universal packages for all merchandise, filled in from the listing and confirmed by the seller); the card letter envelope appears only when envelopeOffered says so.
