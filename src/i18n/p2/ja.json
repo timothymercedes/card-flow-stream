@@ -3451,5 +3451,10 @@
   "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "「{{title}}」は価格の更新が必要なため、現在販売できません。後ほどもう一度お試しください。",
   "Your cart could not be loaded.": "カートを読み込めませんでした。",
   "Your items are still saved and nothing was charged. Please try again.": "商品は保存されたままで、請求は発生していません。もう一度お試しください。",
-  "Your orders could not be loaded right now. They are still saved; please try again.": "現在、注文を読み込めませんでした。注文は保存されたままです。もう一度お試しください。"
+  "Your orders could not be loaded right now. They are still saved; please try again.": "現在、注文を読み込めませんでした。注文は保存されたままです。もう一度お試しください。",
+  "Checking for faster delivery options…": "より速い配送オプションを確認しています…",
+  "You can continue with standard shipping now.": "通常配送で今すぐ続けられます。",
+  "Preparing your secure payment…": "安全なお支払いを準備しています…",
+  "This is taking longer than usual. Your order is saved and nothing has been charged.": "通常より時間がかかっています。ご注文は保存されており、請求は発生していません。",
+  "The payment form could not be loaded. Check your connection and try again.": "お支払いフォームを読み込めませんでした。接続を確認して、もう一度お試しください。"
 }

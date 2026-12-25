@@ -85,7 +85,7 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
     // The backup must itself be usable: a test key never quotes for a buyer while the other provider is live.
     const { usableProviders } = await import("./shippingProviders.server");
     if (!carrierKey(process.env) || !usableProviders().shippo) throw new Error("Carrier delivery choices are temporarily unavailable");
-    const response = await fetch("https://api.goshippo.com/shipments/",{method:"POST",headers:{Authorization:`ShippoToken ${carrierKey(process.env)}`,"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify({
+    const response = await fetch("https://api.goshippo.com/shipments/",{method:"POST",headers:{Authorization:`ShippoToken ${carrierKey(process.env)}`,"Content-Type":"application/json"},signal:AbortSignal.timeout(6000),body:JSON.stringify({
       address_from:minimalQuoteOrigin(c.seller,c.sellerCountry),
       address_to:{name:c.first.ship_name,street1:c.first.ship_address,city:c.first.ship_city,state:c.first.ship_state,zip:c.first.ship_zip,country:c.buyerCountry},
       parcels:[{length:String(parcel.lengthIn),width:String(parcel.widthIn),height:String(parcel.heightIn),distance_unit:"in",weight:String(parcel.weightOz),mass_unit:"oz"}],

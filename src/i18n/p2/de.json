@@ -3422,5 +3422,10 @@
   "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "Der Preis von „{{title}}“ muss aktualisiert werden, bevor der Artikel verkauft werden kann. Bitte versuchen Sie es später erneut.",
   "Your cart could not be loaded.": "Dein Warenkorb konnte nicht geladen werden.",
   "Your items are still saved and nothing was charged. Please try again.": "Deine Artikel sind weiterhin gespeichert und es wurde nichts abgebucht. Bitte versuche es erneut.",
-  "Your orders could not be loaded right now. They are still saved; please try again.": "Deine Bestellungen konnten gerade nicht geladen werden. Sie sind weiterhin gespeichert; bitte versuche es erneut."
+  "Your orders could not be loaded right now. They are still saved; please try again.": "Deine Bestellungen konnten gerade nicht geladen werden. Sie sind weiterhin gespeichert; bitte versuche es erneut.",
+  "Checking for faster delivery options…": "Schnellere Lieferoptionen werden gesucht…",
+  "You can continue with standard shipping now.": "Du kannst jetzt mit dem Standardversand fortfahren.",
+  "Preparing your secure payment…": "Deine sichere Zahlung wird vorbereitet…",
+  "This is taking longer than usual. Your order is saved and nothing has been charged.": "Das dauert länger als üblich. Deine Bestellung ist gespeichert und es wurde nichts abgebucht.",
+  "The payment form could not be loaded. Check your connection and try again.": "Das Zahlungsformular konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
 }

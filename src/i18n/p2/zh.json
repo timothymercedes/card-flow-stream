@@ -3817,5 +3817,10 @@
   "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "“{{title}}”的价格需要更新后才能出售，请稍后再试。",
   "Your cart could not be loaded.": "无法加载你的购物车。",
   "Your items are still saved and nothing was charged. Please try again.": "你的商品仍已保存，且未扣款。请重试。",
-  "Your orders could not be loaded right now. They are still saved; please try again.": "目前无法加载你的订单。订单仍已保存，请重试。"
+  "Your orders could not be loaded right now. They are still saved; please try again.": "目前无法加载你的订单。订单仍已保存，请重试。",
+  "Checking for faster delivery options…": "正在查找更快的配送方式…",
+  "You can continue with standard shipping now.": "您现在可以使用标准配送继续。",
+  "Preparing your secure payment…": "正在准备您的安全付款…",
+  "This is taking longer than usual. Your order is saved and nothing has been charged.": "这比平时花的时间更长。您的订单已保存，尚未扣款。",
+  "The payment form could not be loaded. Check your connection and try again.": "无法加载付款表单。请检查网络连接后重试。"
 }

@@ -50,7 +50,7 @@ export type EasyPostShipment = {
   from_address?: { zip?: string | null; country?: string | null } | null;
 };
 
-export function createShipment(input: { from: EasyPostAddress; to: EasyPostAddress; parcel: EasyPostParcel; reference: string; signature?: boolean; nonmachinable?: boolean; verifyDelivery?: boolean }) {
+export function createShipment(input: { from: EasyPostAddress; to: EasyPostAddress; parcel: EasyPostParcel; reference: string; signature?: boolean; nonmachinable?: boolean; verifyDelivery?: boolean; timeoutMs?: number }) {
   const parcel = input.parcel.predefined
     ? { predefined_package: input.parcel.predefined, weight: input.parcel.weightOz }
     : { weight: input.parcel.weightOz, length: input.parcel.lengthIn, width: input.parcel.widthIn, height: input.parcel.heightIn };
@@ -61,7 +61,7 @@ export function createShipment(input: { from: EasyPostAddress; to: EasyPostAddre
     from_address: input.from, return_address: input.from,
     to_address: input.verifyDelivery ? { ...input.to, verify: ["delivery"] } : input.to,
     parcel, options, reference: input.reference,
-  } } });
+  } }, ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}) });
 }
 export const getShipment = (id: string) => easyPost<EasyPostShipment>(`/shipments/${encodeURIComponent(id)}`);
 export const buyShipment = (id: string, rateId: string, insureUsd?: string) =>

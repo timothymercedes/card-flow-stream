@@ -13,6 +13,7 @@ import { chargeTotalCents, type ChargeLine } from "@/lib/checkoutBreakdown";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";
 import { renameBuyerFeeLine } from "@/lib/buyerFeeLabel";
+import { PAYMENT_SLOW_MS, PAYMENT_STALLED_MS, type CheckoutWaitStage } from "@/lib/checkoutWait";
 
 interface Props {
   sellerId: string;
@@ -29,13 +30,22 @@ export function StripeCheckout(props: Props) {
   const create = useServerFn(createMarketplaceCheckout);
   const environment = useCheckoutEnvironment();
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
+  const [version, setVersion] = useState(0);
+  // The card form itself (Stripe's script and this site's key) can fail to load; that is reported, never left blank.
+  const [formFailed, setFormFailed] = useState(false);
   useEffect(() => {
-    setStripePromise(environment ? checkoutStripeJs(environment).catch(() => null) : null);
-  }, [environment]);
+    setFormFailed(false);
+    if (!environment) { setStripePromise(null); return; }
+    let active = true;
+    const loaded = checkoutStripeJs(environment).then((stripe) => { if (!stripe) throw new Error("Payment form unavailable"); return stripe; });
+    loaded.catch(() => { if (active) setFormFailed(true); });
+    setStripePromise(loaded.catch(() => null));
+    return () => { active = false; };
+  }, [environment, version]);
   const [secret, setSecret] = useState<string>();
   const [error, setError] = useState<string>();
   const [lines, setLines] = useState<ChargeLine[]>();
-  const [version, setVersion] = useState(0);
+  const [stage, setStage] = useState<CheckoutWaitStage>("preparing");
   const [delivery, setDelivery] = useState<{ selection: DeliverySelection | null; option: DeliveryOption | null } | null>(null);
   const ids = (props.orderIds ?? (props.orderId ? [props.orderId] : [])).join(",");
   const testCheckout = environment === "sandbox";
@@ -44,8 +54,11 @@ export function StripeCheckout(props: Props) {
   useEffect(() => { setDelivery(null); }, [ids, props.sellerId]);
   useEffect(() => {
     let cancelled = false;
-    setSecret(undefined); setError(undefined); setLines(undefined);
+    setSecret(undefined); setError(undefined); setLines(undefined); setStage("preparing");
     if (!environment || (testDelivery && !delivery)) return;
+    // The request keeps running while the buyer is told more; Try again starts a fresh one (safe: the payment page is reused).
+    const slow = setTimeout(() => { if (!cancelled) setStage("slow"); }, PAYMENT_SLOW_MS);
+    const stalled = setTimeout(() => { if (!cancelled) setStage("stalled"); }, PAYMENT_STALLED_MS);
     void (async () => {
       try {
         const result = await create({ data: {
@@ -58,8 +71,9 @@ export function StripeCheckout(props: Props) {
         if (!result.clientSecret) throw new Error("Stripe did not return a checkout.");
         if (!cancelled) { setLines(result.breakdown); setSecret(result.clientSecret); }
       } catch (e) { if (!cancelled) setError(e instanceof Error ? e.message : "Unable to start checkout"); }
+      finally { clearTimeout(slow); clearTimeout(stalled); }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(slow); clearTimeout(stalled); };
   }, [props.sellerId, ids, create, version, delivery, testDelivery, environment]);
   if (environment && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} environment={environment} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
@@ -71,13 +85,18 @@ export function StripeCheckout(props: Props) {
         <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-1 font-bold text-foreground"><dt>{tx("Total charged")}</dt><dd className="tabular-nums">${(chargeTotalCents(lines) / 100).toFixed(2)}</dd></div>
       </dl>
     )}
-    {error ? <div role="alert" data-testid="checkout-error" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3">
-      <p className="text-sm font-semibold text-destructive">{memberErrorText(error, "Unable to start checkout")}</p>
-      {!/expired/i.test(error) && <p className="text-xs text-muted-foreground">{tx("Your order is saved in your cart and you were not charged.")}</p>}
+    {error || formFailed ? <div role="alert" data-testid="checkout-error" className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3">
+      <p className="text-sm font-semibold text-destructive">{error ? memberErrorText(error, "Unable to start checkout") : tx("The payment form could not be loaded. Check your connection and try again.")}</p>
+      {!/expired/i.test(error ?? "") && <p className="text-xs text-muted-foreground">{tx("Your order is saved in your cart and you were not charged.")}</p>}
       <Button variant="outline" size="sm" onClick={() => setVersion((v) => v + 1)}>{tx("Try again")}</Button>
     </div> : secret ?
       <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider> :
-      <div className="flex justify-center p-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={tx("Loading checkout")} /></div>}
+      <div role="status" data-testid="checkout-preparing" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
+        <p className="text-sm font-medium">{tx("Preparing your secure payment…")}</p>
+        {stage !== "preparing" && <p className="text-xs text-muted-foreground">{tx("This is taking longer than usual. Your order is saved and nothing has been charged.")}</p>}
+        {stage === "stalled" && <Button variant="outline" size="sm" onClick={() => setVersion((v) => v + 1)}>{tx("Try again")}</Button>}
+      </div>}
     <FinalSaleNotice variant="full" context="checkout" />
   </div>;
 }

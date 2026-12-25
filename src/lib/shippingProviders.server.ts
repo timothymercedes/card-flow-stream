@@ -390,8 +390,9 @@ export async function estimateEasyPost(db: Db, input: { from: EasyPostAddress; t
 export async function deliveryServicesEasyPost(db: Db, input: { from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number }; signature: boolean }): Promise<QuotedRate[] | null> {
   const { settings } = await readProviderSettings(db).catch(() => ({ settings: { ...DEFAULT_PROVIDER_SETTINGS } }));
   if (!settings.easypost || !usableProviders().easypost) return null;
-  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: "delivery-choice", signature: input.signature });
-  if (!r.ok || !r.body) return null;
+  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: "delivery-choice", signature: input.signature, timeoutMs: 6_000 });
+  // A buyer is waiting at checkout: a slow or refused answer is logged and the backup provider is asked instead.
+  if (!r.ok || !r.body) { console.error("[easypost] delivery choices: no usable answer", { status: r.status }); return null; }
   // Letter postage is untracked and is never a delivery choice.
   const rates = toRates({ ...r.body, rates: (r.body.rates ?? []).filter((x) => x.service !== "First") });
   return rates.length ? rates : null;

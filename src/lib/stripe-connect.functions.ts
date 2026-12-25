@@ -298,6 +298,9 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { assertCheckoutEnvironment, createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
     // Set while a production test payment is reserved but its checkout has not opened yet; a failure in between gives the amount back.
     let productionTestKey: string | null = null;
+    // How long each part took, written to the server log only, so a slow payment form can be traced to its cause.
+    const startedAt = Date.now(); const marks: string[] = [];
+    const mark = (step: string) => { marks.push(`${step}=${Date.now() - startedAt}ms`); };
     try {
     if (import.meta.env.DEV && data.environment !== "sandbox") throw new Error("Only Stripe test mode is allowed in preview");
     // The published site takes real payments only; a caller cannot ask for a test checkout there.
@@ -319,6 +322,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // Test-mode Marketplace sessions make no seller transfer, so only real sales pass the payout-control gate.
     if (data.environment === "live" && !companyRetail) { const { assertSellerPayoutControlled } = await import("./payoutControl.server"); await assertSellerPayoutControlled(data.sellerId); }
     const controlledLive = liveAccess === "controlled";
+    mark("gates");
     const stripe = createStripeClient(data.environment);
     data.returnUrl = validatePaymentReturnUrl(data.returnUrl, process.env["PUBLIC_APP_URL"]);
 
@@ -394,6 +398,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       const { assertVaultOfferOrdersPayable } = await import("./vaultOfferCheckout.server");
       await assertVaultOfferOrdersPayable(supabaseAdmin, userId, orderRows as any[]);
     }
+    mark("orders");
     // Shipping rules: one combined, rule-based shipping charge per seller package.
     {
       const { applyCombinedShipping } = await import("./shippingEnforce.server");
@@ -414,6 +419,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         await applyCombinedShipping(supabaseAdmin, orderRows as any[]);
       }
     }
+    mark("shipping");
     // Buyer & Seller Protection: each package with $100+ merchandise must carry buyer-paid insurance.
     {
       const { packageProtection } = await import("./shippingProtection");
@@ -504,6 +510,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
 
     // Quote tax before fee calculation: shipping, tax and buyer-paid insurance
     // belong in processing-fee gross-up, never in the platform-fee threshold.
+    mark("checks");
     const orderTaxQuotes = await Promise.all((orderRows as any[]).map(async (o) => {
       const orderTotalCents = Math.round(Number(o.amount) * 100);
       const orderShippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
@@ -519,6 +526,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       });
       return { orderId: o.id, quote: q };
     }));
+    mark("tax");
     const totalTaxCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxCents, 0);
     const totalTaxableCents = orderTaxQuotes.reduce((a, t) => a + t.quote.taxableSubtotalCents, 0);
     // Tax flows on TOP of buyerTotal and into application_fee_amount so the
@@ -609,20 +617,26 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
 
     // Idempotency key bound to (buyer, sorted order ids, amount) — safe to retry.
     const idemKey = `pi:${userId}:${[...orderIds].sort().join(",")}:${buyerChargeTotal}`;
+    mark("fees");
+    // A payment service that does not answer is given up on quickly and reported, so the buyer can try again.
+    const quick = { timeout: 20_000 };
 
     // Resolve one stable Customer: retried checkouts must send identical
     // params to reuse their idempotency key, so always pick the oldest match
     // and make creation itself idempotent (concurrent opens cannot fork it).
     const oldest = <T extends { created: number }>(rows: T[]) => [...rows].sort((a, b) => a.created - b.created || ((a as any).id < (b as any).id ? -1 : 1))[0];
-    const found = await stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 20 });
-    const { data: userInfo } = await context.supabase.auth.getUser();
+    const [found, { data: userInfo }] = await Promise.all([
+      stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 20 }, quick),
+      context.supabase.auth.getUser(),
+    ]);
     const email = userInfo.user?.email;
-    const emailMatches = email ? (await stripe.customers.list({ email, limit: 20 })).data.filter((c) => c.metadata?.userId === userId) : [];
+    const emailMatches = email ? (await stripe.customers.list({ email, limit: 20 }, quick)).data.filter((c) => c.metadata?.userId === userId) : [];
     let customer: import("stripe").default.Customer | undefined = oldest(ownedCustomers([...found.data, ...emailMatches], userId));
     if (!customer) {
       // Email is not an ownership boundary; never adopt or relabel another Customer.
-      customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } }, { idempotencyKey: `customer:${data.environment}:${userId}` });
+      customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } }, { idempotencyKey: `customer:${data.environment}:${userId}`, ...quick });
     }
+    mark("customer");
     const sessionParams: import("stripe").default.Checkout.SessionCreateParams = {
       ui_mode: "embedded_page", mode: "payment", customer: customer.id,
       // Live pages expire after 30 minutes; retries below retain the FIRST page's expiry and key.
@@ -666,7 +680,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { createLiveWinCheckout } = await import("./liveWinCheckoutRetry.server");
     const session = liveRows.length > 0
       ? await createLiveWinCheckout(stripe.checkout.sessions, sessionParams, sessionKey)
-      : await stripe.checkout.sessions.create(sessionParams, { idempotencyKey: sessionKey });
+      : await stripe.checkout.sessions.create(sessionParams, { idempotencyKey: sessionKey, ...quick });
+    mark("page");
     productionTestKey = null; // the checkout exists and may be paid: its amount keeps counting
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
@@ -767,6 +782,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       }));
     }
 
+    mark("saved");
+    console.log("[checkout] payment form opened", data.environment, marks.join(" "));
     return {
       clientSecret: session.client_secret,
       sessionId: session.id,
@@ -782,6 +799,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     };
     } catch (error) {
       if (productionTestKey) { const { releaseProductionTest } = await import("./productionTesting.server"); await releaseProductionTest(productionTestKey, "checkout did not open"); }
+      console.error("[checkout] payment form did not open", data.environment, `after=${Date.now() - startedAt}ms`, marks.join(" "), getStripeErrorMessage(error));
       return { error: getStripeErrorMessage(error) };
     }
   });
