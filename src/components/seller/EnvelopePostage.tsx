@@ -17,7 +17,7 @@ const FIELDS: { key: Field; label: string; step: string }[] = [
   { key: "heightIn", label: "Height (in)", step: "0.1" }, { key: "thicknessIn", label: "Thickness (in)", step: "0.01" },
 ];
 
-export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPrinted: (printed: boolean) => void }) {
+export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null }: { orderId: string; onPrinted: (printed: boolean) => void; returnAddressId?: string | null }) {
   const access = useServerFn(envelopePostageAccessFn), buy = useServerFn(buyEnvelopePostageFn), reprint = useServerFn(reprintEnvelopePostageFn), refund = useServerFn(refundEnvelopePostageFn), loadMates = useServerFn(envelopeBundleMatesFn);
   const [state, setState] = useState<{ available: boolean; test: boolean } | null>(null);
   const [labelUrl, setLabelUrl] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function EnvelopePostage({ orderId, onPrinted }: { orderId: string; onPri
     if (bends === null || FIELDS.some((f) => !(n[f.key] > 0))) { toast.error(tx("Enter the weight, length, height and thickness, and say whether the envelope bends.")); return; }
     setBusy(true);
     try {
-      const r = await buy({ data: { orderId, ...n, rigid: !bends, ...(picked.length ? { withOrderIds: picked } : {}) } });
+      const r = await buy({ data: { orderId, ...n, rigid: !bends, ...(picked.length ? { withOrderIds: picked } : {}), ...(returnAddressId ? { returnAddressId } : {}) } });
       if (!r.ok) { toast.error(r.error); return; }
       setLabelUrl(r.labelUrl); onPrinted(true); open(r.labelUrl);
     } catch { toast.error(tx("Please try again.")); } finally { setBusy(false); }

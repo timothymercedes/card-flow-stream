@@ -74,6 +74,9 @@ import { OrderProgress } from "@/components/OrderProgress";
 import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
 import { EnvelopeAddressSheet, EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
+import { ShippingStages } from "@/components/seller/ShippingStages";
+import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
+import { hasShippingLabel } from "@/lib/shippingStages";
 import { ShippingCenter } from "@/components/seller/ShippingCenter";
 import { SmartBundlesPanel } from "@/components/seller/SmartBundlesPanel";
 import { SellerPhoneNav, type SellerPhoneTab } from "@/components/seller/SellerPhoneNav";
@@ -335,6 +338,8 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [pweSettings, setPweSettings] = useState({ enabled: true, max: 20, price: 0.99, stamp: 0.78 });
   const [savingPwe, setSavingPwe] = useState(false);
   const [envelopeOpen, setEnvelopeOpen] = useState<Record<string, boolean>>({});
+  /** The return address picked for each order's label (null = the profile address). */
+  const [returnAddr, setReturnAddr] = useState<Record<string, string | null>>({});
   const [phoneMore, setPhoneMore] = useState(false);
 
   // UI
@@ -599,7 +604,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
         data: (() => {
           const c = customDims[o.id];
           const n = (v: string | undefined, d: number) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : d; };
-          return { orderId: o.id, weightOz: n(c?.weightOz, p.weightOz), lengthIn: n(c?.lengthIn, p.lengthIn), widthIn: n(c?.widthIn, p.widthIn), heightIn: n(c?.heightIn, p.heightIn) };
+          return { orderId: o.id, weightOz: n(c?.weightOz, p.weightOz), lengthIn: n(c?.lengthIn, p.lengthIn), widthIn: n(c?.widthIn, p.widthIn), heightIn: n(c?.heightIn, p.heightIn), ...(returnAddr[o.id] ? { returnAddressId: returnAddr[o.id]! } : {}) };
         })(),
       });
       if (res.protection) setProtectionInfo((s) => ({ ...s, [o.id]: { ...res.protection, addressVerified: !!res.addressVerified } }));
@@ -640,9 +645,9 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
       return;
     }
     try {
-      const res = await buyShippoLabel({ data: { orderId: o.id, rateId } });
+      const res = await buyShippoLabel({ data: { orderId: o.id, rateId, ...(returnAddr[o.id] ? { returnAddressId: returnAddr[o.id]! } : {}) } });
       if (res.labelUrl) setLabelUrls((s) => ({ ...s, [o.id]: res.labelUrl }));
-      toast.success("Label created. The order shows as shipped once the carrier scans it.");
+      toast.success("Label generated. Print it, attach it and scan the package. The order shows as shipped once the carrier scans it.");
       load();
     } catch (e: any) {
       toast.error(e.message || "Failed to buy label");
@@ -998,6 +1003,11 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
                       </div>
                     </div>
+                    {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} />}
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && !labelOpen[o.id] && (
+                      <button type="button" data-testid="generate-label" onClick={() => { setExpandedSellerOrders((p) => ({ ...p, [o.id]: true })); setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
+                        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
+                    )}
                     <button type="button" aria-expanded={expandedSellerOrders[o.id] ?? focusOrder === o.id} onClick={() => setExpandedSellerOrders(p => ({...p,[o.id]: !(p[o.id] ?? focusOrder === o.id)}))} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-xs font-semibold">{(expandedSellerOrders[o.id] ?? focusOrder === o.id) ? 'Hide order details' : 'Order details & fulfillment'}</button>
                     {(expandedSellerOrders[o.id] ?? focusOrder === o.id) && <>
                     <OrderProgress order={o} pickup={isPickup(o)} />
@@ -1086,17 +1096,18 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     )}
                     {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !labelOpen[o.id] && !o.label_url && (
                       <button data-testid="create-label" onClick={() => { setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Create Shipping Label</button>
+                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
                     {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && (
                       <div className="mt-2 space-y-2">
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                           <div className="flex items-center justify-between">
-                            <p className="text-[11px] font-bold">2 · 📦 Shipping label</p>
+                            <p className="text-[11px] font-bold">📦 Prepare package &amp; generate label</p>
                             <button onClick={() => fetchRates(o)} disabled={ratesLoading[o.id]} className="rounded-md bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground disabled:opacity-50">
                               {ratesLoading[o.id] ? "Loading..." : (rates[o.id] ? "Refresh" : "Get Rates")}
                             </button>
                           </div>
+                          <ReturnAddressPicker value={returnAddr[o.id]} onChange={(id) => { setReturnAddr((m) => (m[o.id] === id ? m : { ...m, [o.id]: id })); setRates((s) => (s[o.id]?.some((r: any) => !r.flat) ? { ...s, [o.id]: [] } : s)); }} />
                           <div className="mt-2 grid grid-cols-4 gap-1">
                             {(["weightOz", "lengthIn", "widthIn", "heightIn"] as const).map((k) => (
                               <input
@@ -1173,7 +1184,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                             </div>
                           )}
                           {envelopeOpen[o.id] && (
-                            <EnvelopeMailing order={o} onConfirmMailed={() => confirmEnvelopeMailed(o)}
+                            <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)}
                               onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPreset((m) => ({ ...m, [o.id]: "bubble" })); setRates((m) => ({ ...m, [o.id]: [] })); toast.message("Tracked mailer chosen. Tap Get Rates to see the label."); }} />
                           )}
                           {labelUrls[o.id] && (

@@ -55,7 +55,7 @@ export function EnvelopeAddressSheet({ order, compact = false }: { order: Order;
   );
 }
 
-export function EnvelopeMailing({ order, onConfirmMailed, onUseTracked }: { order: Order; onConfirmMailed: () => Promise<void>; onUseTracked: () => void }) {
+export function EnvelopeMailing({ order, onConfirmMailed, onUseTracked, returnAddressId = null }: { order: Order; onConfirmMailed: () => Promise<void>; onUseTracked: () => void; returnAddressId?: string | null }) {
   const [asking, setAsking] = useState(false);
   const [stamped, setStamped] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -70,7 +70,7 @@ export function EnvelopeMailing({ order, onConfirmMailed, onUseTracked }: { orde
         {paid > 0 ? ` ${tx('The buyer paid ${{amount}} for shipping. That amount is kept apart from your earnings; it is not part of the earnings shown for this order and has not been assigned to anyone.', { amount: paid.toFixed(2) })}` : ""}
       </p>
       <p className="text-[11px] leading-snug text-muted-foreground">{tx("This order stays under To ship until you confirm it was mailed. An envelope has no carrier scans, so the buyer confirms when it arrives.")}</p>
-      <EnvelopePostage orderId={order.id} onPrinted={setPostage} />
+      <EnvelopePostage orderId={order.id} returnAddressId={returnAddressId} onPrinted={setPostage} />
       <EnvelopeAddressSheet order={order} />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" data-testid="envelope-use-tracked" onClick={onUseTracked} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted"><Truck className="h-3.5 w-3.5" /> {tx("Use tracked shipping instead")}</button>

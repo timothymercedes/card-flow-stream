@@ -2031,6 +2031,13 @@
       "when": 1798232339372,
       "tag": "0289_seller_management_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1798240877707,
+      "tag": "0290_seller_return_addresses",
+      "breakpoints": true
     }
   ]
 }

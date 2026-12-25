@@ -1,6 +1,8 @@
 // Server-only: which postage provider serves an order, EasyPost quotes and purchases for orders, prepaid letter
 // postage for envelopes, and the Owner's provider overview. Shippo's own calls stay in shippo.functions.ts.
 import { carrierKey } from "./teamTestEnvironment";
+import { resolveReturnAddress, recordShipmentAddresses } from "./returnAddresses.server";
+import type { ReturnAddress } from "./returnAddresses";
 import { rateBoundToOrder } from "./shippoRateBinding";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService } from "./shippingMargin";
 import { classifyShipItem, methodSaysStiff, resolveEnvelopeStiff } from "./shippingRules";
@@ -172,7 +174,9 @@ export const easyPostEnvironment = (): LedgerEnvironment | null => easyPostKey(p
 // ---- Prepaid letter postage for envelopes ---------------------------------------------------------------------
 export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: number; heightIn: number; thicknessIn: number; rigid: boolean;
   /** Other orders of the same buyer that travel in this same envelope (a Smart Bundle): one postage for all of them. */
-  withOrderIds?: string[] };
+  withOrderIds?: string[];
+  /** The seller's saved return address for this envelope; their default when omitted. */
+  returnAddressId?: string };
 /** How many orders one request may name. Not a packing rule: the finished envelope's weight, thickness, size and stiffness decide what fits. */
 export const ENVELOPE_BUNDLE_MAX = 20;
 export type EnvelopeResult = { ok: true; labelUrl: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
@@ -271,9 +275,10 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   });
   if (!decision.eligible) return { ok: false, error: `${decision.problem} No postage was bought. Use tracked shipping for this order.` };
 
-  const { data: seller } = await db.from("profiles").select("full_name,address_line1,address_city,address_state,address_zip,address_country,phone").eq("id", userId).maybeSingle();
-  if (!seller?.address_line1 || !seller.address_zip) return { ok: false, error: "Set your seller shipping address in your profile first." };
-  if (String(seller.address_country || "US").toUpperCase() !== "US") return { ok: false, error: "Letter postage is only for mail sent from the United States." };
+  // FROM / return address: the seller's own selected address. There is no company fallback.
+  let ret: ReturnAddress;
+  try { ret = await resolveReturnAddress(db, userId, input.returnAddressId); } catch (e) { return { ok: false, error: `${e instanceof Error ? e.message : "Add a return address before generating a label."} Nothing was bought.` }; }
+  if (ret.country !== "US") return { ok: false, error: "Letter postage is only for mail sent from the United States." };
 
   // One claim per order, shared with tracked labels: while it is held nothing else can buy postage for this order.
   // In a bundle every order is claimed, in a fixed order, and all claims are given back if any one is refused.
@@ -289,7 +294,7 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   }
 
   const created = await createShipment({
-    from: { name: seller.full_name || "Seller", street1: seller.address_line1, city: seller.address_city, state: seller.address_state, zip: seller.address_zip, country: "US", ...(seller.phone ? { phone: seller.phone } : {}) },
+    from: { name: ret.name, street1: ret.street1, ...(ret.street2 ? { street2: ret.street2 } : {}), city: ret.city, state: ret.state, zip: ret.zip, country: "US", ...(ret.phone ? { phone: ret.phone } : {}) },
     to: { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: order.ship_state, zip: order.ship_zip, country: "US" },
     parcel: { predefined: "Letter", weightOz: input.weightOz }, reference: `envelope:${order.id}`, nonmachinable: decision.nonmachinable, verifyDelivery: true,
   });
@@ -304,6 +309,8 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   if (!tx) return { ok: false, error: "USPS postage was not confirmed. Do not retry until this order is checked for printed postage." };
   if (tx.status !== "SUCCESS" || !tx.label_url) { await release(); return { ok: false, error: "Letter postage could not be bought. Nothing was charged. Use your own stamp or tracked shipping." }; }
 
+  // Both addresses exactly as printed are kept with each order in the envelope; later profile changes never reach them.
+  for (const id of ids) await recordShipmentAddresses(db, { orderId: id, senderId: userId, returnAddress: ret, kind: "envelope", provider: "easypost", shipmentId: created.body.id, from: created.body.from_address ?? ret, to: created.body.to_address });
   const mode = easyPostEnvironment() ?? "test";
   // The order stays "to ship" and untracked: no tracking number, no shipped status, no payout timer.
   const ev = await db.from("shipment_events").insert(ids.map((id) => ({ order_id: id, source: SRC.envelope, message: ids.length > 1 ? `Prepaid letter postage printed for ${ids.length} orders in one envelope. No order is shipped until the seller confirms it was mailed.` : "Prepaid letter postage printed. The order is not shipped until the seller confirms it was mailed.", raw: { provider: "easypost", kind: "letter", shipment_id: created.body!.id, nonmachinable: decision.nonmachinable, test: mode === "test", ...(ids.length > 1 ? { orders: ids } : {}) } })));

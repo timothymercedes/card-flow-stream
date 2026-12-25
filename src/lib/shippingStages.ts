@@ -1,0 +1,45 @@
+// The seller's six shipping stages, the same on every seller-managed order (Marketplace, Live, PB Store / PB Hub)
+// and on each side of a PB Trade. Display only: nothing here buys postage or changes an order.
+
+export const SHIPPING_STAGES = [
+  { key: "received", label: "Order Received" },
+  { key: "prepare", label: "Prepare Package" },
+  { key: "label", label: "Generate Shipping Label" },
+  { key: "print", label: "Print & Attach Label" },
+  { key: "scan", label: "Scan Package" },
+  { key: "dropoff", label: "Drop-Off & Carrier Acceptance" },
+] as const;
+export type ShippingStageKey = (typeof SHIPPING_STAGES)[number]["key"];
+export type ShippingStage = { key: ShippingStageKey; label: string; state: "done" | "current" | "todo" };
+
+export type ShippingStageFacts = {
+  payment_status?: string | null; status?: string | null; shipping_status?: string | null;
+  label_url?: string | null; label_transaction_id?: string | null; tracking_number?: string | null; label_purchased_at?: string | null;
+  dropoff_scanned_at?: string | null; first_scan_at?: string | null; shipped_at?: string | null; envelope_mailed_at?: string | null;
+};
+
+const ACCEPTED = new Set(["shipped", "in_transit", "delivered"]);
+
+export function hasShippingLabel(o: ShippingStageFacts): boolean {
+  return !!(o.label_url || o.label_transaction_id || o.tracking_number || o.label_purchased_at);
+}
+
+/** Empty for an order that is unpaid, cancelled or refunded: there is nothing to ship. */
+export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean } = {}): ShippingStage[] {
+  if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
+  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || ACCEPTED.has(String(o.shipping_status ?? "")));
+  const scanned = accepted || !!o.dropoff_scanned_at;
+  const label = scanned || hasShippingLabel(o) || !!ui.postagePrinted;
+  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: label || !!ui.preparing, label, print: scanned, scan: scanned, dropoff: accepted };
+  let seenCurrent = false;
+  return SHIPPING_STAGES.map((s) => {
+    if (done[s.key]) return { ...s, state: "done" as const };
+    if (!seenCurrent) { seenCurrent = true; return { ...s, state: "current" as const }; }
+    return { ...s, state: "todo" as const };
+  });
+}
+
+/** The buyer may correct the delivery address only until a label exists or its purchase has started. */
+export function deliveryAddressLocked(o: ShippingStageFacts & { label_purchase_started_at?: string | null }): boolean {
+  return hasShippingLabel(o) || !!o.label_purchase_started_at || !!o.envelope_mailed_at || !!o.shipped_at;
+}

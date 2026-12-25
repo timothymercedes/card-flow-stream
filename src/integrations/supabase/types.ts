@@ -16360,6 +16360,79 @@ export type Database = {
         }
         Relationships: []
       }
+      seller_return_addresses: {
+        Row: {
+          archived_at: string | null
+          city: string
+          country: string
+          created_at: string
+          id: string
+          is_default: boolean
+          label: string
+          name: string
+          phone: string | null
+          state: string
+          street1: string
+          street2: string | null
+          updated_at: string
+          user_id: string
+          validated_at: string | null
+          zip: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          city: string
+          country?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label?: string
+          name: string
+          phone?: string | null
+          state: string
+          street1: string
+          street2?: string | null
+          updated_at?: string
+          user_id: string
+          validated_at?: string | null
+          zip: string
+        }
+        Update: {
+          archived_at?: string | null
+          city?: string
+          country?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label?: string
+          name?: string
+          phone?: string | null
+          state?: string
+          street1?: string
+          street2?: string | null
+          updated_at?: string
+          user_id?: string
+          validated_at?: string | null
+          zip?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_return_addresses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_return_addresses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "v_user_hold_status"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       seller_reviews: {
         Row: {
           accuracy_rating: number | null
@@ -16842,6 +16915,60 @@ export type Database = {
           week_start?: string
         }
         Relationships: []
+      }
+      shipment_address_records: {
+        Row: {
+          created_at: string
+          from_address: NonNullable<Json>
+          id: string
+          kind: string
+          order_id: string | null
+          provider: string
+          provider_shipment_id: string | null
+          return_address_id: string | null
+          sender_id: string
+          to_address: NonNullable<Json>
+          trade_id: string | null
+          trade_side: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          from_address: NonNullable<Json>
+          id?: string
+          kind: string
+          order_id?: string | null
+          provider: string
+          provider_shipment_id?: string | null
+          return_address_id?: string | null
+          sender_id: string
+          to_address: NonNullable<Json>
+          trade_id?: string | null
+          trade_side?: string | null
+        }
+        Update: {
+          created_at?: string
+          from_address?: NonNullable<Json>
+          id?: string
+          kind?: string
+          order_id?: string | null
+          provider?: string
+          provider_shipment_id?: string | null
+          return_address_id?: string | null
+          sender_id?: string
+          to_address?: NonNullable<Json>
+          trade_id?: string | null
+          trade_side?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipment_address_records_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       shipment_events: {
         Row: {

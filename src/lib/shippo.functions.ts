@@ -1,4 +1,5 @@
 import { labelPurchaseProblem } from "./labelEligibility";
+import { resolveReturnAddress, recordShipmentAddresses, recordTradeShipmentAddresses } from "./returnAddresses.server";
 import { carrierKey } from "./teamTestEnvironment";
 import { createServerFn } from "@tanstack/react-start";
 import { carrierToken } from "./carrierTracking";
@@ -104,6 +105,8 @@ const RatesInput = z.object({
   lengthIn: z.number().min(1).max(108).default(6),
   widthIn: z.number().min(1).max(108).default(4),
   heightIn: z.number().min(0.1).max(108).default(0.1),
+  /** The seller's saved return address for this label; their default when omitted. */
+  returnAddressId: z.string().uuid().optional(),
 });
 
 export const getShippoRates = createServerFn({ method: "POST" })
@@ -126,9 +129,10 @@ export const getShippoRates = createServerFn({ method: "POST" })
       .select("full_name, address_line1, address_city, address_state, address_zip, address_country, phone, allow_signature_waiver")
       .eq("id", order.seller_id)
       .single();
-    if (!seller?.address_line1 || !seller.address_zip) {
-      throw new Error("Set your seller shipping address in your profile first");
-    }
+    // FROM / return address: the seller's own selected address. There is no company fallback.
+    const ret = await resolveReturnAddress(supabaseAdmin, order.seller_id, data.returnAddressId);
+    if (!seller) throw new Error("Seller not found");
+    Object.assign(seller, { full_name: ret.name, address_line1: ret.street1, address_city: ret.city, address_state: ret.state, address_zip: ret.zip, address_country: ret.country, phone: ret.phone ?? seller.phone });
 
     // USPS labels need the sender's email (and phone); never shown to the buyer.
     const { data: sellerAuth } = await supabaseAdmin.auth.admin.getUserById(order.seller_id);
@@ -172,6 +176,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
     const addressFrom = {
       name: seller.full_name || "Seller",
       street1: seller.address_line1,
+      ...(ret.street2 ? { street2: ret.street2 } : {}),
       city: seller.address_city,
       state: seller.address_state,
       zip: seller.address_zip,
@@ -454,6 +459,7 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
 const BuyInput = z.object({
   orderId: z.string().uuid(),
   rateId: z.string().min(1),
+  returnAddressId: z.string().uuid().optional(),
 });
 
 export const buyShippoLabel = createServerFn({ method: "POST" })
@@ -478,10 +484,14 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     let quotedRate: any = null;
     // A rate quoted by EasyPost is bought from EasyPost; any other rate is Shippo's.
     const ep = parseEasyPostRate(data.rateId);
+    // The quote must have been made from the return address the seller selected for this label.
+    const ret = await resolveReturnAddress(supabaseAdmin, order.seller_id, data.returnAddressId);
+    const origin = { address_zip: ret.zip, address_country: ret.country };
+    let labelAddresses: { from?: unknown; to?: unknown } = {};
     if (ep) {
       const { data: sellerAddr } = await supabaseAdmin.from("profiles").select("address_zip, address_country, allow_signature_waiver").eq("id", order.seller_id).single();
       sellerAllowsWaiver = !!(sellerAddr as any)?.allow_signature_waiver;
-      const bound = await bindEasyPostRate(supabaseAdmin, order as any, sellerAddr as any, ep);
+      const bound = await bindEasyPostRate(supabaseAdmin, order as any, origin, ep);
       quotedRate = bound.quotedRate;
       shipmentExtra = bound.signature ? { signature_confirmation: "STANDARD" } : {};
     } else {
@@ -494,6 +504,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       if (shipment) {
         shipment.address_from = await resolveAddr(shipment.address_from);
         shipment.address_to = await resolveAddr(shipment.address_to);
+        labelAddresses = { from: shipment.address_from, to: shipment.address_to };
       }
       const { data: sellerAddr } = await supabaseAdmin
         .from("profiles")
@@ -502,7 +513,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
         .single();
       sellerAllowsWaiver = !!(sellerAddr as any)?.allow_signature_waiver;
       shipmentExtra = shipment?.extra ?? null;
-      const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: sellerAddr as any });
+      const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: origin });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
       // PullBid Live picks the label: only the cheapest suitable option may be bought, whatever the
       // browser sends. Giveaway hosts pay the label themselves and may pick any.
@@ -661,6 +672,14 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     }
 
     // Log lifecycle event
+    // Both addresses exactly as printed are kept with the shipment; later profile changes never reach them.
+    if (ep) {
+      const { getShipment } = await import("./easypost.server");
+      const printed = await getShipment(ep.shipmentId).catch(() => null);
+      if (printed?.ok && printed.body) labelAddresses = { from: printed.body.from_address, to: printed.body.to_address };
+    }
+    await recordShipmentAddresses(supabaseAdmin, { orderId: order.id, senderId: order.seller_id, returnAddress: ret, kind: "package", provider: ep ? "easypost" : "shippo", shipmentId: tx.object_id ?? null, ...labelAddresses });
+
     const { error: lifecycleError } = await supabaseAdmin.from("shipment_events").insert({
       order_id: order.id,
       shipping_status: "label_created",
@@ -903,24 +922,27 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
       supabaseAdmin.from("profiles").select(cols).eq("id", context.userId).single(),
       supabaseAdmin.from("profiles").select(cols).eq("id", recipientId).single(),
     ]);
-    if (!me?.address_line1 || !me.address_zip) throw new Error("Add your shipping address in your profile first");
+    // The sender's own return address: their default saved address, else their profile address.
+    const myReturn = await resolveReturnAddress(supabaseAdmin, context.userId).catch(() => null);
+    if (!myReturn) throw new Error("Add your shipping address in your profile first");
+    const mine = { name: myReturn.name, street1: myReturn.street1, ...(myReturn.street2 ? { street2: myReturn.street2 } : {}), city: myReturn.city, state: myReturn.state, zip: myReturn.zip, country: myReturn.country, phone: myReturn.phone || me?.phone || "" };
     if (!them?.address_line1 || !them.address_zip) throw new Error("Your trade partner hasn't added a shipping address yet");
     const addr = (p: any) => ({ name: p.full_name || "Trader", street1: p.address_line1, city: p.address_city, state: p.address_state, zip: p.address_zip, country: p.address_country || "US", phone: p.phone || "" });
-    if (!me.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
+    if (!mine.phone) throw new Error("Add a phone number to your profile — carriers require it on labels");
     const { data: meAuth } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     if (!meAuth?.user?.email) throw new Error("Add an email address to your account — USPS requires the sender's email on labels");
     // A trade always ships tracked. The primary provider quotes first; the backup only when it cannot or already refused this shipment.
     const plan = await tradeLabelPlan(supabaseAdmin, data.tradeId, side);
     if (!plan.length) throw new Error(NO_PROVIDER_MESSAGE);
     if (plan[0] === "easypost") {
-      const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...addr(me), email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
+      const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...mine, email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
       if (ep) return { rates: sortRatesCheapestFirst(ep) };
       if (!plan.includes("shippo")) throw new Error(NO_PROVIDER_MESSAGE);
     }
     const shipment = await shippo<any>("/shipments/", {
       method: "POST",
       body: JSON.stringify({
-        address_from: { ...addr(me), email: meAuth?.user?.email || "" }, address_to: addr(them),
+        address_from: { ...mine, email: meAuth?.user?.email || "" }, address_to: addr(them),
         parcels: [{ length: String(data.lengthIn), width: String(data.widthIn), height: String(data.heightIn), distance_unit: "in", weight: String(data.weightOz), mass_unit: "oz" }],
         metadata: `trade:${data.tradeId}:${side}`,
         async: false,
@@ -993,6 +1015,7 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     });
     if (error) console.error("trade_action ship after label failed", error.message);
     await supabaseAdmin.from("trades").update({ [`${side}_label_url`]: tx.label_url, [`${side}_label_transaction_id`]: tx.object_id } as any).eq("id", data.tradeId);
+    await recordTradeShipmentAddresses(supabaseAdmin, { tradeId: data.tradeId, side, senderId: context.userId, provider: ep ? "easypost" : "shippo", shipmentId: tx.object_id ?? null, easyPostShipmentId: ep?.shipmentId ?? null });
     // EasyPost follows its own labels and reports them through its signed notices; only Shippo labels are registered here.
     if (!ep) try {
       await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: carrierToken(String(rate.provider)) ?? String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });

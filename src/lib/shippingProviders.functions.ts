@@ -35,7 +35,7 @@ export const buyEnvelopePostageFn = createServerFn({ method: "POST" }).middlewar
   .inputValidator((d: unknown) => z.object({
     orderId: z.string().uuid(), weightOz: z.number().positive().max(16), lengthIn: z.number().positive().max(20),
     heightIn: z.number().positive().max(20), thicknessIn: z.number().positive().max(2), rigid: z.boolean(),
-    withOrderIds: z.array(z.string().uuid()).max(19).optional(),
+    withOrderIds: z.array(z.string().uuid()).max(19).optional(), returnAddressId: z.string().uuid().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

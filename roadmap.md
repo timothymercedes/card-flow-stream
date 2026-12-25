@@ -2014,3 +2014,14 @@ Built in preview, not published. Real-device tests are still open.
 - [ ] Real order BZ-2BA0E2FBD0 ($20.29, Shopify item) is paid and waits for the Owner: approve and buy it by hand, or refund it.
 - [ ] Shopify items (Owner, Dec 25 2026: the store belongs to a supplier): automatic buying needs that supplier's ordering and payment access, which the app does not have (it only reads their catalog, stock and shipping prices). Until the Owner obtains it, Shopify orders stay with staff as exceptions/manual approval.
 - [x] Dec 25 21:01 UTC Owner report: after paying PB-001083 (paid, confirmed in database) the confirmation page said 'Unable to check payment'. Cause: the page only recognised staff verification payments. Fix: Marketplace/offer checkout records its payment page for the buyer; confirmation proves the recorded page, the paying account and the buyer's own orders. 6 rule tests + full suite 4,560 pass. [ ] Not yet seen with a new real payment; needs publish for pullbidlive.com.
+
+## Shipping label workflow and Sales & Wallet (Owner request Dec 25 2026 23:12 UTC)
+- [x] Six seller shipping stages on every paid seller-managed order, with Generate Shipping Label visible without opening the order.
+- [x] Saved return addresses (several, one default, carrier-validated), picked per label; no company address fallback.
+- [x] FROM and TO addresses kept permanently per label (orders, envelopes, PB Trade); database change applied as 0290.
+- [x] Buyer delivery address locks once a label exists or its purchase starts (tracked and envelope).
+- [x] Test-mode carrier check for PB-001083: FROM and return = seller, TO = buyer, $0.78 letter rate, no real postage.
+- [ ] On-screen check of the new seller order card while signed in as a seller (not done).
+- [ ] PB Trade: return address picker on the trade label screen (today it uses the sender's default automatically).
+- [ ] Wallet reconciliation: adapt the itemized ledger idea to the 100% / four-hour rule (needs its own isolated rehearsal and approval). Sales & Wallet is already a Seller Hub section (Wallet & Payouts).
+- Premium UX draft: not merged, by Owner decision.
