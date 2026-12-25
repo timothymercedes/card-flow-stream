@@ -44,6 +44,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
     { key: "protection-reserve", label: "Company Protection Reserve", about: "Prepared and kept switched off.", to: "/admin/owner/protection-reserve", min: "owner" },
     { key: "tax", label: "Tax Center", about: "Sales tax collected, refunded and held for the authorities, by state and jurisdiction.", to: "/admin/tax", min: "owner" },
     finance("refunds", "Refunds", "Refunds and what they returned."),
+    { key: "bazaar-fulfillment", label: "PB Bazaar automatic fulfillment", about: "Automatic supplier buying: limits, pause, suppliers, money and exceptions.", to: "/admin/owner/bazaar-fulfillment", min: "owner" },
     { key: "pickup-finance", label: "Pickup sales and tax", about: "Local pickup money, fees and tax.", to: "/admin/owner/pickup-finance", min: "owner" },
     finance("integrity", "Reconciliation and integrity", "Checks that the records agree with each other."),
     { key: "revenue", label: "Revenue records", about: "Company revenue entries and exports.", tab: "revenue" },

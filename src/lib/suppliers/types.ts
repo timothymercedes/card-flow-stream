@@ -31,5 +31,7 @@ export interface SupplierAdapter {
 }
 
 export class SupplierError extends Error {
+  /** The supplier's own error number, when it gave one (used to tell "not enough balance" from "try again"). */
+  supplierCode?: number;
   constructor(message: string, readonly code: "config" | "auth" | "rate_limited" | "upstream" | "invalid_response" | "blocked" | "not_found", readonly retryable = false, readonly status?: number) { super(message); this.name = "SupplierError"; }
 }

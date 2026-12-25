@@ -29,6 +29,9 @@ describe("Management Center shortcuts and search", () => {
     expect(searchShape(" Owner@Example.com ").email).toBe("owner@example.com");
     expect(searchShape("3F2504E0-4F89-41D3-9A0C-0305E82C3301").uuid).toBe("3f2504e0-4f89-41d3-9a0c-0305e82c3301");
     expect(searchShape(" pb-001002 ").order).toBe("PB-001002");
+    // PB Bazaar order numbers are letters and digits (BZ-2BA0E2FBD0); the search must treat them as orders too.
+    expect(searchShape(" bz-2ba0e2fbd0 ").order).toBe("BZ-2BA0E2FBD0");
+    expect(searchShape("bzzzzz").order).toBeNull();
     expect(searchShape("1002").order).toBe("1002");
     expect(searchShape("pokemon cards").order).toBeNull();
     expect(searchShape("a%_b").handle).toBe("a_b");

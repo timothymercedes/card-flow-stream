@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkoutExpiry, createSessionWithRetry, isDefinitiveStripeRejection, normalizeCheckoutLines, removeOrderedFromCart, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, STRIPE_MIN_SESSION_SECONDS } from "./bazaarCheckout";
+import { isKnownSentence } from "./knownSentences";
+import { ITEM_PRICE_STALE, ITEM_SHORT, ITEM_WITHDRAWN, ITEM_WITHDRAWN_REMOVED, PAYMENT_NOT_STARTED, shippingAddressProblems, checkoutExpiry, createSessionWithRetry, isDefinitiveStripeRejection, normalizeCheckoutLines, removeOrderedFromCart, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, STRIPE_MIN_SESSION_SECONDS } from "./bazaarCheckout";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -73,6 +74,27 @@ describe("tax verification", () => {
     expect(() => validateShippingAddress({ ...addr, country: "CA" as never })).toThrow();
     expect(() => validateShippingAddress({ ...addr, state: "" })).toThrow();
     expect(() => validateShippingAddress({ ...addr, postalCode: "9410" })).toThrow();
+  });
+});
+
+describe("the buyer is told which address box to fix", () => {
+  it("a phone number typed in the ZIP box is named as a ZIP problem, not a general failure", () => {
+    const typed = { ...addr, state: "NY", postalCode: "7162912416" };
+    expect(shippingAddressProblems(typed)).toEqual([{ field: "postalCode", message: "Enter a 5-digit ZIP code, for example 14202." }]);
+    expect(() => validateShippingAddress(typed)).toThrow("Enter a 5-digit ZIP code, for example 14202.");
+  });
+  it("names every box that is wrong, in form order", () => {
+    expect(shippingAddressProblems({ name: " ", line1: "", city: "", state: "New York", postalCode: "1420", country: "US" }).map((p) => p.field)).toEqual(["name", "line1", "city", "state", "postalCode"]);
+  });
+  it("a full state name is refused instead of being cut to its first two letters", () => {
+    expect(() => validateShippingAddress({ ...addr, state: "New York" })).toThrow("Enter the 2-letter state code, for example NY.");
+  });
+  it("a complete address has nothing to fix, with or without the ZIP+4", () => {
+    expect(shippingAddressProblems(addr)).toEqual([]);
+    expect(shippingAddressProblems({ ...addr, postalCode: "14202-1234" })).toEqual([]);
+  });
+  it("every sentence a buyer can be shown at checkout has wording in every language", () => {
+    for (const s of [...shippingAddressProblems({ name: "", line1: "", city: "", state: "", postalCode: "", country: "CA" as never }).map((p) => p.message), ITEM_WITHDRAWN, ITEM_WITHDRAWN_REMOVED, ITEM_SHORT, ITEM_PRICE_STALE, PAYMENT_NOT_STARTED, "Fix the highlighted boxes to continue."]) expect(isKnownSentence(s), s).toBe(true);
   });
 });
 

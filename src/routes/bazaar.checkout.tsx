@@ -16,7 +16,7 @@ import { loadCheckoutProducts } from "@/lib/bazaarProductLoader";
 import { startBazaarCheckout } from "@/lib/bazaarCheckout.functions";
 import { variantLabel } from "@/lib/bazaarShopping";
 import { formatCents } from "@/lib/bazaar";
-import type { CheckoutLine, ShippingAddress } from "@/lib/bazaarCheckout";
+import { shippingAddressProblems, type AddressField, type CheckoutLine, type ShippingAddress } from "@/lib/bazaarCheckout";
 import { Lock as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
@@ -72,7 +72,9 @@ function CheckoutForm({ source, lines, email, environment }: { source: "buy_now"
   const start = useServerFn(startBazaarCheckout);
   const [address, setAddress] = useState<ShippingAddress>({ name: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "US", phone: "" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ message: string; vars?: Record<string, string | number> }>();
+  // What still needs fixing in each address box; shown beside the box after the first attempt to continue.
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<AddressField, string>>>({});
   const [secret, setSecret] = useState<string>();
   const stripePromise = useMemo(() => checkoutStripeJs(environment).catch(() => null), [environment]);
   const rows = useMemo(() => lines.map((l) => {
@@ -82,21 +84,28 @@ function CheckoutForm({ source, lines, email, environment }: { source: "buy_now"
   const subtotal = rows.reduce((n, r) => n + (r.variant ? r.variant.price_cents * r.quantity : 0), 0);
 
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(undefined);
+    e.preventDefault(); setError(undefined);
+    const problems = shippingAddressProblems(address);
+    setFieldErrors(Object.fromEntries(problems.map((p) => [p.field, p.message])));
+    const first = problems[0];
+    if (first) { document.getElementById(`addr-${first.field}`)?.focus(); return; }
+    setBusy(true);
     try {
       const items: CheckoutLine[] = lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity }));
       const result = await start({ data: { source, items, address: { ...address, line2: address.line2 || undefined, phone: address.phone || undefined }, environment } });
-      if ("error" in result) throw new Error(result.error);
+      if ("error" in result) { setError({ message: result.error, ...(result.vars ? { vars: result.vars } : {}) }); return; }
       if (source === "cart") sessionStorage.setItem(PENDING_CART_ORDER_KEY, JSON.stringify({ orderId: result.orderId, lines: items }));
       setSecret(result.clientSecret);
-    } catch (err) { setError(err instanceof Error ? err.message : "Checkout couldn't start."); }
+    } catch (err) { setError({ message: err instanceof Error ? err.message : "Checkout couldn't start." }); }
     finally { setBusy(false); }
   };
 
   if (secret) return <section aria-label={tx("Payment")} className="space-y-3"><p className="text-sm text-muted-foreground">{tx("Your items are held for about 30 minutes while you pay.")}</p><EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider></section>;
 
-  const field = (k: keyof ShippingAddress, label: string, props: React.ComponentProps<typeof Input> = {}) => <div className="space-y-1"><Label htmlFor={`addr-${k}`}>{tx(label)}</Label><Input id={`addr-${k}`} value={(address[k] as string) ?? ""} onChange={(e) => setAddress((a) => ({ ...a, [k]: e.target.value }))} {...props} /></div>;
-  return <form onSubmit={submit} className="space-y-6">
+  const field = (k: keyof ShippingAddress, label: string, props: React.ComponentProps<typeof Input> = {}) => <div className="space-y-1"><Label htmlFor={`addr-${k}`}>{tx(label)}</Label><Input id={`addr-${k}`} value={(address[k] as string) ?? ""} aria-invalid={fieldErrors[k as AddressField] ? true : undefined} aria-describedby={fieldErrors[k as AddressField] ? `addr-${k}-error` : undefined}
+    onChange={(e) => { const next = { ...address, [k]: e.target.value }; setAddress(next); if (fieldErrors[k as AddressField]) setFieldErrors(Object.fromEntries(shippingAddressProblems(next).filter((p) => p.field in fieldErrors).map((p) => [p.field, p.message]))); }} {...props} />
+    {fieldErrors[k as AddressField] && <p id={`addr-${k}-error`} role="alert" className="text-sm text-destructive">{tx(fieldErrors[k as AddressField]!)}</p>}</div>;
+  return <form onSubmit={submit} noValidate className="space-y-6">
     <section className="space-y-3 border-t border-border pt-4"><h2 className="font-semibold">{tx(source === "buy_now" ? "Buy Now" : "Items from your cart")}</h2>
       {products.isLoading ? <p>{tx("Checking items…")}</p> : <ul className="divide-y divide-border">{rows.map((r) => <li key={r.variantId} className="flex justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words font-medium">{r.product?.title ?? tx("Unavailable item")}</p><p className="text-xs text-muted-foreground">{r.variant ? variantLabel(r.variant.options) : tx("This option is unavailable")} · {tx("Qty")} {r.quantity}</p></div><p className="shrink-0 font-semibold">{r.variant ? formatCents(r.variant.price_cents * r.quantity) : "—"}</p></li>)}</ul>}
       <div className="flex justify-between"><span>{tx("Items subtotal")}</span><strong>{formatCents(subtotal)}</strong></div>
@@ -107,10 +116,11 @@ function CheckoutForm({ source, lines, email, environment }: { source: "buy_now"
       {field("name", "Full name", { required: true, autoComplete: "name" })}
       {field("line1", "Street address", { required: true, autoComplete: "address-line1" })}
       {field("line2", "Apartment, suite (optional)", { autoComplete: "address-line2" })}
-      <div className="grid gap-3 sm:grid-cols-3">{field("city", "City", { required: true, autoComplete: "address-level2" })}{field("state", "State (e.g. CA)", { required: true, maxLength: 2, autoComplete: "address-level1" })}{field("postalCode", "ZIP code", { required: true, inputMode: "numeric", autoComplete: "postal-code" })}</div>
+      <div className="grid gap-3 sm:grid-cols-3">{field("city", "City", { required: true, autoComplete: "address-level2" })}{field("state", "State (e.g. CA)", { required: true, maxLength: 2, autoComplete: "address-level1" })}{field("postalCode", "ZIP code", { required: true, inputMode: "numeric", maxLength: 10, autoComplete: "postal-code" })}</div>
       {field("phone", "Phone (optional)", { type: "tel", autoComplete: "tel" })}
     </section>
-    {error && <p role="alert" className="text-sm text-destructive">{memberErrorText(error, "Checkout couldn't start.")}</p>}
+    {Object.keys(fieldErrors).length > 0 && <p role="alert" className="text-sm text-destructive">{tx("Fix the highlighted boxes to continue.")}</p>}
+    {error && <p role="alert" data-testid="checkout-error" className="text-sm text-destructive">{memberErrorText(error.message, "Checkout couldn't start.", error.vars)}</p>}
     <Button type="submit" size="lg" className="w-full" disabled={busy || products.isLoading || rows.some((r) => !r.variant)}>{busy ? <><Loader2 className="animate-spin" />{tx("Checking stock, price and tax…")}</> : tx("Continue to payment")}</Button>
   </form>;
 }

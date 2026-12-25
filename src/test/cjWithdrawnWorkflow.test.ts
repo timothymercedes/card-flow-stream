@@ -130,7 +130,7 @@ describe("a published CJ product: outage, recovery and withdrawal", () => {
   it("a shopper reaches checkout after CJ withdrew the product but before the scan noticed: refused with a plain reason, product taken off sale, no order and no payment", async () => {
     const w = world(); w.mode.detail = "gone";
     const r = await w.buy();
-    expect(r).toEqual({ error: '"Desk lamp" is no longer offered by the supplier and has been removed. No payment was taken.' });
+    expect(r).toEqual({ error: '"{{title}}" is no longer offered by the supplier and has been removed. No payment was taken.', vars: { title: "Desk lamp" } });
     expect(w.state()).toEqual({ product: "paused", links: ["rejected/discontinued", "rejected/discontinued"], active: [false, false] });
     expect(w.db.tables["bazaar_supplier_events"]![0]!["details"]).toMatchObject({ reason: "discontinued", found_by: "checkout" });
     expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
@@ -240,7 +240,7 @@ describe("Exact CJ freight before any payment — server rehearsal only", () => 
   });
   it("refuses a missing whole-order quote before tax, inventory or payment", async () => {
     const w = world(); h.cj.calculateShipping = async (input: any) => { w.quotes.push(input); return []; };
-    expect(await w.buy(2)).toEqual({ error: "CJ shipping for this order couldn't be confirmed. No payment was taken." });
+    expect(await w.buy(2)).toEqual({ error: "Shipping for this order couldn't be confirmed. No payment was taken." });
     expect(w.quotes[0].products).toEqual([{ vid: "vid-1", quantity: 2 }]); expect(h.stripeCalls).toBe(0); expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
   });
   it("refuses confirmed whole-order costs below the profit floor without changing listed prices", async () => {

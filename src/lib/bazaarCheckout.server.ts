@@ -15,10 +15,10 @@ import type { PricingRule } from "@/lib/bazaarPricing";
 import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 import { resolveOwnedCustomer } from "./stripeOwnership";
 import { providerCollecting } from "@/lib/tax/taxRegister";
-import { allocateCjCheckoutFreight, BAZAAR_CHECKOUT_NOT_OPEN, bazaarNoticeApplies, BAZAAR_TAX_CODE, zeroTaxReasons, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
+import { allocateCjCheckoutFreight, BAZAAR_CHECKOUT_NOT_OPEN, ITEM_PRICE_STALE, ITEM_SHORT, ITEM_WITHDRAWN, ITEM_WITHDRAWN_REMOVED, PAYMENT_NOT_STARTED, bazaarNoticeApplies, BAZAAR_TAX_CODE, zeroTaxReasons, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
 
 type StartInput = { userId: string; email: string | null; environment: "sandbox" | "live"; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
-export type StartResult = { error: string } | { clientSecret: string; orderId: string };
+export type StartResult = { error: string; vars?: Record<string, string | number> } | { clientSecret: string; orderId: string };
 
 const db = () => supabaseAdmin;
 
@@ -99,10 +99,10 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
         const p = v.bazaar_products as unknown as { title: string; images: string[] | null };
         const sid = shopifyVariantIdFromSku(k.supplier_sku);
         const lv = sid ? live.get(sid) : undefined;
-        if (!lv) return { error: `"${p.title}" is no longer offered by the supplier.` };
-        if (lv.quantity < l.quantity) return { error: `Only ${lv.quantity} of "${p.title}" can be supplied right now.` };
+        if (!lv) return { error: ITEM_WITHDRAWN, vars: { title: p.title } };
+        if (lv.quantity < l.quantity) return { error: ITEM_SHORT, vars: { available: lv.quantity, title: p.title } };
         const contribution = shopifyContributionCents(v.price_cents, lv.costCents);
-        if (shopifyPriceCents(lv.costCents) !== v.price_cents || contribution < SHOPIFY_FLOOR_CENTS) return { error: `The price of "${p.title}" needs to be updated before it can be sold. Please try again later.` };
+        if (shopifyPriceCents(lv.costCents) !== v.price_cents || contribution < SHOPIFY_FLOOR_CENTS) return { error: ITEM_PRICE_STALE, vars: { title: p.title } };
         priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: optLabel(v.options) || "Standard", unit: v.price_cents, itemCost: lv.costCents, ship: 0, freightTotal: 0, profit: contribution, profitTotal: contribution * l.quantity, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: k.supplier_sku! });
       }
     } catch (e) {
@@ -123,9 +123,9 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       asking = { productId: v.product_id, supplierId: k.supplier_id, itemRef: k.supplier_item_ref!, title: p.title };
       if (!details.has(k.supplier_item_ref!)) details.set(k.supplier_item_ref!, await cj.getProductDetail(k.supplier_item_ref!));
       const live = details.get(k.supplier_item_ref!)!.variants.find((x) => x.vid === k.supplier_sku);
-      if (!live) return { error: `"${p.title}" is no longer offered by the supplier.` };
+      if (!live) return { error: ITEM_WITHDRAWN, vars: { title: p.title } };
       const stock = (await cj.getStock(live.vid)).reduce((n, s) => n + s.quantity, 0);
-      if (stock < l.quantity) return { error: `Only ${Math.max(0, stock)} of "${p.title}" can be supplied right now.` };
+      if (stock < l.quantity) return { error: ITEM_SHORT, vars: { available: Math.max(0, stock), title: p.title } };
       const opts = v.options && typeof v.options === "object" && !Array.isArray(v.options) ? Object.entries(v.options as Record<string, unknown>).filter(([, x]) => typeof x === "string").map(([a, b]) => `${a}: ${b}`).join(" · ") : "";
       priced.push({ line: l, title: p.title, image: p.images?.[0] ?? null, label: opts || "Standard", unit: v.price_cents, itemCost: live.costCents, ship: 0, freightTotal: 0, profit: 0, profitTotal: 0, supplierId: k.supplier_id, ref: k.supplier_item_ref!, vid: live.vid });
     }
@@ -135,11 +135,11 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       const products = cjPriced.map(x => ({ vid: x.vid, quantity: x.line.quantity }));
       const quotes = await cj.calculateShipping({ startCountryCode: "CN", endCountryCode: "US", zip: address.postalCode, products });
       const quote = cheapestQuote(quotes.filter(q => Number.isSafeInteger(q.costCents) && q.costCents >= 0 && q.method.trim().length > 0));
-      if (!quote) return { error: "CJ shipping for this order couldn't be confirmed. No payment was taken." };
+      if (!quote) return { error: "Shipping for this order couldn't be confirmed. No payment was taken." };
       const shares = allocateCjCheckoutFreight(cjPriced.map(x => ({ quantity: x.line.quantity, unitPriceCents: x.unit, itemCostCents: x.itemCost })), quote.costCents, rule as unknown as PricingRule);
       for (const [index, x] of cjPriced.entries()) {
         const share = shares[index]!;
-        if (share.belowFloor) return { error: `The price of "${x.title}" needs to be updated before it can be sold. Please try again later.` };
+        if (share.belowFloor) return { error: ITEM_PRICE_STALE, vars: { title: x.title } };
         x.ship = share.unitFreightCeilingCents; x.freightTotal = share.freightTotalCents;
         x.profitTotal = share.profitTotalCents; x.profit = Math.floor(share.profitTotalCents / x.line.quantity);
       }
@@ -152,7 +152,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     if (asking && isCjProductGone(e)) {
       try { await retireWithdrawnCjProduct(db(), { ...asking, nowIso: new Date().toISOString() }); }
       catch (x) { console.error("bazaar checkout could not retire withdrawn product", (x as Error).message); }
-      return { error: `"${asking.title}" is no longer offered by the supplier and has been removed. No payment was taken.` };
+      return { error: ITEM_WITHDRAWN_REMOVED, vars: { title: asking.title } };
     }
     return { error: "We couldn't confirm live stock and shipping with our supplier. Please try again shortly." };
   }
@@ -268,7 +268,8 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     if (r.outcome !== "created") {
       if (r.outcome === "rejected") {
         await db().rpc("bazaar_release_order_inventory", { _order_id: order.id, _target_status: "canceled" });
-        return { error: `Payment couldn't be started: ${getStripeErrorMessage(r.error)}` };
+        console.error("bazaar payment session refused", getStripeErrorMessage(r.error));
+        return { error: PAYMENT_NOT_STARTED };
       }
       // Unknown outcome: keep the hold. It expires together with any session Stripe may have created (same timestamp).
       return { error: "The payment page couldn't be confirmed. Your items are held briefly — please try again in a few minutes." };
@@ -277,7 +278,8 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   } catch (e) {
     // Customer lookup failed before any session request was sent: no session can exist.
     await db().rpc("bazaar_release_order_inventory", { _order_id: order.id, _target_status: "canceled" });
-    return { error: `Payment couldn't be started: ${getStripeErrorMessage(e)}` };
+    console.error("bazaar payment could not start", getStripeErrorMessage(e));
+    return { error: PAYMENT_NOT_STARTED };
   }
 
   const problem = session.livemode !== (environment === "live") ? "environment_mismatch" : session.amount_total !== total ? "amount_mismatch" : session.currency !== "usd" ? "currency_mismatch" : sessionTimingProblem(session, expiry.epoch);
@@ -288,7 +290,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     return { error: "Payment couldn't be started safely. No payment was taken. Please try again." };
   }
   await db().from("bazaar_order_private_details").update({ stripe_checkout_session_id: session.id }).eq("order_id", order.id);
-  if (!session.client_secret) return { error: "Stripe did not return a payment form." };
+  if (!session.client_secret) return { error: "The payment form couldn't be loaded. No payment was taken. Please try again." };
   return { clientSecret: session.client_secret, orderId: order.id };
 }
 
@@ -338,7 +340,12 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
     }
     await (await import("./orderReceipts.server")).sendBazaarReceipt(orderId);
     if (result === "paid_inventory_exception") await notifyAdmins("A paid PB Bazaar order needs inventory review. No refund or supplier order was made.", orderId);
-    else if (result === "awaiting_fulfillment_approval") await notifyAdmins("A PB Bazaar order is paid and waiting for fulfillment approval.", orderId);
+    else if (result === "awaiting_fulfillment_approval") {
+      // Automatic fulfillment takes the order when the Owner has it running; staff then hear only about exceptions
+      // (the scheduled run writes those). Otherwise the order waits for manual approval, as before.
+      const taken = await (await import("./bazaarAutoFulfill.server")).claimPaidBazaarOrder(orderId);
+      if (taken !== "claimed") await notifyAdmins("A PB Bazaar order is paid and waiting for fulfillment approval.", orderId);
+    }
   } else if (event.type === "checkout.session.expired") {
     const { error } = await db().rpc("bazaar_release_order_inventory", { _order_id: orderId, _target_status: "expired" });
     if (error) return new Response("Release failed", { status: 500 });

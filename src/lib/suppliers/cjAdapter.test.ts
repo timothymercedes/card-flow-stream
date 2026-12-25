@@ -85,7 +85,38 @@ describe("CJ adapter", () => {
     expect(await a.verifyRefresh()).toEqual({ loggedIn: true, refreshed: true });
     expect(calls[1].url).toContain("refreshAccessToken"); expect(await a.getAccessToken()).toBe("a2");
   });
-  it("has no balance-payment method", () => { const { a } = mk([]); expect((a as unknown as Record<string, unknown>).payBalance).toBeUndefined(); });
+  // Owner direction Dec 25 2026: CJ may be paid automatically, but only by a caller that switched payments on.
+  it("refuses to generate or pay a payment unless payments are switched on, without contacting CJ", async () => {
+    const { a, calls } = mk([], { ordersEnabled: true });
+    await expect(a.generatePayment("SD1")).rejects.toMatchObject({ code: "blocked" });
+    await expect(a.payBalance("SD1", "PAY1")).rejects.toMatchObject({ code: "blocked" });
+    expect(calls).toHaveLength(0);
+  });
+  it("reads the balance and an order's state", async () => {
+    const { a } = mk([tok(), ok({ amount: 87.5 }), ok({ orderStatus: "unpaid", orderAmount: 4.25, cjOrderId: "SD9", trackNumber: null, logisticName: "CJPacket" })]);
+    expect(await a.getBalance()).toEqual({ amountCents: 8750 });
+    expect(await a.getOrder("o1")).toEqual({ status: "UNPAID", amountCents: 425, paymentGroupRef: "SD9", trackingNumber: null, carrier: "CJPacket" });
+  });
+  it("reads the amount CJ will charge from the payment-generation answer (which has no code field)", async () => {
+    const { a, calls } = mk([tok(), new Response(JSON.stringify({ success: true, message: "", data: { result: 0, payId: "PAY1", orderMoney: 10.5 } }))], { ordersEnabled: true, paymentsEnabled: true });
+    expect(await a.generatePayment("SD1")).toEqual({ result: 0, payRef: "PAY1", chargeCents: 1050 });
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ shipmentOrderId: "SD1" });
+  });
+  it("pays once with both payment references and never retries the payment", async () => {
+    const { a, calls } = mk([tok(), ok("SD1")], { ordersEnabled: true, paymentsEnabled: true });
+    expect(await a.payBalance("SD1", "PAY1")).toBe("paid");
+    expect(calls[1]!.url).toContain("/v1/shopping/pay/payBalanceV2"); expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ shipmentOrderId: "SD1", payId: "PAY1" });
+    const again = mk([tok(), new Response("x", { status: 503 })], { ordersEnabled: true, paymentsEnabled: true });
+    await expect(again.a.payBalance("SD1", "PAY1")).rejects.toMatchObject({ code: "upstream" }); expect(again.calls).toHaveLength(2);
+  });
+  it("tells a definite refusal (no balance, restricted, already paid) from an unknown outcome", async () => {
+    const refusal = (code: number, message: string) => new Response(JSON.stringify({ code, result: false, message, data: null }));
+    const on = { ordersEnabled: true, paymentsEnabled: true };
+    expect(await mk([tok(), refusal(1604000, "Balance is insufficient")], on).a.payBalance("SD1", "PAY1")).toBe("insufficient_funds");
+    expect(await mk([tok(), refusal(1604001, "Balance payment is restricted")], on).a.payBalance("SD1", "PAY1")).toBe("restricted");
+    expect(await mk([tok(), refusal(1603001, "pay order fail, order status is not unpaid.")], on).a.payBalance("SD1", "PAY1")).toBe("not_unpaid");
+    await expect(mk([tok(), refusal(1603001, "pay fail, please contact CJ payment center.")], on).a.payBalance("SD1", "PAY1")).rejects.toMatchObject({ supplierCode: 1603001 });
+  });
   it("redacts secrets and personal data in logs", () => { expect(redact({ apiKey: "k", shippingPhone: "1", orderNumber: "PB" })).toEqual({ apiKey: "[redacted]", shippingPhone: "[redacted]", orderNumber: "PB" }); });
   it("converts prices safely", () => { expect(toCents("1.99")).toBe(199); expect(toCents("2.5--4")).toBe(250); expect(toCents("abc")).toBeNull(); expect(toCents(-1)).toBeNull(); });
 });

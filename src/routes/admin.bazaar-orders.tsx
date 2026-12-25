@@ -56,8 +56,9 @@ function QueuePage() {
     after(await ship({ data: { orderId: id, carrier, tracking } }), "Marked shipped");
   };
   const onDeliver = async (id: string) => after(await deliver({ data: { orderId: id } }), "Marked delivered");
-  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Bazaar fulfillment approval</>} subtitle={<>Approval is manual. Nothing is sent to a supplier and no supplier balance is spent from this page. A refund goes back through the order's own payment: real orders from the live site, test orders from the private preview.</>} /></div>
+  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Bazaar fulfillment approval</>} subtitle={<>Approving here is manual: nothing is sent to a supplier and no supplier balance is spent from this page. Orders bought automatically are followed on the Owner's automatic fulfillment page. A refund goes back through the order's own payment: real orders from the live site, test orders from the private preview.</>} /></div>
     {isAdmin.data === true && <BazaarPaymentRelease />}
+    {isAdmin.data === true && <p className="text-sm"><Link to="/admin/owner/bazaar-fulfillment" className="text-primary">Automatic fulfillment (Owner)</Link></p>}
     {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
       : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
       : <ul className="divide-y divide-border border-t border-border">{queue.data.map((o) => <li key={o.id} className="space-y-2 py-4">

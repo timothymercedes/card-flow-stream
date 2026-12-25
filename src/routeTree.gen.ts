@@ -153,6 +153,7 @@ import { Route as TradesDiscoverRouteImport } from './routes/trades.discover'
 import { Route as VaultDiscoverRouteImport } from './routes/vault_.discover'
 import { Route as AdminBazaarPreviewIdRouteImport } from './routes/admin.bazaar-preview.$id'
 import { Route as AdminIdentityIdRouteImport } from './routes/admin.identity.$id'
+import { Route as AdminOwnerBazaarFulfillmentRouteImport } from './routes/admin_.owner.bazaar-fulfillment'
 import { Route as AdminOwnerEarlyMembersRouteImport } from './routes/admin_.owner.early-members'
 import { Route as AdminOwnerFounderAccountRouteImport } from './routes/admin_.owner.founder-account'
 import { Route as AdminOwnerFoundersRouteImport } from './routes/admin_.owner.founders'
@@ -185,6 +186,7 @@ import { Route as PickupReceiptOrderIdRouteImport } from './routes/pickup_.recei
 import { Route as PostKindIdRouteImport } from './routes/post.$kind.$id'
 import { Route as ShowsIdEditRouteImport } from './routes/shows.$id.edit'
 import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/public/hooks/auction-ending'
+import { Route as ApiPublicHooksBazaarAutoFulfillRouteImport } from './routes/api/public/hooks/bazaar-auto-fulfill'
 import { Route as ApiPublicHooksBazaarCjScanRouteImport } from './routes/api/public/hooks/bazaar-cj-scan'
 import { Route as ApiPublicHooksBazaarShopifySyncRouteImport } from './routes/api/public/hooks/bazaar-shopify-sync'
 import { Route as ApiPublicHooksDailyBuyerDigestRouteImport } from './routes/api/public/hooks/daily-buyer-digest'
@@ -937,6 +939,12 @@ const AdminIdentityIdRoute = AdminIdentityIdRouteImport.update({
   path: '/identity/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOwnerBazaarFulfillmentRoute =
+  AdminOwnerBazaarFulfillmentRouteImport.update({
+    id: '/admin_/owner/bazaar-fulfillment',
+    path: '/admin/owner/bazaar-fulfillment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminOwnerEarlyMembersRoute = AdminOwnerEarlyMembersRouteImport.update({
   id: '/admin_/owner/early-members',
   path: '/admin/owner/early-members',
@@ -1100,6 +1108,12 @@ const ApiPublicHooksAuctionEndingRoute =
   ApiPublicHooksAuctionEndingRouteImport.update({
     id: '/api/public/hooks/auction-ending',
     path: '/api/public/hooks/auction-ending',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksBazaarAutoFulfillRoute =
+  ApiPublicHooksBazaarAutoFulfillRouteImport.update({
+    id: '/api/public/hooks/bazaar-auto-fulfill',
+    path: '/api/public/hooks/bazaar-auto-fulfill',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksBazaarCjScanRoute =
@@ -1395,6 +1409,7 @@ export interface FileRoutesByFullPath {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/bazaar-fulfillment': typeof AdminOwnerBazaarFulfillmentRoute
   '/admin/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin/owner/founders': typeof AdminOwnerFoundersRoute
@@ -1427,6 +1442,7 @@ export interface FileRoutesByFullPath {
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
+  '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
@@ -1596,6 +1612,7 @@ export interface FileRoutesByTo {
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin/owner/bazaar-fulfillment': typeof AdminOwnerBazaarFulfillmentRoute
   '/admin/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin/owner/founders': typeof AdminOwnerFoundersRoute
@@ -1628,6 +1645,7 @@ export interface FileRoutesByTo {
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
+  '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
@@ -1800,6 +1818,7 @@ export interface FileRoutesById {
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
   '/admin/identity/$id': typeof AdminIdentityIdRoute
+  '/admin_/owner/bazaar-fulfillment': typeof AdminOwnerBazaarFulfillmentRoute
   '/admin_/owner/early-members': typeof AdminOwnerEarlyMembersRoute
   '/admin_/owner/founder-account': typeof AdminOwnerFounderAccountRoute
   '/admin_/owner/founders': typeof AdminOwnerFoundersRoute
@@ -1832,6 +1851,7 @@ export interface FileRoutesById {
   '/shows/$id/edit': typeof ShowsIdEditRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
+  '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
   '/api/public/hooks/bazaar-cj-scan': typeof ApiPublicHooksBazaarCjScanRoute
   '/api/public/hooks/bazaar-shopify-sync': typeof ApiPublicHooksBazaarShopifySyncRoute
   '/api/public/hooks/daily-buyer-digest': typeof ApiPublicHooksDailyBuyerDigestRoute
@@ -2005,6 +2025,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/bazaar-fulfillment'
     | '/admin/owner/early-members'
     | '/admin/owner/founder-account'
     | '/admin/owner/founders'
@@ -2037,6 +2058,7 @@ export interface FileRouteTypes {
     | '/shows/$id/edit'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
+    | '/api/public/hooks/bazaar-auto-fulfill'
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
@@ -2206,6 +2228,7 @@ export interface FileRouteTypes {
     | '/trades'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin/owner/bazaar-fulfillment'
     | '/admin/owner/early-members'
     | '/admin/owner/founder-account'
     | '/admin/owner/founders'
@@ -2238,6 +2261,7 @@ export interface FileRouteTypes {
     | '/shows/$id/edit'
     | '/bazaar/orders'
     | '/api/public/hooks/auction-ending'
+    | '/api/public/hooks/bazaar-auto-fulfill'
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
@@ -2409,6 +2433,7 @@ export interface FileRouteTypes {
     | '/trades/'
     | '/admin/bazaar-preview/$id'
     | '/admin/identity/$id'
+    | '/admin_/owner/bazaar-fulfillment'
     | '/admin_/owner/early-members'
     | '/admin_/owner/founder-account'
     | '/admin_/owner/founders'
@@ -2441,6 +2466,7 @@ export interface FileRouteTypes {
     | '/shows/$id/edit'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
+    | '/api/public/hooks/bazaar-auto-fulfill'
     | '/api/public/hooks/bazaar-cj-scan'
     | '/api/public/hooks/bazaar-shopify-sync'
     | '/api/public/hooks/daily-buyer-digest'
@@ -2583,6 +2609,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
+  AdminOwnerBazaarFulfillmentRoute: typeof AdminOwnerBazaarFulfillmentRoute
   AdminOwnerEarlyMembersRoute: typeof AdminOwnerEarlyMembersRoute
   AdminOwnerFounderAccountRoute: typeof AdminOwnerFounderAccountRoute
   AdminOwnerFoundersRoute: typeof AdminOwnerFoundersRoute
@@ -2614,6 +2641,7 @@ export interface RootRouteChildren {
   PostKindIdRoute: typeof PostKindIdRoute
   BazaarOrdersIndexRoute: typeof BazaarOrdersIndexRoute
   ApiPublicHooksAuctionEndingRoute: typeof ApiPublicHooksAuctionEndingRoute
+  ApiPublicHooksBazaarAutoFulfillRoute: typeof ApiPublicHooksBazaarAutoFulfillRoute
   ApiPublicHooksBazaarCjScanRoute: typeof ApiPublicHooksBazaarCjScanRoute
   ApiPublicHooksBazaarShopifySyncRoute: typeof ApiPublicHooksBazaarShopifySyncRoute
   ApiPublicHooksDailyBuyerDigestRoute: typeof ApiPublicHooksDailyBuyerDigestRoute
@@ -3651,6 +3679,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIdentityIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin_/owner/bazaar-fulfillment': {
+      id: '/admin_/owner/bazaar-fulfillment'
+      path: '/admin/owner/bazaar-fulfillment'
+      fullPath: '/admin/owner/bazaar-fulfillment'
+      preLoaderRoute: typeof AdminOwnerBazaarFulfillmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/owner/early-members': {
       id: '/admin_/owner/early-members'
       path: '/admin/owner/early-members'
@@ -3873,6 +3908,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/auction-ending'
       fullPath: '/api/public/hooks/auction-ending'
       preLoaderRoute: typeof ApiPublicHooksAuctionEndingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/bazaar-auto-fulfill': {
+      id: '/api/public/hooks/bazaar-auto-fulfill'
+      path: '/api/public/hooks/bazaar-auto-fulfill'
+      fullPath: '/api/public/hooks/bazaar-auto-fulfill'
+      preLoaderRoute: typeof ApiPublicHooksBazaarAutoFulfillRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/bazaar-cj-scan': {
@@ -4275,6 +4317,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
+  AdminOwnerBazaarFulfillmentRoute: AdminOwnerBazaarFulfillmentRoute,
   AdminOwnerEarlyMembersRoute: AdminOwnerEarlyMembersRoute,
   AdminOwnerFounderAccountRoute: AdminOwnerFounderAccountRoute,
   AdminOwnerFoundersRoute: AdminOwnerFoundersRoute,
@@ -4306,6 +4349,7 @@ const rootRouteChildren: RootRouteChildren = {
   PostKindIdRoute: PostKindIdRoute,
   BazaarOrdersIndexRoute: BazaarOrdersIndexRoute,
   ApiPublicHooksAuctionEndingRoute: ApiPublicHooksAuctionEndingRoute,
+  ApiPublicHooksBazaarAutoFulfillRoute: ApiPublicHooksBazaarAutoFulfillRoute,
   ApiPublicHooksBazaarCjScanRoute: ApiPublicHooksBazaarCjScanRoute,
   ApiPublicHooksBazaarShopifySyncRoute: ApiPublicHooksBazaarShopifySyncRoute,
   ApiPublicHooksDailyBuyerDigestRoute: ApiPublicHooksDailyBuyerDigestRoute,

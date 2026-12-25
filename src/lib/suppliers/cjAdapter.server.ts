@@ -1,7 +1,8 @@
 /**
  * CJdropshipping Open API v2.0 adapter (server-only; never import from browser code).
- * Safety: order creation is blocked unless CJ_ORDERS_ENABLED === "true"; balance payment is
- * intentionally NOT implemented (manual confirmation in the CJ console only).
+ * Safety: order creation is blocked unless the caller switched ordering on (CJ_ORDERS_ENABLED === "true", or the
+ * Owner's automatic fulfillment), and paying from the CJ balance is blocked unless the caller switched payments on,
+ * which only automatic fulfillment does, after the database has reserved the exact amount.
  */
 import { SupplierError, type SupplierAdapter, type SupplierOrderPayload, type SupplierProductDetail, type ShippingQuote, type SupplierStock } from "./types";
 
@@ -10,9 +11,13 @@ type Fetch = typeof fetch;
 export type StoredTokens = { access: string; accessExp: number; refresh: string; refreshExp: number };
 /** Shared persistent store so all server copies reuse one CJ sign-in. */
 export type TokenStore = { load(): Promise<StoredTokens | null>; claim(owner: string): Promise<boolean>; save(owner: string, t: StoredTokens, via: string): Promise<boolean> };
-export type CJConfig = { apiKey: string; tokenStore?: TokenStore; baseUrl?: string; ordersEnabled?: boolean; sandbox?: boolean; fetchImpl?: Fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; maxRetries?: number; minIntervalMs?: number; log?: (event: string, details: Record<string, unknown>) => void };
+export type CJConfig = { apiKey: string; tokenStore?: TokenStore; baseUrl?: string; ordersEnabled?: boolean; paymentsEnabled?: boolean; sandbox?: boolean; fetchImpl?: Fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; maxRetries?: number; minIntervalMs?: number; log?: (event: string, details: Record<string, unknown>) => void };
 type Tokens = { access: string; accessExp: number; refresh: string; refreshExp: number };
-type CJEnvelope<T> = { code: number; result: boolean; message?: string; data: T; requestId?: string };
+type CJEnvelope<T> = { code?: number; result?: boolean; success?: boolean; message?: string; data: T; requestId?: string };
+export type CJOrderState = { status: string; amountCents: number | null; paymentGroupRef: string | null; trackingNumber: string | null; carrier: string | null };
+export type CJPaymentQuote = { result: number; payRef: string | null; chargeCents: number | null };
+/** What CJ answered to a balance payment. Anything else is thrown: the outcome is then unknown and must be looked up. */
+export type CJPayOutcome = "paid" | "insufficient_funds" | "restricted" | "not_unpaid";
 
 export const toCents = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.split("--")[0]) : NaN;
@@ -70,7 +75,9 @@ export class CJDropshippingAdapter implements SupplierAdapter {
       try { body = await res.json() as CJEnvelope<T>; } catch { throw new SupplierError("CJ returned invalid JSON", "invalid_response", false, res.status); }
       if (res.status === 401 || body.code === 1600001 || body.code === 1600003) throw new SupplierError(body.message ?? "CJ authorization failed", "auth", false, res.status);
       if (body.code === 1600200 || body.code === 429) throw new SupplierError(body.message ?? "CJ rate limit", "rate_limited", true);
-      if (!res.ok || body.result === false || body.code !== 200) throw new SupplierError(body.message ?? `CJ error ${body.code}`, "upstream", false, res.status);
+      // The cart and payment-generation steps answer with "success" instead of "code"/"result".
+      const accepted = body.code === undefined ? body.success === true : body.code === 200 && body.result !== false;
+      if (!res.ok || !accepted) { const err = new SupplierError(body.message || `CJ error ${body.code ?? "unknown"}`, "upstream", false, res.status); if (typeof body.code === "number") err.supplierCode = body.code; throw err; }
       return body;
     }
   }
@@ -211,7 +218,7 @@ export class CJDropshippingAdapter implements SupplierAdapter {
     if (!o.products.length || o.products.some((x) => !x.vid || !Number.isInteger(x.quantity) || x.quantity < 1)) throw new SupplierError("Invalid order lines", "blocked");
     const r = o.recipient;
     const body = { orderNumber: o.orderNumber, shippingCountryCode: r.countryCode, shippingCountry: r.country, shippingProvince: r.province, shippingCity: r.city, shippingAddress: r.address, shippingAddress2: r.address2, shippingCustomerName: r.name, shippingPhone: r.phone, shippingZip: r.zip, logisticName: o.shippingMethod, fromCountryCode: "CN", payType: 3, products: o.products };
-    const d = await this.call<Record<string, unknown>>("/v2/shopping/order/createOrderV3", { method: "POST", body: JSON.stringify(body) }, 0);
+    const d = await this.call<Record<string, unknown>>("/v1/shopping/order/createOrderV3", { method: "POST", body: JSON.stringify(body) }, 0);
     this.log("order_created", { orderNumber: o.orderNumber, sandbox: !!this.cfg.sandbox });
     return { supplierOrderId: String(d?.orderId ?? ""), orderNumber: o.orderNumber, status: String(d?.orderStatus ?? "CREATED") };
   }
@@ -219,6 +226,58 @@ export class CJDropshippingAdapter implements SupplierAdapter {
   async getOrderStatus(id: string) {
     const d = await this.call<Record<string, unknown>>(`/v1/shopping/order/getOrderDetail?orderId=${encodeURIComponent(id)}`);
     return { supplierOrderId: id, status: String(d?.orderStatus ?? "UNKNOWN"), trackingNumber: (d?.trackNumber ?? null) as string | null, carrier: (d?.logisticName ?? null) as string | null, raw: d };
+  }
+
+  // ---- Steps used only by automatic fulfillment (CJ "End-to-End Order Flow": create, confirm, generate payment, pay).
+
+  /** The CJ wallet balance orders are paid from. Read-only. */
+  async getBalance(): Promise<{ amountCents: number }> {
+    const d = await this.call<Record<string, unknown>>("/v1/shopping/pay/getBalance");
+    const cents = toCents(d?.amount);
+    if (cents == null) throw new SupplierError("CJ returned no balance", "invalid_response");
+    return { amountCents: cents };
+  }
+
+  /** Where one CJ order stands. Read-only. */
+  async getOrder(id: string): Promise<CJOrderState> {
+    const d = await this.call<Record<string, unknown>>(`/v1/shopping/order/getOrderDetail?orderId=${encodeURIComponent(id)}`);
+    const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+    return { status: String(d?.orderStatus ?? "UNKNOWN").toUpperCase(), amountCents: toCents(d?.orderAmount), paymentGroupRef: text(d?.cjOrderId), trackingNumber: text(d?.trackNumber), carrier: text(d?.logisticName) };
+  }
+
+  /** Moves a created order into a payment (CJ adds it to the cart and confirms it). Spends nothing. */
+  async confirmOrder(id: string): Promise<void> {
+    if (!this.cfg.ordersEnabled) throw new SupplierError("CJ order submission is disabled in this environment.", "blocked");
+    await this.call<unknown>("/v1/shopping/order/confirmOrder", { method: "PATCH", body: JSON.stringify({ orderId: id }) }, 0);
+    this.log("order_confirmed", { id });
+  }
+
+  /** Asks CJ what it will charge for a confirmed payment. Spends nothing; the answer is what payBalance will take. */
+  async generatePayment(paymentGroupRef: string): Promise<CJPaymentQuote> {
+    if (!this.cfg.paymentsEnabled) throw new SupplierError("CJ balance payment is disabled in this environment.", "blocked");
+    const d = await this.call<Record<string, unknown>>("/v1/shopping/order/saveGenerateParentOrder", { method: "POST", body: JSON.stringify({ shipmentOrderId: paymentGroupRef }), signal: AbortSignal.timeout(60_000) }, 0);
+    const payRef = typeof d?.payId === "string" && d.payId.trim() ? d.payId.trim() : null;
+    return { result: Number(d?.result ?? -1), payRef, chargeCents: toCents(d?.orderMoney) };
+  }
+
+  /**
+   * Pays one generated payment from the CJ balance. Never retried here: a call that does not answer is thrown, and the
+   * caller must read the order before doing anything else.
+   */
+  async payBalance(paymentGroupRef: string, payRef: string): Promise<CJPayOutcome> {
+    if (!this.cfg.paymentsEnabled) throw new SupplierError("CJ balance payment is disabled in this environment.", "blocked");
+    if (!paymentGroupRef.trim() || !payRef.trim()) throw new SupplierError("A payment needs its CJ payment references", "blocked");
+    try {
+      await this.call<unknown>("/v1/shopping/pay/payBalanceV2", { method: "POST", body: JSON.stringify({ shipmentOrderId: paymentGroupRef, payId: payRef }), signal: AbortSignal.timeout(60_000) }, 0);
+    } catch (e) {
+      const code = e instanceof SupplierError ? e.supplierCode : undefined;
+      if (code === 1604000) return "insufficient_funds";
+      if (code === 1604001) return "restricted";
+      if (code === 1603001 && /not unpaid/i.test((e as Error).message)) return "not_unpaid";
+      throw e;
+    }
+    this.log("order_paid", { paymentGroupRef });
+    return "paid";
   }
 
   async cancelOrder(id: string) {
@@ -230,7 +289,7 @@ export class CJDropshippingAdapter implements SupplierAdapter {
 }
 
 /** Factory reading server-only env. Sandbox by default; orders need explicit opt-in. */
-export async function createCJAdapterFromEnv(opts: { minIntervalMs?: number } = {}): Promise<CJDropshippingAdapter> {
+export async function createCJAdapterFromEnv(opts: { minIntervalMs?: number; automation?: { orders: boolean; payments: boolean } } = {}): Promise<CJDropshippingAdapter> {
   const apiKey = process.env.CJ_API_KEY;
   if (!apiKey) throw new SupplierError("CJ is not connected yet.", "config");
   let tokenStore: TokenStore | undefined;
@@ -238,6 +297,8 @@ export async function createCJAdapterFromEnv(opts: { minIntervalMs?: number } = 
   catch (e) { console.warn("[cj] persistent token store unavailable; using memory only:", (e as Error).message); }
   // Outside the app's own backend a supplier order is never placed, whatever CJ_ORDERS_ENABLED says.
   const { outboundBlocked } = await import("@/lib/teamTestEnvironment");
-  const ordersEnabled = process.env.CJ_ORDERS_ENABLED === "true" && !outboundBlocked(process.env);
-  return new CJDropshippingAdapter({ apiKey, tokenStore, baseUrl: process.env.CJ_API_BASE_URL || CJ_DEFAULT_BASE, sandbox: process.env.CJ_MODE !== "live" || outboundBlocked(process.env), ordersEnabled, minIntervalMs: opts.minIntervalMs });
+  // Automatic fulfillment asks for ordering and paying itself, after the database said they are switched on.
+  const ordersEnabled = (process.env.CJ_ORDERS_ENABLED === "true" || opts.automation?.orders === true) && !outboundBlocked(process.env);
+  const paymentsEnabled = opts.automation?.payments === true && ordersEnabled;
+  return new CJDropshippingAdapter({ apiKey, tokenStore, baseUrl: process.env.CJ_API_BASE_URL || CJ_DEFAULT_BASE, sandbox: process.env.CJ_MODE !== "live" || outboundBlocked(process.env), ordersEnabled, paymentsEnabled, minIntervalMs: opts.minIntervalMs });
 }

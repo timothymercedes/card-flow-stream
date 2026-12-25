@@ -40,6 +40,7 @@ const ENDPOINTS = [
   "pickup-safe-exit",
   "live-tracking-sync",
   "seller-tier-review",
+  "bazaar-auto-fulfill",
 ] as const;
 
 const MANAGED = "managed-fixture";

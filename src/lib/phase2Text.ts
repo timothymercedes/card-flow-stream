@@ -15,10 +15,11 @@ export function tx(text: string, vars?: Record<string, string | number>): string
  * Member purchase screens may show a known, translated server refusal. Unknown provider/database
  * details never bypass localization: they become a safe translated retry message instead.
  */
-export function memberErrorText(reason: unknown, fallback = "Please try again."): string {
+export function memberErrorText(reason: unknown, fallback = "Please try again.", vars?: Record<string, string | number>): string {
   const message = reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "";
   const known = !!message && isKnownSentence(message);
-  return tx(known ? message : fallback);
+  // Names that travel beside a known sentence (a product title, a count) fill its {{gaps}}; they are never the sentence.
+  return known ? tx(message, vars) : tx(fallback);
 }
 
 /** Call once at the top of a page or shared component so it redraws when the member changes language. */

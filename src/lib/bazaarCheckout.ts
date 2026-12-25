@@ -89,12 +89,32 @@ export function isDefinitiveStripeRejection(error: unknown): boolean {
 export function validateShippingAddress(a: ShippingAddress): ShippingAddress {
   const t = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max);
   const out: ShippingAddress = { name: t(a.name, 120), line1: t(a.line1, 200), line2: t(a.line2, 200) || undefined, city: t(a.city, 100), state: t(a.state, 2).toUpperCase(), postalCode: t(a.postalCode, 10), country: "US", phone: t(a.phone, 30) || undefined };
-  if (a.country !== "US") throw new Error("PB Bazaar ships to US addresses only right now.");
-  if (!out.name || !out.line1 || !out.city) throw new Error("Enter your full name, street address and city.");
-  if (!/^[A-Z]{2}$/.test(out.state)) throw new Error("Enter a 2-letter state code.");
-  if (!/^\d{5}(-\d{4})?$/.test(out.postalCode)) throw new Error("Enter a valid ZIP code.");
+  const problem = shippingAddressProblems(a)[0];
+  if (problem) throw new Error(problem.message);
   return out;
 }
+
+export type AddressField = "name" | "line1" | "city" | "state" | "postalCode" | "country";
+/** Every address box that still needs fixing, in form order, each with the sentence the buyer is shown beside it. */
+export function shippingAddressProblems(a: ShippingAddress): { field: AddressField; message: string }[] {
+  const t = (v: string | undefined) => (v ?? "").trim();
+  const out: { field: AddressField; message: string }[] = [];
+  if ((a.country as string) !== "US") out.push({ field: "country", message: "PB Bazaar ships to US addresses only right now." });
+  if (!t(a.name)) out.push({ field: "name", message: "Enter your full name." });
+  if (!t(a.line1)) out.push({ field: "line1", message: "Enter your street address." });
+  if (!t(a.city)) out.push({ field: "city", message: "Enter your city." });
+  if (!/^[A-Za-z]{2}$/.test(t(a.state))) out.push({ field: "state", message: "Enter the 2-letter state code, for example NY." });
+  if (!/^\d{5}(-\d{4})?$/.test(t(a.postalCode))) out.push({ field: "postalCode", message: "Enter a 5-digit ZIP code, for example 14202." });
+  return out;
+}
+
+// Refusals that name a product: the sentence is fixed wording and the product name travels beside it, so every
+// language can show it.
+export const ITEM_WITHDRAWN = '"{{title}}" is no longer offered by the supplier.';
+export const ITEM_WITHDRAWN_REMOVED = '"{{title}}" is no longer offered by the supplier and has been removed. No payment was taken.';
+export const ITEM_SHORT = 'Only {{available}} of "{{title}}" can be supplied right now.';
+export const ITEM_PRICE_STALE = 'The price of "{{title}}" needs to be updated before it can be sold. Please try again later.';
+export const PAYMENT_NOT_STARTED = "Payment couldn't be started. No payment was taken. Please try again.";
 
 export type VerifiedTax = { taxCents: number; taxableCents: number; rateBps: number; jurisdiction: string; provider: "stripe_tax"; reference: string; country: "US"; state: string };
 

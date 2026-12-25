@@ -44,7 +44,7 @@ export function searchShape(raw: string): SearchShape {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text) ? text.toLowerCase() : null;
   const email = !uuid && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text) ? text.toLowerCase() : null;
   const compact = text.toUpperCase().replace(/[^A-Z0-9-]/g, "");
-  const order = !uuid && !email && (/^(PB|BZR)-?\d{2,}$/.test(compact) || /^\d{4,12}$/.test(compact)) ? compact : null;
+  const order = !uuid && !email && (/^(PB|BZR)-?\d{2,}$/.test(compact) || /^BZ-?[0-9A-F]{6,12}$/.test(compact) || /^\d{4,12}$/.test(compact)) ? compact : null;
   const handle = !uuid && !email ? text.replace(/^@+/, "").replace(/[^\p{L}\p{N} _.\-]/gu, "").trim() || null : null;
   return { text, uuid, email, order, handle };
 }
