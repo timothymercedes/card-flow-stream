@@ -446,6 +446,10 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     }
   }
   const [recommended, setRecommended] = useState<Record<string, string | null>>({});
+  // The label the seller is about to generate, what is still missing for a price, and a purchase in progress.
+  const [pickedRate, setPickedRate] = useState<Record<string, string>>({});
+  const [rateProblem, setRateProblem] = useState<Record<string, string | null>>({});
+  const [buyingLabel, setBuyingLabel] = useState<string | null>(null);
   const [scanCode, setScanCode] = useState<Record<string, string>>({});
 
   async function load() {
@@ -571,9 +575,10 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     load();
   }
 
-  async function fetchRates(o: any) {
+  async function fetchRates(o: any, presetOverride?: ShippingPresetKey) {
     refuseSellerInspectionWrite(inspection);
-    const presetKey = preset[o.id] ?? suggestPreset({
+    setRateProblem((s) => ({ ...s, [o.id]: null }));
+    const presetKey = presetOverride ?? preset[o.id] ?? suggestPreset({
       category: o.category, quantity: o.quantity, title: o.title,
       orderValueUsd: Number(o.amount || 0),
       pweEnabled: pweSettings.enabled, pweMaxOrderValue: pweSettings.max,
@@ -581,22 +586,14 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     const p = SHIPPING_PRESETS[presetKey];
     if (!preset[o.id]) setPreset((s) => ({ ...s, [o.id]: presetKey }));
 
-    // Stamp/PWE: untracked letter mail — Shippo doesn't sell these labels.
+    // A letter envelope has its own panel: it asks for the finished envelope's details, shows the real USPS
+    // price and generates the prepaid postage. No tracked carrier rates apply to it.
     if (p.flatRate) {
-      const price = presetKey === "stamp" ? pweSettings.stamp : pweSettings.price;
-      setRates((s) => ({ ...s, [o.id]: [{
-        objectId: `flat-${presetKey}`,
-        provider: "USPS",
-        service: `${p.label} · untracked`,
-        amount: price.toFixed(2),
-        currency: "USD",
-        days: presetKey === "stamp" ? 5 : 4,
-        flat: true,
-        untracked: true,
-      }] }));
-      setRecommended((s) => ({ ...s, [o.id]: `flat-${presetKey}` }));
+      setRates((s) => ({ ...s, [o.id]: [] }));
+      setEnvelopeOpen((m) => ({ ...m, [o.id]: true }));
       return;
     }
+    setEnvelopeOpen((m) => ({ ...m, [o.id]: false }));
 
     setRatesLoading((s) => ({ ...s, [o.id]: true }));
     try {
@@ -610,9 +607,11 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
       if (res.protection) setProtectionInfo((s) => ({ ...s, [o.id]: { ...res.protection, addressVerified: !!res.addressVerified } }));
       setRates((s) => ({ ...s, [o.id]: res.rates }));
       setRecommended((s) => ({ ...s, [o.id]: res.recommendedRateId ?? null }));
-      if (!res.rates.length) toast.error("No rates available — check addresses");
+      if (!res.rates.length) setRateProblem((s) => ({ ...s, [o.id]: "No carrier prices came back for this package. Check the weight, the size and both addresses, then try again." }));
     } catch (e: any) {
       const msg = e.message || "Failed to fetch rates";
+      // What is missing stays on the order card, not only in a passing notice.
+      setRateProblem((s) => ({ ...s, [o.id]: msg.includes("seller shipping address") ? "Add a return address above before generating a label." : msg }));
       if (msg.includes("seller shipping address")) {
         toast.error("Add your shipping address in your profile first", {
           action: { label: "Open profile", onClick: () => { window.location.href = "/profile"; } },
@@ -644,14 +643,17 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
       setEnvelopeOpen((m) => ({ ...m, [o.id]: true }));
       return;
     }
+    setBuyingLabel(o.id);
+    setRateProblem((s) => ({ ...s, [o.id]: null }));
     try {
       const res = await buyShippoLabel({ data: { orderId: o.id, rateId, ...(returnAddr[o.id] ? { returnAddressId: returnAddr[o.id]! } : {}) } });
       if (res.labelUrl) setLabelUrls((s) => ({ ...s, [o.id]: res.labelUrl }));
       toast.success("Label generated. Print it, attach it and scan the package. The order shows as shipped once the carrier scans it.");
       load();
     } catch (e: any) {
+      setRateProblem((s) => ({ ...s, [o.id]: e.message || "The label could not be generated. Nothing was bought." }));
       toast.error(e.message || "Failed to buy label");
-    }
+    } finally { setBuyingLabel(null); }
   }
 
   async function savePweSettings() {
@@ -1008,6 +1010,16 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       <button type="button" data-testid="generate-label" onClick={() => { setExpandedSellerOrders((p) => ({ ...p, [o.id]: true })); setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
+                    {!isPickup(o) && (o.label_url || labelUrls[o.id]) && (
+                      <div data-testid="label-ready" className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2">
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <button type="button" data-testid="print-label" onClick={() => { const w = window.open(o.label_url || labelUrls[o.id], "_blank", "noopener,noreferrer"); if (!w) toast.error("Your browser blocked the new window. Use Download Label."); try { w?.addEventListener?.("load", () => w?.print?.()); } catch {} }}
+                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">🖨️ Print / Reprint Label</button>
+                          <a data-testid="download-label" href={o.label_url || labelUrls[o.id]} target="_blank" rel="noreferrer" download className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-3 text-sm font-bold hover:bg-muted">Download Label</a>
+                        </div>
+                        <p className="mt-1 text-[10px] text-muted-foreground">The label is already paid for. Printing or downloading it again never buys postage again.</p>
+                      </div>
+                    )}
                     <button type="button" aria-expanded={expandedSellerOrders[o.id] ?? focusOrder === o.id} onClick={() => setExpandedSellerOrders(p => ({...p,[o.id]: !(p[o.id] ?? focusOrder === o.id)}))} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-xs font-semibold">{(expandedSellerOrders[o.id] ?? focusOrder === o.id) ? 'Hide order details' : 'Order details & fulfillment'}</button>
                     {(expandedSellerOrders[o.id] ?? focusOrder === o.id) && <>
                     <OrderProgress order={o} pickup={isPickup(o)} />
@@ -1032,7 +1044,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         }}
                         className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground"
                       >
-                        🖨️ Print Label
+                        🖨️ Print / Reprint Label
                       </button>
                     )}
                     {labelRefundable(o) && (
@@ -1098,7 +1110,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       <button data-testid="create-label" onClick={() => { setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && (
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && !o.label_url && !labelUrls[o.id] && (
                       <div className="mt-2 space-y-2">
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                           <div className="flex items-center justify-between">
@@ -1148,7 +1160,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                                 return (
                                   <button
                                     key={k}
-                                    onClick={() => { setPreset((s) => ({ ...s, [o.id]: k })); setRates((s) => ({ ...s, [o.id]: [] })); }}
+                                    onClick={() => { setPreset((s) => ({ ...s, [o.id]: k })); setRates((s) => ({ ...s, [o.id]: [] })); void fetchRates(o, k); }}
                                     className={`rounded-md px-1.5 py-1 text-[10px] font-semibold leading-tight ${active ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"}`}
                                     title={p.description}
                                   >
@@ -1160,35 +1172,49 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                                 );
                               })}
                           </div>
-                          {rates[o.id]?.length > 0 && (
-                            <div className="mt-2 space-y-1">
-                              {rates[o.id].slice(0, 6).map((r: any) => {
-                                const isRec = recommended[o.id] === r.objectId;
+                          {rateProblem[o.id] && !envelopeOpen[o.id] && (
+                            <p data-testid="label-problem" role="alert" className="mt-2 rounded-md bg-destructive/15 px-2 py-1.5 text-[11px] font-semibold leading-snug text-destructive">{rateProblem[o.id]}</p>
+                          )}
+                          {!envelopeOpen[o.id] && ratesLoading[o.id] && <p className="mt-2 text-[11px] text-muted-foreground">Checking carrier prices…</p>}
+                          {!envelopeOpen[o.id] && !ratesLoading[o.id] && !(rates[o.id]?.length > 0) && (
+                            <button type="button" data-testid="show-postage-cost" onClick={() => fetchRates(o)}
+                              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">Show postage cost</button>
+                          )}
+                          {!envelopeOpen[o.id] && rates[o.id]?.length > 0 && (() => {
+                            const list = rates[o.id]!.slice(0, 6);
+                            const sel = list.find((r: any) => r.objectId === (pickedRate[o.id] ?? recommended[o.id])) ?? list[0];
+                            const cost = sel.amount != null ? `$${Number(sel.amount).toFixed(2)}` : null;
+                            return (
+                            <div className="mt-2 space-y-1" data-testid="label-rates">
+                              {list.map((r: any) => {
+                                const on = r.objectId === sel.objectId;
                                 return (
                                   <button
-                                    key={r.objectId}
-                                    onClick={() => buyLabel(o, r.objectId)}
-                                    className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] ${isRec ? "border border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}
+                                    key={r.objectId} type="button" aria-pressed={on}
+                                    onClick={() => setPickedRate((m) => ({ ...m, [o.id]: r.objectId }))}
+                                    className={`flex min-h-10 w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[11px] ${on ? "border border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}
                                   >
                                     <span className="font-semibold">
-                                      {isRec && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">{r.buyerPaid ? "BUYER PAID FOR THIS SERVICE" : r.amount != null ? "CHEAPEST" : "CHOSEN BY PULLBID LIVE"}</span>}
-                                      <span className={`mr-1 rounded px-1 py-0.5 text-[9px] font-bold ${r.untracked ? "bg-amber-500/20 text-amber-600" : "bg-emerald-500/20 text-emerald-600"}`}>
-                                        {r.untracked ? "UNTRACKED" : "TRACKED"}
-                                      </span>
+                                      {recommended[o.id] === r.objectId && <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[9px] font-bold text-primary-foreground">{r.buyerPaid ? "BUYER PAID FOR THIS SERVICE" : "CHEAPEST"}</span>}
+                                      <span className="mr-1 rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold text-emerald-600">TRACKED</span>
                                       {r.provider} · {r.service}
                                     </span>
-                                    <span className="font-bold text-primary">{r.untracked ? "Your own stamp · see steps" : r.amount != null ? `$${r.amount}${r.days ? ` · ${r.days}d` : ""}` : r.days ? `Print label · ${r.days}-day` : "Print label"}</span>
+                                    <span className="font-bold text-primary">{r.amount != null ? `$${Number(r.amount).toFixed(2)}` : "Paid by the buyer"}{r.days ? ` · ${r.days}d` : ""}</span>
                                   </button>
                                 );
                               })}
+                              <p data-testid="label-cost" className="rounded-md bg-background/60 px-2 py-1.5 text-xs font-semibold">
+                                {cost ? `Postage for this label: ${cost} (${sel.provider} ${sel.service}).` : `${sel.provider} ${sel.service}: the buyer already paid for this service at checkout.`} Nothing is bought until you generate the label.
+                              </p>
+                              <button type="button" data-testid="generate-label-buy" disabled={buyingLabel === o.id}
+                                onClick={() => { if (window.confirm(`Generate this ${sel.provider} ${sel.service} label${cost ? ` for ${cost}` : ""}? This buys real postage.`)) void buyLabel(o, sel.objectId); }}
+                                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground disabled:opacity-50"><Box className="h-4 w-4" /> {buyingLabel === o.id ? "Generating…" : `Generate Shipping Label${cost ? ` · ${cost}` : ""}`}</button>
                             </div>
-                          )}
+                            );
+                          })()}
                           {envelopeOpen[o.id] && (
                             <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)}
-                              onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPreset((m) => ({ ...m, [o.id]: "bubble" })); setRates((m) => ({ ...m, [o.id]: [] })); toast.message("Tracked mailer chosen. Tap Get Rates to see the label."); }} />
-                          )}
-                          {labelUrls[o.id] && (
-                            <a href={labelUrls[o.id]} target="_blank" rel="noreferrer" className="mt-2 block rounded-md bg-primary py-1.5 text-center text-[11px] font-bold text-primary-foreground">Download Label PDF</a>
+                              onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPreset((m) => ({ ...m, [o.id]: "bubble" })); setRates((m) => ({ ...m, [o.id]: [] })); void fetchRates(o, "bubble"); }} />
                           )}
                         </div>
                       </div>

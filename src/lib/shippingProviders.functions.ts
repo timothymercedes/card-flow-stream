@@ -30,13 +30,24 @@ export const envelopePostageAccessFn = createServerFn({ method: "GET" }).middlew
     return envelopePostageAccess(supabaseAdmin, context.userId);
   });
 
+const envelopeInput = (d: unknown) => z.object({
+  orderId: z.string().uuid(), weightOz: z.number().positive().max(16), lengthIn: z.number().positive().max(20),
+  heightIn: z.number().positive().max(20), thicknessIn: z.number().positive().max(2), rigid: z.boolean(),
+  withOrderIds: z.array(z.string().uuid()).max(19).optional(), returnAddressId: z.string().uuid().optional(),
+}).parse(d);
+
+/** Seller: the real letter postage price for this envelope before anything is bought. */
+export const quoteEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator(envelopeInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { quoteEnvelopePostage } = await import("./shippingProviders.server");
+    return quoteEnvelopePostage(supabaseAdmin, context.userId, data);
+  });
+
 /** Seller: print prepaid USPS letter postage for an envelope order. The seller is always the verified caller. */
 export const buyEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({
-    orderId: z.string().uuid(), weightOz: z.number().positive().max(16), lengthIn: z.number().positive().max(20),
-    heightIn: z.number().positive().max(20), thicknessIn: z.number().positive().max(2), rigid: z.boolean(),
-    withOrderIds: z.array(z.string().uuid()).max(19).optional(), returnAddressId: z.string().uuid().optional(),
-  }).parse(d))
+  .inputValidator(envelopeInput)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { buyEnvelopePostage } = await import("./shippingProviders.server");

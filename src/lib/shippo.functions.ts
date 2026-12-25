@@ -244,7 +244,8 @@ export const getShippoRates = createServerFn({ method: "POST" })
     const rates: any[] = hostPaysLabel
       ? pricedRates
       : buyerRate ? [(({ amount: _amount, ...rest }: any) => ({ ...rest, buyerPaid: true }))(buyerRate)]
-      : sellerLabelOptions(pricedRates as any);
+      // The Owner asked (Dec 25 2026) that the seller sees the real postage cost of the chosen label before it is generated.
+      : sellerLabelOptions(pricedRates as any).map((o: any) => ({ ...o, amount: (pricedRates as any[]).find((r) => r.objectId === o.objectId)?.amount ?? null }));
     const picked = hostPaysLabel ? (pickRecommendedRate(pricedRates) as any) : null;
     const recommended = rates.find((r) => r.objectId === picked?.objectId) ?? rates[0] ?? null;
     await supabaseAdmin.from("orders").update({

@@ -3563,5 +3563,20 @@
   "Enter the state.": "Informe o estado.",
   "Enter the ZIP code.": "Informe o CEP.",
   "Enter a two-letter country code.": "Informe um código de país de duas letras.",
-  "Enter a valid ZIP code.": "Informe um CEP válido."
+  "Enter a valid ZIP code.": "Informe um CEP válido.",
+  "Checking postage…": "Verificando a postagem…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "A postagem pré-paga para envelope não está disponível no momento. Use seu próprio selo USPS ou escolha um envio com rastreamento.",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "A postagem pré-paga para envelope está em teste e ainda não está aberta aos vendedores. Use seu próprio selo por enquanto.",
+  "Show postage cost": "Ver o custo da postagem",
+  "Checking the price…": "Verificando o preço…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "Postagem para este envelope: ${{amount}} (carta USPS First-Class). Nada é comprado até você gerar a etiqueta.",
+  "Generate Shipping Label · ${{amount}}": "Gerar etiqueta de envio · ${{amount}}",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "Gerar esta etiqueta por ${{amount}}? Isso compra postagem real da USPS.",
+  "Still needed: {{list}}": "Ainda falta: {{list}}",
+  "whether the envelope bends": "se o envelope dobra",
+  "Print / Download label": "Imprimir / baixar etiqueta",
+  "Reprinting never buys postage again.": "Reimprimir nunca compra postagem novamente.",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Gere a etiqueta de postagem abaixo. Se a postagem pré-paga não for oferecida para este pedido, use seu próprio selo USPS.",
+  "Generating…": "Gerando…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Este envelope é rígido ou grosso, então a USPS adiciona a sobretaxa de não mecanizável. Ela está incluída neste preço."
 }

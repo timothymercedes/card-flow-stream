@@ -3560,5 +3560,20 @@
   "Enter the state.": "Saisissez l'État.",
   "Enter the ZIP code.": "Saisissez le code postal.",
   "Enter a two-letter country code.": "Saisissez un code pays à deux lettres.",
-  "Enter a valid ZIP code.": "Saisissez un code postal valide."
+  "Enter a valid ZIP code.": "Saisissez un code postal valide.",
+  "Checking postage…": "Vérification de l'affranchissement…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "L'affranchissement prépayé pour enveloppe n'est pas disponible pour le moment. Utilisez votre propre timbre USPS ou choisissez un envoi suivi.",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "L'affranchissement prépayé pour enveloppe est en cours de test et n'est pas encore ouvert aux vendeurs. Utilisez votre propre timbre pour l'instant.",
+  "Show postage cost": "Afficher le coût de l'affranchissement",
+  "Checking the price…": "Vérification du prix…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "Affranchissement pour cette enveloppe : {{amount}} $ (lettre USPS First-Class). Rien n'est acheté tant que vous n'avez pas généré l'étiquette.",
+  "Generate Shipping Label · ${{amount}}": "Générer l'étiquette d'expédition · {{amount}} $",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "Générer cette étiquette pour {{amount}} $ ? Cela achète un véritable affranchissement USPS.",
+  "Still needed: {{list}}": "Il manque encore : {{list}}",
+  "whether the envelope bends": "si l'enveloppe se plie",
+  "Print / Download label": "Imprimer / télécharger l'étiquette",
+  "Reprinting never buys postage again.": "Réimprimer n'achète jamais un nouvel affranchissement.",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Générez l'étiquette d'affranchissement ci-dessous. Si l'affranchissement prépayé n'est pas proposé pour cette commande, utilisez votre propre timbre USPS.",
+  "Generating…": "Génération…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Cette enveloppe est rigide ou épaisse, donc USPS ajoute son supplément non mécanisable. Il est inclus dans ce prix."
 }

@@ -3918,5 +3918,20 @@
   "Enter the state.": "请输入州。",
   "Enter the ZIP code.": "请输入邮政编码。",
   "Enter a two-letter country code.": "请输入两位字母的国家代码。",
-  "Enter a valid ZIP code.": "请输入有效的邮政编码。"
+  "Enter a valid ZIP code.": "请输入有效的邮政编码。",
+  "Checking postage…": "正在检查邮资…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "信封预付邮资目前不可用。请使用您自己的 USPS 邮票，或选择可追踪的运送方式。",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "信封预付邮资正在测试中，尚未向卖家开放。请暂时使用您自己的邮票。",
+  "Show postage cost": "显示邮资费用",
+  "Checking the price…": "正在查询价格…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "此信封的邮资：${{amount}}（USPS First-Class 信件）。在您生成标签之前不会购买任何东西。",
+  "Generate Shipping Label · ${{amount}}": "生成运单标签 · ${{amount}}",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "以 ${{amount}} 生成此标签？这将购买真实的 USPS 邮资。",
+  "Still needed: {{list}}": "仍需填写：{{list}}",
+  "whether the envelope bends": "信封是否可弯曲",
+  "Print / Download label": "打印 / 下载标签",
+  "Reprinting never buys postage again.": "重新打印绝不会再次购买邮资。",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "请在下方生成邮资标签。如果此订单不提供预付邮资，请使用您自己的 USPS 邮票。",
+  "Generating…": "正在生成…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "此信封较硬或较厚，因此 USPS 会加收不可机器处理附加费。该费用已包含在此价格中。"
 }

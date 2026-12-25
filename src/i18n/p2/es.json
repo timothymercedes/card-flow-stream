@@ -3527,5 +3527,20 @@
   "Enter the state.": "Escribe el estado.",
   "Enter the ZIP code.": "Escribe el código postal.",
   "Enter a two-letter country code.": "Escribe un código de país de dos letras.",
-  "Enter a valid ZIP code.": "Escribe un código postal válido."
+  "Enter a valid ZIP code.": "Escribe un código postal válido.",
+  "Checking postage…": "Comprobando el franqueo…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "El franqueo prepagado para sobres no está disponible en este momento. Usa tu propio sello de USPS o elige un envío con seguimiento.",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "El franqueo prepagado para sobres está en pruebas y aún no está abierto a los vendedores. Usa tu propio sello por ahora.",
+  "Show postage cost": "Ver el costo del franqueo",
+  "Checking the price…": "Comprobando el precio…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "Franqueo para este sobre: ${{amount}} (carta USPS First-Class). No se compra nada hasta que generes la etiqueta.",
+  "Generate Shipping Label · ${{amount}}": "Generar etiqueta de envío · ${{amount}}",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "¿Generar esta etiqueta por ${{amount}}? Esto compra franqueo real de USPS.",
+  "Still needed: {{list}}": "Aún falta: {{list}}",
+  "whether the envelope bends": "si el sobre se dobla",
+  "Print / Download label": "Imprimir / descargar etiqueta",
+  "Reprinting never buys postage again.": "Volver a imprimir nunca compra franqueo otra vez.",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Genera la etiqueta de franqueo abajo. Si no se ofrece franqueo prepagado para este pedido, usa tu propio sello de USPS.",
+  "Generating…": "Generando…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Este sobre es rígido o grueso, por lo que USPS añade su recargo por no ser mecanizable. Está incluido en este precio."
 }

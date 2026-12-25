@@ -3552,5 +3552,20 @@
   "Enter the state.": "州を入力してください。",
   "Enter the ZIP code.": "郵便番号を入力してください。",
   "Enter a two-letter country code.": "2文字の国コードを入力してください。",
-  "Enter a valid ZIP code.": "有効な郵便番号を入力してください。"
+  "Enter a valid ZIP code.": "有効な郵便番号を入力してください。",
+  "Checking postage…": "送料を確認しています…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "封筒の前払い送料は現在ご利用いただけません。ご自身のUSPS切手を使うか、追跡付き配送を選んでください。",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "封筒の前払い送料はテスト中で、まだ出品者には公開されていません。当面はご自身の切手をお使いください。",
+  "Show postage cost": "送料を表示",
+  "Checking the price…": "料金を確認しています…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "この封筒の送料：${{amount}}（USPS First-Class 書状）。ラベルを作成するまで何も購入されません。",
+  "Generate Shipping Label · ${{amount}}": "配送ラベルを作成 · ${{amount}}",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "このラベルを${{amount}}で作成しますか？実際のUSPS送料が購入されます。",
+  "Still needed: {{list}}": "まだ必要な項目：{{list}}",
+  "whether the envelope bends": "封筒が曲がるかどうか",
+  "Print / Download label": "ラベルを印刷／ダウンロード",
+  "Reprinting never buys postage again.": "再印刷しても送料が再度購入されることはありません。",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "下で送料ラベルを作成してください。この注文で前払い送料が提供されない場合は、ご自身のUSPS切手をお使いください。",
+  "Generating…": "作成中…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "この封筒は硬いか厚いため、USPSの機械処理不可の追加料金がかかります。この料金に含まれています。"
 }

@@ -183,7 +183,7 @@ export type EnvelopeInput = { orderId: string; weightOz: number; lengthIn: numbe
 /** How many orders one request may name. Not a packing rule: the finished envelope's weight, thickness, size and stiffness decide what fits. */
 export const ENVELOPE_BUNDLE_MAX = 20;
 export type EnvelopeResult = { ok: true; labelUrl: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
-const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,category,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country,shipping_settings_snapshot";
+const ENVELOPE_ORDER = "buyer_id,quantity,created_at,shipping_due_at,label_url,label_purchased_at,label_purchase_started_at,company_retail,id,seller_id,listing_id,title,amount,shipping_amount,payment_status,status,is_giveaway,paid_at,delivery_choice,tracking_number,label_transaction_id,envelope_mailed_at,shipping_status,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country,shipping_settings_snapshot";
 
 /** Who may print letter postage here: every seller once real postage is released; in test mode only the Owner's staff, because a test label is not valid postage. */
 export async function envelopePostageAccess(db: Db, userId: string): Promise<{ available: boolean; test: boolean; reason: string | null }> {
@@ -236,12 +236,9 @@ export async function envelopeBundleMates(db: Db, userId: string, orderId: strin
   return out;
 }
 
-/**
- * Prints prepaid USPS letter postage for one envelope order. Refuses anything that is not a letter and never
- * chooses a package service instead. The order is not marked shipped: the seller still confirms mailing, and a
- * mail scan never counts as delivery.
- */
-export async function buyEnvelopePostage(db: Db, userId: string, input: EnvelopeInput): Promise<EnvelopeResult> {
+type EnvelopePrep = { ok: true; order: EnvelopeOrder; all: EnvelopeOrder[]; decision: { nonmachinable: boolean }; declaredStiff: boolean; ret: ReturnAddress } | { ok: false; error: string };
+/** Every check made before letter postage is quoted or bought. Reads only; the quote and the purchase share it so they can never disagree. */
+async function prepareEnvelope(db: Db, userId: string, input: EnvelopeInput): Promise<EnvelopePrep> {
   const access = await envelopePostageAccess(db, userId);
   if (!access.available) return { ok: false, error: access.reason === "test_mode" ? "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now." : "Prepaid envelope postage is not available right now. Nothing was bought." };
   const { data: order, error } = await db.from("orders").select(ENVELOPE_ORDER).eq("id", input.orderId).maybeSingle();
@@ -282,6 +279,37 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   let ret: ReturnAddress;
   try { ret = await resolveReturnAddress(db, userId, input.returnAddressId); } catch (e) { return { ok: false, error: `${e instanceof Error ? e.message : "Add a return address before generating a label."} Nothing was bought.` }; }
   if (ret.country !== "US") return { ok: false, error: "Letter postage is only for mail sent from the United States." };
+  return { ok: true, order, all, decision: { nonmachinable: decision.nonmachinable }, declaredStiff, ret };
+}
+const envelopeShipment = (order: EnvelopeOrder, ret: ReturnAddress, weightOz: number, nonmachinable: boolean, reference: string) => createShipment({
+  from: { name: ret.name, street1: ret.street1, ...(ret.street2 ? { street2: ret.street2 } : {}), city: ret.city, state: ret.state, zip: ret.zip, country: "US", ...(ret.phone ? { phone: ret.phone } : {}) },
+  to: { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: order.ship_state, zip: order.ship_zip, country: "US" },
+  parcel: { predefined: "Letter", weightOz }, reference, nonmachinable, verifyDelivery: true,
+});
+const letterRate = (s: EasyPostShipment) => (s.rates ?? []).find((r) => /^usps/i.test(r.carrier) && r.service === "First");
+
+export type EnvelopeQuote = { ok: true; amountUsd: string; test: boolean; nonmachinable: boolean } | { ok: false; error: string };
+/** The real USPS letter price for this envelope, from the same checks and addresses the purchase uses. Buys nothing and claims nothing. */
+export async function quoteEnvelopePostage(db: Db, userId: string, input: EnvelopeInput): Promise<EnvelopeQuote> {
+  const prep = await prepareEnvelope(db, userId, input);
+  if (!prep.ok) return prep;
+  const created = await envelopeShipment(prep.order, prep.ret, input.weightOz, prep.decision.nonmachinable, `envelope-quote:${prep.order.id}`);
+  if (!created.ok || !created.body) return { ok: false, error: "Letter postage could not be quoted right now. Nothing was bought." };
+  if (created.body.to_address?.verifications?.delivery?.success === false) return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." };
+  const letter = letterRate(created.body);
+  if (!letter) return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." };
+  return { ok: true, amountUsd: Number(letter.rate).toFixed(2), test: (easyPostKey(process.env)?.mode ?? "test") === "test", nonmachinable: prep.decision.nonmachinable };
+}
+
+/**
+ * Prints prepaid USPS letter postage for one envelope order. Refuses anything that is not a letter and never
+ * chooses a package service instead. The order is not marked shipped: the seller still confirms mailing, and a
+ * mail scan never counts as delivery.
+ */
+export async function buyEnvelopePostage(db: Db, userId: string, input: EnvelopeInput): Promise<EnvelopeResult> {
+  const prep = await prepareEnvelope(db, userId, input);
+  if (!prep.ok) return prep;
+  const { order, all, decision, declaredStiff, ret } = prep;
 
   // One claim per order, shared with tracked labels: while it is held nothing else can buy postage for this order.
   // In a bundle every order is claimed, in a fixed order, and all claims are given back if any one is refused.
@@ -296,15 +324,11 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
     claimed.push(id);
   }
 
-  const created = await createShipment({
-    from: { name: ret.name, street1: ret.street1, ...(ret.street2 ? { street2: ret.street2 } : {}), city: ret.city, state: ret.state, zip: ret.zip, country: "US", ...(ret.phone ? { phone: ret.phone } : {}) },
-    to: { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: order.ship_state, zip: order.ship_zip, country: "US" },
-    parcel: { predefined: "Letter", weightOz: input.weightOz }, reference: `envelope:${order.id}`, nonmachinable: decision.nonmachinable, verifyDelivery: true,
-  });
+  const created = await envelopeShipment(order, ret, input.weightOz, decision.nonmachinable, `envelope:${order.id}`);
   // Nothing was bought yet, so the claim can be released on any failure up to here.
   if (!created.ok || !created.body) { await release(); return { ok: false, error: "Letter postage could not be quoted right now. Nothing was bought." }; }
   if (created.body.to_address?.verifications?.delivery?.success === false) { await release(); return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." }; }
-  const letter = (created.body.rates ?? []).find((r) => /^usps/i.test(r.carrier) && r.service === "First");
+  const letter = letterRate(created.body);
   // No letter rate means USPS will not carry this as a letter. Never a package service in its place.
   if (!letter) { await release(); return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." }; }
 

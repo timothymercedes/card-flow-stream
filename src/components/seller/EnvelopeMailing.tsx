@@ -66,7 +66,7 @@ export function EnvelopeMailing({ order, onConfirmMailed, onUseTracked, returnAd
     <div data-testid="envelope-mailing" className="mt-2 space-y-2 rounded-lg border border-amber-400/40 bg-amber-500/5 p-3">
       <p className="flex items-center gap-1.5 text-xs font-bold"><Mail className="h-4 w-4 text-amber-300" /> {tx("Letter envelope · no tracking")}</p>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        {postage ? tx("Postage printed. Attach it to the envelope, then confirm when it is mailed.") : tx("PullBid Live cannot print postage for a letter envelope yet, so no postage was bought for this order. Use your own USPS stamp.")}
+        {postage ? tx("Postage printed. Attach it to the envelope, then confirm when it is mailed.") : tx("Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.")}
         {paid > 0 ? ` ${tx('The buyer paid ${{amount}} for shipping. That amount is kept apart from your earnings; it is not part of the earnings shown for this order and has not been assigned to anyone.', { amount: paid.toFixed(2) })}` : ""}
       </p>
       <p className="text-[11px] leading-snug text-muted-foreground">{tx("This order stays under To ship until you confirm it was mailed. An envelope has no carrier scans, so the buyer confirms when it arrives.")}</p>

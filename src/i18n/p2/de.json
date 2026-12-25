@@ -3523,5 +3523,20 @@
   "Enter the state.": "Gib den Bundesstaat ein.",
   "Enter the ZIP code.": "Gib die Postleitzahl ein.",
   "Enter a two-letter country code.": "Gib einen zweistelligen Ländercode ein.",
-  "Enter a valid ZIP code.": "Gib eine gültige Postleitzahl ein."
+  "Enter a valid ZIP code.": "Gib eine gültige Postleitzahl ein.",
+  "Checking postage…": "Porto wird geprüft…",
+  "Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.": "Vorausbezahltes Briefporto ist derzeit nicht verfügbar. Verwende deine eigene USPS-Briefmarke oder wähle Versand mit Sendungsverfolgung.",
+  "Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.": "Vorausbezahltes Briefporto wird getestet und ist für Verkäufer noch nicht freigegeben. Verwende vorerst deine eigene Briefmarke.",
+  "Show postage cost": "Portokosten anzeigen",
+  "Checking the price…": "Preis wird geprüft…",
+  "Postage for this envelope: ${{amount}} (USPS First-Class letter). Nothing is bought until you generate the label.": "Porto für diesen Umschlag: {{amount}} $ (USPS First-Class-Brief). Es wird nichts gekauft, bis du das Etikett erstellst.",
+  "Generate Shipping Label · ${{amount}}": "Versandetikett erstellen · {{amount}} $",
+  "Generate this label for ${{amount}}? This buys real USPS postage.": "Dieses Etikett für {{amount}} $ erstellen? Damit wird echtes USPS-Porto gekauft.",
+  "Still needed: {{list}}": "Es fehlt noch: {{list}}",
+  "whether the envelope bends": "ob sich der Umschlag biegen lässt",
+  "Print / Download label": "Etikett drucken / herunterladen",
+  "Reprinting never buys postage again.": "Ein erneuter Druck kauft nie erneut Porto.",
+  "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Erstelle unten das Portoetikett. Wird für diese Bestellung kein vorausbezahltes Porto angeboten, verwende deine eigene USPS-Briefmarke.",
+  "Generating…": "Wird erstellt…",
+  "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Dieser Umschlag ist steif oder dick, daher erhebt USPS den Zuschlag für nicht maschinenfähige Sendungen. Er ist in diesem Preis enthalten."
 }
