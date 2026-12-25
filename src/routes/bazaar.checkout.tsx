@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs, usePaymentFormFailed } from "@/lib/checkoutStripeJs";
+import { PaymentFormProblem } from "@/components/PaymentFormProblem";
 import { useBazaarCheckoutStatus } from "@/hooks/useBazaarCheckoutStatus";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, Lock } from "lucide-react";
@@ -76,7 +77,10 @@ function CheckoutForm({ source, lines, email, environment }: { source: "buy_now"
   // What still needs fixing in each address box; shown beside the box after the first attempt to continue.
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<AddressField, string>>>({});
   const [secret, setSecret] = useState<string>();
-  const stripePromise = useMemo(() => checkoutStripeJs(environment).catch(() => null), [environment]);
+  const [formAttempt, setFormAttempt] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stripePromise = useMemo(() => checkoutStripeJs(environment).catch(() => null), [environment, formAttempt]);
+  const formFailed = usePaymentFormFailed(stripePromise);
   const rows = useMemo(() => lines.map((l) => {
     const p = products.data?.find((x) => x.id === l.productId);
     return { ...l, product: p, variant: p?.bazaar_product_variants.find((v) => v.id === l.variantId) };
@@ -100,7 +104,7 @@ function CheckoutForm({ source, lines, email, environment }: { source: "buy_now"
     finally { setBusy(false); }
   };
 
-  if (secret) return <section aria-label={tx("Payment")} className="space-y-3"><p className="text-sm text-muted-foreground">{tx("Your items are held for about 30 minutes while you pay.")}</p><EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider></section>;
+  if (secret) return <section aria-label={tx("Payment")} className="space-y-3"><p className="text-sm text-muted-foreground">{tx("Your items are held for about 30 minutes while you pay.")}</p>{formFailed ? <PaymentFormProblem onRetry={() => setFormAttempt((a) => a + 1)} /> : <EmbeddedCheckoutProvider key={`${secret}:${formAttempt}`} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider>}</section>;
 
   const field = (k: keyof ShippingAddress, label: string, props: React.ComponentProps<typeof Input> = {}) => <div className="space-y-1"><Label htmlFor={`addr-${k}`}>{tx(label)}</Label><Input id={`addr-${k}`} value={(address[k] as string) ?? ""} aria-invalid={fieldErrors[k as AddressField] ? true : undefined} aria-describedby={fieldErrors[k as AddressField] ? `addr-${k}-error` : undefined}
     onChange={(e) => { const next = { ...address, [k]: e.target.value }; setAddress(next); if (fieldErrors[k as AddressField]) setFieldErrors(Object.fromEntries(shippingAddressProblems(next).filter((p) => p.field in fieldErrors).map((p) => [p.field, p.message]))); }} {...props} />

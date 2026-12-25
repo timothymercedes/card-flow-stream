@@ -3431,5 +3431,8 @@
   "You can continue with standard shipping now.": "Puedes continuar ahora con el envío estándar.",
   "Preparing your secure payment…": "Preparando tu pago seguro…",
   "This is taking longer than usual. Your order is saved and nothing has been charged.": "Esto está tardando más de lo habitual. Tu pedido está guardado y no se ha cobrado nada.",
-  "The payment form could not be loaded. Check your connection and try again.": "No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo."
+  "The payment form could not be loaded. Check your connection and try again.": "No se pudo cargar el formulario de pago. Revisa tu conexión e inténtalo de nuevo.",
+  "Payments could not be reached. Check your connection and try again.": "No se pudo conectar con los pagos. Revisa tu conexión e inténtalo de nuevo.",
+  "Payments are not available right now.": "Los pagos no están disponibles en este momento.",
+  "Nothing was charged.": "No se cobró nada."
 }

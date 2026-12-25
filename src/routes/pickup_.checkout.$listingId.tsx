@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs, usePaymentFormFailed } from "@/lib/checkoutStripeJs";
+import { PaymentFormProblem } from "@/components/PaymentFormProblem";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, MapPin, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -43,7 +44,10 @@ function PickupCheckout() {
     return () => { live = false; };
   }, [readStatus]);
   const environment = status?.open ? status.environment : null;
-  const stripePromise = useMemo(() => (environment ? checkoutStripeJs(environment).catch(() => null) : null), [environment]);
+  const [formAttempt, setFormAttempt] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stripePromise = useMemo(() => (environment ? checkoutStripeJs(environment).catch(() => null) : null), [environment, formAttempt]);
+  const formFailed = usePaymentFormFailed(stripePromise);
   const [credit, setCredit] = useState(0);
   const [useCredit, setUseCredit] = useState(false);
   useEffect(() => {
@@ -110,7 +114,7 @@ function PickupCheckout() {
               </dl>
               <Button variant="ghost" size="sm" className="mt-3" disabled={busy} onClick={leave}>{tx("Cancel — I don't want to pay")}</Button>
             </Panel>
-            <div className="overflow-hidden rounded-xl bg-white"><EmbeddedCheckoutProvider stripe={stripePromise} options={options}><EmbeddedCheckout /></EmbeddedCheckoutProvider></div>
+            {formFailed ? <PaymentFormProblem onRetry={() => setFormAttempt((a) => a + 1)} /> : <div className="overflow-hidden rounded-xl bg-white"><EmbeddedCheckoutProvider key={formAttempt} stripe={stripePromise} options={options}><EmbeddedCheckout /></EmbeddedCheckoutProvider></div>}
           </>
         )}
       </section>

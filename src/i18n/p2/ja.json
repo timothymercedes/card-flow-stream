@@ -3456,5 +3456,8 @@
   "You can continue with standard shipping now.": "通常配送で今すぐ続けられます。",
   "Preparing your secure payment…": "安全なお支払いを準備しています…",
   "This is taking longer than usual. Your order is saved and nothing has been charged.": "通常より時間がかかっています。ご注文は保存されており、請求は発生していません。",
-  "The payment form could not be loaded. Check your connection and try again.": "お支払いフォームを読み込めませんでした。接続を確認して、もう一度お試しください。"
+  "The payment form could not be loaded. Check your connection and try again.": "お支払いフォームを読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "Payments could not be reached. Check your connection and try again.": "お支払いに接続できませんでした。接続を確認して、もう一度お試しください。",
+  "Payments are not available right now.": "現在お支払いはご利用いただけません。",
+  "Nothing was charged.": "請求は発生していません。"
 }

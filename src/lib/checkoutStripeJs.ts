@@ -5,15 +5,39 @@ import { useServerFn } from "@tanstack/react-start";
 import { checkoutEnvironmentForStatus } from "./paymentConfirmation";
 
 export function useCheckoutEnvironment(): "sandbox" | "live" | null {
+  return useCheckoutEnvironmentState().environment;
+}
+/**
+ * The same answer with its state, for screens that wait on it: "unreachable" (the question got no answer) and
+ * "closed" (payments are not ready) are told apart from "checking", so a payment step never waits forever.
+ */
+export function useCheckoutEnvironmentState(): { environment: "sandbox" | "live" | null; state: "checking" | "ready" | "closed" | "unreachable"; retry: () => void } {
   const getEnvironment = useServerFn(getConnectEnvironment);
   const [environment, setEnvironment] = useState<"sandbox" | "live" | null>(null);
+  const [state, setState] = useState<"checking" | "ready" | "closed" | "unreachable">("checking");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void getEnvironment().then((status) => { if (active) setEnvironment(checkoutEnvironmentForStatus(status)); })
-      .catch(() => { if (active) setEnvironment(null); });
+    setState("checking");
+    void getEnvironment().then((status) => {
+      if (!active) return;
+      const next = checkoutEnvironmentForStatus(status);
+      setEnvironment(next); setState(next ? "ready" : "closed");
+    }).catch(() => { if (active) { setEnvironment(null); setState("unreachable"); } });
     return () => { active = false; };
-  }, [getEnvironment]);
-  return environment;
+  }, [getEnvironment, attempt]);
+  return { environment, state, retry: () => setAttempt((a) => a + 1) };
+}
+/** True when the card form (Stripe's script and this site's key) could not be loaded, so the page can say so. */
+export function usePaymentFormFailed(form: Promise<Stripe | null> | null): boolean {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    void form?.then((stripe) => { if (active && !stripe) setFailed(true); }, () => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [form]);
+  return failed;
 }
 
 const cache = new Map<string, Promise<Stripe | null>>();

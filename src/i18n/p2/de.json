@@ -3427,5 +3427,8 @@
   "You can continue with standard shipping now.": "Du kannst jetzt mit dem Standardversand fortfahren.",
   "Preparing your secure payment…": "Deine sichere Zahlung wird vorbereitet…",
   "This is taking longer than usual. Your order is saved and nothing has been charged.": "Das dauert länger als üblich. Deine Bestellung ist gespeichert und es wurde nichts abgebucht.",
-  "The payment form could not be loaded. Check your connection and try again.": "Das Zahlungsformular konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
+  "The payment form could not be loaded. Check your connection and try again.": "Das Zahlungsformular konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "Payments could not be reached. Check your connection and try again.": "Die Zahlung ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "Payments are not available right now.": "Zahlungen sind im Moment nicht verfügbar.",
+  "Nothing was charged.": "Es wurde nichts abgebucht."
 }

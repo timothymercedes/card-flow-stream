@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useCheckoutEnvironment, checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { useCheckoutEnvironmentState, checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { PaymentFormProblem } from "@/components/PaymentFormProblem";
 import type { Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,7 +29,7 @@ export function StripeCheckout(props: Props) {
   useTxLanguage();
   const feeLabel = useBuyerFeeLabel();
   const create = useServerFn(createMarketplaceCheckout);
-  const environment = useCheckoutEnvironment();
+  const { environment, state: paymentsState, retry: recheckPayments } = useCheckoutEnvironmentState();
   const [stripePromise, setStripePromise] = useState<Promise<Stripe | null> | null>(null);
   const [version, setVersion] = useState(0);
   // The card form itself (Stripe's script and this site's key) can fail to load; that is reported, never left blank.
@@ -75,6 +76,9 @@ export function StripeCheckout(props: Props) {
     })();
     return () => { cancelled = true; clearTimeout(slow); clearTimeout(stalled); };
   }, [props.sellerId, ids, create, version, delivery, testDelivery, environment]);
+  // Whether payments can be taken here is asked first; no answer, or "not open", is said instead of waiting forever.
+  if (paymentsState === "unreachable") return <PaymentFormProblem onRetry={recheckPayments} message="Payments could not be reached. Check your connection and try again." />;
+  if (paymentsState === "closed") return <PaymentFormProblem onRetry={recheckPayments} message="Payments are not available right now." />;
   if (environment && !delivery) return <BuyerDeliveryChoices key={`${props.sellerId}:${ids}`} orderIds={ids.split(",").filter(Boolean)} environment={environment} onContinue={(selection, option) => setDelivery({ selection, option })} />;
   return <div className="space-y-4">
     {delivery?.option && <div className="flex items-start justify-between gap-2 border-b border-border pb-3"><div className="min-w-0 text-sm"><p className="font-medium">{delivery.option.label}</p><p className="text-muted-foreground">{tx("Delivery")}: {delivery.option.buyerCents === 0 ? tx("Free") : `$${(delivery.option.buyerCents / 100).toFixed(2)}`}</p></div><Button variant="ghost" size="sm" onClick={() => setDelivery(null)}>{tx("Change")}</Button></div>}

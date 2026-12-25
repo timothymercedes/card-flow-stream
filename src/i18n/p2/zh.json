@@ -3822,5 +3822,8 @@
   "You can continue with standard shipping now.": "您现在可以使用标准配送继续。",
   "Preparing your secure payment…": "正在准备您的安全付款…",
   "This is taking longer than usual. Your order is saved and nothing has been charged.": "这比平时花的时间更长。您的订单已保存，尚未扣款。",
-  "The payment form could not be loaded. Check your connection and try again.": "无法加载付款表单。请检查网络连接后重试。"
+  "The payment form could not be loaded. Check your connection and try again.": "无法加载付款表单。请检查网络连接后重试。",
+  "Payments could not be reached. Check your connection and try again.": "无法连接付款服务。请检查网络连接后重试。",
+  "Payments are not available right now.": "目前无法付款。",
+  "Nothing was charged.": "尚未扣款。"
 }
