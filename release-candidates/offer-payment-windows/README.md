@@ -25,3 +25,6 @@ Applying the database change, scheduling expiry work and publishing remain separ
 
 ## Superseded Live portion (Dec 25 2026 20:28 UTC)
 The Live three-hour window was rejected by the later Owner-approved Seller Hub brief. schema.sql and rollback.sql now contain Marketplace/Vault changes only; run.sh tests those only. live.sql refuses execution. Use ../live-active-payment for the independent active-show-only rule. The earlier 41-check evidence is historical, not evidence for this revised package.
+
+## Applied
+Owner approved Dec 25 2026 20:57 UTC. Marketplace/Vault schema.sql applied as drizzle/migrations/0288_offer_payment_windows.sql after the six live hashes matched. Publication remains separate.

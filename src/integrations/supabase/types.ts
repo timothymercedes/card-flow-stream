@@ -22523,10 +22523,12 @@ export type Database = {
         Args: { _amount_cents?: number; _user_id: string }
         Returns: boolean
       }
-      buyer_counter_listing_offer: {
-        Args: { _amount: number; _offer_id: string }
-        Returns: Json
-      }
+      buyer_counter_listing_offer:
+        | { Args: { _amount: number; _offer_id: string }; Returns: Json }
+        | {
+            Args: { _amount: number; _hours: number; _offer_id: string }
+            Returns: Json
+          }
       buyer_fee_label: { Args: Record<PropertyKey, never>; Returns: string }
       can_react_to_message: {
         Args: { _message: string; _scope: string; _stream: string }
@@ -22638,6 +22640,10 @@ export type Database = {
         }
       }
       claim_live_win_payment: {
+        Args: { _buyer_id: string; _order_id: string }
+        Returns: boolean
+      }
+      claim_live_win_payment_v2: {
         Args: { _buyer_id: string; _order_id: string }
         Returns: boolean
       }
@@ -25743,10 +25749,20 @@ export type Database = {
         Args: { _basis: string; _case_id: string; _note: string }
         Returns: Json
       }
-      respond_vault_offer: {
-        Args: { _action: string; _amount_cents?: number; _offer_id: string }
-        Returns: Json
-      }
+      respond_vault_offer:
+        | {
+            Args: { _action: string; _amount_cents?: number; _offer_id: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _action: string
+              _amount_cents: number
+              _hours: number
+              _offer_id: string
+            }
+            Returns: Json
+          }
       reverse_completed_payout: {
         Args: { _id: string; _reason: string }
         Returns: {
@@ -25948,10 +25964,12 @@ export type Database = {
         Args: { _stream: string }
         Returns: boolean
       }
-      seller_counter_listing_offer: {
-        Args: { _amount: number; _offer_id: string }
-        Returns: Json
-      }
+      seller_counter_listing_offer:
+        | { Args: { _amount: number; _offer_id: string }; Returns: Json }
+        | {
+            Args: { _amount: number; _hours: number; _offer_id: string }
+            Returns: Json
+          }
       seller_country: { Args: { _seller_id: string }; Returns: string }
       seller_credit_available_cents: {
         Args: { _seller: string }
@@ -25971,6 +25989,10 @@ export type Database = {
         Returns: string
       }
       seller_debt_balance: { Args: { _seller: string }; Returns: number }
+      seller_management_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       seller_payout_breakdown: { Args: { _seller: string }; Returns: Json }
       seller_payout_controlled: {
         Args: { _environment: string; _max_age?: string; _seller: string }

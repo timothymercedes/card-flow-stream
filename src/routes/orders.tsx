@@ -275,17 +275,17 @@ function Orders() {
           <WatchTutorial routePath="/orders" label="Shipping help" />
         </div>
         <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
-        <nav aria-label="Purchase sections" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} className={`pb-panel min-h-20 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}>{label}</Link>)}
+        <nav aria-label={tx("Purchase sections")} className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} className={`pb-panel min-h-20 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}>{tx(label)}</Link>)}
         </nav>
-        {section !== 'home' && <Link to="/orders" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold">← Back to purchases</Link>}
+        {section !== 'home' && <Link to="/orders" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold">{tx("← Back to purchases")}</Link>}
         {(section === 'offers' || section === 'history') && <div className="mb-4 space-y-4">
           <MyOffers view={section === 'offers' ? 'active' : 'history'} />
           <MyListingOffers buyerId={user.id} view={section === 'offers' ? 'active' : 'history'} />
           <VaultOffersPanel userId={user.id} side="buyer" view={section === 'offers' ? 'active' : 'history'} />
-          <Link to="/offers" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">Open Bids & Offers</Link>
+          <Link to="/offers" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">{tx("Open Bids & Offers")}</Link>
         </div>}
-        {section === 'home' && <p className="pb-panel mb-4 p-4 text-sm text-muted-foreground">Choose a section to manage active purchases or browse your retained history.</p>}
+        {section === 'home' && <p className="pb-panel mb-4 p-4 text-sm text-muted-foreground">{tx("Choose a section to manage active purchases or browse your retained history.")}</p>}
         {section !== 'home' && section !== 'offers' && <>
         {unpaidWins.length > 0 && tab !== "payment" && (
           <div data-testid="payment-required-banner" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">

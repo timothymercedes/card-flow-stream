@@ -7,9 +7,11 @@ Original brief: docs/development/seller-order-management-2026-12-25.md (verbatim
 - [x] Active-show-only Live UI/checkout protections and compatibility with current deployed claim; 15-check atomic DB candidate prepared, not applied. Old combined offer candidate now excludes Live (25 checks).
 - [x] Old Live records audited read-only: PB-001080 needs provider reconciliation before any approved correction.
 - [x] Desktop, 390px phone, 820px tablet navigation; 25-order browser fixture pagination/CSV/PDF/ended-history checks. Safety review finding fixed. Final suite 4,561 passed / 9 skipped; build OK.
-- [ ] Requires separate specific approval: apply live-active-payment, then expiry activation/publication and controlled provider concurrency acceptance. No shared/live data changed.
-- [ ] Performance totals wait on applying seller-management-metrics (3-check isolated rehearsal); historical/response/dispute-rate measurement design and populated acceptance still needed.
-- [ ] Instant Bazaar/dispute/payout updates wait on a privacy-reviewed publication/doorbell package; periodic refresh remains. Broader custom-date reports, label-content search, Owner/native consistency, translations and bulk-write acceptance not yet complete.
+- [x] Owner approved Dec 25 2026 20:57 UTC and applied to the shared database: 0287 live-active-payment, 0288 offer-payment-windows (Marketplace/Vault only), 0289 seller-management-metrics. Live definitions matched the rehearsed baseline hashes before applying; permissions confirmed after (members cannot call the Live claim/expiry/release steps). No order, offer or payment row changed.
+- [ ] Still needs Owner action: publish (pullbidlive.com keeps old screens: counteroffers sent there get 24 hours, and its Pay button for an ended show is now refused by the database); switch on the end-of-show expiry sweep; controlled provider concurrency acceptance; PB-001080 provider reconciliation.
+- [x] Performance totals read from the database (0289); signed-in preview check Dec 25: page shows totals without the 'not available' notice. [ ] Response-time, dispute-rate and trend measurement not designed.
+- [x] Seven languages for management boxes, seller search, bulk tools, pagination and the six purchase sections (47 sentences; wording tests pass; not viewed on screen in another language).
+- [ ] Instant Bazaar/dispute/payout updates wait on a privacy-reviewed publication/doorbell package; periodic refresh remains. Broader custom-date reports, label-content search, Owner/native consistency and bulk-write acceptance not yet complete.
 
 # Offer and payment windows — Owner decisions Dec 25 2026 (preview; no shared database change applied)
 - [x] Marketplace counteroffers: sender picks 1, 2, 6, 12 or 24 hours; every counteroffer starts a fresh window; three buyer counteroffers stay. Preview code and isolated database rehearsal passed.

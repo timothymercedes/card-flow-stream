@@ -13,3 +13,6 @@ Owner approved the rule Dec 25 2026. Marketplace/Vault windows are unchanged.
 
 ## Evidence Dec 25 2026
 15 isolated checks passed, including byte-definition baseline, exact official end, member lockout, wrong buyer, paid/processing protection, replay and all 8 fixture records preserved. No shared database change or provider payment was performed. Full concurrent provider/end-of-show testing remains pending in the authorized isolated team environment.
+
+## Applied
+Owner approved Dec 25 2026 20:57 UTC. Applied to the shared database as drizzle/migrations/0287_live_active_show_payment.sql, byte-identical to schema.sql. Expiry sweep activation and publication remain separate.
