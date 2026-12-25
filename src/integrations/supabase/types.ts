@@ -12021,6 +12021,43 @@ export type Database = {
         }
         Relationships: []
       }
+      pickup_identity_checks: {
+        Row: {
+          document_expires_on: string | null
+          environment: string
+          failure_code: string | null
+          finished_at: string | null
+          id: string
+          reference: string | null
+          started_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          document_expires_on?: string | null
+          environment: string
+          failure_code?: string | null
+          finished_at?: string | null
+          id?: string
+          reference?: string | null
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          document_expires_on?: string | null
+          environment?: string
+          failure_code?: string | null
+          finished_at?: string | null
+          id?: string
+          reference?: string | null
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       pickup_identity_events: {
         Row: {
           actor: string | null
@@ -12108,6 +12145,62 @@ export type Database = {
           order_id?: string
           sent_at?: string
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      pickup_payment_release: {
+        Row: {
+          id: boolean
+          id_check_limit_30d: number
+          live_payments_enabled: boolean
+          paid_id_checks_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          id_check_limit_30d?: number
+          live_payments_enabled?: boolean
+          paid_id_checks_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          id_check_limit_30d?: number
+          live_payments_enabled?: boolean
+          paid_id_checks_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      pickup_payment_release_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          id: number
+          note: string
+          value: string
+          what: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          id?: never
+          note: string
+          value: string
+          what: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          id?: never
+          note?: string
+          value?: string
+          what?: string
         }
         Relationships: []
       }
@@ -24126,6 +24219,10 @@ export type Database = {
         Returns: Json
       }
       owner_idle_reviews: { Args: { _status?: string }; Returns: Json[] }
+      owner_pickup_payment_release: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       owner_processing_reserve_adjust: {
         Args: {
           _amount_cents: number
@@ -24239,6 +24336,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      owner_set_pickup_id_check_limit: {
+        Args: { _limit: number; _note: string }
+        Returns: number
+      }
+      owner_set_pickup_release: {
+        Args: { _note: string; _on: boolean; _what: string }
+        Returns: boolean
       }
       owner_set_private_call_settings: {
         Args: {
@@ -24645,6 +24750,27 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string[]
       }
+      pickup_identity_check_attach: {
+        Args: { _check: string; _reference: string }
+        Returns: boolean
+      }
+      pickup_identity_check_finish: {
+        Args: {
+          _document_expires_on: string
+          _failure_code: string
+          _outcome: string
+          _reference: string
+        }
+        Returns: Json
+      }
+      pickup_identity_check_kind_allowed: {
+        Args: { _environment: string }
+        Returns: boolean
+      }
+      pickup_identity_check_start: {
+        Args: { _environment: string; _user: string }
+        Returns: Json
+      }
       pickup_identity_reason: { Args: { _user: string }; Returns: string }
       pickup_identity_valid: { Args: { _user: string }; Returns: boolean }
       pickup_identity_verified: {
@@ -24676,6 +24802,10 @@ export type Database = {
       pickup_listing_tax_place: { Args: { _listing_id: string }; Returns: Json }
       pickup_live_checked: {
         Args: { _appointment: string; _user: string }
+        Returns: boolean
+      }
+      pickup_live_payments_enabled: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       pickup_location_proof: {
@@ -24767,6 +24897,10 @@ export type Database = {
       pickup_order_link: {
         Args: { _order_id: string; _user: string }
         Returns: string
+      }
+      pickup_paid_id_checks_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       pickup_penalty_collect: {
         Args: { _cents: number; _key: string; _penalty: string }

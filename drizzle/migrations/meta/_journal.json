@@ -1989,6 +1989,13 @@
       "when": 1797976327466,
       "tag": "0283_intro_promo_first_paid_sale",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1798205503274,
+      "tag": "0284_local_pickup_live_payments",
+      "breakpoints": true
     }
   ]
 }

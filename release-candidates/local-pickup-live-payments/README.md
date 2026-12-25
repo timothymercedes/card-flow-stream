@@ -1,6 +1,6 @@
 # Local Pickup real payments and real ID checks — candidate
 
-**Status: PREPARED, NOT APPLIED. Nothing is switched on.** Owner direction Dec 24-25 2026 (real payments on the public
+**Status: schema.sql APPLIED LIVE Dec 25 2026 (migration 0284, owner-approved, live hashes rechecked first). Both switches off, programme off, not published.** Owner direction Dec 24-25 2026 (real payments on the public
 site; "Prepare with paid ID checks"; sellers paid "Same as Marketplace").
 
 ## What applying schema.sql does
@@ -40,7 +40,7 @@ Stripe Identity's published U.S. price read Dec 25 2026: $1.50 per finished docu
 Not verified: whether Identity is enabled on the Owner's live Stripe account.
 
 ## Approvals needed, one at a time
-1. Apply schema.sql (opens nothing).
+1. DONE Dec 25 2026: schema.sql applied (opens nothing).
 2. Publish.
 3. Stripe: confirm Identity is enabled on the live account; optionally add `identity.verification_session.*` notices
    (not required: results are read when the member returns and by the every-minute job).
