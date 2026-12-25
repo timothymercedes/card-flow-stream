@@ -26,6 +26,12 @@ export function mayPersistMarketplacePayment(environment: "sandbox" | "live", te
   return environment === "live" || teamTest === true;
 }
 
+/** The order ids a purchase payment names (at most 50, well-formed only); a malformed list names none. */
+export function purchaseOrderIds(metadata: Record<string, string> | null | undefined): string[] {
+  const ids = [...new Set((metadata?.["order_ids"] ?? "").split(",").map((s) => s.trim()).filter(Boolean))];
+  return ids.length <= 50 && ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) ? ids : [];
+}
+
 /**
  * A payment confirmation is shown only to the member who paid: the payment's own labels and the payment
  * account it was made from must both name the caller. The account is read directly (never through Stripe's

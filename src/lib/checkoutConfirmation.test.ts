@@ -38,16 +38,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 import { getCheckoutConfirmation } from "./checkoutConfirmation.functions";
 
+const ORDER = "33333333-3333-4333-8333-333333333333";
+const db = { roles: [{ role: "owner" }] as unknown[], orders: [{ id: ORDER }] as unknown[] };
 const context = {
   userId: "11111111-1111-4111-8111-111111111111",
   supabase: {
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          in: async () => ({ data: [{ role: "owner" }], error: null }),
-        }),
-      }),
-    }),
+    from: (table: string) => table === "orders"
+      ? { select: () => ({ in: () => ({ eq: async () => ({ data: db.orders, error: null }) }) }) }
+      : { select: () => ({ eq: () => ({ in: async () => ({ data: db.roles, error: null }) }) }) },
   },
 };
 
@@ -56,6 +54,8 @@ beforeEach(() => {
   state.insertError = null;
   state.retrieve.mockReset();
   state.insert.mockClear();
+  db.roles = [{ role: "owner" }];
+  db.orders = [{ id: ORDER }];
 });
 
 describe("checkout confirmation ownership preflight", () => {
@@ -70,7 +70,7 @@ describe("checkout confirmation ownership preflight", () => {
     state.retrieve.mockResolvedValue({
       payment_status: "paid",
       livemode: false,
-      metadata: { userId: context.userId },
+      metadata: { userId: context.userId, verification_only: "true" },
       customer: { metadata: { userId: context.userId } },
     });
     const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "sandbox" }, context });
@@ -86,6 +86,30 @@ describe("checkout confirmation ownership preflight", () => {
       metadata: { userId: context.userId },
       customer: { metadata: { userId: "22222222-2222-4222-8222-222222222222" } },
     });
+    const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "sandbox" }, context });
+    expect(result).toEqual({ error: "This payment does not belong to your account." });
+  });
+
+  const purchase = (extra: Record<string, string> = {}) => ({
+    payment_status: "paid", livemode: false,
+    metadata: { buyer_id: context.userId, order_ids: ORDER, ...extra },
+    customer: { metadata: { userId: context.userId } },
+  });
+  it("confirms an ordinary member's own recorded purchase without any staff role", async () => {
+    state.owned = true; db.roles = [];
+    state.retrieve.mockResolvedValue(purchase());
+    const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "sandbox" }, context });
+    expect(result).toEqual({ status: "paid", test: true });
+  });
+  it("refuses a purchase whose orders are not all the caller's", async () => {
+    state.owned = true; db.orders = [];
+    state.retrieve.mockResolvedValue(purchase());
+    const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "sandbox" }, context });
+    expect(result).toEqual({ error: "This payment does not belong to your account." });
+  });
+  it("still requires a staff role for a verification payment", async () => {
+    state.owned = true; db.roles = [];
+    state.retrieve.mockResolvedValue({ payment_status: "paid", livemode: false, metadata: { userId: context.userId, verification_only: "true" }, customer: { metadata: { userId: context.userId } } });
     const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "sandbox" }, context });
     expect(result).toEqual({ error: "This payment does not belong to your account." });
   });

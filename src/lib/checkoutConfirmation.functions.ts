@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { checkoutSessionOwnedBy, paymentState } from "./paymentConfirmation";
+import { checkoutSessionOwnedBy, paymentState, purchaseOrderIds } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 
 export const getCheckoutConfirmation = createServerFn({ method: "POST" })
@@ -11,11 +11,9 @@ export const getCheckoutConfirmation = createServerFn({ method: "POST" })
     const { createStripeClient, getStripeErrorMessage } = await import("@/lib/paymentClients.server");
     try {
       if (!/^[0-9a-f-]{36}$/i.test(context.userId)) return { error: "This payment does not belong to your account." };
-      // Only owners/admins can start these verification payments, so only they may ask Stripe about one.
-      const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "owner"]);
-      if (roleError || !roles?.length) return { error: "This payment does not belong to your account." };
-      // Prove that our own server created this exact verification session for this caller
-      // before asking Stripe to spend a request on a caller-supplied identifier.
+      // Prove that our own server created this exact payment page for this caller before asking Stripe
+      // to spend a request on a caller-supplied identifier. Staff verification payments and members' own
+      // purchases are both recorded when their page is created.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: ownership, error: ownershipError } = await supabaseAdmin
         .from("checkout_verification_sessions")
@@ -31,6 +29,17 @@ export const getCheckoutConfirmation = createServerFn({ method: "POST" })
       try { session = await stripe.checkout.sessions.retrieve(data.sessionId, { expand: ["customer"] }); }
       catch { return { error: "This payment does not belong to your account." }; }
       if (!checkoutSessionOwnedBy(session, context.userId)) return { error: "This payment does not belong to your account." };
+      if (session.metadata?.["verification_only"] === "true") {
+        // Only owners/admins can start verification payments, so only they may read one.
+        const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "owner"]);
+        if (roleError || !roles?.length) return { error: "This payment does not belong to your account." };
+      } else {
+        // A purchase: it must name orders, and every one must be the caller's own.
+        const orderIds = purchaseOrderIds(session.metadata);
+        if (!orderIds.length) return { error: "This payment does not belong to your account." };
+        const { data: mine, error: ordersError } = await context.supabase.from("orders").select("id").in("id", orderIds).eq("buyer_id", context.userId);
+        if (ordersError || (mine?.length ?? 0) !== orderIds.length) return { error: "This payment does not belong to your account." };
+      }
       return { status: paymentState(session.payment_status), test: !session.livemode };
     } catch (error) { return { error: getStripeErrorMessage(error) }; }
   });

@@ -674,6 +674,13 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       ? await createLiveWinCheckout(stripe.checkout.sessions, sessionParams, sessionKey)
       : await stripe.checkout.sessions.create(sessionParams, { idempotencyKey: sessionKey, ...quick });
     mark("page");
+    // Record who this payment page was made for, so the confirmation page can prove ownership before it
+    // asks the payment service anything. A failed record never blocks the payment; the order still settles.
+    {
+      const { error: recordError } = await (supabaseAdmin as any).from("checkout_verification_sessions")
+        .upsert({ session_id: session.id, user_id: userId, environment: data.environment }, { onConflict: "session_id", ignoreDuplicates: true });
+      if (recordError) console.error("[checkout] confirmation record not saved", recordError.code ?? recordError.message);
+    }
     productionTestKey = null; // the checkout exists and may be paid: its amount keeps counting
     const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id ?? null;
 
