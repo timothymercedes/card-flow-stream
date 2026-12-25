@@ -1,4 +1,5 @@
 import { labelPurchaseProblem } from "./labelEligibility";
+import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 import { resolveReturnAddress, recordShipmentAddresses, recordTradeShipmentAddresses } from "./returnAddresses.server";
 import { carrierKey } from "./teamTestEnvironment";
 import { createServerFn } from "@tanstack/react-start";
@@ -486,13 +487,15 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     const ep = parseEasyPostRate(data.rateId);
     // The quote must have been made from the return address the seller selected for this label.
     const ret = await resolveReturnAddress(supabaseAdmin, order.seller_id, data.returnAddressId);
-    const origin = { address_zip: ret.zip, address_country: ret.country };
+    const origin = { address_zip: ret.zip, address_country: ret.country, street1: ret.street1 };
+    let quotedAt: string | null = null;
     let labelAddresses: { from?: unknown; to?: unknown } = {};
     if (ep) {
       const { data: sellerAddr } = await supabaseAdmin.from("profiles").select("address_zip, address_country, allow_signature_waiver").eq("id", order.seller_id).single();
       sellerAllowsWaiver = !!(sellerAddr as any)?.allow_signature_waiver;
       const bound = await bindEasyPostRate(supabaseAdmin, order as any, origin, ep);
       quotedRate = bound.quotedRate;
+      quotedAt = bound.quotedAt;
       shipmentExtra = bound.signature ? { signature_confirmation: "STANDARD" } : {};
     } else {
       const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
@@ -515,6 +518,8 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       shipmentExtra = shipment?.extra ?? null;
       const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: origin });
       if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
+      if (!quotedFromSelectedAddress(shipment?.address_from?.street1, ret.street1)) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
+      quotedAt = shipment?.object_created ?? null;
       // PullBid Live picks the label: only the cheapest suitable option may be bought, whatever the
       // browser sends. Giveaway hosts pay the label themselves and may pick any.
       if (!(order as any).is_giveaway) {
@@ -569,6 +574,11 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     // click cannot pass this update while a purchase is pending or after tracking
     // exists. A refunded label clears tracking and returns to pending_shipment,
     // so the existing replacement workflow remains available.
+    // The buyer may have corrected the address after these rates were shown: such a quote would print the old address.
+    {
+      const { data: corrected } = await supabaseAdmin.from("shipment_events").select("created_at").eq("order_id", order.id).eq("source", "buyer_address_correction").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (quoteOlderThanCorrection(quotedAt, (corrected as { created_at?: string } | null)?.created_at)) throw new Error("The buyer updated the delivery address. Refresh rates and try again.");
+    }
     const { data: purchaseClaim, error: claimError } = await supabaseAdmin
       .from("orders")
       .update({ label_purchase_started_at: new Date().toISOString() } as any)

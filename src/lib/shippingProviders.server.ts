@@ -1,6 +1,7 @@
 // Server-only: which postage provider serves an order, EasyPost quotes and purchases for orders, prepaid letter
 // postage for envelopes, and the Owner's provider overview. Shippo's own calls stay in shippo.functions.ts.
 import { carrierKey } from "./teamTestEnvironment";
+import { quotedFromSelectedAddress } from "./shippoRateBinding";
 import { resolveReturnAddress, recordShipmentAddresses } from "./returnAddresses.server";
 import type { ReturnAddress } from "./returnAddresses";
 import { rateBoundToOrder } from "./shippoRateBinding";
@@ -98,7 +99,7 @@ type LabelOrder = { id: string; ship_zip?: string | null; ship_country?: string 
  * Before paying: the EasyPost rate must belong to a shipment quoted for this very order (seller's origin, buyer's
  * address), still unbought, and be the label PullBid Live allows (the cheapest, or the service the buyer paid for).
  */
-export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { address_zip?: string | null; address_country?: string | null } | null, ep: { shipmentId: string; rateId: string }) {
+export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { address_zip?: string | null; address_country?: string | null; street1?: string | null } | null, ep: { shipmentId: string; rateId: string }) {
   const refresh = new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
   const { settings } = await readProviderSettings(db);
   if (!settings.easypost || !easyPostKey(process.env)) throw new Error("That delivery option is no longer available. Refresh the options and pick again.");
@@ -108,6 +109,8 @@ export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { addr
   if (sh.reference !== `order:${order.id}`) throw refresh;
   const bound = rateBoundToOrder({ rateShipmentId: ep.shipmentId, shipment: { object_id: sh.id, address_from: sh.from_address ?? null, address_to: sh.to_address ?? null }, order, seller });
   if (!bound.ok) throw refresh;
+  // Same ZIP is not enough: the quote must come from the return address selected for this label.
+  if (seller?.street1 != null && !quotedFromSelectedAddress((sh.from_address as { street1?: string | null } | null)?.street1, seller.street1)) throw refresh;
   if (sh.postage_label?.label_url) throw new Error("A label already exists or another purchase is in progress. Do not buy another label.");
   const rates = toRates(sh);
   const chosen = rates.find((r) => r.objectId === easyPostRateId(ep.shipmentId, ep.rateId));
@@ -122,7 +125,7 @@ export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { addr
       throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
     }
   }
-  return { signature: sh.options?.["delivery_confirmation"] === "SIGNATURE", quotedRate: { object_id: chosen.objectId, amount: chosen.amount, provider: chosen.provider, servicelevel: { name: chosen.service } } };
+  return { quotedAt: (sh as { created_at?: string | null }).created_at ?? null, signature: sh.options?.["delivery_confirmation"] === "SIGNATURE", quotedRate: { object_id: chosen.objectId, amount: chosen.amount, provider: chosen.provider, servicelevel: { name: chosen.service } } };
 }
 
 export type ProviderTx = { status: "SUCCESS" | "ERROR"; messages?: { text: string }[]; object_id?: string; tracking_number?: string | null; tracking_url_provider?: string | null; label_url?: string | null; rate?: { object_id: string; amount: string; provider: string; servicelevel: { name: string } } };

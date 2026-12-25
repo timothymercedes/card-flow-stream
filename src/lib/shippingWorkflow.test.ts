@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addressSnapshot, pickReturnAddress, profileToReturnAddress, returnAddressProblem, NO_RETURN_ADDRESS, RETURN_ADDRESS_GONE, type SavedReturnAddressRow } from "./returnAddresses";
 import { deliveryAddressLocked, sellerShippingStages, SHIPPING_STAGES } from "./shippingStages";
 import { addressCorrectionProblem } from "./orderAddressCorrection";
+import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 
 const row = (over: Partial<SavedReturnAddressRow>): SavedReturnAddressRow => ({ id: "a", label: "Home", name: "Sam Seller", street1: "1 Main St", street2: null, city: "Buffalo", state: "NY", zip: "14201", country: "US", phone: null, is_default: false, validated_at: "2026-12-25T00:00:00Z", ...over });
 const profile = { full_name: "Sam Seller", address_line1: "5 Profile Rd", address_city: "Buffalo", address_state: "NY", address_zip: "14202", address_country: "US" };
@@ -75,5 +76,19 @@ describe("delivery address lock", () => {
     expect(addressCorrectionProblem({ ...order, label_purchase_started_at: "2026-12-25T00:00:00Z" }, "b", "NY", "US")).toBe(locked);
     expect(addressCorrectionProblem({ ...order, envelope_mailed_at: "2026-12-25T00:00:00Z" }, "b", "NY", "US")).toBe(locked);
     expect(addressCorrectionProblem({ ...order, tracking_number: "9400" }, "b", "NY", "US")).toBe(locked);
+  });
+});
+
+describe("a quote is bought only for the addresses it was made for", () => {
+  it("refuses a quote made from another return address in the same ZIP", () => {
+    expect(quotedFromSelectedAddress("1 Main St", "9 Shop Rd")).toBe(false);
+    expect(quotedFromSelectedAddress("1 MAIN ST.", "1 Main St")).toBe(true);
+    expect(quotedFromSelectedAddress(null, "1 Main St")).toBe(false);
+  });
+  it("refuses a quote made before the buyer corrected the delivery address", () => {
+    expect(quoteOlderThanCorrection("2026-12-25T10:00:00Z", "2026-12-25T10:05:00Z")).toBe(true);
+    expect(quoteOlderThanCorrection("2026-12-25T10:10:00Z", "2026-12-25T10:05:00Z")).toBe(false);
+    expect(quoteOlderThanCorrection("2026-12-25T10:00:00Z", null)).toBe(false);
+    expect(quoteOlderThanCorrection(null, "2026-12-25T10:05:00Z")).toBe(true);
   });
 });

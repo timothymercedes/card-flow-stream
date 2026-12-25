@@ -57,8 +57,8 @@ export async function recordTradeShipmentAddresses(db: Db, input: { tradeId: str
       if (printed?.ok && printed.body) { from = printed.body.from_address; to = printed.body.to_address; }
     }
     if (!to) {
-      const { data: trade } = await db.from("trades").select("from_user_id,to_user_id").eq("id", input.tradeId).maybeSingle();
-      const partner = trade ? (trade.from_user_id === input.senderId ? trade.to_user_id : trade.from_user_id) : null;
+      const { data: trade } = await db.from("trades").select("from_user,to_user").eq("id", input.tradeId).maybeSingle();
+      const partner = trade ? (trade.from_user === input.senderId ? trade.to_user : trade.from_user) : null;
       const { data: p } = partner ? await db.from("profiles").select(PROFILE).eq("id", partner).maybeSingle() : { data: null };
       to = { name: p?.full_name || "Trader", street1: p?.address_line1, city: p?.address_city, state: p?.address_state, zip: p?.address_zip, country: p?.address_country || "US" };
     }

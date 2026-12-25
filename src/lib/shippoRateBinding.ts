@@ -24,3 +24,16 @@ export function rateBoundToOrder(opts: {
   if (normCountry(from.country) !== normCountry(seller.address_country)) return { ok: false, reason: "origin_mismatch" };
   return { ok: true };
 }
+
+const normStreet = (v: unknown) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** The quote must have been made from the very return address selected for this label, not merely the same ZIP. */
+export function quotedFromSelectedAddress(quotedStreet: unknown, selectedStreet: unknown): boolean {
+  const q = normStreet(quotedStreet);
+  return !!q && q === normStreet(selectedStreet);
+}
+/** A quote made before the buyer's latest address correction must not be bought: its label would use the old address. */
+export function quoteOlderThanCorrection(quotedAt: unknown, correctedAt: unknown): boolean {
+  if (!correctedAt) return false;
+  const q = Date.parse(String(quotedAt ?? "")), c = Date.parse(String(correctedAt));
+  return !Number.isFinite(q) || (Number.isFinite(c) && c >= q);
+}
