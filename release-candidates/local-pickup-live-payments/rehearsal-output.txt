@@ -1,0 +1,132 @@
+psql:base-live-functions.sql:3: NOTICE:  relation "payment_environment_config" already exists, skipping
+PASS   1  before: the two payment steps this replaces, and the ID and database-kind checks it relies on, are byte-for-byte the ones live today -> pickup_checkout_open 380a6a7d0bc1969168aac592a8ed9de6
+pickup_checkout_paid 90d2a6a971fa76fdb5bbaf6e6561f391
+pickup_identity_reason f057312dbb2a917ccbdff5c604966734
+pickup_identity_valid 98662bda92c4bc042c301a7846649ca4
+pickup_identity_verified 69565424cba9cc0d60526a86cf37c8ce
+pickup_test_database_allowed 5a5c02890bcf7359f647584a8768f2ea
+PASS   2  apart from the three new tables, eleven new functions, two new triggers and the two replaced payment steps, nothing in the database changed (functions, permissions, triggers, tables, columns, rules) -> 0240dd14483dec9b0e3a91626d28d4fd / 0240dd14483dec9b0e3a91626d28d4fd
+PASS   3  applying changes no order, checkout, member approval, pickup setting or listing -> 0/0/98e490d67671a72f6cc0e712a6c2bf0a/12a0cd360464b8a1a3d938c198815cd0/0/3
+PASS   4  the replaced payment steps keep exactly the permissions they had (server only) -> pickup_checkout_open:{postgres=X/postgres,service_role=X/postgres} pickup_checkout_paid:{postgres=X/postgres,service_role=X/postgres}
+PASS   5  rehearsal rollback returns the database exactly to the state before the change -> 3ccf1aedfe0c1e5e3431ef0a83abaac4 / 3ccf1aedfe0c1e5e3431ef0a83abaac4
+PASS   6  after rollback the steps are again byte-for-byte the live ones -> pickup_checkout_open 380a6a7d0bc1969168aac592a8ed9de6
+pickup_checkout_paid 90d2a6a971fa76fdb5bbaf6e6561f391
+pickup_identity_reason f057312dbb2a917ccbdff5c604966734
+pickup_identity_valid 98662bda92c4bc042c301a7846649ca4
+pickup_identity_verified 69565424cba9cc0d60526a86cf37c8ce
+pickup_test_database_allowed 5a5c02890bcf7359f647584a8768f2ea
+PASS   7  the change applies cleanly again after a rollback
+PASS   8  both switches start off -> false/false/3
+PASS   9  no history line is written by applying -> 0
+PASS  10  with the switch off, the server itself cannot start a real pickup payment -> ERROR: real pickup payments are not released
+PASS  11  a test pickup payment is refused on this database exactly as today -> ERROR: Test pickup payments require the isolated testing database
+PASS  12  any other kind of payment is refused -> ERROR: real pickup payments are not released
+PASS  13  a payment with no kind is refused -> ERROR: real pickup payments are not released
+PASS  14  the server cannot write a real checkout row around the step -> ERROR: real pickup payments are not released
+PASS  15  the server cannot write a test checkout row on this database -> ERROR: Test pickup payments require the isolated testing database
+PASS  16  with the switch off, a paid ID check cannot start -> ERROR: PICKUP_ID_CHECKS_CLOSED: ID checks are not open yet
+PASS  17  an ID check with test documents cannot start on this database -> ERROR: PICKUP_ID_CHECKS_CLOSED: ID checks are not available here
+PASS  18  no order, checkout or ID check was created by the refused attempts -> 0/0/0
+PASS  19  visitors cannot read the switches -> ERROR: permission denied for table pickup_payment_release
+PASS  20  members cannot read the switches -> ERROR: permission denied for table pickup_payment_release
+PASS  21  members cannot change the switches directly -> ERROR: permission denied for table pickup_payment_release
+PASS  22  the server cannot change the switches directly -> ERROR: permission denied for table pickup_payment_release
+PASS  23  members cannot read ID check records -> ERROR: permission denied for table pickup_identity_checks
+PASS  24  visitors cannot read ID check records -> ERROR: permission denied for table pickup_identity_checks
+PASS  25  the server cannot write an ID check result around the steps -> ERROR: permission denied for table pickup_identity_checks
+PASS  26  members cannot ask whether real payments are open -> ERROR: permission denied for function pickup_live_payments_enabled
+PASS  27  visitors cannot ask whether ID checks are open -> ERROR: permission denied for function pickup_paid_id_checks_enabled
+PASS  28  the server can ask, and both answers are no -> falsefalse
+PASS  29  a member cannot start an ID check by calling the step directly -> ERROR: permission denied for function pickup_identity_check_start
+PASS  30  a member cannot record their own ID check as passed -> ERROR: permission denied for function pickup_identity_check_finish
+PASS  31  a visitor cannot record an ID check result -> ERROR: permission denied for function pickup_identity_check_finish
+PASS  32  visitors cannot open real payments -> ERROR: permission denied for function owner_set_pickup_release
+PASS  33  a member cannot open real payments -> ERROR: Only the Owner can open or close Local Pickup payments and ID checks
+PASS  34  an administrator cannot open real payments -> ERROR: Only the Owner can open or close Local Pickup payments and ID checks
+PASS  35  an administrator cannot open paid ID checks -> ERROR: Only the Owner can open or close Local Pickup payments and ID checks
+PASS  36  an administrator cannot change the ID check limit -> ERROR: Only the Owner can open or close Local Pickup payments and ID checks
+PASS  37  an administrator cannot read the release figures -> ERROR: Only the Owner can read the Local Pickup release
+PASS  38  the Owner without the personal staff code unlocked cannot open real payments, even by calling the step directly -> ERROR: Enter your staff authorization code to continue
+PASS  39  the Owner without the code unlocked cannot change the ID check limit -> ERROR: Enter your staff authorization code to continue
+PASS  40  the Owner must write a note -> ERROR: Write a note of at least 10 characters
+PASS  41  the Owner must name payments or ID checks -> ERROR: Choose payments or ID checks
+PASS  42  the ID check limit stays between 1 and 10 -> ERROR: The limit must be between 1 and 10
+PASS  43  refused attempts changed nothing -> falsefalse/3/0
+PASS  44  the Owner reads the release: everything closed, nothing sold or checked -> false/false/true/0/0
+PASS  45  the Owner opens paid ID checks -> true
+PASS  46  opening ID checks did not open payments -> falsetrue
+PASS  47  real payments are still refused -> ERROR: real pickup payments are not released
+PASS  48  a member whose ID is already approved is not sent to pay for another check -> ERROR: PICKUP_ID_ALREADY_VERIFIED: your ID is already verified
+PASS  49  someone who is not a member cannot start a check -> ERROR: member not found
+PASS  50  a member without an approved ID starts a real check -> false
+PASS  51  starting again continues the same check instead of opening a second one -> true/1
+PASS  52  the provider reference is saved once -> true
+PASS  53  a different reference cannot replace it -> ERROR: this ID check cannot take a reference
+PASS  54  a result for an unknown check is refused -> ERROR: ID check not found
+PASS  55  an unknown result is refused -> ERROR: unknown ID check result
+PASS  56  a failed check approves nothing -> failed/false/none
+PASS  57  the same result arriving twice changes nothing -> true/failed
+PASS  58  a failed check that is later reported as passed still approved nothing -> none/false
+PASS  59  second check: started and failed -> truefailed
+PASS  60  third check: the provider passes an expired document, which is recorded as failed -> truefailed
+PASS  61  the expired document approved nothing and says why -> none/document_expired
+PASS  62  after three failed checks in 30 days a fourth is refused (each one is billed) -> ERROR: PICKUP_ID_CHECK_LIMIT: too many failed ID checks in the last 30 days
+PASS  63  the Owner raises the limit to four -> 4
+PASS  64  fourth check: started -> true
+PASS  65  fourth check: passes with a document valid for two more years -> verified/true
+PASS  66  the pass approved the member, with the provider, its reference and the expiry date on record -> approved/stripe_identity/vs_live_21d/true/1
+PASS  67  the pass arriving a second time adds nothing -> true/1
+PASS  68  the approved member is not sent to pay for another check -> ERROR: PICKUP_ID_ALREADY_VERIFIED: your ID is already verified
+PASS  69  staff require a new ID check (existing step), and the member may then start one -> false/false
+PASS  70  that new check passes and the member counts as verified again -> true/true
+PASS  71  another member starts a check while ID checks are open -> true
+PASS  72  the Owner closes paid ID checks -> false
+PASS  73  no new paid check can start once closed -> ERROR: PICKUP_ID_CHECKS_CLOSED: ID checks are not open yet
+PASS  74  the check already under way is still recorded when it passes -> verified/true
+PASS  75  the Owner sees the real ID checks: six finished, three passed, none open -> 6/3/0/4
+PASS  76  with ID checks done but payments closed, a verified buyer still cannot pay -> ERROR: real pickup payments are not released
+PASS  77  the Owner opens real pickup payments -> true
+PASS  78  a test payment is still refused on this database -> ERROR: Test pickup payments require the isolated testing database
+PASS  79  the seller of an item must have an approved ID -> ERROR: this seller cannot offer local pickup right now
+PASS  80  a buyer without an approved ID cannot pay -> ERROR: verify your ID before paying for a local pickup
+PASS  81  a verified buyer gets the price for a real pickup: item 50.00 + fee 1.00 + card 1.90 + tax 4.38 -> 5728
+PASS  82  the checkout is a real one, the order waits for payment and carries the pickup state for the Tax Center (never the street address) -> live/quoted/pending/NY/Buffalo/In-person handover (no shipping)
+PASS  83  a real checkout can never be turned into a test one -> ERROR: PICKUP_ENVIRONMENT_FIXED: a pickup checkout cannot change between test and real
+PASS  84  a test payment notice cannot settle the real checkout -> ERROR: Test pickup payments require the isolated testing database
+PASS  85  a payment of the wrong amount is refused (the server then sends it back) -> ERROR: PICKUP_PAYMENT_REJECTED: the payment does not match the price shown
+PASS  86  the real payment of the exact price settles the pickup -> false
+PASS  87  the same payment notice arriving again changes nothing -> true
+PASS  88  paid once: order paid, protected pickup started, sales tax set apart as real, protection fee in the Verification Fund -> paid/1/live:438/1
+PASS  89  a second verified buyer reaches the payment page -> 5728
+PASS  90  the Owner closes real pickup payments -> false
+PASS  91  no new real checkout can start once closed -> ERROR: real pickup payments are not released
+PASS  92  the payment already under way is still accepted, never left unexplained -> false
+PASS  93  the Owner sees two real pickups paid, 114.56 received, none waiting -> false/2/11456/0
+PASS  94  the Owner opens real pickup payments again -> true
+PASS  95  with the Local Pickup programme off, open payments start nothing -> ERROR: local pickup protection is switched off
+PASS  96  every change the Owner made is on record with its note -> id_checks=on,id_check_limit=4,id_checks=off,payments=on,payments=off,payments=on
+PASS  97  the record cannot be edited, even by the server -> ERROR: permission denied for table pickup_payment_release_history
+PASS  98  nor by a database administrator -> ERROR: Local Pickup release history cannot be changed or removed
+PASS  99  on the testing database a real pickup payment is refused even with the switch on -> ERROR: real pickup payments are not released
+PASS 100  on the testing database a real payment notice is refused -> ERROR: real pickup payments are not taken on this database
+PASS 101  on the testing database a real ID check cannot start -> ERROR: PICKUP_ID_CHECKS_CLOSED: ID checks are not available here
+PASS 102  there a test pickup payment works exactly as before -> 5728/false
+PASS 103  there an ID check with test documents needs no switch -> true/true
+PASS 104  and it is recorded as a test check -> stripe_identity_test
+PASS 105  back on this database, a result for that test check is refused -> ERROR: this ID check cannot take a reference
+PASS 106  test figures never reach the Owner's real totals -> 2/3
+PASS 107  a member starts a real ID check just before the switch-off -> true
+PASS 108  a buyer reaches the payment page just before the switch-off -> 5728
+PASS 109  switch-off keeps every order, checkout, ID check, tax line and approval exactly as it was -> 4/7b52bc5d03a502d8800db3aff7876923/d828a9baf612c19a7050c801992a7235/3/3
+PASS 110  switch-off closes both switches and records it -> falsefalse/2
+PASS 111  after switch-off the Owner control cannot reopen anything -> ERROR: permission denied for function owner_set_pickup_release
+PASS 112  after switch-off no new real pickup payment can start -> ERROR: real pickup payments are not released
+PASS 113  after switch-off no new paid ID check can start -> ERROR: PICKUP_ID_CHECKS_CLOSED: ID checks are not open yet
+PASS 114  after switch-off the payment already under way is still accepted -> false
+PASS 115  after switch-off the ID check already under way is still recorded -> verified
+PASS 116  after switch-off the Owner still sees the real figures -> false/false/3/4
+PASS 117  undoing the switch-off gives the Owner the control back, still closed until the Owner opens it -> ERROR: permission denied for table pickup_payment_release
+PASS 118  and the control itself answers again -> false/false
+PASS 119  the destructive rollback refuses to run once real records exist -> psql:rollback.sql:9: ERROR:  Real pickup payments or ID checks exist. Use recovery.sql; this rollback is for rehearsals only.
+PASS 120  after the refused rollback every record and both switches are still there -> 3/7/true
+ALL 120 CHECKS PASSED

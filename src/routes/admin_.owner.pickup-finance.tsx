@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getPickupOwnerFinanceFn, recordFundOutflowFn, setPickupSettingsFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, FUND_LABELS, money, type OwnerFinanceView } from "@/lib/pickupCenter";
 import { getPickupSalesFn } from "@/lib/pickupCheckout.functions";
+import { PickupPaymentRelease } from "@/components/pickup/PickupPaymentRelease";
 import { getShippingRecoveryFn, setShippingRecoveryFn } from "@/lib/shippingRecovery.functions";
 
 export const Route = createFileRoute("/admin_/owner/pickup-finance")({
@@ -201,7 +202,7 @@ function PickupFinance() {
                 {known ? <Panel title="Programme settings (Owner only)"><SettingsEditor d={d} onDone={reload} /></Panel> : null}
                 <Link to="/admin/pickup-protection" className="inline-block text-sm text-primary">Open the Pickup Protection Center</Link>
               </TabsContent>
-              <TabsContent value="sales"><PickupSales /></TabsContent>
+              <TabsContent value="sales" className="space-y-4"><PickupPaymentRelease /><PickupSales /></TabsContent>
             </Tabs>
           </>
         )}

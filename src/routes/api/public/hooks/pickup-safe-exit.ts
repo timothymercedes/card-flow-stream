@@ -17,15 +17,20 @@ export const Route = createFileRoute("/api/public/hooks/pickup-safe-exit")({
         const { purgeExpiredSelfies } = await import("@/lib/pickupSelfie.server");
         const selfies = await purgeExpiredSelfies(supabaseAdmin).catch(() => ({ deleted: 0, kept: 0 }));
         // Same tick: settle any Local Pickup payment whose signed notice did not arrive (read back from the card processor).
-        let payments: object = { checked: 0 };
+        let payments: object = { checked: 0 }, idChecks: object = { checked: 0 };
         try {
-          const { teamTestBackend } = await import("@/lib/teamTestEnvironment");
-          if (teamTestBackend(process.env)) {
-            const [{ recoverPickupPayments }, { createStripeClient }] = await Promise.all([import("@/lib/pickupCheckout.server"), import("@/lib/paymentClients.server")]);
-            payments = await recoverPickupPayments(supabaseAdmin, createStripeClient("sandbox"));
+          // The payment account of this address only: real on the published site, test on the separate test backend.
+          const [{ pickupCheckoutStatus, pickupSettleOpen }, { recoverPickupPayments }, { createStripeClient }] = await Promise.all([import("@/lib/pickupRelease.server"), import("@/lib/pickupCheckout.server"), import("@/lib/paymentClients.server")]);
+          const here = await pickupCheckoutStatus(supabaseAdmin as never);
+          if (here.environment && await pickupSettleOpen(here.environment)) {
+            const stripe = createStripeClient(here.environment);
+            payments = await recoverPickupPayments(supabaseAdmin, stripe, here.environment);
+            // Same tick: record ID check results for members who did not come back to the page.
+            const { recoverIdentityChecks } = await import("@/lib/pickupIdentity.server");
+            idChecks = await recoverIdentityChecks(supabaseAdmin, stripe as never, here.environment);
           }
         } catch (e) { console.error("[pickup-safe-exit] payment recovery", (e as Error).message); }
-        return Response.json({ ok: true, ...(data as object), selfies, payments });
+        return Response.json({ ok: true, ...(data as object), selfies, payments, idChecks });
       }),
     },
   },

@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PickupCard } from "@/components/pickup/PickupCard";
 import { ExploreNearby } from "@/components/pickup/ExploreNearby";
 import { PickupSelling } from "@/components/pickup/PickupSelling";
+import { PickupIdCheck } from "@/components/pickup/PickupIdCheck";
 import { ProgrammeNotice, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { getPickupsFn } from "@/lib/pickupCenter.functions";
@@ -49,6 +50,7 @@ function PickupCenter() {
         ) : (
           <>
             {data && <ProgrammeNotice state={data.state} />}
+            <PickupIdCheck onVerified={reload} />
             <Tabs value={tab} onValueChange={(v) => navigate({ to: ".", search: { tab: v }, replace: true })}>
               <TabsList className="flex h-auto flex-wrap justify-start">
                 <TabsTrigger value="explore">{tx("Explore Nearby")}</TabsTrigger>

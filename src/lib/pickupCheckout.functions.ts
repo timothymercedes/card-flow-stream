@@ -3,33 +3,49 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 
-/** Local Pickup checkout. Test Mode only: this file never asks for a real payment, and the database refuses one as well. */
-async function tools() {
-  const { teamTestBackend } = await import("./teamTestEnvironment");
-  if (!teamTestBackend(process.env)) throw new Error("Local Pickup checkout isn't open yet.");
+/**
+ * Local Pickup checkout. The payment account is the one this address uses (real on the published site, test elsewhere);
+ * a caller never chooses it. Starting a checkout needs it to be open (the Owner's switch for real payments, the separate
+ * test backend for test ones); reading a receipt or refunding a payment already made only needs the right address.
+ */
+async function tools(need: "start" | "settle" = "settle") {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { pickupCheckoutStatus, pickupSettleOpen } = await import("./pickupRelease.server");
+  const status = await pickupCheckoutStatus(supabaseAdmin as never);
+  if (!status.environment || (need === "start" ? !status.open : !(await pickupSettleOpen(status.environment)))) throw new Error("Local Pickup checkout isn't open yet.");
   const { createStripeClient } = await import("@/lib/paymentClients.server");
-  return { db: supabaseAdmin, stripe: createStripeClient("sandbox"), c: await import("./pickupCheckout.server") };
+  return { db: supabaseAdmin, stripe: createStripeClient(status.environment), environment: status.environment, c: await import("./pickupCheckout.server") };
 }
+
+/** Which payment account Local Pickup uses at this address and whether a checkout may start, for the checkout page. */
+export const getPickupCheckoutStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { pickupCheckoutStatus } = await import("./pickupRelease.server");
+  return pickupCheckoutStatus(supabaseAdmin as never);
+});
 const order = (d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d);
 
 export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ listingId: z.string().uuid(), policyAccepted: z.boolean(), useCredit: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { db, stripe, c } = await tools();
+    let t: Awaited<ReturnType<typeof tools>>;
+    try { t = await tools("start"); } catch { return { ok: false as const, unavailable: true, error: "Local Pickup checkout isn't open yet." }; }
+    const { db, stripe, c, environment } = t;
     const origin = trustedCheckoutOrigin(process.env["PUBLIC_APP_URL"]);
     let customerId: string | undefined;
     try {
       const { resolveOwnedCustomer } = await import("./stripeOwnership");
-      customerId = await resolveOwnedCustomer(stripe, context.userId, (context.claims as { email?: string } | undefined)?.email ?? null, "sandbox");
+      customerId = await resolveOwnedCustomer(stripe, context.userId, (context.claims as { email?: string } | undefined)?.email ?? null, environment);
     } catch { return { ok: false as const, unavailable: false, error: "The payment form couldn't be opened. No payment was taken. Please try again." }; }
     // Existing rules, unchanged: weekly tiered seller commission (kept on record only where test payments may settle orders,
     // otherwise a read-only estimate) and the buyer-paid card-processing line Marketplace checkout uses. No Marketplace buyer fee.
     const { allocateOrderCommissions } = await import("./feePolicy.server");
     const { calculateFees } = await import("./stripe.server");
     const { teamTestBackend } = await import("./teamTestEnvironment");
+    // A real sale takes its place in the seller's commission tier; a test one does only on the separate test backend.
+    const keepCommission = environment === "live" || teamTestBackend(process.env);
     const charges: import("./pickupCheckout.server").PickupCharges = async (x) => {
-      const commissionCents = (await allocateOrderCommissions(db, x.sellerId, [{ id: x.orderId, itemCents: x.merchandiseCents }], teamTestBackend(process.env))).get(x.orderId) ?? 0;
+      const commissionCents = (await allocateOrderCommissions(db, x.sellerId, [{ id: x.orderId, itemCents: x.merchandiseCents }], keepCommission)).get(x.orderId) ?? 0;
       // Commission is worked out on the item price alone: the 2% protection fee is never part of its base and is recorded apart.
       // Wallet credit pays part of the price, so the card-processing line covers only what the card pays.
       const extra = x.protectionFeeCents + x.taxCents - x.creditCents;
@@ -38,7 +54,7 @@ export const startPickupCheckoutFn = createServerFn({ method: "POST" }).middlewa
       // not be asked to pay processing: the buyer's card-processing line is zero and PullBid Live absorbs the cost.
       return { commissionCents, processingFeeCents: fees.buyerProcessingFee };
     };
-    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment: "sandbox", policyAccepted: data.policyAccepted, useCredit: data.useCredit, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
+    const r = await c.startPickupCheckout(db, stripe, { buyerId: context.userId, listingId: data.listingId, environment, policyAccepted: data.policyAccepted, useCredit: data.useCredit, customerId, charges, returnUrl: `${origin}/pickup/receipt/{ORDER}?session_id={CHECKOUT_SESSION_ID}` });
     return r;
   });
 export const cancelPickupCheckoutFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(order)

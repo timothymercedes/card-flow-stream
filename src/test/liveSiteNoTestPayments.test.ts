@@ -76,7 +76,7 @@ describe("one payment environment per address", () => {
   it("no page loads a test payment form before the server says the address is a test address", () => {
     for (const file of ["src/routes/bazaar.checkout.tsx", "src/routes/pickup_.checkout.$listingId.tsx", "src/routes/admin.checkout-test.tsx", "src/components/StripeCheckout.tsx"]) {
       const source = readFileSync(file, "utf8");
-      expect(source).toMatch(/useCheckoutEnvironment|useBazaarCheckoutStatus/);
+      expect(source).toMatch(/useCheckoutEnvironment|useBazaarCheckoutStatus|getPickupCheckoutStatus/);
       expect(source).not.toMatch(/^const stripePromise = .*sandbox/m);
       expect(source).not.toContain('?? "sandbox"');
     }
