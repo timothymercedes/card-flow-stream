@@ -1,0 +1,15 @@
+select t('L.1 a signed-in member cannot run live-win recovery', '00000000-0000-0000-0000-0000000000b1', $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000101', true)::text$$, 'ERROR: permission denied%');
+select t('L.2 without the card processor all-clear nothing happens', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000101', false)->>'why'$$, 'provider_unconfirmed');
+select t('L.3 a win 40 minutes after the show is still inside 3 hours', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000101', true)->>'why'$$, 'window_open');
+select t('L.4 a win 2 hours after the show is still inside 3 hours', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000102', true)->>'why'$$, 'window_open');
+select t('L.5 a paid win is never expired', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000104', true)->>'why'$$, 'not_unpaid');
+select t('L.6 a Marketplace order is not a live win', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000106', true)->>'why'$$, 'not_a_live_win');
+select t('L.7 rehearsal moves one show beyond 3 hours', null, $$update public.live_streams set ended_at = now() - interval '4 hours' where id = '00000000-0000-0000-0000-0000000000e1' returning id::text$$, '00000000-0000-0000-0000-0000000000e1');
+select t('L.8 the overdue unpaid win expires', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000101', true)->>'item_returned'$$, 'true');
+select t('L.9 the order is closed with its reason', null, $$select status || '/' || payment_status || '/' || cancel_reason from public.orders where id = '00000000-0000-0000-0000-000000000101'$$, 'cancelled/cancelled/unpaid_win_expired');
+select t('L.10 the queued item is returned with no winner', null, $$select status || '/' || coalesce(winner_id::text, 'none') from public.auction_queue where id = '00000000-0000-0000-0000-0000000000c1'$$, 'queued/none');
+select t('L.11 a second expiry changes nothing', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000101', true)->>'why'$$, 'not_unpaid');
+select t('L.12 the buyer notice says 3 hours', null, $$select (body like '%within 3 hours after the show ended%')::text from public.notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and body like '%Charizard%'$$, 'true');
+select t('L.13 a charge cannot start on an expired win', null, $$select public.claim_live_win_payment('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000b1')::text$$, 'false');
+select t('L.14 a charge in progress still blocks expiry', null, $$select public.claim_live_win_payment('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-0000000000b1')::text$$, 'true');
+select t('L.15 the in-progress win is kept', null, $$select public.expire_unpaid_live_win('00000000-0000-0000-0000-000000000105', true)->>'why'$$, 'payment_in_progress');

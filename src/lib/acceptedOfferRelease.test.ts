@@ -7,8 +7,8 @@ const START = "2026-12-10T00:00:00Z";
 const buyer = "00000000-0000-4000-8000-00000000000b", other = "00000000-0000-4000-8000-00000000000c";
 const at = (iso: string) => Date.parse(iso);
 
-describe("accepted offer: the 30-minute payment time", () => {
-  it("is 30 minutes", () => expect(OFFER_PAY_WINDOW_MINUTES).toBe(30));
+describe("accepted offer: the 3-hour payment time", () => {
+  it("is 3 hours", () => expect(OFFER_PAY_WINDOW_MINUTES).toBe(180));
   it("has no deadline while the setting is missing or unreadable", () => {
     expect(parseExpiryStart(undefined)).toBeNull();
     expect(parseExpiryStart("soon")).toBeNull();
@@ -18,10 +18,10 @@ describe("accepted offer: the 30-minute payment time", () => {
     expect(offerPayDeadline("2026-12-07T16:12:20Z", START)).toBeNull();
     expect(offerPastDeadline("2026-12-07T16:12:20Z", START, at("2026-12-20T00:00:00Z"))).toBe(false);
   });
-  it("gives an offer accepted afterwards exactly 30 minutes", () => {
-    expect(offerPayDeadline("2026-12-10T10:00:00Z", START)?.toISOString()).toBe("2026-12-10T10:30:00.000Z");
-    expect(offerPastDeadline("2026-12-10T10:00:00Z", START, at("2026-12-10T10:29:59Z"))).toBe(false);
-    expect(offerPastDeadline("2026-12-10T10:00:00Z", START, at("2026-12-10T10:30:00Z"))).toBe(true);
+  it("gives an offer accepted afterwards exactly 3 hours", () => {
+    expect(offerPayDeadline("2026-12-10T10:00:00Z", START)?.toISOString()).toBe("2026-12-10T13:00:00.000Z");
+    expect(offerPastDeadline("2026-12-10T10:00:00Z", START, at("2026-12-10T12:59:59Z"))).toBe(false);
+    expect(offerPastDeadline("2026-12-10T10:00:00Z", START, at("2026-12-10T13:00:00Z"))).toBe(true);
   });
 });
 
@@ -133,17 +133,17 @@ describe("accepted offer: the timed release", () => {
   });
   it("releases an unpaid offer as 'expired' with no buyer named", async () => {
     const { db, rpcCalls } = fakeDb({});
-    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T10:31:00Z"), stripes: [] })).toEqual({ enabled: true, checked: 1, released: 1, kept: {} });
+    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T13:01:00Z"), stripes: [] })).toEqual({ enabled: true, checked: 1, released: 1, kept: {} });
     expect(rpcCalls[0]).toMatchObject({ _buyer_id: null, _reason: "expired" });
   });
   it("skips an offer that has been paid", async () => {
     const { db, rpcCalls } = fakeDb({ orders: [{ id: "order-1", payment_status: "paid", stripe_payment_intent_id: "pi_1" }] });
-    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T10:31:00Z"), stripes: [] })).toMatchObject({ checked: 0, released: 0 });
+    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T13:01:00Z"), stripes: [] })).toMatchObject({ checked: 0, released: 0 });
     expect(rpcCalls).toHaveLength(0);
   });
   it("keeps the offer and reports why when a payment is in progress", async () => {
     const { db } = fakeDb({});
     const { stripe } = fakeStripe([{ id: "cs_1", status: "complete", payment_status: "unpaid", metadata: { order_ids: "order-1" } }]);
-    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T10:31:00Z"), stripes: [stripe] })).toEqual({ enabled: true, checked: 1, released: 0, kept: { payment_processing: 1 } });
+    expect(await expireDueAcceptedOffers(db, { setting: START, nowMs: at("2026-12-10T13:01:00Z"), stripes: [stripe] })).toEqual({ enabled: true, checked: 1, released: 0, kept: { payment_processing: 1 } });
   });
 });

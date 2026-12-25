@@ -55,7 +55,7 @@ export function VaultOfferDialog({ target, onClose }: { target: VaultOfferTarget
           </div>
           <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
             <li>{tx("Sending an offer charges nothing. You pay only at checkout, after an offer is accepted.")}</li>
-            <li>{whole ? tx("If accepted, the items are held for you and you have 30 minutes to pay. Shipping and sales tax are added at checkout.") : tx("If accepted, the item is held for you and you have 30 minutes to pay. Shipping and sales tax are added at checkout.")}</li>
+            <li>{whole ? tx("If accepted, the items are held for you and you have 3 hours to pay. Shipping and sales tax are added at checkout.") : tx("If accepted, the item is held for you and you have 3 hours to pay. Shipping and sales tax are added at checkout.")}</li>
             {whole && <li>{tx("The owner's list can change before they answer. An acceptance holds every listed item together, or none.")}</li>}
           </ul>
           <div className="flex justify-end gap-2">

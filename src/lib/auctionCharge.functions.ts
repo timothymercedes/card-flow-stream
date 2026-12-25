@@ -193,7 +193,7 @@ async function performCharge(opts: {
     }
   }
 
-  // An unpaid win can be closing at this very moment (30 minutes after its show ended). The charge claims its
+  // An unpaid win can be closing at this very moment (3 hours after its show ended). The charge claims its
   // order first, so the two steps take turns in the database and a closed win can never be charged. Until the
   // recovery package is installed the claim does not exist and the charge proceeds exactly as before.
   try {

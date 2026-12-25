@@ -28,8 +28,8 @@ describe("Marketplace counteroffers", () => {
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/not charged/);
   });
-  it("accepting a counteroffer starts the 30-minute payment window", () => {
-    expect(buyerAnswerResult({ ok: true }, true).message).toMatch(/30 minutes/);
+  it("accepting a counteroffer starts the 3-hour payment window", () => {
+    expect(buyerAnswerResult({ ok: true }, true).message).toMatch(/3 hours/);
     expect(buyerAnswerResult({ ok: true }, false).message).toBe("Counteroffer declined.");
   });
   it("an open offer past its time shows as expired, and accepted is not paid until the order is", () => {
@@ -65,22 +65,22 @@ describe("the buyer's own counteroffer", () => {
   });
 });
 
-import { BUYER_COUNTER_LIMIT, NEGOTIATION_MINUTES, negotiationFacts, timeLeft, buyerCounterResult as counterReply } from "./listingCounter";
+import { BUYER_COUNTER_LIMIT, negotiationFacts, timeLeft, buyerCounterResult as counterReply } from "./listingCounter";
 
-describe("negotiation window and counteroffer limit (owner rules Dec 9 2026)", () => {
+describe("fresh counteroffer windows and the counteroffer limit (owner rules Dec 25 2026)", () => {
   const at = (m: number) => new Date(Date.UTC(2026, 11, 9, 15, m)).toISOString();
   const step = (event: string, amountCents: number, previousCents: number | null, m: number) => ({ event, amountCents, previousCents, at: at(m) });
-  it("gives one 30-minute window and three buyer counteroffers", () => {
-    expect(NEGOTIATION_MINUTES).toBe(30);
+  it("keeps three buyer counteroffers", () => {
     expect(BUYER_COUNTER_LIMIT).toBe(3);
   });
   it("does not count the buyer's original offer as a counteroffer", () => {
     const f = negotiationFacts([step("offered", 3500, null, 0)]);
     expect(f).toMatchObject({ started: false, originalCents: 3500, buyerCountersUsed: 0, countersLeft: 3 });
   });
-  it("starts the window at the seller's first counteroffer and never moves it", () => {
+  it("starts a fresh window at every counteroffer", () => {
     const f = negotiationFacts([step("offered", 3500, null, 0), step("seller_countered", 4200, 3500, 5), step("buyer_countered", 3800, 3500, 12), step("seller_countered", 4000, 3800, 14)]);
     expect(f.startedAt).toBe(at(5));
+    expect(f.windowStartedAt).toBe(at(14));
     expect(f).toMatchObject({ started: true, originalCents: 3500, buyerCountersUsed: 1, countersLeft: 2 });
   });
   it("leaves the buyer no counteroffer after the third", () => {

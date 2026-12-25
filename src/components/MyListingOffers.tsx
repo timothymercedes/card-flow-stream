@@ -11,7 +11,8 @@ import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { useHashHighlight } from "@/hooks/useHashHighlight";
 import { buyerAnswerCounter, buyerCounterOffer, getMyListingOffers } from "@/lib/listingCounter.functions";
 import { cancelAcceptedOffer } from "@/lib/acceptedOfferCheckout.functions";
-import { buyerCounterCheck, type BuyerOfferRow, type BuyerOfferState } from "@/lib/listingCounter";
+import { buyerCounterCheck, type BuyerOfferRow, type BuyerOfferState, type OfferLength } from "@/lib/listingCounter";
+import { OfferDurationPicker } from "@/components/OfferDurationPicker";
 import { tx } from "@/lib/phase2Text";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
@@ -37,10 +38,11 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
   }
   const [counterFor, setCounterFor] = useState<string | null>(null);
   const [counterText, setCounterText] = useState("");
+  const [counterHours, setCounterHours] = useState<OfferLength>(24);
   async function sendCounter(r: BuyerOfferRow, cents: number) {
     setBusy(r.offerId);
     try {
-      const res = await counter({ data: { offerId: r.offerId, cents } });
+      const res = await counter({ data: { offerId: r.offerId, cents, hours: counterHours } });
       if (res.ok) { toast.success(res.message); setCounterFor(null); } else toast.error(res.message);
     } catch { toast.error(tx("That did not go through. Nothing was changed and you were not charged.")); }
     finally { setBusy(null); void refresh(); }
@@ -93,7 +95,7 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
                   <div className="space-y-2">
                     <div className="grid grid-cols-3 gap-2">
                       <Button size="sm" variant="outline" disabled={busy === r.offerId} onClick={() => void respond(r, false)}><X className="mr-1 h-3 w-3" />{tx("Decline")}</Button>
-                      <Button size="sm" variant="secondary" disabled={busy === r.offerId || facts?.countersLeft === 0} onClick={() => { setCounterText(""); setCounterFor(counterFor === r.offerId ? null : r.offerId); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counteroffer")}</Button>
+                      <Button size="sm" variant="secondary" disabled={busy === r.offerId || facts?.countersLeft === 0} onClick={() => { setCounterText(""); setCounterHours(24); setCounterFor(counterFor === r.offerId ? null : r.offerId); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counteroffer")}</Button>
                       <Button size="sm" disabled={busy === r.offerId} onClick={() => void respond(r, true)}>{busy === r.offerId ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />{tx("Accept")} {money(r.counterCents)}</>}</Button>
                     </div>
                     {facts?.countersLeft === 0 && <p className="text-[11px] text-muted-foreground">{tx("You have used all three counteroffers. You can accept or decline the seller's latest price.")}</p>}
@@ -103,12 +105,13 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
                         <form className="flex flex-wrap items-center gap-2" data-testid="buyer-counter-form" onSubmit={(e) => { e.preventDefault(); if (check.ok) void sendCounter(r, check.cents); }}>
                           <label className="sr-only" htmlFor={`buyer-counter-${r.offerId}`}>{tx("Your price (USD)")}</label>
                           <input id={`buyer-counter-${r.offerId}`} inputMode="decimal" autoComplete="off" placeholder="0.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" />
+                          <div className="basis-full"><OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={busy === r.offerId} /></div>
                           <Button type="submit" size="sm" disabled={!check.ok || busy === r.offerId}>{tx("Send counteroffer")}</Button>
-                          <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : tx("Between your last offer and the seller's price. Sending it does not add time. Nothing is held or charged until one side accepts.")}</p>
+                          <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : tx("Between your last offer and the seller's price. Sending it starts a fresh window with the length you choose. Nothing is held or charged until one side accepts.")}</p>
                         </form>
                       );
                     })()}
-                    <p className="text-[11px] text-muted-foreground">{tx("Accepting holds the item for you and starts a 30-minute payment window. You are charged only when you pay at checkout.")}</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Accepting holds the item for you and starts a 3-hour payment window. You are charged only when you pay at checkout.")}</p>
                   </div>
                 )} />
             )}

@@ -10,8 +10,8 @@ type Db = any;
 const missing = (e: { code?: string } | null) => !!e && (e.code === "PGRST202" || e.code === "42883" || e.code === "PGRST205" || e.code === "42P01");
 const toCents = (v: unknown) => { const n = Math.round(Number(v ?? 0) * 100); return Number.isFinite(n) && n > 0 ? n : 0; };
 
-export async function counterAsSeller(db: Db, offerId: string, cents: number): Promise<CounterResult> {
-  const { data, error } = await db.rpc("seller_counter_listing_offer", { _offer_id: offerId, _amount: cents / 100 });
+export async function counterAsSeller(db: Db, offerId: string, cents: number, hours: number): Promise<CounterResult> {
+  const { data, error } = await db.rpc("seller_counter_listing_offer", { _offer_id: offerId, _amount: cents / 100, _hours: hours });
   if (missing(error)) return { ok: false, message: COUNTER_NOT_ON, notInstalled: true };
   if (error) return { ok: false, message: "The counteroffer could not be sent. Nothing was changed." };
   return sellerCounterResult(data);
@@ -25,8 +25,8 @@ export async function answerCounterAsBuyer(db: Db, offerId: string, agree: boole
 }
 
 /** The buyer answers a seller's counter with a new price. The database checks the turn, the range and the item. */
-export async function counterAsBuyer(db: Db, offerId: string, cents: number): Promise<CounterResult> {
-  const { data, error } = await db.rpc("buyer_counter_listing_offer", { _offer_id: offerId, _amount: cents / 100 });
+export async function counterAsBuyer(db: Db, offerId: string, cents: number, hours: number): Promise<CounterResult> {
+  const { data, error } = await db.rpc("buyer_counter_listing_offer", { _offer_id: offerId, _amount: cents / 100, _hours: hours });
   if (missing(error)) return { ok: false, message: "Answering with your own price is not switched on yet. You can accept or decline the seller's price.", notInstalled: true };
   if (error) return { ok: false, message: "Your new offer could not be sent. Nothing was changed." };
   return buyerCounterResult(data);

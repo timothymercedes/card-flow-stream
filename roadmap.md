@@ -1,3 +1,9 @@
+# Offer and payment windows — Owner decisions Dec 25 2026 (preview; no shared database change applied)
+- [x] Marketplace counteroffers: sender picks 1, 2, 6, 12 or 24 hours; every counteroffer starts a fresh window; three buyer counteroffers stay. Preview code and isolated database rehearsal passed.
+- [x] Accepted Marketplace and Vault offers: 3 hours to pay (was 30 minutes), with countdown, release and payment checks agreeing. Preview code and isolated database rehearsal passed.
+- [x] Unpaid Live auction wins: 3 hours after the show ends (was 30 minutes); expiry remains behind its existing release switch. Preview code and isolated database rehearsal passed.
+- [x] Rehearse the database package in isolation: 41 checks passed. Do not apply it to the shared live database without separate Owner approval.
+
 # Production payments only — Owner directive Dec 24 2026 20:21 UTC (preview; nothing published; no database change)
 - [x] The published site refuses every test payment on the server: test checkout, test payment client, test browser key and test notices; a caller can no longer ask for the other environment (Marketplace checkout, cart totals, delivery choices, boosts, staff test checkout).
 - [x] PB Bazaar checkout and cart, Local Pickup checkout and the staff Checkout test screen no longer show test wording or a test payment form on the published site; they say checkout isn't open yet. Seven languages.

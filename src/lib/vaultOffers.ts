@@ -4,7 +4,7 @@
  * turns the database's answer into a sentence. No Vault value, cost or total is ever part of an offer screen:
  * the only figures are the amounts the two members typed.
  */
-import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
+import { OFFER_PAY_WINDOW_HOURS } from "./acceptedOfferRelease";
 import { OFFER_LENGTH_HOURS } from "./listingCounter";
 
 export const VAULT_OFFER_MAX_CENTS = 100_000_000;
@@ -83,7 +83,7 @@ export function vaultOfferCreated(reply: Reply): VaultOfferResult {
 
 export function vaultOfferAnswered(reply: Reply, action: VaultOfferAction, role: VaultOfferRole): VaultOfferResult {
   if (reply?.ok === true) {
-    if (action === "accept") return { ok: true, message: role === "buyer" ? `Accepted. The items are held for you — please pay within ${OFFER_PAY_WINDOW_MINUTES} minutes.` : `Accepted. The items are held for the buyer, who has ${OFFER_PAY_WINDOW_MINUTES} minutes to pay.` };
+    if (action === "accept") return { ok: true, message: role === "buyer" ? `Accepted. The items are held for you — please pay within ${OFFER_PAY_WINDOW_HOURS} hours.` : `Accepted. The items are held for the buyer, who has ${OFFER_PAY_WINDOW_HOURS} hours to pay.` };
     if (action === "counter") return { ok: true, message: role === "owner" ? "Counteroffer sent." : "New offer sent." };
     return { ok: true, message: role === "owner" ? "Offer declined." : "Offer withdrawn." };
   }

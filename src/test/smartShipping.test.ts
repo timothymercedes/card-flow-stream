@@ -117,15 +117,15 @@ describe("Smart Bundles", () => {
   });
 });
 
-describe("unpaid live wins: 30 minutes after the show ends", () => {
+describe("unpaid live wins: 3 hours after the show ends", () => {
   const ended = "2026-12-19T01:00:00Z";
-  it("has no clock while the show is live, then exactly 30 minutes", () => {
-    expect(UNPAID_WIN_WINDOW_MINUTES).toBe(30);
+  it("has no clock while the show is live, then exactly 3 hours", () => {
+    expect(UNPAID_WIN_WINDOW_MINUTES).toBe(180);
     expect(unpaidWinDeadline(null)).toBeNull();
-    expect(unpaidWinDeadline(ended)).toBe("2026-12-19T01:30:00.000Z");
+    expect(unpaidWinDeadline(ended)).toBe("2026-12-19T04:00:00.000Z");
     expect(unpaidWinState(null, Date.parse(ended))).toBe("in_show");
-    expect(unpaidWinState(ended, Date.parse("2026-12-19T01:29:59Z"))).toBe("recovery");
-    expect(unpaidWinState(ended, Date.parse("2026-12-19T01:30:00Z"))).toBe("expired");
+    expect(unpaidWinState(ended, Date.parse("2026-12-19T03:59:59Z"))).toBe("recovery");
+    expect(unpaidWinState(ended, Date.parse("2026-12-19T04:00:00Z"))).toBe("expired");
   });
   it("only an open unpaid live win can expire", () => {
     expect(winCanExpire({ stream_id: "s", payment_status: "failed", status: "pending" })).toBe(true);
@@ -156,14 +156,14 @@ describe("unpaid live wins: 30 minutes after the show ends", () => {
   }
   const win = { id: "o1", buyer_id: "b", seller_id: "s", stream_id: "show", title: "Charizard", status: "pending", payment_status: "failed", stripe_payment_intent_id: "pi_1" };
   const env = { UNPAID_WIN_EXPIRY_RELEASED: "true" };
-  const late = Date.parse("2026-12-19T02:00:00Z");
+  const late = Date.parse("2026-12-19T05:00:00Z");
 
   it("does nothing until the Owner switches it on", async () => {
     const { db, calls } = fakeDb([win], [{ id: "show", ended_at: ended }]);
     expect(await expireUnpaidWins(db, { env: {}, nowMs: late, close: vi.fn() })).toMatchObject({ enabled: false, expired: 0 });
     expect(calls).toHaveLength(0);
   });
-  it("keeps a win while the show is live or inside the 30 minutes", async () => {
+  it("keeps a win while the show is live or inside the 3 hours", async () => {
     const close = vi.fn();
     for (const [endedAt, now] of [[null, late], [ended, Date.parse("2026-12-19T01:10:00Z")]] as const) {
       const { db } = fakeDb([win], [{ id: "show", ended_at: endedAt }]);

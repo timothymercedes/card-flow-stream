@@ -5,11 +5,11 @@ import { noticeTarget } from "./notificationLinks";
 const MIN = 60_000, accepted = Date.parse("2026-12-09T12:00:00Z");
 
 describe("accepted-offer payment reminder", () => {
-  it("is due only inside the last five minutes of the 30-minute payment window", () => {
-    expect(offerReminderDue(accepted, accepted + 24 * MIN)).toBe(false);
-    expect(offerReminderDue(accepted, accepted + 25 * MIN)).toBe(true);
-    expect(offerReminderDue(accepted, accepted + 29 * MIN)).toBe(true);
-    expect(offerReminderDue(accepted, accepted + 30 * MIN)).toBe(false);
+  it("is due only inside the last five minutes of the 3-hour payment window", () => {
+    expect(offerReminderDue(accepted, accepted + 174 * MIN)).toBe(false);
+    expect(offerReminderDue(accepted, accepted + 175 * MIN)).toBe(true);
+    expect(offerReminderDue(accepted, accepted + 179 * MIN)).toBe(true);
+    expect(offerReminderDue(accepted, accepted + 180 * MIN)).toBe(false);
     expect(offerReminderDue(Number.NaN, accepted)).toBe(false);
   });
   it("opens the buyer's exact offer", () => {

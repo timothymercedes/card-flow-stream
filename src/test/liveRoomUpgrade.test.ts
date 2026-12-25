@@ -220,7 +220,7 @@ describe("live shipping shown to buyers", () => {
 });
 
 describe("unpaid win expiry (review findings 1, 2 and 5)", () => {
-  const ENDED = "2026-12-19T00:00:00Z", NOW = Date.parse("2026-12-19T00:45:00Z");
+  const ENDED = "2026-12-19T00:00:00Z", NOW = Date.parse("2026-12-19T03:45:00Z");
   const order = (id: string, extra: Record<string, unknown> = {}) => ({ id, buyer_id: "b1", seller_id: "a1", stream_id: "s1", title: "Charizard", status: "pending", payment_status: "awaiting_payment", stripe_payment_intent_id: null, ...extra });
   function fakeDb(orders: ReturnType<typeof order>[], rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown }) {
     const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -257,9 +257,9 @@ describe("unpaid win expiry (review findings 1, 2 and 5)", () => {
     expect(r).toMatchObject({ checked: 2, expired: 1, itemsReturned: 1, skipped: [{ orderId: "o2", why: "payment_in_progress" }] });
     expect(calls.filter((c) => c.args["_provider_clear"] === true).map((c) => c.args["_order_id"])).toEqual(["o1", "o2"]);
   });
-  it("keeps a win whose 30 minutes are still running", async () => {
+  it("keeps a win whose 3 hours are still running", async () => {
     const { db } = fakeDb([order("o1")], installed);
-    const r = await expireUnpaidWins(db, { env: on, nowMs: Date.parse("2026-12-19T00:20:00Z"), close: async () => ({ ok: true }) });
+    const r = await expireUnpaidWins(db, { env: on, nowMs: Date.parse("2026-12-19T02:20:00Z"), close: async () => ({ ok: true }) });
     expect(r).toMatchObject({ checked: 1, kept: 1, expired: 0 });
   });
 });

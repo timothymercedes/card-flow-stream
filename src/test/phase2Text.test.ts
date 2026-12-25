@@ -44,7 +44,7 @@ const dynamicPurchaseSentences = [
   "Buy Now", "Items from your cart", "Unable to start checkout", "Checkout couldn't start.",
   "That didn't go through. No payment was taken. Please try again.", "Couldn't confirm the pickup. Please try again.",
   "Local pickup isn't switched on yet.", "This pickup was already confirmed", "Pickup confirmed", "The order address could not be corrected.",
-  "Real payments are not open yet. No charge was made.", "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.", "Production testing is switched off. No charge was made.",
+  "Real payments are not open yet. No charge was made.", "This accepted offer was not paid within 3 hours, so it has expired. You were not charged.", "Production testing is switched off. No charge was made.",
 ];
 
 describe("seven languages for every page sentence", () => {
@@ -92,7 +92,7 @@ describe("checkout refusals a buyer must be able to read", () => {
   it("shows why a real payment was refused instead of a generic failure", async () => {
     const { LIVE_SALES_CLOSED_MESSAGE } = await import("@/lib/paymentConfirmation");
     const { productionTestRefusal } = await import("@/lib/productionTesting");
-    for (const reason of [LIVE_SALES_CLOSED_MESSAGE, productionTestRefusal("disabled"), "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged."]) {
+    for (const reason of [LIVE_SALES_CLOSED_MESSAGE, productionTestRefusal("disabled"), "This accepted offer was not paid within 3 hours, so it has expired. You were not charged."]) {
       await i18n.changeLanguage("en");
       expect(memberErrorText(new Error(reason), "Unable to start checkout")).toBe(reason);
       await i18n.changeLanguage("es");

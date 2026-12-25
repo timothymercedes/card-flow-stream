@@ -1,4 +1,4 @@
-// Unpaid live auction wins expire 30 minutes after their show ends (Owner rule, Dec 19 2026). Server only.
+// Unpaid live auction wins expire 3 hours after their show ends (Owner rule, Dec 25 2026). Server only.
 // Off until the Owner sets UNPAID_WIN_EXPIRY_RELEASED to exactly "true". An order is closed only after the payment
 // provider confirms that nothing was paid and nothing is being processed; any doubt leaves the order as it is.
 // Nothing is closed until the database recovery step is installed and a card-processor check is supplied by the
@@ -48,7 +48,7 @@ export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, stri
     // 1. the database recovery step is installed (release-candidates/unpaid-win-recovery): it closes the order,
     //    returns the queued item, records the strike and writes the notices in one transaction;
     // 2. the card processor confirmed that nothing was paid and nothing is processing for this order;
-    // 3. the database agrees the win is still unpaid, its 30 minutes are over and no charge is in progress.
+    // 3. the database agrees the win is still unpaid, its 3 hours are over and no charge is in progress.
     if (installed === null) installed = await recoveryInstalled(db);
     out.installed = installed;
     if (!installed) { out.skipped.push({ orderId: String(o.id), why: "atomic_recovery_not_installed" }); continue; }

@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
             const reminders = await remindUnpaidAcceptedOffers(supabaseAdmin).catch((e: unknown) => { console.error("accepted-offer reminder failed", e); return { error: true }; });
             acceptedOffers = { ...(await expireDueAcceptedOffers(supabaseAdmin)), reminders };
           } catch (e) { console.error("accepted-offer expiry failed", e); acceptedOffers = { error: true }; }
-          // Negotiations whose 30-minute window ran out expire and both sides are told. Nothing is held during a negotiation.
+          // Negotiations whose chosen counteroffer window ran out expire and both sides are told. Nothing is held during a negotiation.
           let negotiations: unknown = { enabled: false };
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

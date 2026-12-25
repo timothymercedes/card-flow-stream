@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { OfferCountdown } from "@/components/OfferCountdown";
 import { cancelAcceptedVaultOffer, getMyVaultOffers, prepareVaultOfferOrder, respondVaultOffer } from "@/lib/vaultOffers.functions";
 import { vaultCounterCheck, vaultOfferActions, type VaultOfferAction, type VaultOfferRole, type VaultOfferRow, type VaultOfferState } from "@/lib/vaultOffers";
+import type { OfferLength } from "@/lib/listingCounter";
+import { OfferDurationPicker } from "@/components/OfferDurationPicker";
 import { tx } from "@/lib/phase2Text";
 import { OfferHistory } from "@/components/OfferHistory";
 
@@ -29,6 +31,7 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
   const [busy, setBusy] = useState<string | null>(null);
   const [counterFor, setCounterFor] = useState<VaultOfferRow | null>(null);
   const [text, setText] = useState("");
+  const [counterHours, setCounterHours] = useState<OfferLength>(24);
 
   const refresh = useCallback(async () => {
     try { const r = await load(); setFailed(r.failed); setRows(r.available ? r.rows.filter((x) => x.role === side) : []); }
@@ -39,7 +42,7 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
 
   async function act(r: VaultOfferRow, action: VaultOfferAction, cents: number | null = null) {
     setBusy(r.id);
-    try { const res = await respond({ data: { offerId: r.id, action, cents } }); if (res.ok) toast.success(res.message); else toast.error(res.message); return res.ok; }
+    try { const res = await respond({ data: { offerId: r.id, action, cents, hours: action === "counter" ? counterHours : null } }); if (res.ok) toast.success(res.message); else toast.error(res.message); return res.ok; }
     catch { toast.error(tx("That did not go through. Nothing was changed.")); return false; }
     finally { setBusy(null); void refresh(); }
   }
@@ -96,7 +99,7 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
                 <div className="mt-2 flex flex-wrap justify-end gap-2">
                   {can.decline && <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => void act(r, "decline")}><X className="mr-1 h-3 w-3" />{r.myTurn ? tx("Decline") : tx("Withdraw and decline")}</Button>}
                   {can.withdraw && <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => void act(r, "cancel")}><X className="mr-1 h-3 w-3" />{tx("Withdraw offer")}</Button>}
-                  {can.counter && <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => { setText(""); setCounterFor(r); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counter")}</Button>}
+                  {can.counter && <Button size="sm" variant="secondary" disabled={busy === r.id} onClick={() => { setText(""); setCounterHours(24); setCounterFor(r); }}><Repeat2 className="mr-1 h-3 w-3" />{tx("Counter")}</Button>}
                   {can.accept && <Button size="sm" disabled={busy === r.id} onClick={() => void act(r, "accept")}>{busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Check className="mr-1 h-3 w-3" />Accept {money(side === "owner" ? r.amountCents : r.counterCents)}</>}</Button>}
                 </div>
               )}
@@ -119,7 +122,8 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
                 <Input id="vault-counter-amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={text} onChange={(e) => setText(e.target.value)} />
                 {text && counterCheck && !counterCheck.ok && <p className="mt-1 text-[11px] text-destructive">{counterCheck.message}</p>}
               </div>
-              <p className="text-[11px] text-muted-foreground">{tx("The other member gets {{count}} hours to answer — the length chosen when the offer was first sent. Nothing is held or charged until an offer is accepted.", { count: counterFor.windowHours })}</p>
+              <OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={busy !== null} />
+              <p className="text-[11px] text-muted-foreground">{tx("This counteroffer starts a fresh window with the length you choose. Nothing is held or charged until an offer is accepted.")}</p>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => setCounterFor(null)}>{tx("Cancel")}</Button>
                 <Button type="submit" disabled={!counterCheck?.ok || busy !== null}>{busy === counterFor.id ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" />{tx("Sending…")}</> : tx("Send")}</Button>

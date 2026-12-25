@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
 import { OfferHistory } from "@/components/OfferHistory";
-import { counterCheck } from "@/lib/listingCounter";
+import { counterCheck, type OfferLength } from "@/lib/listingCounter";
+import { OfferDurationPicker } from "@/components/OfferDurationPicker";
 import { sellerCounterOffer } from "@/lib/listingCounter.functions";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
@@ -36,6 +37,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
   const cancel = useServerFn(sellerCancelUnpaidSale), repost = useServerFn(sellerRepostItem), counter = useServerFn(sellerCounterOffer);
   const [counterFor, setCounterFor] = useState<SalesRow | null>(null);
   const [counterText, setCounterText] = useState("");
+  const [counterHours, setCounterHours] = useState<OfferLength>(24);
   const counterState = counterFor ? counterCheck(counterFor.offeredCents ?? 0, counterText) : null;
   const [rows, setRows] = useState<SalesRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -122,7 +124,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                       <button type="button" disabled={busy === r.key} onClick={() => run(r.key, () => decline({ data: { offerId: r.offerId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><X className="h-3.5 w-3.5" />{tx(r.awaitingBuyer ? "Withdraw and decline" : "Decline")}</button>
                       {r.awaitingBuyer
                         ? <span className="inline-flex min-h-9 items-center rounded-lg bg-muted px-3 text-xs font-semibold text-muted-foreground">{tx("Waiting for the buyer's answer")}</span>
-                        : <button type="button" disabled={!r.canCounter || busy === r.key} onClick={() => { setCounterText(""); setCounterFor(r); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><Repeat2 className="h-3.5 w-3.5" />{tx("Counteroffer")}</button>}
+                        : <button type="button" disabled={!r.canCounter || busy === r.key} onClick={() => { setCounterText(""); setCounterHours(24); setCounterFor(r); }} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><Repeat2 className="h-3.5 w-3.5" />{tx("Counteroffer")}</button>}
                     </>}
                     {r.tab === "awaiting_payment" && r.orderId && <>
                       <button type="button" disabled={!r.canRemind || busy === r.key} onClick={() => run(r.key, () => remind({ data: { orderId: r.orderId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-bold disabled:opacity-50"><BellRing className="h-3.5 w-3.5" />{tx(r.canRemind ? "Send payment reminder" : "Reminder sent or not due")}</button>
@@ -182,7 +184,7 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
               e.preventDefault();
               if (!counterState?.ok) return;
               const r = counterFor, cents = counterState.cents;
-              void run(r.key, () => counter({ data: { offerId: r.offerId!, cents } })).then(() => setCounterFor(null));
+              void run(r.key, () => counter({ data: { offerId: r.offerId!, cents, hours: counterHours } })).then(() => setCounterFor(null));
             }}>
               <dl className="grid grid-cols-2 gap-2 text-xs">
                 <div><dt className="text-muted-foreground">{tx("Buyer's offer")}</dt><dd className="font-semibold">{money(counterFor.offeredCents)}</dd></div>
@@ -195,10 +197,11 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
                   {counterText && counterState && !counterState.ok ? memberErrorText(counterState.message) : tx("Must be higher than the buyer's offer.")}
                 </p>
               </div>
+              <OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={busy !== null} />
               <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
-                <li>{tx("Your first counteroffer starts one 30-minute window for the whole negotiation. Later counteroffers never add time.")}</li>
+                <li>{tx("Each counteroffer starts a fresh window with the length you choose.")}</li>
                 <li>{tx("After it the buyer may counteroffer up to three times; you can answer each one.")}</li>
-                <li>{tx("If the buyer accepts, the item is held for them right away and they have 30 minutes to pay. You do not need to accept again.")}</li>
+                <li>{tx("If the buyer accepts, the item is held for them right away and they have 3 hours to pay. You do not need to accept again.")}</li>
                 <li>{tx("Until the buyer answers you can withdraw by declining the offer.")}</li>
               </ul>
               <div className="flex justify-end gap-2">

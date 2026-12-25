@@ -3,14 +3,16 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { COUNTER_MAX_CENTS } from "./listingCounter";
 
+const hours = z.union([z.literal(1), z.literal(2), z.literal(6), z.literal(12), z.literal(24)]);
+
 const offer = z.object({ offerId: z.string().uuid() });
 
 /** Seller sends a counteroffer on a Marketplace offer. */
 export const sellerCounterOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS) }).parse(i))
+  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS), hours }).parse(i))
   .handler(async ({ data, context }) => {
     const { counterAsSeller } = await import("./listingCounter.server");
-    return counterAsSeller(context.supabase, data.offerId, data.cents);
+    return counterAsSeller(context.supabase, data.offerId, data.cents, data.hours);
   });
 
 /** Buyer accepts (at the exact price they were shown) or declines a seller's counteroffer. */
@@ -23,10 +25,10 @@ export const buyerAnswerCounter = createServerFn({ method: "POST" }).middleware(
 
 /** Buyer answers a seller's counteroffer with a new price of their own. */
 export const buyerCounterOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS) }).parse(i))
+  .inputValidator((i) => offer.extend({ cents: z.number().int().positive().max(COUNTER_MAX_CENTS), hours }).parse(i))
   .handler(async ({ data, context }) => {
     const { counterAsBuyer } = await import("./listingCounter.server");
-    return counterAsBuyer(context.supabase, data.offerId, data.cents);
+    return counterAsBuyer(context.supabase, data.offerId, data.cents, data.hours);
   });
 
 /** The signed-in buyer's own Marketplace offers. */

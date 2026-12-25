@@ -15,7 +15,7 @@ export const makeVaultOffer = createServerFn({ method: "POST" }).middleware([req
   });
 
 export const respondVaultOffer = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i) => z.object({ offerId: z.string().uuid(), action: z.enum(["accept", "decline", "cancel", "counter"]), cents: cents.nullable() }).parse(i))
+  .inputValidator((i) => z.object({ offerId: z.string().uuid(), action: z.enum(["accept", "decline", "cancel", "counter"]), cents: cents.nullable(), hours: hours.nullable() }).parse(i))
   .handler(async ({ data, context }) => {
     const { answerVaultOffer } = await import("./vaultOffers.server");
     return answerVaultOffer(context.supabase, context.userId, data);

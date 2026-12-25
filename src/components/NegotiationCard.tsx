@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, CheckCircle2, Clock, Hourglass } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAcceptedOfferSummary, getOfferHistory } from "@/lib/listingCounter.functions";
-import { BUYER_COUNTER_LIMIT, NEGOTIATION_MINUTES, negotiationFacts, timeLeft, type Negotiation } from "@/lib/listingCounter";
+import { BUYER_COUNTER_LIMIT, negotiationFacts, timeLeft, type Negotiation } from "@/lib/listingCounter";
 import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
 import { tx } from "@/lib/phase2Text";
 
@@ -92,16 +92,16 @@ export function NegotiationCard({ offerId, viewer, status, listedCents, offeredC
         <div><dt className="text-muted-foreground">{tx("Original offer")}</dt><dd className="font-semibold tabular-nums" data-testid="negotiation-original">{money(facts?.originalCents ?? (facts?.started ? null : offeredCents))}</dd></div>
         <div><dt className="text-muted-foreground">{status === "countered" ? tx("Seller's latest price") : tx("Buyer's latest price")}</dt><dd className="text-base font-black tabular-nums text-primary" data-testid="negotiation-latest">{money(latest)}</dd></div>
       </dl>
-      <TimeBar deadline={deadline} start={facts?.started ? facts.startedAt : facts?.offeredAt} {...(onExpire ? { onExpire } : {})} testId="negotiation-time"
+      <TimeBar deadline={deadline} start={facts?.started ? facts.windowStartedAt : facts?.offeredAt} {...(onExpire ? { onExpire } : {})} testId="negotiation-time"
         label={facts?.started ? tx("Time left to agree") : viewer === "seller" ? tx("Answer within") : tx("Seller answers within")} />
       <p className="flex flex-wrap items-center gap-2 text-xs" data-testid="negotiation-allowance">
         {facts?.started ? (
           <>
             <span className="flex gap-1" aria-hidden="true">{Array.from({ length: BUYER_COUNTER_LIMIT }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < facts.countersLeft ? "bg-primary" : "bg-muted ring-1 ring-border"}`} />)}</span>
             <span className="font-semibold">{tx("Buyer counteroffers left")}: <span className="tabular-nums">{facts.countersLeft}</span> {tx("of")} {BUYER_COUNTER_LIMIT}</span>
-            <span className="text-muted-foreground">{tx("The {{minutes}}-minute time never restarts.", { minutes: NEGOTIATION_MINUTES })}</span>
+            <span className="text-muted-foreground">{tx("Each counteroffer starts a fresh window with the length its sender chooses.")}</span>
           </>
-        ) : <span className="text-muted-foreground">{tx("If the seller counteroffers, one {{minutes}}-minute window starts and the buyer gets {{count}} counteroffers.", { minutes: NEGOTIATION_MINUTES, count: BUYER_COUNTER_LIMIT })}</span>}
+        ) : <span className="text-muted-foreground">{tx("Each counteroffer has its own 1, 2, 6, 12 or 24-hour window. The buyer gets {{count}} counteroffers.", { count: BUYER_COUNTER_LIMIT })}</span>}
       </p>
       {actions?.(facts)}
     </div>

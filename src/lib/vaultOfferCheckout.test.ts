@@ -6,7 +6,7 @@ const buyer = "22222222-2222-2222-2222-222222222222";
 const offer = { id: "o1", owner_id: "11111111-1111-1111-1111-111111111111", buyer_id: buyer, status: "accepted", amount_cents: 6000, payment_due_at: "2026-12-08T21:20:00Z", paid_at: null };
 
 describe("Paying for an accepted Vault offer", () => {
-  it("only the buyer pays, only while accepted, unpaid and inside the 30-minute window", () => {
+  it("only the buyer pays, only while accepted, unpaid and inside the 3-hour window", () => {
     expect(vaultOfferPayable(offer, buyer, now)).toEqual({ ok: true, agreedCents: 6000 });
     expect(vaultOfferPayable(offer, offer.owner_id, now)).toEqual({ ok: false, message: VAULT_PAY_MESSAGES.notBuyer });
     expect(vaultOfferPayable({ ...offer, status: "countered" }, buyer, now)).toEqual({ ok: false, message: VAULT_PAY_MESSAGES.notAccepted });

@@ -44,7 +44,8 @@ import { auctionWin } from "@/lib/auctionWin";
 import { sellerCounterOffer } from "@/lib/listingCounter.functions";
 import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
 import { OFFER_PAY_WINDOW_MINUTES } from "@/lib/acceptedOfferRelease";
-import { counterCheck } from "@/lib/listingCounter";
+import { counterCheck, type OfferLength } from "@/lib/listingCounter";
+import { OfferDurationPicker } from "@/components/OfferDurationPicker";
 import { useServerFn } from "@tanstack/react-start";
 import { ListingPickupOption, useListingPickupOnly } from "@/components/pickup/ListingPickupOption";
 import { MoreFromSeller } from "@/components/MoreFromSeller";
@@ -58,7 +59,7 @@ import { CertificateVerification } from '@/components/CertificateVerification';
 import { CERT_GRADERS, type CertificateGrader } from '@/lib/grading';
 
 const listedCentsOf = (l: { buy_now_price?: unknown; price?: unknown }) => { const c = Math.round(Number(l.buy_now_price ?? 0) * 100) || Math.round(Number(l.price ?? 0) * 100); return c > 0 ? c : null; };
-/** An accepted offer is paid within 30 minutes of the moment the item was held for the buyer. */
+/** An accepted offer is paid within 3 hours of the moment the item was held for the buyer. */
 const payByOf = (l: { closed_at?: string | null }) => (l.closed_at ? new Date(Date.parse(l.closed_at) + OFFER_PAY_WINDOW_MINUTES * 60_000).toISOString() : null);
 
 export const Route = createFileRoute("/market/$id")({ component: ListingDetail, head: () => ({ meta: [{title:"Product details — PullBid Live"},{name:"description",content:"View product photos, details and available offers on PullBid Live."},{property:"og:title",content:"Product details — PullBid Live"},{property:"og:description",content:"View products and collectibles from PullBid Live sellers."},{property:"og:type",content:"website"},{name:"twitter:card",content:"summary_large_image"}] }) });
@@ -340,11 +341,12 @@ function ListingDetailPage() {
   const counterFn = useServerFn(sellerCounterOffer);
   const [counterFor, setCounterFor] = useState<string | null>(null);
   const [counterText, setCounterText] = useState("");
+  const [counterHours, setCounterHours] = useState<OfferLength>(24);
   const [counterBusy, setCounterBusy] = useState(false);
   async function sendCounter(offerId: string, cents: number) {
     setCounterBusy(true);
     try {
-      const res = await counterFn({ data: { offerId, cents } });
+      const res = await counterFn({ data: { offerId, cents, hours: counterHours } });
       if (res.ok) { toast.success(res.message || "Counteroffer sent."); setCounterFor(null); await load(); } else toast.error(res.message);
     } catch { toast.error("The counteroffer could not be sent. Nothing was changed."); }
     finally { setCounterBusy(false); }
@@ -724,7 +726,7 @@ function ListingDetailPage() {
                   {o.status === "pending" && !closed && (
                     <div className="flex gap-1">
                       <button onClick={() => respondOffer(o, "accepted")} className="rounded-lg bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">Accept</button>
-                      <button onClick={() => { setCounterText(""); setCounterFor(counterFor === o.id ? null : o.id); }} className="rounded-lg border border-border px-3 py-1 text-xs font-bold">Counteroffer</button>
+                      <button onClick={() => { setCounterText(""); setCounterHours(24); setCounterFor(counterFor === o.id ? null : o.id); }} className="rounded-lg border border-border px-3 py-1 text-xs font-bold">Counteroffer</button>
                       <button onClick={() => respondOffer(o, "rejected")} className="rounded-lg bg-muted px-3 py-1 text-xs">Reject</button>
                     </div>
                   )}
@@ -740,8 +742,9 @@ function ListingDetailPage() {
                       <form className="mt-2 flex w-full basis-full flex-wrap items-center gap-2" data-testid="listing-counter-form" onSubmit={(e) => { e.preventDefault(); if (check.ok) void sendCounter(o.id, check.cents); }}>
                         <label className="sr-only" htmlFor={`counter-${o.id}`}>Your price (USD)</label>
                         <input id={`counter-${o.id}`} inputMode="decimal" autoComplete="off" placeholder="Your price, e.g. 45.00" value={counterText} onChange={(e) => setCounterText(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg bg-input px-3 text-sm outline-hidden" />
+                        <div className="basis-full"><OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={counterBusy} /></div>
                         <button type="submit" disabled={!check.ok || counterBusy} className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50">{counterBusy ? "Sending…" : "Send counteroffer"}</button>
-                        <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : "Must be higher than the buyer's offer. Your first counteroffer starts one 30-minute window; later ones never add time."}</p>
+                        <p className={`basis-full text-[11px] ${counterText && !check.ok ? "text-destructive" : "text-muted-foreground"}`}>{counterText && !check.ok ? check.message : "Must be higher than the buyer's offer. Choose how long this counteroffer stays open; every counteroffer starts a fresh window."}</p>
                       </form>
                     );
                   })()}

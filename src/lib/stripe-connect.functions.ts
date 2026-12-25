@@ -361,7 +361,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
-    // An unpaid live win can be closing right now (30 minutes after its show ended). Checkout claims each live win
+    // An unpaid live win can be closing right now (3 hours after its show ended). Checkout claims each live win
     // first, exactly as the saved-card charge does, so a closed win is never sent to payment. Until the recovery
     // package is installed the claim does not exist and nothing changes. Other orders are not claimed.
     for (const o of (orderRows as any[]).filter((r) => r.stream_id)) {

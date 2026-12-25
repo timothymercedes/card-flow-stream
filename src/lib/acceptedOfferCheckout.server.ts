@@ -2,7 +2,7 @@
 import { acceptedOfferCartInfo, offerOrderAmounts, offerOrderWithinOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
 import { offerPastDeadline, offerPayDeadline } from "./acceptedOfferRelease";
 
-export const OFFER_EXPIRED_MESSAGE = "This accepted offer was not paid within 30 minutes, so it has expired. You were not charged.";
+export const OFFER_EXPIRED_MESSAGE = "This accepted offer was not paid within 3 hours, so it has expired. You were not charged.";
 const expirySetting = () => process.env["ACCEPTED_OFFER_EXPIRY_FROM"];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,7 +32,7 @@ export async function ensureAcceptedOfferOrder(admin: Db, userId: string, listin
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   const check = validateAcceptedOffer({ offer, listing, callerId: userId });
   if (!check.ok) return { error: check.reason };
-  // Once the 30-minute payment time has run out the offer can no longer be paid; the timed release puts the item back on sale.
+  // Once the 3-hour payment time has run out the offer can no longer be paid; the timed release puts the item back on sale.
   if (offerPastDeadline(listing.closed_at, expirySetting(), Date.now())) return { error: OFFER_EXPIRED_MESSAGE };
 
   const { data: existing } = await admin.from("orders")
@@ -110,7 +110,7 @@ export async function loadCartAcceptedOffers(admin: Db, userId: string): Promise
 
 /**
  * Last check before a payment starts: an order that belongs to an accepted offer is charged the offer for the
- * item, never the listing price, and cannot be paid once its 30-minute payment time has run out.
+ * item, never the listing price, and cannot be paid once its 3-hour payment time has run out.
  */
 export async function assertOfferOrdersPayable(admin: Db, userId: string, orders: Array<{ id: string; listing_id?: string | null; stream_id?: string | null; amount: number | string; shipping_amount?: number | string | null }>, nowMs = Date.now()): Promise<void> {
   const ids = [...new Set(orders.filter((o) => o.listing_id && !o.stream_id).map((o) => o.listing_id as string))];

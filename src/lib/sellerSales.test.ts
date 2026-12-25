@@ -4,8 +4,8 @@ import { buildSalesRows, canCancelUnpaid, canRemind, canRepost, offerTab, orderT
 const now = Date.parse("2026-12-08T17:00:00Z");
 const minsAgo = (m: number) => new Date(now - m * 60_000).toISOString();
 const seller = "11111111-1111-1111-1111-111111111111", buyer = "22222222-2222-2222-2222-222222222222";
-const listing = { id: "l1", seller_id: seller, title: "Dark Dugtrio", price: 100, image_url: "https://x.test/a.jpg", closed_at: minsAgo(31), closed_by: "offer", closed_winner_id: buyer, expires_at: "2027-01-30T00:00:00Z", product_details: {} };
-const order = { id: "of1", seller_id: seller, listing_id: "l1", buyer_id: buyer, amount: 60.8, shipping_amount: 0.8, status: "pending", payment_status: "awaiting_payment", created_at: minsAgo(30), idempotency_key: "offer:of1" };
+const listing = { id: "l1", seller_id: seller, title: "Dark Dugtrio", price: 100, image_url: "https://x.test/a.jpg", closed_at: minsAgo(181), closed_by: "offer", closed_winner_id: buyer, expires_at: "2027-01-30T00:00:00Z", product_details: {} };
+const order = { id: "of1", seller_id: seller, listing_id: "l1", buyer_id: buyer, amount: 60.8, shipping_amount: 0.8, status: "pending", payment_status: "awaiting_payment", created_at: minsAgo(180), idempotency_key: "offer:of1" };
 
 describe("Seller Hub offers and sales", () => {
   it("sorts offers into the right tabs", () => {
@@ -32,9 +32,9 @@ describe("Seller Hub offers and sales", () => {
     expect(orderTab({ ...order, status: "cancelled", payment_status: "cancelled" })).toBe("cancelled");
     expect(orderTab({ ...order, payment_status: "failed" })).toBeNull();
   });
-  it("a seller may cancel an unpaid accepted offer only after the 30-minute window", () => {
+  it("a seller may cancel an unpaid accepted offer only after the 3-hour window", () => {
     expect(canCancelUnpaid(order, listing, true, seller, seller, now).ok).toBe(true);
-    const early = canCancelUnpaid(order, { ...listing, closed_at: minsAgo(29) }, true, seller, seller, now);
+    const early = canCancelUnpaid(order, { ...listing, closed_at: minsAgo(179) }, true, seller, seller, now);
     expect(early).toMatchObject({ ok: false, reason: "window_open" });
   });
   it("never cancels a paid order, a live sale or another seller's sale here", () => {
@@ -45,10 +45,10 @@ describe("Seller Hub offers and sales", () => {
   it("allows one payment reminder per window and none in the first minutes", () => {
     const fresh = { ...listing, closed_at: minsAgo(2) };
     expect(canRemind(order, fresh, true, null, now).ok).toBe(false);
-    const mid = { ...listing, closed_at: minsAgo(12) };
+    const mid = { ...listing, closed_at: minsAgo(166) };
     expect(canRemind(order, mid, true, null, now).ok).toBe(true);
     expect(canRemind(order, mid, true, minsAgo(4), now).ok).toBe(false);
-    expect(canRemind(order, mid, true, minsAgo(31), now).ok).toBe(true);
+    expect(canRemind(order, mid, true, minsAgo(181), now).ok).toBe(true);
     expect(canRemind({ ...order, payment_status: "paid" }, mid, true, null, now).ok).toBe(false);
   });
   it("cancelling does not repost: the item waits until the seller reposts it", () => {
@@ -73,7 +73,7 @@ describe("Seller Hub offers and sales", () => {
     expect(accepted).toMatchObject({ tab: "accepted", listedCents: 10_000, offeredCents: 6_000, acceptedCents: 6_000, paymentStatus: "awaiting_payment", buyerName: "timmy" });
     const waiting = rows.find((r) => r.key === "order:of1")!;
     expect(waiting).toMatchObject({ tab: "awaiting_payment", acceptedCents: 6_000, canCancel: true });
-    expect(waiting.payBy).toBe(new Date(Date.parse(listing.closed_at) + 30 * 60_000).toISOString());
+    expect(waiting.payBy).toBe(new Date(Date.parse(listing.closed_at) + 180 * 60_000).toISOString());
     expect(tabCounts(rows)).toMatchObject({ accepted: 1, awaiting_payment: 1, declined: 1, completed: 0, repost: 0 });
   });
 });

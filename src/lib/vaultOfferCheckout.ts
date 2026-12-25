@@ -13,7 +13,7 @@ export const VAULT_PAY_MESSAGES = {
   notBuyer: "Only the buyer can pay for this Vault offer.",
   notAccepted: "This Vault offer is not waiting for payment.",
   paid: "This Vault offer is already paid.",
-  expired: "This accepted Vault offer was not paid within 30 minutes, so it has expired. You were not charged.",
+  expired: "This accepted Vault offer was not paid within 3 hours, so it has expired. You were not charged.",
   tooLow: "The agreed amount is too low to pay by card.",
   notOn: "Paying for Vault offers is not switched on yet. Nothing was charged.",
   address: "Add your shipping address in Settings before paying.",

@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { retryAuctionCharge } from "@/lib/auctionCharge.functions";
 import { listMyPaymentMethods } from "@/lib/buyerPayments.functions";
 import { SavePaymentMethodModal } from "@/components/SavePaymentMethodModal";
-import { unpaidWinDeadline } from "@/lib/unpaidWin";
+import { UNPAID_WIN_RULE, unpaidWinDeadline } from "@/lib/unpaidWin";
 import { cardExpired, distinctCards, timeLeftLabel, winDisplayTitle, type SavedCard } from "@/lib/paymentRecovery";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
@@ -71,7 +71,7 @@ export function FixPaymentModal({
     if (!orderId) return;
     setReason(order?.reason ?? null);
     void loadCards();
-    // The Owner's rule: no clock while the show is live; 30 minutes from the moment it ends.
+    // The Owner's rule: no clock while the show is live; 3 hours from the moment it ends.
     void supabase.from("orders").select("stream_id,item_image_url,payment_status").eq("id", orderId).maybeSingle()
       .then(async ({ data }) => {
         if (!data) { setDetails(null); return; }
@@ -129,7 +129,7 @@ export function FixPaymentModal({
           <p role="alert" data-testid="payment-recovery-reason" className="mb-2 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-200">
             {reason ?? tx("The automatic payment did not go through and nothing was charged. Retry, choose another card or add a new one. Only you can see this.")}
           </p>
-          {!left && <p data-testid="payment-recovery-rule" className="mb-2 text-[11px] text-muted-foreground">{tx("Pay during the show, or within 30 minutes after it ends. After that the win expires and the item goes back to the seller.")}</p>}
+          {!left && <p data-testid="payment-recovery-rule" className="mb-2 text-[11px] text-muted-foreground">{tx(UNPAID_WIN_RULE)}</p>}
           {left && (
             <p data-testid="payment-recovery-time" className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-300">
               <Clock className="h-3 w-3" /> {tx("Time left to pay")}: <span className="tabular-nums">{left}</span>

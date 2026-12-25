@@ -1,8 +1,9 @@
 /**
  * Pure rules for giving up an accepted Marketplace offer: the buyer cancelling it, or the
- * 30-minute payment window running out. Nothing here talks to the database or to Stripe.
+ * 3-hour payment window running out. Nothing here talks to the database or to Stripe.
  */
-export const OFFER_PAY_WINDOW_MINUTES = 30;
+export const OFFER_PAY_WINDOW_HOURS = 3;
+export const OFFER_PAY_WINDOW_MINUTES = OFFER_PAY_WINDOW_HOURS * 60;
 export type ReleaseReason = "buyer_cancelled" | "expired";
 /** The buyer is reminded once when this many minutes of the payment window are left. */
 export const OFFER_REMINDER_MINUTES = 5;

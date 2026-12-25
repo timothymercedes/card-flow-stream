@@ -1,0 +1,7 @@
+# Read-only hashes of the live function definitions, read Dec 25 2026.
+public.buyer_answer_listing_counter(uuid,boolean,numeric)=94be4a2bef5c7c7cbb5b798835949197
+public.buyer_counter_listing_offer(uuid,numeric)=5420293ff950afea5065be1c54402467
+public.expire_unpaid_live_win(uuid,boolean)=308e6039e139752937b1646290caad90
+public.release_accepted_offer(uuid,uuid,text,text)=ff6ecd80fb3e18c4f1445cad88bcedff
+public.respond_vault_offer(uuid,text,bigint)=b087a385a132c53c446cf1c25dc24691
+public.seller_counter_listing_offer(uuid,numeric)=97f916bee3ca591d19c1fec9268120ed

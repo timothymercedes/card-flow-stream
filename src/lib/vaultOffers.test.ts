@@ -33,6 +33,6 @@ describe("Vault offers", () => {
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/Charizard/);
     expect(r.message).toMatch(/nobody was charged/);
-    expect(vaultOfferAnswered({ ok: true }, "accept", "buyer").message).toMatch(/30 minutes/);
+    expect(vaultOfferAnswered({ ok: true }, "accept", "buyer").message).toMatch(/3 hours/);
   });
 });

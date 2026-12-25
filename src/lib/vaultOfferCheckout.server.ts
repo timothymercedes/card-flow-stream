@@ -1,5 +1,5 @@
 // Server-only: the unpaid order behind an accepted Vault offer, the last check before it is charged, and giving
-// the held items back (buyer cancel or the 30-minute window running out). The database rules for Vault offers
+// the held items back (buyer cancel or the 3-hour window running out). The database rules for Vault offers
 // decide everything; when they are not installed every function here answers "not switched on" and writes nothing.
 import { VAULT_PAY_MESSAGES, vaultOfferPayable, vaultOfferShippingCents, vaultOrderAmounts, vaultOrderMatchesOffer, vaultOrderTitle, type CartVaultOffers, type VaultOfferLike } from "./vaultOfferCheckout";
 import { closeOpenCheckouts, defaultStripes, type ReleaseStripe } from "./acceptedOfferRelease.server";

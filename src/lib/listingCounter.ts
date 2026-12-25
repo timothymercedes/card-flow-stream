@@ -1,18 +1,17 @@
 /**
  * Marketplace counteroffer rules (pure, client-safe). The database decides every outcome; this file only
  * checks an amount before it is sent and turns the database's answer into a sentence for the member.
- * A counteroffer keeps the response length the buyer chose (1, 2, 6, 12 or 24 hours) and must be higher
- * than the buyer's offer. When the buyer accepts it the item is held and the 30-minute payment window starts.
+ * The sender chooses 1, 2, 6, 12 or 24 hours and every counteroffer starts a fresh window. A counter must
+ * be higher than the buyer's offer. When the buyer accepts it the item is held and the 3-hour payment window starts.
  */
-import { OFFER_PAY_WINDOW_MINUTES } from "./acceptedOfferRelease";
+import { OFFER_PAY_WINDOW_HOURS } from "./acceptedOfferRelease";
 
-/** One window for the whole negotiation, started by the seller's first counteroffer; later counteroffers never restart it. */
-export const NEGOTIATION_MINUTES = 30;
 /** Counteroffers the buyer may send after the seller's first counteroffer. The buyer's original offer is not one of them. */
 export const BUYER_COUNTER_LIMIT = 3;
 
 export const OFFER_LENGTH_HOURS = [1, 2, 6, 12, 24] as const;
 export const COUNTER_MAX_CENTS = 100_000_000;
+export type OfferLength = (typeof OFFER_LENGTH_HOURS)[number];
 
 export type CounterCheck = { ok: true; cents: number } | { ok: false; message: string };
 
@@ -26,7 +25,7 @@ export function counterCheck(offeredCents: number, input: string | number): Coun
   return { ok: true, cents };
 }
 
-/** The response length the buyer chose, which a counteroffer restarts. */
+/** Derives a display length for older offer rows; the current deadline comes from the latest counteroffer. */
 export function counterWindowHours(createdAt: string, expiresAt: string | null | undefined): number {
   const span = (Date.parse(expiresAt ?? "") - Date.parse(createdAt)) / 3_600_000;
   if (!Number.isFinite(span) || span <= 0) return 24;
@@ -62,7 +61,7 @@ export function sellerCounterResult(reply: StepReply): CounterResult {
 export function buyerAnswerResult(reply: StepReply, agree: boolean): CounterResult {
   if (reply?.ok === true) {
     return agree
-      ? { ok: true, message: `Counteroffer accepted. The item is held for you — please pay within ${OFFER_PAY_WINDOW_MINUTES} minutes.` }
+      ? { ok: true, message: `Counteroffer accepted. The item is held for you — please pay within ${OFFER_PAY_WINDOW_HOURS} hours.` }
       : { ok: true, message: "Counteroffer declined." };
   }
   if (reply?.reason === "amount_changed") return { ok: false, message: "The seller's price changed while you were looking. Review the new price before accepting. You were not charged." };
@@ -120,12 +119,13 @@ export function buyerCounterResult(reply: StepReply): CounterResult {
   return { ok: false, message: REFUSED[String(reply?.reason ?? "")] ?? "Your new offer could not be sent. Nothing was changed." };
 }
 
-export type Negotiation = { started: boolean; startedAt: string | null; offeredAt: string | null; originalCents: number | null; buyerCountersUsed: number; countersLeft: number };
-/** What the permanent record says about one negotiation: when the 30-minute window began, the buyer's original offer and the counteroffers the buyer has left. */
+export type Negotiation = { started: boolean; startedAt: string | null; windowStartedAt: string | null; offeredAt: string | null; originalCents: number | null; buyerCountersUsed: number; countersLeft: number };
+/** What the permanent record says about one negotiation: the first and latest counteroffers, the buyer's original offer and the counteroffers left. */
 export function negotiationFacts(entries: Pick<HistoryEntry, "event" | "amountCents" | "previousCents" | "at">[]): Negotiation {
   const first = entries.find((e) => e.event === "seller_countered"), offered = entries.find((e) => e.event === "offered");
+  const latest = [...entries].reverse().find((e) => e.event === "seller_countered" || e.event === "buyer_countered");
   const used = entries.filter((e) => e.event === "buyer_countered").length;
-  return { started: !!first, startedAt: first?.at ?? null, offeredAt: offered?.at ?? null, originalCents: offered?.amountCents ?? first?.previousCents ?? null,
+  return { started: !!first, startedAt: first?.at ?? null, windowStartedAt: latest?.at ?? null, offeredAt: offered?.at ?? null, originalCents: offered?.amountCents ?? first?.previousCents ?? null,
     buyerCountersUsed: used, countersLeft: Math.max(0, BUYER_COUNTER_LIMIT - used) };
 }
 

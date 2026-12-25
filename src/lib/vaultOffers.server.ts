@@ -13,12 +13,12 @@ export async function createVaultOffer(db: Db, p: { ownerId: string; cardId: str
   return vaultOfferCreated(data);
 }
 
-export async function answerVaultOffer(db: Db, me: string, p: { offerId: string; action: VaultOfferAction; cents: number | null }): Promise<VaultOfferResult> {
+export async function answerVaultOffer(db: Db, me: string, p: { offerId: string; action: VaultOfferAction; cents: number | null; hours: number | null }): Promise<VaultOfferResult> {
   const own = await db.from("vault_offers").select("owner_id,buyer_id").eq("id", p.offerId).maybeSingle();
   if (missing(own.error)) return { ok: false, message: VAULT_OFFERS_NOT_ON, notInstalled: true };
   if (own.error || !own.data || (own.data.owner_id !== me && own.data.buyer_id !== me)) return { ok: false, message: "This offer was not found." };
   const role: VaultOfferRole = own.data.owner_id === me ? "owner" : "buyer";
-  const { data, error } = await db.rpc("respond_vault_offer", { _offer_id: p.offerId, _action: p.action, _amount_cents: p.action === "counter" ? p.cents : null });
+  const { data, error } = await db.rpc("respond_vault_offer", { _offer_id: p.offerId, _action: p.action, _amount_cents: p.action === "counter" ? p.cents : null, _hours: p.action === "counter" ? p.hours : null });
   if (missing(error)) return { ok: false, message: VAULT_OFFERS_NOT_ON, notInstalled: true };
   if (error) return { ok: false, message: "That did not go through. Nothing was changed." };
   return vaultOfferAnswered(data, p.action, role);

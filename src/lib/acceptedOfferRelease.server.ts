@@ -1,4 +1,4 @@
-// Server-only: releasing an accepted Marketplace offer (buyer cancel, or the 30-minute window running out).
+// Server-only: releasing an accepted Marketplace offer (buyer cancel, or the 3-hour window running out).
 // Order of work: check the offer, close every open payment page with the payment provider, and only then let the
 // database function release the listing. A payment that was taken, or is on its way, always stops the release.
 import {
@@ -96,7 +96,7 @@ export async function releaseAcceptedOffer(admin: Db, p: { offerId: string; buye
 export type ExpirySweep = { enabled: boolean; checked: number; released: number; kept: Record<string, number> };
 
 /**
- * The timed release: accepted offers left unpaid for 30 minutes go back on sale.
+ * The timed release: accepted offers left unpaid for 3 hours go back on sale.
  * Does nothing until the server setting ACCEPTED_OFFER_EXPIRY_FROM holds the switch-on time,
  * and never touches an offer accepted before that time.
  */
