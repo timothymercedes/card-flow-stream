@@ -30,7 +30,7 @@ import { CounterOfferDialog } from "@/components/CounterOfferDialog";
 import { OfferPriceLines } from "@/components/OfferPriceLines";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export function MyOffers() {
+export function MyOffers({ view = "all" }: { view?: "all" | "active" | "history" } = {}) {
   const { user } = useAuth();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,7 +70,7 @@ export function MyOffers() {
         () => load(),
       )
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+  return () => { supabase.removeChannel(ch); };
   }, [user?.id]);
 
   const wrap = async (id: string, fn: () => Promise<any>, okMsg: string) => {
@@ -82,12 +82,13 @@ export function MyOffers() {
 
   if (!user) return null;
   if (loading) return <div className="text-sm text-muted-foreground p-4">Loading offers…</div>;
-  if (!rows.length) return null;
+    const visibleRows = rows.filter(r => { const active = ['pending','countered','accepted','open'].includes(r.status) && Date.parse(r.expires_at) > Date.now(); return view === 'all' || (view === 'active' ? active : !active); });
+  if (!visibleRows.length) return null;
 
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-bold">My Offers</h3>
-      {rows.map((r) => {
+      {visibleRows.map((r) => {
         const aq = r.auction_queue;
         const isActive = (r.status === "pending" || r.status === "countered") &&
           r.payment_status === "authorized" &&

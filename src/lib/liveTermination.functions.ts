@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { reconcileEndedShow } from './liveEndReconciliation.server';
 import { canEndLiveSession, disableBroadcast, endedSessionPatch, settlementBeforeEnd } from './liveTermination';
 
 export const endLiveSession = createServerFn({ method: 'POST' })
@@ -52,7 +53,10 @@ export const endLiveSession = createServerFn({ method: 'POST' })
       broadcastStopped = false;
       console.error('Show end: the video channel could not be confirmed stopped', (e as Error).message);
     }
-    if (stream.status === 'ended') return { ended: true, alreadyEnded: true, broadcastStopped };
+    if (stream.status === 'ended') {
+      await reconcileEndedShow(stream.id, stream.mode);
+      return { ended: true, alreadyEnded: true, broadcastStopped };
+    }
     // Preserve the existing auction settlement engine (it runs as the signed-in user). Flex never invokes it.
     if (step.kind === 'stuck') throw new Error('This round has a winning bidder and no timer. The show stays open for staff review so the bid is not lost.');
     if (step.kind === 'settle' || step.kind === 'force_settle') {
@@ -66,9 +70,7 @@ export const endLiveSession = createServerFn({ method: 'POST' })
       if (updateError.code === '42501') throw new Error('A winning bid is still being settled. Please try End Live again in a moment.');
       throw new Error('The show could not be closed just now. Nothing was charged twice; please try End Live again.');
     }
-    // Smart Checkout: release unpaid wins and capture authorized ones now; the scheduled sweep repeats this safely if it fails.
-    try { const smart = await import('./liveSmartCheckout.server'); if (await smart.smartCheckoutOn()) await smart.settleShow(stream.id); }
-    catch (e) { console.error('Smart Checkout settlement at show end failed; the sweep will retry', (e as Error).message); }
+    await reconcileEndedShow(stream.id, stream.mode);
     if (updated?.length && staff && stream.seller_id !== context.userId) {
       const { error: logError } = await (db.from('admin_action_log') as any).insert({ admin_id: context.userId, action: 'stream.ended', target_table: 'live_streams', target_id: stream.id, subject_user_id: stream.seller_id, before_state: { status: stream.status }, after_state: patch, reason: data.reason });
       if (logError) console.error('Stream-end audit could not be saved', logError.code);

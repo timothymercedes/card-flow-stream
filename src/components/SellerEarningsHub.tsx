@@ -162,13 +162,14 @@ type PayoutRequest = {
 };
 
 // ============================ MAIN ============================
-export function SellerEarningsHub({ orders, initialTab = "financials" }: { orders: Order[]; initialTab?: "financials" | "history" }) {
+export function SellerEarningsHub({ orders, initialTab = "financials", focusPayoutId }: { orders: Order[]; initialTab?: "financials" | "history"; focusPayoutId?: string | null }) {
   const inspection = useOwnerSellerInspection();
   useTxLanguage();
   const { user } = useAuth();
   const [recoveries, setRecoveries] = useState<Recovery[]>([]);
   const [hold, setHold] = useState<Hold | null>(null);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  useEffect(() => { if (focusPayoutId && payouts.some(p => p.id === focusPayoutId)) document.getElementById(`payout-${focusPayoutId}`)?.scrollIntoView({block:'center'}); }, [focusPayoutId,payouts]);
   const [buyerNames, setBuyerNames] = useState<Record<string, { u: string; d: string }>>({});
   const [tab, setTab] = useState<"financials" | "orders" | "archive" | "history">(initialTab);
   useEffect(() => { setTab(initialTab); }, [initialTab]);
@@ -584,8 +585,8 @@ export function SellerEarningsHub({ orders, initialTab = "financials" }: { order
           {payouts.length === 0 && recoveries.length === 0 && (
             <p className="text-xs text-muted-foreground">{tx("No payouts or deductions yet.")}</p>
           )}
-          {payouts.map((p) => (
-            <div key={p.id} className="rounded-xl bg-card p-3 text-xs">
+          {payouts.filter(p => !focusPayoutId || p.id === focusPayoutId).map((p) => (
+            <div id={`payout-${p.id}`} key={p.id} className="rounded-xl bg-card p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold">{fmt(p.amount_cents / 100)}</span>
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

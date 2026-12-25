@@ -22,7 +22,7 @@ const CLOSED: Record<Exclude<VaultOfferState, "open">, string> = { accepted: tx(
  * A member's Vault offers for one side: `owner` = offers received on their Vault, `buyer` = offers they sent.
  * Renders nothing while Vault offers are not switched on or there is nothing to show.
  */
-export function VaultOffersPanel({ userId, side }: { userId: string; side: VaultOfferRole }) {
+export function VaultOffersPanel({ userId, side, view = "all" }: { userId: string; side: VaultOfferRole; view?: "all" | "active" | "history" }) {
   const load = useServerFn(getMyVaultOffers), respond = useServerFn(respondVaultOffer);
   const prepare = useServerFn(prepareVaultOfferOrder), cancelAccepted = useServerFn(cancelAcceptedVaultOffer);
   const navigate = useNavigate();
@@ -67,11 +67,13 @@ export function VaultOffersPanel({ userId, side }: { userId: string; side: Vault
   if (failed && rows !== null && rows.length === 0) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your Vault offers could not be loaded. Please refresh.")}</p>;
   if (!rows || rows.length === 0) return null;
 
+  const visibleRows = rows.filter(r => view === 'all' || (view === 'active' ? ['open','accepted'].includes(r.state) : !['open','accepted'].includes(r.state)));
+  if (!visibleRows.length) return null;
   return (
     <section aria-label={side === "owner" ? tx("Offers on my Vault") : tx("My Vault offers")} data-testid={`vault-offers-${side}`} className="space-y-2">
       <h3 className="text-sm font-bold">{side === "owner" ? tx("Offers on my Vault") : tx("My Vault offers")}</h3>
       <ul className="space-y-2">
-        {rows.map((r) => {
+        {visibleRows.map((r) => {
           const can = vaultOfferActions(r);
           const title = r.kind === "whole" ? tx("Whole collection · {{count}} items", { count: r.items.length }) : r.items[0] ?? tx("Vault item");
           return (

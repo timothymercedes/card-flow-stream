@@ -106,7 +106,7 @@ async function markFailed(opts: {
 }) {
   const nowIso = new Date().toISOString();
   const retryDeadline = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  await supabaseAdmin
+  const failed = await supabaseAdmin
     .from("orders")
     .update({
       payment_status: "failed",
@@ -114,7 +114,8 @@ async function markFailed(opts: {
       payment_failed_at: nowIso,
       payment_retry_deadline: retryDeadline,
     })
-    .eq("id", opts.orderId);
+    .eq("id", opts.orderId).in("payment_status", ["awaiting_payment", "failed"]).not("status", "in", "(cancelled,canceled,refunded)").select("id");
+  if (failed.error || !failed.data?.length) return;
 
   // Insert/refresh a bid block so the buyer is restricted in this stream
   // until they pay or the host cancels.
@@ -193,13 +194,9 @@ async function performCharge(opts: {
     }
   }
 
-  // An unpaid win can be closing at this very moment (3 hours after its show ended). The charge claims its
-  // order first, so the two steps take turns in the database and a closed win can never be charged. Until the
-  // recovery package is installed the claim does not exist and the charge proceeds exactly as before.
-  try {
-    const claim = await (supabaseAdmin.rpc as any)("claim_live_win_payment", { _order_id: orderId, _buyer_id: userId });
-    if (!claim?.error && claim?.data === false) return { status: "failed", message: "This win has expired and can no longer be paid. Nothing was charged." };
-  } catch { /* not installed or unreachable: unchanged behaviour */ }
+  // Claim locks the show and order together. An uninstalled or unreachable guard never permits a charge.
+  const { claimLiveWinPayment } = await import('./liveWinPayment.server');
+  if (!await claimLiveWinPayment(supabaseAdmin, orderId, userId)) return { status: 'failed', message: 'This win cannot be paid now. Payment is only available during the live show; please try again there if it is still active.' };
 
   const pm = await loadDefaultPaymentMethod(userId, paymentMethodOverrideId);
   const seller = await loadSellerStripe(order.seller_id);

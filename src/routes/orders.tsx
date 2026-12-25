@@ -1,3 +1,5 @@
+import { ManagementPagination } from '@/components/ManagementPagination';
+import { managementPage, readManagementRows } from '@/lib/managementLists';
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
 import { recordMediaReference } from '@/lib/storageMedia';
 import { StorageImage } from '@/components/StorageMedia';
@@ -52,9 +54,10 @@ import { SmartScanStatus } from "@/components/SmartScanStatus";
 import { getSmartScanEvidence } from "@/lib/smartScan.functions";
 
 export const Route = createFileRoute("/orders")({
-  validateSearch: (search: Record<string, unknown>): { tab?: string; sort?: string; q?: string; pickup?: string; src?: string; when?: string } => {
+  head: () => ({ meta: [{ title: 'My Purchases & Orders — PullBid Live' }, { name: 'description', content: 'Manage payments, active offers, orders, packages, local pickups and purchase history.' }, { property: 'og:title', content: 'My Purchases & Orders — PullBid Live' }, { property: 'og:description', content: 'Your purchases, organized by what needs attention.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  validateSearch: (search: Record<string, unknown>): { tab?: string; sort?: string; q?: string; pickup?: string; src?: string; when?: string; section?: string; page?: string } => {
     const text = (k: string) => (typeof search[k] === "string" && search[k] ? { [k]: String(search[k]).slice(0, 80) } : {});
-    return { ...text("tab"), ...text("sort"), ...text("q"), ...text("pickup"), ...text("src"), ...text("when") };
+    return { ...text("tab"), ...text("sort"), ...text("q"), ...text("pickup"), ...text("src"), ...text("when"), ...text("section"), ...text("page") };
   },
   component: Orders,
 });
@@ -104,6 +107,7 @@ function Orders() {
   const [cancelOrder, setCancelOrder] = useState<any | null>(null);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const section = ['payment','offers','orders','tracking','pickup','history'].includes(search.section ?? '') ? search.section! : search.tab || search.src || search.q ? 'orders' : 'home';
   // Older links opened the buyer's pickups with tab=pickup; Local Pickup is a division now.
   const legacyPickup = search.tab === "pickup" && !search.src;
   const tab = asPurchaseTab(search.tab), sort = asOrderSort(search.sort), query = search.q ?? "", division = legacyPickup ? "pickup" : asPurchaseDivision(search.src), when = asPurchaseDate(search.when);
@@ -116,8 +120,8 @@ function Orders() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30_000); return () => clearInterval(t); }, []);
   // The choice lives in the page address, so it survives a refresh, Back and a shared link.
-  const setList = (next: { tab?: string; sort?: string; q?: string; src?: string; when?: string }) => void navigate({ to: ".", replace: true, search: (prev) => {
-    const merged: Record<string, string | undefined> = { ...prev, ...next };
+  const setList = (next: { tab?: string; sort?: string; q?: string; src?: string; when?: string; section?: string; page?: string }) => void navigate({ to: ".", replace: true, search: (prev) => {
+    const merged: Record<string, string | undefined> = { ...prev, ...next, page: next.page ?? "1" };
     if (merged["tab"] === "all") merged["tab"] = undefined; if (merged["sort"] === "newest") merged["sort"] = undefined; if (!merged["q"]) merged["q"] = undefined; if (merged["src"] === "all") merged["src"] = undefined; if (merged["when"] === "any") merged["when"] = undefined;
     return Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined));
   } });
@@ -143,7 +147,7 @@ function Orders() {
 
   async function load() {
     if (!user) return;
-    const { data: orderRows, error: ordersError } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("buyer_id", user.id).order("created_at", { ascending: false });
+    const { data: orderRows, error: ordersError } = await readManagementRows((from,to) => supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*", { count: "exact" }).eq("buyer_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to));
     // Keep what is on screen (and what was remembered) when the read fails; unread orders must not look like no orders.
     if (ordersError) { console.error("orders could not be loaded", ordersError); setOrdersFailed(true); return; }
     setOrdersFailed(false);
@@ -178,6 +182,9 @@ function Orders() {
     { name: `reviews-buyer-${user?.id ?? "none"}`, table: "seller_reviews", filter: user ? `buyer_id=eq.${user.id}` : undefined, enabled: !!user },
     () => load()
   );
+
+  const purchaseShowIds = [...new Set(orders.map(o => o.stream_id).filter(Boolean))] as string[];
+  useRealtimeTable({ name: `purchase-show-state-${user?.id}-${purchaseShowIds.join("-")}`, table: 'live_streams', filter: `id=in.(${purchaseShowIds.join(',')})`, enabled: !!user && purchaseShowIds.length > 0 }, () => { void load(); });
 
   async function submitReview(o: any) {
     const f = reviewForm[o.id] || { rating: 5, shipping_rating: 5, comment: "", photo_urls: [] };
@@ -240,7 +247,7 @@ function Orders() {
     </AppShell>
   );
 
-  const unpaidWins = orders.filter(isUnpaidWin);
+  const unpaidWins = orders.filter(o => isUnpaidWin(o) && Object.hasOwn(showEnded,o.stream_id) && !showEnded[o.stream_id]);
   const shownTitle = (o: any) => (o.stream_id ? winDisplayTitle(o.title, showTitles[o.stream_id]) : o.title);
   type Entry = Extract<Purchase<any>, { kind: "order" }> | OtherPurchase;
   const entries: Entry[] = [
@@ -251,7 +258,10 @@ function Orders() {
   const extra = (p: Entry) => (p.kind === "order" ? [p.order.carrier, shownTitle(p.order)] : []);
   const scoped = entries.filter((p) => purchaseMatches(p, { division, tab: "all", date: when, query, nowMs }, extra(p)));
   const counts = Object.fromEntries(PURCHASE_TABS.map((t) => [t, scoped.filter((p) => purchaseInTab(p, t)).length])) as Record<PurchaseTab, number>;
-  const filtered = sortPurchases(scoped.filter((p) => purchaseInTab(p, tab)), sort);
+  const terminal = (p: Entry) => purchaseInTab(p, 'delivered') || purchaseInTab(p, 'cancelled') || purchaseInTab(p, 'refunded') || (p.kind === 'order' && isUnpaidWin(p.order) && !!showEnded[p.order.stream_id]);
+  const sectionMatches = (p: Entry) => section === 'history' ? terminal(p) : section === 'payment' ? !terminal(p) && (purchaseInTab(p,'awaiting') || purchaseInTab(p,'payment')) : section === 'tracking' ? !terminal(p) && purchaseInTab(p,'shipped') : section === 'pickup' ? !terminal(p) && p.division === 'pickup' : !terminal(p);
+  const filtered = sortPurchases(scoped.filter((p) => sectionMatches(p) && purchaseInTab(p, tab)), sort);
+  const page = managementPage(filtered, Number(search.page) || 1);
   const loadFailed = ordersFailed || other.bazaarFailed || other.tradesFailed;
   const filtering = tab !== "all" || sort !== "newest" || !!query || division !== "all" || when !== "any";
 
@@ -265,12 +275,18 @@ function Orders() {
           <WatchTutorial routePath="/orders" label="Shipping help" />
         </div>
         <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
-        <div className="mb-4 space-y-4">
-          <MyOffers />
-          {user && <MyListingOffers buyerId={user.id} />}
-          {user && <VaultOffersPanel userId={user.id} side="buyer" />}
-          {profile?.is_seller && <p className="text-xs text-muted-foreground">{tx("Offers buyers send on your listings are in your Seller Hub.")} <Link to="/store" className="font-semibold text-primary">{tx("Open Seller Hub")}</Link></p>}
-        </div>
+        <nav aria-label="Purchase sections" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} className={`pb-panel min-h-20 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}>{label}</Link>)}
+        </nav>
+        {section !== 'home' && <Link to="/orders" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold">← Back to purchases</Link>}
+        {(section === 'offers' || section === 'history') && <div className="mb-4 space-y-4">
+          <MyOffers view={section === 'offers' ? 'active' : 'history'} />
+          <MyListingOffers buyerId={user.id} view={section === 'offers' ? 'active' : 'history'} />
+          <VaultOffersPanel userId={user.id} side="buyer" view={section === 'offers' ? 'active' : 'history'} />
+          <Link to="/offers" className="inline-flex min-h-11 items-center text-xs font-semibold text-primary">Open Bids & Offers</Link>
+        </div>}
+        {section === 'home' && <p className="pb-panel mb-4 p-4 text-sm text-muted-foreground">Choose a section to manage active purchases or browse your retained history.</p>}
+        {section !== 'home' && section !== 'offers' && <>
         {unpaidWins.length > 0 && tab !== "payment" && (
           <div data-testid="payment-required-banner" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">
             <p className="min-w-0"><span className="font-bold">{tx("Payment Required")}: {unpaidWins.length}.</span> <span className="text-muted-foreground">{tx("An auction you won is waiting for payment. Your win is kept until the payment time ends.")}</span></p>
@@ -309,8 +325,9 @@ function Orders() {
             <p className="mt-1 px-4 text-xs text-muted-foreground">{division === "pb_hub" ? tx("PB Hub purchases will appear here as soon as PB Hub opens.") : entries.length === 0 ? (loadFailed ? tx("Please try again in a moment.") : tx("Browse the marketplace to find your next pull.")) : tx("Try another word, or clear the filters.")}</p>
           </div>
         )}
+        <ManagementPagination page={page.current} pages={page.pages} onPage={n => setList({ page: String(n) })} />
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {filtered.map((p) => {
+          {page.rows.map((p) => {
             if (p.kind !== "order") return <OtherPurchaseCard key={p.key} p={p} userId={user.id} />;
             const o = p.order;
             const pay = o.payment_status || "awaiting_payment";
@@ -381,8 +398,8 @@ function Orders() {
                   <div data-testid="payment-required-card" className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs">
                     <p className="font-bold text-rose-200">{pay === "failed" ? tx("The automatic payment for this win did not go through.") : tx("This win is waiting for its automatic payment.")}</p>
                     <p className="mt-0.5 text-muted-foreground">{payLeft ? <span data-testid="pay-countdown" className="font-bold tabular-nums text-amber-300">{tx("Time left to pay")}: {payLeft}. </span> : showOver === "expired" ? <span className="font-bold text-red-400">{tx("The time to pay has passed.")} </span> : null}{tx(UNPAID_WIN_RULE)} {tx("A won auction is a purchase commitment and cannot be removed. If it is not paid in time, the nonpayment rules apply.")}</p>
-                    <button type="button" data-testid="payment-required-pay" onClick={() => setRecover({ id: o.id, title: o.title, amount: Number(o.amount), stream_id: o.stream_id, showTitle: showTitles[o.stream_id] ?? null })}
-                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground"><CreditCard className="h-4 w-4" /> {tx("Pay now")}</button>
+                    {showOver !== 'expired' && Object.hasOwn(showEnded,o.stream_id) ? <Link to="/live/$id" params={{ id: o.stream_id }} data-testid="payment-required-pay" className="mt-2 inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">Return to live to fix payment</Link> : <p role="status" className="mt-2 text-xs text-muted-foreground">{showOver === 'expired' ? 'Show ended — this win is not payable. Any processing payment is being reconciled before inventory is released.' : 'Checking whether the show is still active…'}</p>}
+
                   </div>
                 )}
                 <button type="button" aria-expanded={open} onClick={() => setOpened((m) => ({ ...m, [o.id]: !open }))} className="mt-2 flex min-h-9 w-full items-center justify-center gap-1 rounded-lg bg-muted/60 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
@@ -536,6 +553,7 @@ function Orders() {
             );
           })}
         </div>
+        </>}
         <FixPaymentModal order={recover} onClose={() => setRecover(null)} onResolved={() => { setRecover(null); void load(); }} />
         <LiveShowReceipt open={!!receiptShow} onClose={() => setReceiptShow(null)} evidence={evidence} orders={orders.filter((x) => x.stream_id && x.stream_id === receiptShow)} />
         {cancelOrder && (

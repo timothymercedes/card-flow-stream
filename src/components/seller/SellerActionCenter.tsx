@@ -3,6 +3,8 @@
  * it. Every order is counted once (an overdue shipment is not also counted under "to ship"). Unpaid orders are never
  * shown as sales. An unknown count shows a dash, never zero, and when nothing needs action the panel says so.
  */
+import { Link } from "@tanstack/react-router";
+import { useRealtimeChannel } from "@/lib/realtime";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Ban, CheckCircle2, Clock, HandCoins, MapPin, ShieldAlert, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +30,10 @@ export function sellerActionCounts(orders: OrderRow[], isPickup: (o: OrderRow) =
 }
 
 export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restrictions = 0, onOpen }: { sellerId: string | undefined; orders: OrderRow[]; isPickup: (o: OrderRow) => boolean; pickedUp: (o: OrderRow) => boolean; restrictions?: number; onOpen: (t: ActionTarget) => void }) {
+  const [revision, setRevision] = useState(0);
+  useRealtimeChannel({ name: `seller-attention-offers-${sellerId}`, enabled: !!sellerId }, ch => ch.on("postgres_changes", { event: "*", schema: "public", table: "offers", filter: `seller_id=eq.${sellerId}` }, () => setRevision(r => r + 1)));
+  // Disputes are not in the live publication yet; refresh bounded counts without opening a refused channel.
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === 'visible') setRevision(r => r + 1); },30_000); return () => clearInterval(t); }, []);
   const [offers, setOffers] = useState<number | null>(null);
   const [disputes, setDisputes] = useState<number | null>(null);
   useEffect(() => {
@@ -39,9 +45,10 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
     void supabase.from("disputes").select("id", { count: "exact", head: true }).eq("seller_id", sellerId).is("closed_at", null)
       .then(({ count, error }) => { if (!cancelled) setDisputes(error ? null : count ?? 0); }, () => undefined);
     return () => { cancelled = true; };
-  }, [sellerId]);
+  }, [sellerId, revision, orders]);
   const c = sellerActionCounts(orders, isPickup, pickedUp, Date.now());
   const all: { key: string; label: string; n: number | null; icon: typeof Truck; tone: "primary" | "amber" | "red"; go?: () => void; href?: string }[] = [
+    { key: "failed", label: "Failed transactions", n: orders.filter(o => o.payment_status === "chargeback" && !["cancelled","canceled","refunded"].includes(o.status ?? "")).length, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "failed" }) },
     { key: "overdue", label: "Overdue shipments", n: c.overdue, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "to_ship" }) },
     { key: "disputes", label: "Open disputes", n: disputes, icon: ShieldAlert, tone: "red", href: "/disputes" },
     { key: "restrictions", label: "Account restrictions", n: restrictions, icon: Ban, tone: "red", go: () => { document.getElementById("seller-standing")?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
@@ -67,7 +74,7 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
               <span className="mt-1 block text-left text-[11px] font-semibold leading-tight text-muted-foreground">{t.label}</span>
             </>;
             const cls = "block min-h-16 rounded-xl border border-border bg-card p-2.5 text-left transition hover:border-primary/60";
-            return t.href ? <a key={t.key} href={t.href} className={cls}>{body}</a> : <button key={t.key} type="button" onClick={t.go} className={cls}>{body}</button>;
+            return t.href ? <Link key={t.key} to="/disputes" className={cls}>{body}</Link> : <button key={t.key} type="button" onClick={t.go} className={cls}>{body}</button>;
           })}
         </div>
       )}

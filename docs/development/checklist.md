@@ -2,6 +2,27 @@
 
 The original [Phase 2 work order](phase-2-master.md) and [clarifications](phase-2-clarifications.md) control scope; this checklist does not replace them. Owner confirmed Dec 8, 20:12 UTC: proceed without routine confirmations; request approved branding artwork at requirement 20, without delaying other work.
 
+## Seller Hub, Orders & Live Auction upgrade — Dec 25 2026
+Original Owner-approved brief: [Seller Hub, Order Management & Live Auction Upgrade](seller-order-management-2026-12-25.md), preserved verbatim. This is a coordinated preview implementation, not a complete live release.
+
+| Brief area | Current status / evidence |
+| --- | --- |
+| 1 Seller Hub | Preview: Needs Attention, Quick Access, Universal Search, then the exact twelve remaining management boxes. Dedicated management URLs, compact expandable seller orders and 20-record pages. Desktop/390px phone/820px tablet signed-in navigation verified. |
+| 2 Attention | Existing paid-shipping/pickup/restriction/offer alerts reused; offers refresh instantly. Disputes refresh every 30 seconds because that table is not in the live publication. Unknown counts stay dashes. Failed seller-action alert currently covers chargebacks, not generic buyer-card declines. |
+| 3 Quick Access | All nine requested shortcuts, existing destinations; no financial action on navigation. |
+| 4 Seller Search | Own orders/buyers/tracking/label reference, listings/SKU/drafts, shows, offers/counter amounts, disputes and payouts. Grouped caller-scoped reads, exact order/offer/dispute/payout links. More than 20 remote matches require narrower search. Label-content/date search and populated cross-account acceptance still pending. |
+| 5 Performance | Dedicated page; no invented scores. Caller-RLS aggregate candidate rehearsed 3 isolated checks, unapplied. Response-time, dispute-rate and historical-trend measurements not yet implemented. |
+| 6 Analytics/benefits | Dedicated existing financial ledger, commission card, insights and shipping analytics reused; tier/growth/promotion kept. No fees or promotional rules changed. Full custom-date/division analytics acceptance still pending. |
+| 7 Buyer Orders | Six clickable sections; active offers separate from retained history, existing date/division/status/sort controls, paginated compact orders. Signed-in navigation checked; ended-win history and no Pay action proved with browser-only fixtures. Native device acceptance and custom start/end-date filters still pending. |
+| 8 Live payment | No post-show Pay button or Marketplace checkout for Live wins; before/after active-show legacy-claim compatibility, versioned atomic claim prepared. Official-end reconciliation retries on repeated End Live. 15-check isolated DB candidate unapplied; full End-vs-provider concurrency and activation still pending. |
+| 9 Show management | Each show opens its existing summary and filtered seller orders/evidence. Unpaid/authorized/processing wins never contribute sales or earnings. Added recorded/closed/processing counts; bounded-page summary aggregation and order live updates. Populated provider/evidence acceptance remains pending. |
+| 10 Bulk | Existing label printer and eligible Smart Bundles reused. Selection exports only selected CSV rows (formula-safe); valid selected packing-slip PDF downloaded in browser fixtures. No postage purchase or bulk financial action. Bulk fulfillment writes intentionally unchanged, awaiting division-specific safe workflow acceptance. |
+| 11 Consistency | New management pages reuse PageKit/pb-panel and scoped gold, clear navigation, statuses and no duplicated detailed dashboard. Owner-area/native consistency and complete new-copy translations remain pending. |
+| 12 Verification/old records | PB-001080 is one failed, pending Live order from an officially ended Dec 18 show, with no stored payment intent. No correction made: provider reconciliation still required. Original history untouched. Safety review's one high compatibility finding fixed; later performance-read changes were not part of that review. |
+
+Verification: 122 targeted checks initially; 89 after compatibility fix; 25 Marketplace/Vault DB checks (old Live grace candidate removed); 15 active-show Live DB checks; 3 performance-read checks. Final full suite: 4,561 passed, 9 skipped (524 test files passed, one skipped). Build OK after final app changes. Recorded chat cost at 20:50 UTC: 29.92 credits so far (not final; excludes Cloud/app runtime).
+No publication, shared migration, real payment/refund, supplier purchase, postage or historical correction. The broad upgrade remains partial; do not mark all twelve areas complete.
+
 ## Current financial launch verification — Dec 18 2026 13:19 UTC Owner instruction
 - [x] Owner-confirmed Express Features recorded verbatim; no missing-toggle inference about Instant Payouts.
 - [x] Hourly provider-read-only monitor approved, managed job 39 created and read back (minute 12 each hour).

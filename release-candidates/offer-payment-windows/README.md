@@ -22,3 +22,6 @@
 Dec 25 2026: **41 checks passed** (20 Marketplace/Vault, 15 live-win). No production migration, publication, payment or supplier action was performed.
 
 Applying the database change, scheduling expiry work and publishing remain separate Owner approvals.
+
+## Superseded Live portion (Dec 25 2026 20:28 UTC)
+The Live three-hour window was rejected by the later Owner-approved Seller Hub brief. schema.sql and rollback.sql now contain Marketplace/Vault changes only; run.sh tests those only. live.sql refuses execution. Use ../live-active-payment for the independent active-show-only rule. The earlier 41-check evidence is historical, not evidence for this revised package.

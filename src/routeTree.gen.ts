@@ -185,6 +185,7 @@ import { Route as PickupCheckoutListingIdRouteImport } from './routes/pickup_.ch
 import { Route as PickupReceiptOrderIdRouteImport } from './routes/pickup_.receipt.$orderId'
 import { Route as PostKindIdRouteImport } from './routes/post.$kind.$id'
 import { Route as ShowsIdEditRouteImport } from './routes/shows.$id.edit'
+import { Route as StoreManageSectionRouteImport } from './routes/store_.manage.$section'
 import { Route as ApiPublicHooksAuctionEndingRouteImport } from './routes/api/public/hooks/auction-ending'
 import { Route as ApiPublicHooksBazaarAutoFulfillRouteImport } from './routes/api/public/hooks/bazaar-auto-fulfill'
 import { Route as ApiPublicHooksBazaarCjScanRouteImport } from './routes/api/public/hooks/bazaar-cj-scan'
@@ -1104,6 +1105,11 @@ const ShowsIdEditRoute = ShowsIdEditRouteImport.update({
   path: '/edit',
   getParentRoute: () => ShowsIdRoute,
 } as any)
+const StoreManageSectionRoute = StoreManageSectionRouteImport.update({
+  id: '/store_/manage/$section',
+  path: '/store/manage/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksAuctionEndingRoute =
   ApiPublicHooksAuctionEndingRouteImport.update({
     id: '/api/public/hooks/auction-ending',
@@ -1440,6 +1446,7 @@ export interface FileRoutesByFullPath {
   '/pickup/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
+  '/store/manage/$section': typeof StoreManageSectionRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
   '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
@@ -1643,6 +1650,7 @@ export interface FileRoutesByTo {
   '/pickup/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
+  '/store/manage/$section': typeof StoreManageSectionRoute
   '/bazaar/orders': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
   '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
@@ -1849,6 +1857,7 @@ export interface FileRoutesById {
   '/pickup_/receipt/$orderId': typeof PickupReceiptOrderIdRoute
   '/post/$kind/$id': typeof PostKindIdRoute
   '/shows/$id/edit': typeof ShowsIdEditRoute
+  '/store_/manage/$section': typeof StoreManageSectionRoute
   '/bazaar/orders/': typeof BazaarOrdersIndexRoute
   '/api/public/hooks/auction-ending': typeof ApiPublicHooksAuctionEndingRoute
   '/api/public/hooks/bazaar-auto-fulfill': typeof ApiPublicHooksBazaarAutoFulfillRoute
@@ -2056,6 +2065,7 @@ export interface FileRouteTypes {
     | '/pickup/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
+    | '/store/manage/$section'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
     | '/api/public/hooks/bazaar-auto-fulfill'
@@ -2259,6 +2269,7 @@ export interface FileRouteTypes {
     | '/pickup/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
+    | '/store/manage/$section'
     | '/bazaar/orders'
     | '/api/public/hooks/auction-ending'
     | '/api/public/hooks/bazaar-auto-fulfill'
@@ -2464,6 +2475,7 @@ export interface FileRouteTypes {
     | '/pickup_/receipt/$orderId'
     | '/post/$kind/$id'
     | '/shows/$id/edit'
+    | '/store_/manage/$section'
     | '/bazaar/orders/'
     | '/api/public/hooks/auction-ending'
     | '/api/public/hooks/bazaar-auto-fulfill'
@@ -2639,6 +2651,7 @@ export interface RootRouteChildren {
   PickupCheckoutListingIdRoute: typeof PickupCheckoutListingIdRoute
   PickupReceiptOrderIdRoute: typeof PickupReceiptOrderIdRoute
   PostKindIdRoute: typeof PostKindIdRoute
+  StoreManageSectionRoute: typeof StoreManageSectionRoute
   BazaarOrdersIndexRoute: typeof BazaarOrdersIndexRoute
   ApiPublicHooksAuctionEndingRoute: typeof ApiPublicHooksAuctionEndingRoute
   ApiPublicHooksBazaarAutoFulfillRoute: typeof ApiPublicHooksBazaarAutoFulfillRoute
@@ -3903,6 +3916,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowsIdEditRouteImport
       parentRoute: typeof ShowsIdRoute
     }
+    '/store_/manage/$section': {
+      id: '/store_/manage/$section'
+      path: '/store/manage/$section'
+      fullPath: '/store/manage/$section'
+      preLoaderRoute: typeof StoreManageSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/auction-ending': {
       id: '/api/public/hooks/auction-ending'
       path: '/api/public/hooks/auction-ending'
@@ -4347,6 +4367,7 @@ const rootRouteChildren: RootRouteChildren = {
   PickupCheckoutListingIdRoute: PickupCheckoutListingIdRoute,
   PickupReceiptOrderIdRoute: PickupReceiptOrderIdRoute,
   PostKindIdRoute: PostKindIdRoute,
+  StoreManageSectionRoute: StoreManageSectionRoute,
   BazaarOrdersIndexRoute: BazaarOrdersIndexRoute,
   ApiPublicHooksAuctionEndingRoute: ApiPublicHooksAuctionEndingRoute,
   ApiPublicHooksBazaarAutoFulfillRoute: ApiPublicHooksBazaarAutoFulfillRoute,

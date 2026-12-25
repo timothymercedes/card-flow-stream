@@ -1,7 +1,20 @@
+# Coordinated Seller Hub / Order Management — Owner approved Dec 25 2026 20:28 UTC
+Original brief: docs/development/seller-order-management-2026-12-25.md (verbatim). Full per-area status: docs/development/checklist.md. PARTIAL PREVIEW, not a live release.
+- [x] Seller dashboard in requested order with compact dedicated boxes/pages; grouped seller-scoped search; no duplicate order system.
+- [x] Buyer six-section hub, active/history separation, compact records; existing sorting/date/division filters; pagination and retained live history.
+- [x] Selected-only CSV and packing-slip PDF; existing purchased-label printer and eligible Smart Bundles kept; no postage action.
+- [x] Show summary counts paid sales only; processing/closed wins separately; bounded reads, existing evidence and filtered show-order links.
+- [x] Active-show-only Live UI/checkout protections and compatibility with current deployed claim; 15-check atomic DB candidate prepared, not applied. Old combined offer candidate now excludes Live (25 checks).
+- [x] Old Live records audited read-only: PB-001080 needs provider reconciliation before any approved correction.
+- [x] Desktop, 390px phone, 820px tablet navigation; 25-order browser fixture pagination/CSV/PDF/ended-history checks. Safety review finding fixed. Final suite 4,561 passed / 9 skipped; build OK.
+- [ ] Requires separate specific approval: apply live-active-payment, then expiry activation/publication and controlled provider concurrency acceptance. No shared/live data changed.
+- [ ] Performance totals wait on applying seller-management-metrics (3-check isolated rehearsal); historical/response/dispute-rate measurement design and populated acceptance still needed.
+- [ ] Instant Bazaar/dispute/payout updates wait on a privacy-reviewed publication/doorbell package; periodic refresh remains. Broader custom-date reports, label-content search, Owner/native consistency, translations and bulk-write acceptance not yet complete.
+
 # Offer and payment windows — Owner decisions Dec 25 2026 (preview; no shared database change applied)
 - [x] Marketplace counteroffers: sender picks 1, 2, 6, 12 or 24 hours; every counteroffer starts a fresh window; three buyer counteroffers stay. Preview code and isolated database rehearsal passed.
 - [x] Accepted Marketplace and Vault offers: 3 hours to pay (was 30 minutes), with countdown, release and payment checks agreeing. Preview code and isolated database rehearsal passed.
-- [x] Unpaid Live auction wins: 3 hours after the show ends (was 30 minutes); expiry remains behind its existing release switch. Preview code and isolated database rehearsal passed.
+- [ ] SUPERSEDED by approved Seller Hub brief: Live wins payable only during show; official end has no grace period. Do not apply the old 3-hour Live package.
 - [x] Rehearse the database package in isolation: 41 checks passed. Do not apply it to the shared live database without separate Owner approval.
 
 # Production payments only — Owner directive Dec 24 2026 20:21 UTC (preview; nothing published; no database change)

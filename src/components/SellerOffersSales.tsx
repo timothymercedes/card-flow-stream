@@ -30,7 +30,7 @@ const EMPTY: Record<SalesTab, string> = {
 };
 
 /** Seller Hub: every offer and sale in one place, with the actions a seller may take. Notifications are a copy of this, not the source. */
-export function SellerOffersSales({ sellerId }: { sellerId: string }) {
+export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string; focusOfferId?: string | null }) {
   useTxLanguage();
   const load = useServerFn(getSellerSales);
   const accept = useServerFn(sellerAcceptOffer), decline = useServerFn(sellerDeclineOffer), remind = useServerFn(sellerRemindBuyer);
@@ -55,7 +55,8 @@ export function SellerOffersSales({ sellerId }: { sellerId: string }) {
   useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 60_000); return () => clearInterval(t); }, [refresh]);
 
   const counts = useMemo(() => tabCounts(rows ?? []), [rows]);
-  const shown = (rows ?? []).filter((r) => r.tab === tab);
+  useEffect(() => { const found = rows?.find(r => r.offerId === focusOfferId || r.orderId === focusOfferId); if (found) setTab(found.tab); }, [rows, focusOfferId]);
+  const shown = (rows ?? []).filter((r) => focusOfferId ? r.offerId === focusOfferId || r.orderId === focusOfferId : r.tab === tab);
 
   async function run(key: string, action: () => Promise<{ ok: boolean; message: string }>) {
     setBusy(key);

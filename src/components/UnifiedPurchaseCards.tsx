@@ -1,3 +1,5 @@
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
+import { readManagementRows } from '@/lib/managementLists';
 /**
  * PB Bazaar orders and PB Trade exchanges as entries of My Purchases & Orders. Each keeps its own records, rules,
  * supplier fulfillment and detail page; this only reads the signed-in member's own rows (the database also allows
@@ -28,11 +30,15 @@ const BAZAAR_COLUMNS = "id, order_number, status, environment, total_cents, crea
 export function useOtherPurchases(userId: string | undefined) {
   const listTrades = useServerFn(listMyTrades);
   const bazaar = useQuery({ queryKey: ["purchases-bazaar", userId], enabled: !!userId, refetchInterval: 60_000, queryFn: async () => {
-    const { data, error } = await supabase.from("bazaar_orders").select(BAZAAR_COLUMNS).eq("buyer_id", userId!).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500);
+    const { data, error } = await readManagementRows((from,to) => supabase.from("bazaar_orders").select(BAZAAR_COLUMNS, { count: "exact" }).eq("buyer_id", userId!).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to));
     if (error) throw error;
     return (data ?? []) as unknown as BazaarPurchaseRow[];
   } });
   const trades = useQuery({ queryKey: ["purchases-trades", userId], enabled: !!userId, refetchInterval: 60_000, queryFn: async () => (await listTrades()) as unknown as TradePurchaseRow[] });
+  // These retail tables are not published for live updates yet. Keep the existing minute refresh;
+  // subscribing would be refused and cannot make these records real-time without the Owner's DB release.
+  useRealtimeTable({ name: `purchase-trades-from-${userId}`, table: 'trades', filter: `from_user=eq.${userId}`, enabled: !!userId }, () => { void trades.refetch(); });
+  useRealtimeTable({ name: `purchase-trades-to-${userId}`, table: 'trades', filter: `to_user=eq.${userId}`, enabled: !!userId }, () => { void trades.refetch(); });
   const entries: OtherPurchase[] = [
     ...(bazaar.data ?? []).map((o): OtherPurchase => ({ kind: "bazaar", key: `bazaar:${o.id}`, division: "bazaar", at: o.paid_at ?? o.created_at, amount: o.total_cents / 100, bazaar: o, tab: bazaarTab(o),
       search: [o.order_number, bazaarShipment(o)?.tracking_number ?? "", o.bazaar_stores?.name ?? "", ...o.bazaar_order_items.map((i) => i.title)] })),

@@ -361,16 +361,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       if (o.payment_status !== "awaiting_payment") throw new Error("Order already paid");
       if (["cancelled", "canceled", "refunded", "closed"].includes(o.status)) throw new Error("Order is no longer payable");
     }
-    // An unpaid live win can be closing right now (3 hours after its show ended). Checkout claims each live win
-    // first, exactly as the saved-card charge does, so a closed win is never sent to payment. Until the recovery
-    // package is installed the claim does not exist and nothing changes. Other orders are not claimed.
-    for (const o of (orderRows as any[]).filter((r) => r.stream_id)) {
-      try {
-        const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
-        const claim = await (admin.rpc as any)("claim_live_win_payment", { _order_id: o.id, _buyer_id: userId });
-        if (!claim?.error && claim?.data === false) throw new Error("WIN_EXPIRED");
-      } catch (e) { if ((e as Error).message === "WIN_EXPIRED") throw new Error("This win has expired and can no longer be paid. Nothing was charged."); }
-    }
+    // Live wins use only in-show payment recovery, never a Marketplace Checkout Session.
+    if ((orderRows as any[]).some(o => o.stream_id)) throw new Error('Live auction wins must be paid inside the active live show. They cannot enter Marketplace checkout.');
     // A listing the seller now offers for Local Pickup only is never paid as a shipped order (no shipping charge, no
     // shipping checkout). The database already refuses new shipping orders for it; this covers one opened earlier.
     {

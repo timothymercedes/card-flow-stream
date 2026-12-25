@@ -1,8 +1,8 @@
-// Unpaid live auction wins expire 3 hours after their show ends (Owner rule, Dec 25 2026). Server only.
+// Unpaid live auction wins expire when their show officially ends (Owner rule, Dec 25 2026). Server only.
 // Off until the Owner sets UNPAID_WIN_EXPIRY_RELEASED to exactly "true". An order is closed only after the payment
 // provider confirms that nothing was paid and nothing is being processed; any doubt leaves the order as it is.
 // Nothing is closed until the database recovery step is installed and a card-processor check is supplied by the
-// caller; the scheduled job supplies none yet, so today every expired win is reported and left as it is.
+// caller; unknown payment outcomes always stay open for reconciliation.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { UNPAID_WIN_EXPIRY_SETTING, unpaidWinState, winCanExpire } from "./unpaidWin";
 
@@ -23,14 +23,16 @@ async function recoveryInstalled(db: Db): Promise<boolean> {
 
 export const unpaidWinExpiryOn = (env: Record<string, string | undefined>) => env[UNPAID_WIN_EXPIRY_SETTING] === "true";
 
-export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, string | undefined>; nowMs?: number; close?: ExpiryCloser; limit?: number } = {}): Promise<ExpiryResult> {
+export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, string | undefined>; nowMs?: number; close?: ExpiryCloser; limit?: number; streamId?: string } = {}): Promise<ExpiryResult> {
   const env = opts.env ?? process.env, nowMs = opts.nowMs ?? Date.now();
   const out: ExpiryResult = { enabled: unpaidWinExpiryOn(env), installed: false, checked: 0, expired: 0, itemsReturned: 0, kept: 0, skipped: [] };
   if (!out.enabled) return out;
-  const { data: rows, error } = await db.from("orders")
+  let query = db.from("orders")
     .select("id, buyer_id, seller_id, stream_id, title, status, payment_status, stripe_payment_intent_id")
     .not("stream_id", "is", null).in("payment_status", ["awaiting_payment", "failed"]).not("status", "in", "(cancelled,canceled,refunded)")
-    .order("created_at", { ascending: true }).limit(opts.limit ?? 100);
+    .order("created_at", { ascending: true }).order('id', { ascending: true });
+  if (opts.streamId) query = query.eq('stream_id',opts.streamId);
+  const { data: rows, error } = await query.limit(opts.limit ?? 100);
   if (error) throw new Error("Unpaid wins could not be read.");
   const wins = (rows ?? []).filter(winCanExpire);
   const showIds = [...new Set(wins.map((o) => String(o.stream_id)))];
@@ -48,7 +50,7 @@ export async function expireUnpaidWins(db: Db, opts: { env?: Record<string, stri
     // 1. the database recovery step is installed (release-candidates/unpaid-win-recovery): it closes the order,
     //    returns the queued item, records the strike and writes the notices in one transaction;
     // 2. the card processor confirmed that nothing was paid and nothing is processing for this order;
-    // 3. the database agrees the win is still unpaid, its 3 hours are over and no charge is in progress.
+    // 3. the database agrees the win is still unpaid, its show officially ended and no charge is in progress.
     if (installed === null) installed = await recoveryInstalled(db);
     out.installed = installed;
     if (!installed) { out.skipped.push({ orderId: String(o.id), why: "atomic_recovery_not_installed" }); continue; }

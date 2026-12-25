@@ -4,7 +4,10 @@ const row = (o: Partial<Parameters<typeof summarizeShowOrders>[0][number]>) => (
 describe('end-of-show summary', () => {
   it('adds up only sales that still stand', () => {
     const s = summarizeShowOrders([row({ amount: 20, quantity: 2 }), row({ amount: 5, payment_status: 'pending' }), row({ status: 'cancelled' }), row({ payment_status: 'refunded' }), row({ is_giveaway: true })]);
-    expect(s).toMatchObject({ orders: 2, items: 3, grossCents: 2500, feesCents: 200, netCents: 2300, pendingPayments: 1, toShip: 1 });
+    expect(s).toMatchObject({ orders: 1, items: 2, grossCents: 2000, feesCents: 160, netCents: 1840, pendingPayments: 1, toShip: 1 });
+  });
+  it('never counts an authorized or processing win as money earned', () => {
+    expect(summarizeShowOrders([row({payment_status:'authorized'}),row({payment_status:'processing'}),row({payment_status:'failed'})])).toMatchObject({orders:0,grossCents:0,feesCents:0,netCents:0,processingPayments:2,pendingPayments:1});
   });
   it('uses the recorded commission and payout when they exist', () => {
     expect(summarizeShowOrders([row({ amount: 100, commission_amount: 5, seller_processing_fee_cents: 320, seller_payout_amount: 91.8 })])).toMatchObject({ feesCents: 820, netCents: 9180 });

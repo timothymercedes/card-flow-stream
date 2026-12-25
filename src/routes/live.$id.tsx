@@ -7901,6 +7901,7 @@ function LiveDetail() {
               Quick break? Pause for up to <strong>3 hours</strong> — viewers see a "Be right back"
               countdown with your message. After 3h the stream auto-disappears.
             </p>
+            {stream.mode !== 'show_off' && <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs"><p className="font-bold">Check unpaid wins before ending.</p><p className="mt-1">Unpaid wins expire when you officially end this show. Buyers must fix payment now, inside the live. Payments already processing are reconciled before items are released; paid orders move to fulfillment.</p></div>}
             <input
               value={pauseMessageDraft}
               onChange={(e) => setPauseMessageDraft(e.target.value.slice(0, 140))}

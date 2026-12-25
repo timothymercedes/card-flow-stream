@@ -22,7 +22,7 @@ const STATE: Record<BuyerOfferState, string> = {
 };
 
 /** A buyer's own Marketplace offers: answer a seller's counteroffer, see the time left, pay an accepted one. */
-export function MyListingOffers({ buyerId }: { buyerId: string }) {
+export function MyListingOffers({ buyerId, view = "all" }: { buyerId: string; view?: "all" | "active" | "history" }) {
   const load = useServerFn(getMyListingOffers), answer = useServerFn(buyerAnswerCounter);
   const [rows, setRows] = useState<BuyerOfferRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -68,13 +68,14 @@ export function MyListingOffers({ buyerId }: { buyerId: string }) {
 
   if (rows === null) return null;
   if (failed) return <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{tx("Your Marketplace offers could not be loaded. Please refresh.")}</p>;
-  if (rows.length === 0) return null;
+  const visibleRows = rows.filter(r => view === 'all' || (view === 'active' ? ['waiting_seller','counter','accepted'].includes(r.state) : !['waiting_seller','counter','accepted'].includes(r.state)));
+  if (visibleRows.length === 0) return null;
 
   return (
     <section aria-label={tx("My Marketplace offers")} data-testid="my-listing-offers" className="space-y-2">
       <h3 className="text-sm font-bold">{tx("My Marketplace offers")}</h3>
       <ul className="space-y-2">
-        {rows.map((r) => (
+        {visibleRows.map((r) => (
           <li key={r.offerId} id={`my-offer-${r.offerId}`} data-testid="my-listing-offer" className="rounded-lg border bg-card p-2.5">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
               {r.imageUrl ? <StorageImage src={r.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded object-cover" /> : <span className="h-12 w-12 rounded bg-muted" />}

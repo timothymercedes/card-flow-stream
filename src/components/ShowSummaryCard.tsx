@@ -1,3 +1,4 @@
+import { useRealtimeChannel } from "@/lib/realtime";
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Loader2 } from 'lucide-react';
@@ -8,6 +9,7 @@ import { formatDuration, money } from '@/lib/liveShowSummary';
 export function ShowSummaryCard({ streamId, className = '' }: { streamId: string; className?: string }) {
   const load = useServerFn(getShowSummary);
   const q = useQuery({ queryKey: ['show-summary', streamId], queryFn: () => load({ data: { streamId } }), staleTime: 15_000, retry: 1 });
+  useRealtimeChannel({ name: `show-summary-orders-${streamId}` }, ch => ch.on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `stream_id=eq.${streamId}` }, () => void q.refetch()));
   if (q.isPending) return <div role="status" className={`pb-panel flex items-center gap-2 p-4 text-sm text-muted-foreground ${className}`}><Loader2 className="h-4 w-4 animate-spin" /> Loading your show summary…</div>;
   if (q.isError || !q.data) return <div role="alert" className={`pb-panel p-4 text-sm ${className}`}>The show summary could not be loaded. Your orders are safe in the Seller Hub. <button type="button" className="font-semibold text-primary underline" onClick={() => void q.refetch()}>Try again</button></div>;
   const s = q.data;
@@ -21,6 +23,10 @@ export function ShowSummaryCard({ streamId, className = '' }: { streamId: string
       {!s.flex && cell('Gross', money(s.grossCents))}
       {!s.flex && cell('Fees (estimate)', money(s.feesCents))}
       {!s.flex && cell('Net (estimate)', money(s.netCents), 'Final after payment and delivery')}
+      {!s.flex && cell('Recorded wins', String(s.totalWins))}
+      {!s.flex && cell('Processing / authorized', String(s.processingPayments))}
+      {!s.flex && cell('Closed unpaid wins', String(s.expiredWins))}
+      {!s.flex && cell('Cancelled / refunded', String(s.cancelledWins))}
       {!s.flex && cell('Awaiting payment', String(s.pendingPayments))}
       {!s.flex && cell('To ship', String(s.toShip))}
       {cell('Shout Outs', money(s.tipsCents), s.tipCount ? `${s.tipCount} Shout Out${s.tipCount === 1 ? '' : 's'}` : undefined)}

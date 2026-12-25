@@ -1,0 +1,21 @@
+
+select t('Member cannot claim', '00000000-0000-0000-0000-0000000000b1', $$select claim_live_win_payment_v2('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000b1')$$, 'ERROR: permission denied%');
+select t('No provider all-clear means no expiry',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000101',false)->>'why'$$,'provider_unconfirmed');
+select t('Five minutes after official end has no grace',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000103',true)->>'ok'$$,'true');
+select t('Ended show refuses payment attempt',null,$$select claim_live_win_payment_v2('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000b1')$$,'false');
+select t('Paid wins never expire',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000104',true)->>'why'$$,'not_unpaid');
+select t('Marketplace unchanged',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000106',true)->>'why'$$,'not_a_live_win');
+select t('Unpaid expiry returns its item',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000101',true)->>'item_returned'$$,'true');
+select t('Replay does not repeat transition',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000101',true)->>'why'$$,'not_unpaid');
+alter table public.live_streams disable trigger user;
+update public.live_streams set status='live',ended_at=null where id='00000000-0000-0000-0000-0000000000e1';
+alter table public.live_streams enable trigger user;
+select t('Active show allows payment',null,$$select claim_live_win_payment_v2('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000b1')$$,'true');
+select t('Wrong buyer refused',null,$$select claim_live_win_payment_v2('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000a1')$$,'false');
+select t('Temporary interruption has no end timestamp',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000105',true)->>'why'$$,'window_open');
+alter table public.live_streams disable trigger user;
+update public.live_streams set status='ended',ended_at=now() where id='00000000-0000-0000-0000-0000000000e1';
+alter table public.live_streams enable trigger user;
+select t('Exact official end stops retries',null,$$select claim_live_win_payment_v2('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-0000000000b1')$$,'false');
+select t('Pre-end attempt preserved for reconciliation',null,$$select expire_unpaid_live_win('00000000-0000-0000-0000-000000000105',true)->>'why'$$,'payment_in_progress');
+select t('Records preserved',null,$$select count(*) from public.orders$$,'8');

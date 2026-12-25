@@ -74,16 +74,4 @@ $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,3) 
 $P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"
 [ "$($P -At -c "select count(*) from public.t_results where not ok")" = 0 ]
 
-# Live-auction wins use the existing live-win fixture and only the live portion of this package.
-base "$D2"
-P="psql -X -h $D2 -U postgres -d postgres -q"
-$P -v ON_ERROR_STOP=1 -f $UW/setup.sql
-$P -v ON_ERROR_STOP=1 -f $UW/schema.sql
-check_live_hash "public.expire_unpaid_live_win(uuid,boolean)" "308e6039e139752937b1646290caad90"
-$P -v ON_ERROR_STOP=1 -f live.sql
-$P -v ON_ERROR_STOP=1 -f live.sql
-$P -v ON_ERROR_STOP=1 -f scenarios-live.sql >/dev/null
-echo '== Unpaid live-auction win window'
-$P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,3) || '  ' || name || case when ok then '' else ' [got ' || coalesce(got,'null') || ']' end from public.t_results order by n"
-$P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"
-[ "$($P -At -c "select count(*) from public.t_results where not ok")" = 0 ]
+# Live windows reviewed independently in ../live-active-payment/run.sh.

@@ -32,6 +32,7 @@ function Disputes() {
   const [list, setList] = useState<any[]>([]);
   const [creating, setCreating] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  useEffect(() => { const focus = window.location.hash.slice(1); if (list.some(d => d.id === focus)) { setExpanded(p => ({...p,[focus]:true})); document.getElementById(focus)?.scrollIntoView({block:'center'}); } }, [list]);
   const [form, setForm] = useState({ order_id: "", reason: "not_received", description: "" });
 
   async function load() {
@@ -104,7 +105,7 @@ function Disputes() {
           {list.map((d) => {
             const open = !!expanded[d.id];
             return (
-              <div key={d.id} className="pb-panel p-3">
+              <div id={d.id} key={d.id} className="pb-panel p-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold">{tx(REASONS.find((r) => r.v === d.reason)?.l || "Other")}</p>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${

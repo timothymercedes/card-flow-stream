@@ -3,6 +3,7 @@
  * fails, the buyer retries, picks another saved card or adds a new one here, without leaving the broadcast and
  * without a cart. The server decides every charge; one win is one order and is never charged twice.
  */
+import { useRealtimeChannel } from "@/lib/realtime";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { retryAuctionCharge } from "@/lib/auctionCharge.functions";
 import { listMyPaymentMethods } from "@/lib/buyerPayments.functions";
 import { SavePaymentMethodModal } from "@/components/SavePaymentMethodModal";
-import { UNPAID_WIN_RULE, unpaidWinDeadline } from "@/lib/unpaidWin";
+import { UNPAID_WIN_RULE, unpaidWinDeadline, liveWinPayable } from "@/lib/unpaidWin";
 import { cardExpired, distinctCards, timeLeftLabel, winDisplayTitle, type SavedCard } from "@/lib/paymentRecovery";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
@@ -57,6 +58,10 @@ export function FixPaymentModal({
   const [details, setDetails] = useState<{ deadline: string | null; image: string | null; status: string | null } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const orderId = order?.id ?? null;
+  const [show, setShow] = useState<{ status: string; ended_at: string | null } | null>(null);
+  const [revision,setRevision] = useState(0);
+  useRealtimeChannel({ name: `payment-recovery-show-${order?.stream_id}`, enabled: !!order?.stream_id }, ch => ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_streams', filter: `id=eq.${order?.stream_id}` }, () => setRevision(r => r + 1)));
+  const eligible = liveWinPayable(show);
 
   const loadCards = async (prefer?: string | null) => {
     try {
@@ -69,6 +74,8 @@ export function FixPaymentModal({
 
   useEffect(() => {
     if (!orderId) return;
+    let cancelled = false;
+    setShow(null); setDetails(null);
     setReason(order?.reason ?? null);
     void loadCards();
     // The Owner's rule: no clock while the show is live; 3 hours from the moment it ends.
@@ -76,19 +83,22 @@ export function FixPaymentModal({
       .then(async ({ data }) => {
         if (!data) { setDetails(null); return; }
         const row = data as { stream_id: string | null; item_image_url: string | null; payment_status: string | null };
-        const show = row.stream_id ? await supabase.from("live_streams").select("ended_at").eq("id", row.stream_id).maybeSingle() : null;
+        const show = row.stream_id ? await supabase.from("live_streams").select("status,ended_at").eq("id", row.stream_id).maybeSingle() : null;
+        if (cancelled) return;
+        setShow(show?.data as { status: string; ended_at: string | null } | null ?? null);
         setDetails({ deadline: unpaidWinDeadline((show?.data as { ended_at: string | null } | null)?.ended_at), image: row.item_image_url, status: row.payment_status });
       }, () => setDetails(null));
     const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    return () => { cancelled = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId]);
+  }, [orderId, revision]);
 
   const left = useMemo(() => timeLeftLabel(details?.deadline, now), [details?.deadline, now]);
   if (!order) return null;
   const title = winDisplayTitle(order.title, order.showTitle);
 
   async function pay(cardId: string | null) {
+    if (!eligible) { setReason('Payment is only available during the live show. Any payment already processing will be reconciled.'); return; }
     setBusy(true); setReason(null);
     try {
       const res = await retry({ data: { orderId: order!.id, ...(cardId ? { paymentMethodId: cardId } : {}) } });
@@ -127,7 +137,7 @@ export function FixPaymentModal({
           </div>
 
           <p role="alert" data-testid="payment-recovery-reason" className="mb-2 rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-200">
-            {reason ?? tx("The automatic payment did not go through and nothing was charged. Retry, choose another card or add a new one. Only you can see this.")}
+            {!eligible ? (show ? 'Show ended — no new payment can start. Any processing payment is being reconciled.' : 'Checking whether the show is still active…') : reason ?? tx("The automatic payment did not go through and nothing was charged. Retry, choose another card or add a new one. Only you can see this.")}
           </p>
           {!left && <p data-testid="payment-recovery-rule" className="mb-2 text-[11px] text-muted-foreground">{tx(UNPAID_WIN_RULE)}</p>}
           {left && (
@@ -136,7 +146,7 @@ export function FixPaymentModal({
             </p>
           )}
 
-          {cards.length > 0 && (
+          {eligible && cards.length > 0 && (
             <fieldset className="mb-3 space-y-1.5">
               <legend className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{tx("Pay with")}</legend>
               {cards.map((c) => {
@@ -154,13 +164,13 @@ export function FixPaymentModal({
           )}
 
           <div className="sticky bottom-0 flex flex-col gap-2 bg-card pt-1">
-            {cards.length > 0 && (
+            {eligible && cards.length > 0 && (
               <button type="button" disabled={busy || !chosen} onClick={() => pay(chosen)} data-testid="payment-recovery-retry"
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />} {tx("Retry Payment")}
               </button>
             )}
-            <button type="button" disabled={busy} onClick={() => setShowSaveCard(true)} data-testid="payment-recovery-add"
+            <button type="button" disabled={busy || !eligible} onClick={() => setShowSaveCard(true)} data-testid="payment-recovery-add"
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm font-bold hover:bg-muted disabled:opacity-50">
               <Plus className="h-4 w-4" /> {tx("Add New Card")}
             </button>
@@ -170,7 +180,7 @@ export function FixPaymentModal({
       </div>
 
       <SavePaymentMethodModal
-        open={showSaveCard}
+        open={showSaveCard && eligible}
         onClose={() => setShowSaveCard(false)}
         onSaved={(rowId) => {
           setShowSaveCard(false);

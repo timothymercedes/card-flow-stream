@@ -151,6 +151,8 @@ export async function authorizeWin(p: { orderId: string; userId: string; payment
     if (item.failure_message === RECONCILING) return { status: "failed", message: RECONCILING };
     if (item.state === "authorized" || item.state === "captured") return order.stripe_payment_intent_id && ["authorized", "paid"].includes(order.payment_status) ? { status: "authorized", paymentIntentId: order.stripe_payment_intent_id } : { status: "failed", message: RECONCILING };
     if (item.state === "excluded" || item.state === "released") return { status: "failed", message: "This win was released; nothing will be charged." };
+    const { claimLiveWinPayment } = await import('./liveWinPayment.server');
+    if (!await claimLiveWinPayment(db, order.id, p.userId)) return { status: 'failed', message: 'Payment is only available during the live show. Any existing hold is being reconciled.' };
     const stripe = getStripe();
     // After a decline the retry uses the card the buyer chose, else a card they saved since the decline, else their current default.
     let retryRow: string | null = null;
@@ -320,15 +322,17 @@ export async function confirmAuthenticatedHold(p: { orderId: string; userId: str
 
 /** Releases a win that was never fully authorized: the order is cancelled unpaid and can be sold again. */
 async function excludeItem(session: any, item: any, why: string) {
-  const { data: order } = await db.from("orders").select("id,title,seller_id,payment_status,status").eq("id", item.order_id).maybeSingle();
-  await db.from("live_checkout_items").update({ state: "excluded", updated_at: new Date().toISOString() }).eq("id", item.id).in("state", ["pending", "declined"]);
-  if (order && order.payment_status !== "paid" && order.status !== "cancelled") {
-    await db.from("orders").update({ status: "cancelled", payment_status: "cancelled" }).eq("id", order.id).neq("payment_status", "paid");
-    try { await db.rpc("record_buyer_risk_signal", { _user_id: session.buyer_id, _kind: "payment_failed", _ref_table: "orders", _ref_id: order.id, _seller_id: order.seller_id, _metadata: { unpaid_win_released_at_show_end: true, title: order.title } }); } catch (e) { console.error("unpaid-win record failed", e); }
-    await notify(session.buyer_id, `Your win "${order.title}" was not paid for before the show ended. It was released and nothing was charged for it.`, "/orders", "payment_failed");
-    await notify(order.seller_id, `A win for "${order.title}" was not paid for and has been released. The item is yours to sell again.`, "/store", "payment_failed");
-  }
-  await log(session.id, "win_released_unpaid", { orderId: item.order_id, detail: { why } });
+  const { data: order, error } = await db.from('orders').select('id,buyer_id,stripe_payment_intent_id,payment_status,status').eq('id', item.order_id).maybeSingle();
+  if (error || !order) throw new CheckoutPersistenceError(RECONCILING);
+  if (!['awaiting_payment','failed'].includes(order.payment_status ?? '') || ['cancelled','canceled','refunded'].includes(order.status)) return;
+  // Never cancel an uncertain authorization. All configured payment accounts must give the all-clear first.
+  const { unpaidWinProcessorCheck } = await import('./unpaidWinProviderCheck.server');
+  const clear = await unpaidWinProcessorCheck()(order.buyer_id, order.id, order.stripe_payment_intent_id, Date.now());
+  if (!clear.ok) throw new CheckoutPersistenceError(RECONCILING);
+  const closed = await db.rpc('expire_unpaid_live_win', { _order_id: order.id, _provider_clear: true });
+  if (closed.error || !closed.data?.ok) throw new CheckoutPersistenceError(RECONCILING);
+  await checkedWrite(db.from('live_checkout_items').update({ state: 'excluded', updated_at: new Date().toISOString() }).eq('id', item.id).in('state',['pending','declined']));
+  await log(session.id, 'win_released_unpaid', { orderId: item.order_id, detail: { why } });
 }
 
 /** Captures one hold for its fully authorized, still-valid items at their final amounts; the rest of the hold is released. */

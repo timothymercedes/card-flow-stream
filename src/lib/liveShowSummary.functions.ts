@@ -14,19 +14,33 @@ export const getShowSummary = createServerFn({ method: 'POST' })
     if (error || !stream || stream.seller_id !== context.userId) throw new Error('Show not found.');
     const since = stream.started_at ?? stream.created_at;
     const until = stream.ended_at ?? new Date().toISOString();
-    const [orders, tips, followers, saved] = await Promise.all([
-      db.from('orders').select('amount,quantity,payment_status,status,commission_amount,commission_rate,seller_processing_fee_cents,seller_payout_amount,shipped_at,is_giveaway').eq('stream_id', stream.id).eq('seller_id', context.userId).limit(1000),
-      db.from('stream_tips').select('streamer_payout,status').eq('stream_id', stream.id).eq('seller_id', context.userId).limit(1000),
+    // Reduce one bounded page at a time, never hold a show's full order history in worker memory.
+    const totals = summarizeShowOrders([]);
+    let offset = 0;
+    for (;;) {
+      const r = await db.from('orders').select('id,amount,quantity,payment_status,status,commission_amount,commission_rate,seller_processing_fee_cents,seller_payout_amount,shipped_at,is_giveaway').eq('stream_id', stream.id).eq('seller_id', context.userId).order('id').range(offset,offset+199);
+      if (r.error) throw new Error('Show sales could not be loaded.');
+      if (!r.data?.length) break;
+      const page = summarizeShowOrders(r.data as ShowOrderRow[]);
+      for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += page[key];
+      offset += r.data.length;
+    }
+    let tipsCents = 0, tipCount = 0; offset = 0;
+    for (;;) {
+      const r = await db.from('stream_tips').select('id,streamer_payout,status').eq('stream_id',stream.id).eq('seller_id',context.userId).in('status',['paid','succeeded']).order('id').range(offset,offset+199);
+      if (r.error) throw new Error('Show Shout Outs could not be loaded.');
+      if (!r.data?.length) break;
+      tipsCents += r.data.reduce((sum,t) => sum + Math.round(Number(t.streamer_payout ?? 0)*100),0); tipCount += r.data.length; offset += r.data.length;
+    }
+    const [followers, saved] = await Promise.all([
       db.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', context.userId).gte('created_at', since).lte('created_at', until),
       db.rpc('broadcast_viewer_stats', { _stream_id: stream.id }),
     ]);
     const stats = parseBroadcastStats(saved.data, !!saved.error);
-    if (orders.error) throw new Error('Show sales could not be loaded.');
-    const paidTips = (tips.data ?? []).filter((t) => t.status === 'paid' || t.status === 'succeeded');
     return {
       streamId: stream.id, title: stream.title ?? 'Live show', flex: stream.mode === 'show_off',
-      ...summarizeShowOrders((orders.data ?? []) as ShowOrderRow[]),
-      tipsCents: paidTips.reduce((sum, t) => sum + Math.round(Number(t.streamer_payout ?? 0) * 100), 0), tipCount: paidTips.length,
+      ...totals,
+      tipsCents, tipCount,
       // Saved as each signed-in viewer arrives; shows from before recording began stay unrecorded (a dash, never zero).
       viewers: stats.viewers, peakViewers: stats.peakViewers,
       newFollowers: followers.error ? null : followers.count ?? 0,

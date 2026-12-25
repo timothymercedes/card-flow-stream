@@ -3,17 +3,18 @@ export type ShowOrderRow = { amount: number | string | null; quantity: number | 
 export type ShowSummary = {
   streamId: string; title: string; flex: boolean;
   orders: number; items: number; grossCents: number; feesCents: number; netCents: number;
-  pendingPayments: number; toShip: number;
+  pendingPayments: number; toShip: number; totalWins: number; processingPayments: number; expiredWins: number; cancelledWins: number;
   tipsCents: number; tipCount: number;
   viewers: number | null; peakViewers: number | null; newFollowers: number | null; durationSeconds: number | null;
 };
 const cents = (value: number | string | null | undefined) => Math.round(Number(value ?? 0) * 100) || 0;
-const cancelled = (o: ShowOrderRow) => o.status === 'cancelled' || o.payment_status === 'refunded' || o.payment_status === 'failed' || o.payment_status === 'chargeback';
+const cancelled = (o: ShowOrderRow) => ['cancelled','canceled','refunded'].includes(o.status ?? '') || ['refunded','chargeback','cancelled'].includes(o.payment_status ?? '');
 
-/** Sales that still stand (cancelled, refunded and failed orders are left out). Fees and net are estimates until payment and delivery finish. */
+/** Unpaid wins are records, never revenue. Only confirmed, standing payments contribute money or sold items. */
 export function summarizeShowOrders(rows: readonly ShowOrderRow[]) {
-  const kept = rows.filter((o) => !cancelled(o) && o.is_giveaway !== true);
-  let grossCents = 0, feesCents = 0, netCents = 0, items = 0, pendingPayments = 0, toShip = 0;
+  const wins = rows.filter(o => o.is_giveaway !== true);
+  const kept = wins.filter(o => o.payment_status === 'paid' && !cancelled(o));
+  let grossCents = 0, feesCents = 0, netCents = 0, items = 0, toShip = 0;
   for (const o of kept) {
     const gross = cents(o.amount);
     const commission = o.commission_amount != null ? cents(o.commission_amount) : Math.round(gross * Number(o.commission_rate ?? 0));
@@ -21,10 +22,14 @@ export function summarizeShowOrders(rows: readonly ShowOrderRow[]) {
     grossCents += gross; feesCents += fees;
     netCents += o.seller_payout_amount != null ? cents(o.seller_payout_amount) : gross - fees;
     items += Math.max(1, Number(o.quantity ?? 1));
-    if (o.payment_status !== 'paid') pendingPayments += 1;
-    else if (!o.shipped_at && o.status !== 'shipped' && o.status !== 'delivered') toShip += 1;
+    if (!o.shipped_at && !['shipped','delivered','completed'].includes(o.status ?? '')) toShip++;
   }
-  return { orders: kept.length, items, grossCents, feesCents, netCents, pendingPayments, toShip };
+  return { orders: kept.length, items, grossCents, feesCents, netCents, toShip, totalWins: wins.length,
+    pendingPayments: wins.filter(o => !cancelled(o) && !['paid','authorized','processing'].includes(o.payment_status ?? '')).length,
+    processingPayments: wins.filter(o => !cancelled(o) && ['authorized','processing'].includes(o.payment_status ?? '')).length,
+    expiredWins: wins.filter(o => ['cancelled','canceled'].includes(o.status ?? '') && ['cancelled','failed','awaiting_payment'].includes(o.payment_status ?? '')).length,
+    cancelledWins: wins.filter(cancelled).length,
+  };
 }
 export function showDurationSeconds(startedAt: string | null, endedAt: string | null): number | null {
   if (!startedAt || !endedAt) return null;

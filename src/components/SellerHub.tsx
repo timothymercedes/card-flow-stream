@@ -1,3 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
+import { getSellerPerformance } from '@/lib/sellerManagement.functions';
+import { useNavigate } from '@tanstack/react-router';
+import { SellerManagementOverview } from '@/components/seller/SellerManagementOverview';
+import { SellerUniversalSearch } from '@/components/seller/SellerUniversalSearch';
+import { SellerBulkOrders } from '@/components/seller/SellerBulkOrders';
+import { ManagementPagination } from '@/components/ManagementPagination';
+import { managementPage, readManagementRows } from '@/lib/managementLists';
+import { performanceMetrics, SELLER_MANAGEMENT } from '@/lib/sellerManagement';
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { ListControls } from "@/components/ListControls";
@@ -81,7 +90,7 @@ const MANUAL_ITEM_CHECK = "checked-by-hand";
 /** What the buyer was charged for this order: the recorded charge, else the order amount (which already includes shipping). */
 const orderChargedDollars = (o: { final_charged_total_cents?: number | null; amount?: number | string | null }) => (Number(o.final_charged_total_cents) > 0 ? Number(o.final_charged_total_cents) / 100 : Number(o.amount || 0));
 
-type Section = "overview" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "rate" | "analytics" | "coupons" | "reviews" | "settings";
+type Section = "overview" | "business" | "performance" | "activity" | "pickup" | "disputes" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "rate" | "analytics" | "coupons" | "reviews" | "settings";
 
 const SECTIONS: { k: Section; label: string; icon: any }[] = [
   { k: "overview", label: "Overview", icon: LayoutDashboard },
@@ -302,7 +311,7 @@ function KpiDrillModal({
   );
 }
 
-export function SellerHub() {
+export function SellerHub({ initialSection }: { initialSection?: string } = {}) {
   useTxLanguage();
   const inspection = useOwnerSellerInspection();
   const { user, profile } = useAuth();
@@ -329,18 +338,41 @@ export function SellerHub() {
   const [phoneMore, setPhoneMore] = useState(false);
 
   // UI
-  const [section, setSection] = useState<Section>("overview");
+  const navigate = useNavigate();
+  const [section, setSectionState] = useState<Section>("overview");
+  const setSection = (next: Section) => { setSectionState(next); void navigate(next === 'overview' ? { to: '/store' } : { to: '/store/manage/$section', params: { section: next } }); };
+  const [recordPage, setRecordPageState] = useState(1);
+  const updateManageSearch = (patch: { q?: string; page?: number; src?: string; sort?: string; tab?: string }) => {
+    const prev = new URLSearchParams(window.location.search);
+    void navigate({ to: '/store/manage/$section', params: { section }, replace: true, search: { ...(prev.get('q') ? { q: prev.get('q')! } : {}), ...(prev.get('tab') ? { tab: prev.get('tab')! } : {}), ...(prev.get('src') ? { src: prev.get('src')! } : {}), ...(prev.get('sort') ? { sort: prev.get('sort')! } : {}), ...(prev.get('show') ? { show: prev.get('show')! } : {}), ...(prev.get('order') ? { order: prev.get('order')! } : {}), page: 1, ...patch } });
+  };
+  const setRecordPage = (n: number) => { setRecordPageState(n); updateManageSearch({ page:n }); };
+  const [ordersReadFailed, setOrdersReadFailed] = useState(false);
+
+  const [expandedSellerOrders, setExpandedSellerOrders] = useState<Record<string,boolean>>({});
   const [focusOrder, setFocusOrder] = useState<string | null>(null);
   // Arriving from a show that just ended: only that show's orders, with its summary on top.
   const [showFilter, setShowFilter] = useState<string | null>(null);
   // Existing notice links keep working; the new overview remains the default landing section.
   useEffect(() => {
     const open = () => {
-      const q = new URLSearchParams(window.location.search);
-      const h = window.location.hash.replace(/^#/, "") || q.get("section") || "";
-      if (["offers", "orders", "shipping", "payouts", "rate", "listings", "live", "reviews", "coupons"].includes(h)) setSection(h as Section);
+      const q = new URLSearchParams(searchStr);
+      const h = window.location.hash.replace(/^#/, "") || q.get("section") || initialSection || "overview";
+      if ([...SECTIONS.map(s => s.k), 'business','performance','activity','pickup','disputes'].includes(h)) setSectionState(h as Section);
+      else setSectionState('overview');
+      setRecordPageState(Math.max(1, Number(q.get('page')) || 1));
+      setOrderQueryState(q.get('q') || ''); setListingQueryState(q.get('q') || '');
+      if (h === 'live' && ['upcoming','history','tools'].includes(q.get('tab') || '')) setLiveTabState(q.get('tab') as typeof liveTab);
+      else if (h === 'live') setLiveTabState('upcoming');
+      setOrderSourceFilterState(['marketplace','live','pb_store','bazaar','trade'].includes(q.get('src') ?? '') ? q.get('src') as OrderSource : 'all');
+      setOrderSortState(['oldest','price_high','price_low'].includes(q.get('sort') ?? '') ? q.get('sort') as OrderSort : 'newest');
+      setListingSortState(['oldest','price_high','price_low'].includes(q.get('sort') ?? '') ? q.get('sort') as OrderSort : 'newest');
+      if (h === 'pickup') setOrdersTabState('pickup');
+      else if (['awaiting','to_ship','pickup','shipped','delivered','cancelled','refunded','failed'].includes(q.get('tab') || '')) setOrdersTabState(q.get('tab') as typeof ordersTab);
+      if (h === 'orders' && q.get('order')) { setOrdersTabState('all' as typeof ordersTab); setOrderQueryState(q.get('q') || q.get('order') || ''); }
+      if (h === 'listings' && ['active','draft','scheduled','sold'].includes(q.get('tab') || '')) setListingsTabState(q.get('tab') as typeof listingsTab);
       // Pickup notices open the exact order: ?section=orders&tab=pickup&order=<id>
-      if (q.get("tab") === "pickup") setOrdersTab("pickup");
+      if (q.get("tab") === "pickup") setOrdersTabState("pickup");
       setFocusOrder(q.get("order"));
       const show = q.get("show");
       setShowFilter(show && /^[0-9a-f-]{36}$/i.test(show) ? show : null);
@@ -348,21 +380,30 @@ export function SellerHub() {
     open(); window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
     // A sale alert's View Order changes only the address when the Seller Hub is already open.
-  }, [searchStr]);
-  const [listingsTab, setListingsTab] = useState<"active" | "draft" | "scheduled" | "sold">("active");
+  }, [searchStr, initialSection]);
+  const [listingsTab, setListingsTabState] = useState<"active" | "draft" | "scheduled" | "sold">("active");
   const [labelOpen, setLabelOpen] = useState<Record<string, boolean>>({});
-  const [orderSourceFilter, setOrderSourceFilter] = useState<OrderSource>("all");
-  const [ordersTab, setOrdersTab] = useState<"awaiting" | "to_ship" | "pickup" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
-  const [orderQuery, setOrderQuery] = useState(""); const [orderSort, setOrderSort] = useState<OrderSort>("newest");
-  const [listingQuery, setListingQuery] = useState(""); const [listingSort, setListingSort] = useState<OrderSort>("newest");
+  const [orderSourceFilter, setOrderSourceFilterState] = useState<OrderSource>("all");
+  const [ordersTab, setOrdersTabState] = useState<"all" | "awaiting" | "to_ship" | "pickup" | "shipped" | "delivered" | "cancelled" | "refunded" | "failed">("to_ship");
+  const [orderQuery, setOrderQueryState] = useState(""); const [orderSort, setOrderSortState] = useState<OrderSort>("newest");
+  const setOrderQuery = (q: string) => { setOrderQueryState(q); updateManageSearch({ q }); };
+  const [listingQuery, setListingQueryState] = useState(""); const [listingSort, setListingSortState] = useState<OrderSort>("newest");
+  const setListingQuery = (q: string) => { setListingQueryState(q); updateManageSearch({ q }); };
   const [kpiOpen, setKpiOpen] = useState<null | "gross" | "fees" | "net" | "pending" | "refund" | "cancelled">(null);
   const [walletTab, setWalletTab] = useState<"financials" | "history">("financials");
   // Opening Sales & Wallet from the menu always starts on the overview; only the Payout History button opens history.
   useEffect(() => { if (section !== "payouts") setWalletTab("financials"); }, [section]);
   const [buyerMap, setBuyerMap] = useState<Record<string, { u: string; n: string }>>({});
-  const [liveTab, setLiveTab] = useState<"upcoming" | "history" | "tools">("upcoming");
+  const [liveTab, setLiveTabState] = useState<"upcoming" | "history" | "tools">("upcoming");
   const [shippingTab, setShippingTab] = useState<"presets" | "auto" | "combined" | "caps" | "carriers">("presets");
   
+
+  const setOrdersTab = (tab: typeof ordersTab) => { setOrdersTabState(tab); updateManageSearch({ tab }); };
+  const setListingsTab = (tab: typeof listingsTab) => { setListingsTabState(tab); updateManageSearch({ tab }); };
+  const setLiveTab = (tab: typeof liveTab) => { setLiveTabState(tab); updateManageSearch({ tab }); };
+  const setOrderSourceFilter = (src: OrderSource) => { setOrderSourceFilterState(src); updateManageSearch({ src }); };
+  const setOrderSort = (sort: OrderSort) => { setOrderSortState(sort); updateManageSearch({ sort }); };
+  const setListingSort = (sort: OrderSort) => { setListingSortState(sort); updateManageSearch({ sort }); };
 
   // Per-order shipping label state
   const [tracking, setTracking] = useState<Record<string, string>>({});
@@ -419,13 +460,13 @@ export function SellerHub() {
       return;
     }
     const [ord, list, revs, prof, fr, fg, str] = await Promise.all([
-      supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("seller_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("listings").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("seller_reviews").select("*").eq("seller_id", user.id).order("created_at", { ascending: false }),
+      readManagementRows((from, to) => supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*", { count: "exact" }).eq("seller_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to)),
+      readManagementRows((from, to) => supabase.from("listings").select("*", { count: "exact" }).eq("seller_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to)),
+      readManagementRows((from,to) => supabase.from("seller_reviews").select("*", { count: "exact" }).eq("seller_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to)),
       supabase.from("profiles").select("stripe_onboarding_status, pwe_enabled, pwe_max_order_value, pwe_price_usd, pwe_stamp_price_usd, payout_hold, late_shipment_count, visibility_penalty_until, selling_restricted_until").eq("id", user.id).maybeSingle(),
       supabase.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", user.id),
       supabase.from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", user.id),
-      supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*').eq("seller_id", user.id).order("created_at", { ascending: false }).limit(50),
+      readManagementRows((from,to) => supabase.from("live_streams").select(PUBLIC_LIVE_STREAM_COLUMNS as '*', { count: "exact" }).eq("seller_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to)),
     ]);
     // The buyer's name and street address arrive only for orders this seller may still ship or answer for.
     const addressedOrders = await attachOrderAddresses(supabase, (ord.data || []) as any[], { id: user.id });
@@ -439,6 +480,7 @@ export function SellerHub() {
       buyerMap = Object.fromEntries(((bp as any[]) || []).map((p: any) => [p.id, p.username || ""]));
     }
     // A failed read keeps the orders already on screen; it never shows a seller an empty order list.
+    setOrdersReadFailed(!!ord.error);
     if (ord.error) { console.error("seller orders could not be loaded", ord.error); toast.error(tx("Your orders could not be loaded right now. They are still saved; please try again."), { id: "seller-orders-failed" }); }
     else setOrders(ordersData.map((o: any) => ({ ...o, buyer_username: buyerMap[o.buyer_id] || o.buyer_username || "" })));
     setListings(list.data || []);
@@ -700,6 +742,7 @@ export function SellerHub() {
   // Filtered orders by sub-tab
   const tabOrders = orders.filter((o) =>
     showFilter ? o.stream_id === showFilter :
+    ordersTab === "all" ? true :
     ordersTab === "pickup" ? isPickup(o) && o.status !== "cancelled" && o.payment_status !== "refunded" :
     ordersTab === "awaiting" || ordersTab === "to_ship" ? orderTabOf(o, isPickup(o)) === ordersTab :
     ordersTab === "shipped" ? o.status === "shipped" :
@@ -728,7 +771,7 @@ export function SellerHub() {
 
   return (
     <AppShell>
-      <div className="px-4 py-4 pb-24">
+      <div className="px-4 py-4 pb-24" style={{ "--primary": "oklch(0.82 0.13 85)", "--primary-foreground": "oklch(0.18 0.01 85)" } as React.CSSProperties}>
         {inspection && <aside className="border-b border-primary/40 bg-card p-4" aria-label="Owner preview notice"><h1 className="font-bold text-primary">Owner Preview Mode — Read-Only</h1><p className="mt-1 text-sm">Team Testing only. Actual Seller Hub screens, your own records and the single authorized test shipment. No seller privileges, approval changes, financial transactions or new shipping labels. @timmy013120 remains the separate workflow test seller.</p><Link data-inspection-safe to="/admin" className="mt-2 inline-block text-sm underline">Return to Owner dashboard</Link></aside>}
         <LiveNowPill />
         {/* Header */}
@@ -762,7 +805,7 @@ export function SellerHub() {
         {section === "overview" && <>
         {/* 1 · Needs Your Attention, then account restrictions */}
         {!tutorial && !inspection && <SellerActionCenter sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt} restrictions={[sellerStanding.payout_hold, sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date(), sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date()].filter(Boolean).length}
-          onOpen={(t) => { setSection(t.section as Section); if (t.tab) setOrdersTab(t.tab); window.scrollTo({ top: 0 }); }} />}
+          onOpen={(t) => { void navigate({ to: "/store/manage/$section", params: { section: t.section }, search: { ...(t.tab ? { tab: t.tab } : {}) } }); window.scrollTo({ top: 0 }); }} />}
         {(sellerStanding.payout_hold || (sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date()) || (sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date())) && (
           <div id="seller-standing" className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3">
             <p className="text-sm font-bold text-red-400">⚠️ Seller standing alert</p>
@@ -778,32 +821,23 @@ export function SellerHub() {
             </ul>
           </div>
         )}
-        {/* 2 · Quick Actions */}
-        {!tutorial && !inspection && (
-          <section aria-labelledby="quick-actions-title" data-testid="seller-quick-actions" className="pb-panel mb-4 p-3">
-            <h2 id="quick-actions-title" className="mb-2 text-sm font-bold text-primary">{tx("Quick Actions")}</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-              <Link to="/sell" className="flex min-h-11 items-center justify-center rounded-lg bg-primary px-2 text-center text-xs font-bold text-primary-foreground">{tx("New listing")}</Link>
-              <button type="button" onClick={() => setSection("live")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Live shows")}</button>
-              <button type="button" onClick={() => { setSection("orders"); setOrdersTab("to_ship"); }} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Ship orders")}</button>
-              <button type="button" onClick={() => setSection("shipping")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Shipping Center")}</button>
-              <button type="button" onClick={() => setSection("offers")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Offers")}</button>
-              <button type="button" onClick={() => setSection("coupons")} className="min-h-11 rounded-lg bg-muted px-2 text-xs font-bold">{tx("Coupons")}</button>
-            </div>
-          </section>
-        )}
-        {/* 3 · Wallet and Earnings */}
-        {!tutorial && !inspection && <SellerWalletSummary onOpenWallet={() => { setWalletTab("financials"); setSection("payouts"); }} onOpenHistory={() => { setWalletTab("history"); setSection("payouts"); }} />}
-
-        {!tutorial && !inspection && payoutStatus !== "complete" && (
-          <div className="mb-4 rounded-xl border border-dashed border-primary/40 bg-card p-3">
-            <p className="text-sm font-bold">💳 {tx("Connect your payout account")}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{tx("Required to receive your earnings. Selling fees start at 8% and go down to 3% as your delivered sales in the last 30 days grow.")}</p>
-            <Link to="/payouts" className="mt-2 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">{tx("Set up payouts")}</Link>
+        <section aria-labelledby="seller-quick-title" data-testid="seller-quick-actions" className="pb-panel mb-4 p-4">
+          <h2 id="seller-quick-title" className="mb-3 text-sm font-bold text-primary">Quick Access</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Link to="/sell" className="min-h-11 rounded-xl bg-primary p-3 text-center text-xs font-bold text-primary-foreground">Create Listing</Link>
+            <Link to="/sell" className="min-h-11 rounded-xl bg-muted p-3 text-center text-xs font-bold">Go Live</Link>
+            {([['orders','Manage Orders'],['offers','Offers'],['shipping','Shipping'],['payouts','Withdraw Funds'],['listings','Inventory'],['analytics','Analytics'],['mystore','My Store']] as const).map(([key,label]) => <Link key={key} to="/store/manage/$section" params={{ section: key }} className="min-h-11 rounded-xl bg-muted p-3 text-center text-xs font-bold">{label}</Link>)}
           </div>
-        )}
+        </section>
+        {!tutorial && !inspection && <SellerUniversalSearch userId={user.id} orders={orders} listings={listings} streams={streams} />}
+        <SellerManagementOverview />
+        </>}
 
-        {/* 4 · Sales Performance */}
+
+        {section !== 'overview' && <Link to="/store" className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold">← Back to Seller Hub</Link>}
+        {section !== 'overview' && <h1 className="mb-4 text-lg font-bold text-primary">{SELLER_MANAGEMENT.find(s => s.key === section)?.title ?? SECTIONS.find(s => s.k === section)?.label}</h1>}
+        {ordersReadFailed && <p role="alert" className="pb-panel mb-3 p-3 text-sm text-destructive">Your orders could not be loaded. <button onClick={() => void load()} className="underline">Try again</button></p>}
+        {section === 'business' && <>        {/* 4 · Sales Performance */}
         {/* Top KPIs — rolling 7-day totals; click any tile for full history */}
         <div className="mb-1 flex items-center justify-between px-1">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Last 7 days</p>
@@ -818,7 +852,8 @@ export function SellerHub() {
           <KpiCard label="Pending earnings" value={`$${totals.pending.toFixed(2)}`} onClick={() => setKpiOpen("pending")} />
         </div>
 
-        {/* 5 · Recent Activity: the seller's own latest order events, each from its own recorded time */}
+</>}
+        {section === 'activity' && <>        {/* 5 · Recent Activity: the seller's own latest order events, each from its own recorded time */}
         {!tutorial && !inspection && (() => {
           const events = orders.flatMap((o: any) => [
             o.delivered_at ? { at: o.delivered_at, text: "Delivered", o } : null,
@@ -833,7 +868,7 @@ export function SellerHub() {
                 <ul className="divide-y divide-border/60">
                   {events.map((e, i) => (
                     <li key={`${e.o.id}-${e.text}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 py-1.5 text-xs">
-                      <span className="min-w-0 truncate"><span className="font-bold">{e.text}</span> · {e.o.stream_id ? winDisplayTitle(e.o.title) : e.o.title}</span>
+                      <Link to="/store/manage/$section" params={{ section: "orders" }} search={{ order: e.o.id, q: e.o.order_number ?? e.o.id }} className="min-w-0 truncate underline-offset-2 hover:underline"><span className="font-bold">{e.text}</span> · {e.o.stream_id ? winDisplayTitle(e.o.title) : e.o.title}</Link>
                       <span className="shrink-0 text-muted-foreground">{new Date(e.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
                     </li>
                   ))}
@@ -842,24 +877,9 @@ export function SellerHub() {
             </section>
           );
         })()}
-        {/* 6 · Seller Growth and Tier Progress */}
-        {!tutorial && !inspection && profile?.is_seller && <SellerGrowthDashboard onOpenRate={() => setSection("rate")} />}
-
-        {/* 7 · Store Performance */}
-        {!tutorial && !inspection && (
-          <section aria-labelledby="store-performance-title" className="pb-panel mb-4 p-3">
-            <h2 id="store-performance-title" className="mb-2 text-sm font-bold text-primary">Store Performance</h2>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{followers}</p><p className="text-[10px] text-muted-foreground">Followers</p></div>
-              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{counts.active}</p><p className="text-[10px] text-muted-foreground">Active listings</p></div>
-              <div className="rounded-lg bg-muted/60 p-2"><p className="text-lg font-extrabold tabular-nums">{reviews.length ? (reviews.reduce((a: number, r: any) => a + Number(r.rating || 0), 0) / reviews.length).toFixed(1) : "—"}</p><p className="text-[10px] text-muted-foreground">Rating ({reviews.length})</p></div>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => setSection("analytics")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Analytics</button><button type="button" onClick={() => setSection("reviews")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Reviews</button></div>
-          </section>
-        )}
-        </>}
-
-
+</>}
+        {section === 'performance' && <SellerPerformanceDetails orders={orders} reviews={reviews} />}
+        {section === 'disputes' && <div className="pb-panel p-4"><p className="text-sm">Cases and returns stay in the existing dispute center, with their original records.</p><Link to="/disputes" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Open Disputes & Returns</Link></div>}
         {section === "mystore" && (inspection ? <OwnerInspectionCustomization /> : <div className="space-y-4">{!tutorial && <OwnerStoreSharing profile={profile} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">My Store</h2><p className="mt-1 text-sm text-muted-foreground">Manage your public identity, photographic wallpaper, logo, banner, collections and shopper preview independently from your personal profile.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/store-editor" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Customize Store</Link>{profile?.username && <Link to="/seller/$username" params={{ username: profile.username }} className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">View public storefront</Link>}</div></div></div>)}
 
         {/* LISTINGS */}
@@ -885,8 +905,9 @@ export function SellerHub() {
                 <Link to="/sell" className="mt-3 inline-block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Create a listing</Link>
               </div>
             )}
+            <ManagementPagination page={managementPage(filteredListings, recordPage).current} pages={managementPage(filteredListings, recordPage).pages} onPage={setRecordPage} />
             <div className="space-y-3">
-              {filteredListings.map((l) => {
+              {managementPage(filteredListings, recordPage).rows.map((l) => {
                 const display = getListingPriceDisplay(l);
                 const saleLabel = display.kind === "offer" ? "Make Offer" : l.is_auction ? `Auction · ${display.label}` : `Buy Now · ${display.label}`;
                 return (
@@ -908,7 +929,7 @@ export function SellerHub() {
         )}
 
         {/* ORDERS */}
-        {section === "orders" && (inspection ? <OwnerInspectionShipment /> : (
+        {(section === "orders" || section === "pickup") && (inspection ? <OwnerInspectionShipment /> : (
           <>
             {showFilter && <div className="mb-3 space-y-3">
               <ShowSummaryCard streamId={showFilter} />
@@ -944,13 +965,15 @@ export function SellerHub() {
             {!showFilter && ordersTab === "to_ship" && <SmartBundlesPanel orders={orders} isPickup={isPickup} buyerName={(id) => buyerMap[id]?.n || (buyerMap[id]?.u ? `@${buyerMap[id]?.u}` : "Buyer")} onOpenOrder={(orderId) => { const o = orders.find((x) => x.id === orderId); setOrderQuery(o?.order_number || orderId); }} />}
             {!showFilter && ordersTab === "to_ship" && <BatchLabelPrinter orders={filteredOrders} />}
             {filteredOrders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Nothing here</p>}
+            <ManagementPagination page={managementPage(filteredOrders, recordPage).current} pages={managementPage(filteredOrders, recordPage).pages} onPage={setRecordPage} />
+            <SellerBulkOrders orders={filteredOrders} />
             <div className="space-y-3">
-              {filteredOrders.map((o) => {
+              {managementPage(filteredOrders, recordPage).rows.map((o) => {
                 const amount = Number(o.amount || 0);
                 // Same stored figures as Sales & Wallet: commission and card processing both come off.
                 const money = sellerOrderMoney(o, COMMISSION);
                 return (
-                  <div key={o.id} className="pb-panel p-3">
+                  <div id={`seller-order-${o.id}`} key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
                       {o.item_image_url ? <StorageImage loading="lazy" decoding="async" src={recordMediaReference("order",o.id,"item_image_url")} alt="" className="h-16 w-16 shrink-0 rounded-lg bg-muted object-cover" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-muted"><Package className="h-6 w-6 text-muted-foreground" /></span>}
                       <div className="min-w-0 flex-1">
@@ -975,6 +998,8 @@ export function SellerHub() {
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
                       </div>
                     </div>
+                    <button type="button" aria-expanded={expandedSellerOrders[o.id] ?? focusOrder === o.id} onClick={() => setExpandedSellerOrders(p => ({...p,[o.id]: !(p[o.id] ?? focusOrder === o.id)}))} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-xs font-semibold">{(expandedSellerOrders[o.id] ?? focusOrder === o.id) ? 'Hide order details' : 'Order details & fulfillment'}</button>
+                    {(expandedSellerOrders[o.id] ?? focusOrder === o.id) && <>
                     <OrderProgress order={o} pickup={isPickup(o)} />
                     {liveBuyerService(o.delivery_choice) && <p data-testid="order-buyer-service" className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">🚀 Buyer paid for {liveBuyerService(o.delivery_choice)!.carrier} {liveBuyerService(o.delivery_choice)!.service} — the label must be this service</p>}
                     <p className="mt-2 text-[11px] text-muted-foreground">
@@ -1206,6 +1231,7 @@ export function SellerHub() {
                         ✓ Refunded to buyer
                       </div>
                     )}
+                    </>}
                   </div>
                 );
               })}
@@ -1228,9 +1254,10 @@ export function SellerHub() {
             />
             {liveTab !== "tools" && (
               <div className="space-y-3">
+                <ManagementPagination page={managementPage(filteredStreams,recordPage).current} pages={managementPage(filteredStreams,recordPage).pages} onPage={setRecordPage} />
                 {filteredStreams.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No streams</p>}
-                {filteredStreams.map((s) => (
-                  <Link key={s.id} to="/live/$id" params={{ id: s.id }} className="flex items-start gap-3 pb-panel p-3">
+                {managementPage(filteredStreams,recordPage).rows.map((s) => (
+                  <Link key={s.id} to="/store/manage/$section" params={{ section: "orders" }} search={{ show: s.id }} className="flex items-start gap-3 pb-panel p-3">
                     {s.thumbnail_url && <StorageImage loading="lazy" decoding="async" src={s.thumbnail_url} alt={s.title} className="h-16 w-20 rounded-lg object-cover" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold">{s.title}</p>
@@ -1336,15 +1363,15 @@ export function SellerHub() {
         ))}
 
         {/* PAYOUTS / EARNINGS */}
-        {section === "payouts" && <UnifiedFinancialCenter orders={orders} initialTab={walletTab} />}
-        {section === "rate" && (tutorial || inspection ? <p className="pb-panel p-4 text-sm">My Selling Rate shows a seller's own records and is not part of this preview.</p> : <SellerRatePanel />)}
+        {section === "payouts" && <UnifiedFinancialCenter orders={orders} initialTab={focusOrder ? "history" : walletTab} focusPayoutId={focusOrder} />}
+        {section === "rate" && (tutorial || inspection ? <p className="pb-panel p-4 text-sm">My Selling Rate shows a seller's own records and is not part of this preview.</p> : <div className="space-y-4"><SellerGrowthDashboard onOpenRate={() => {}} /><SellerRatePanel /></div>)}
 
-        {section === "analytics" && <div className="space-y-4">{!tutorial && !inspection && <SellerCommissionCard />}{inspection && <UnifiedFinancialCenter orders={orders} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
+        {section === "analytics" && <div className="space-y-4"><UnifiedFinancialCenter orders={orders} />{!tutorial && !inspection && <SellerCommissionCard />}{inspection && <UnifiedFinancialCenter orders={orders} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
 
         {section === "settings" && (inspection ? <OwnerInspectionCustomization initialPanel="settings" /> : <div className="pb-panel p-4"><h2 className="font-bold text-primary">Seller settings</h2><p className="mt-1 text-sm text-muted-foreground">Account, identity, store design, tax and financial obligations are grouped here instead of crowding the overview.</p><div className="mt-4 grid gap-2 sm:grid-cols-2"><Link to="/settings" className="rounded-xl bg-muted p-3 text-sm font-semibold">Account settings</Link><Link to="/store-editor" className="rounded-xl bg-muted p-3 text-sm font-semibold">Store design</Link><Link to="/seller/tax-form" className="rounded-xl bg-muted p-3 text-sm font-semibold">Tax information</Link><Link to="/seller/debts" className="rounded-xl bg-muted p-3 text-sm font-semibold">Debts & recovery</Link><Link to="/seller/insurance" className="rounded-xl bg-muted p-3 text-sm font-semibold">Shipping insurance</Link><Link to="/seller/shipping" className="rounded-xl bg-muted p-3 text-sm font-semibold">Shipping preparation</Link></div></div>)}
 
         {/* REVIEWS */}
-        {section === "offers" && user && !inspection && <SellerOffersSales sellerId={user.id} />}
+        {section === "offers" && user && !inspection && <SellerOffersSales sellerId={user.id} focusOfferId={focusOrder} />}
         {section === "coupons" && user && !inspection && <StoreCouponsManager sellerId={user.id} />}
         {inspection && (section === "offers" || section === "coupons") && <p className="pb-panel p-4">No authorized test records for this section. Seller actions remain unavailable in Owner Preview Mode.</p>}
         {section === "reviews" && (
@@ -1398,4 +1425,12 @@ export function SellerHub() {
       <KpiDrillModal open={kpiOpen} onClose={() => setKpiOpen(null)} orders={orders} buyerMap={buyerMap} />
     </AppShell>
   );
+}
+
+function SellerPerformanceDetails({ orders, reviews }: { orders: any[]; reviews: any[] }) {
+  const load = useServerFn(getSellerPerformance);
+  const q = useQuery({ queryKey: ['seller-management-performance'], queryFn: () => load(), refetchInterval: 30_000 });
+  const m = q.data?.metrics ?? { rating: null, completion: null, cancellation: null, onTime: null, communication: null };
+  const percent = (n: number | null) => n == null ? '—' : `${n.toFixed(1)}%`;
+  return <section className="pb-panel p-4">{(!q.data?.available || q.isError) && <p role="status" className="mb-3 text-xs text-muted-foreground">Verified performance totals are not available yet. No scores are estimated.</p>}<p className="mb-4 text-xs text-muted-foreground">Recorded outcomes only. Unavailable metrics are a dash; pending orders are not completed orders.</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{[['Seller rating', m.rating == null ? '—' : `${m.rating.toFixed(1)} / 5`], ['Order completion rate',percent(m.completion)], ['On-time shipping rate',percent(m.onTime)], ['Cancellation rate',percent(m.cancellation)], ['Dispute rate','—'], ['Average response time','—'], ['Customer satisfaction', m.communication == null ? '—' : `${m.communication.toFixed(1)} / 5 communication rating`]].map(([label,value]) => <div key={label} className="rounded-xl bg-muted p-3"><h2 className="text-xs text-muted-foreground">{label}</h2><p className="mt-2 text-lg font-bold">{value}</p></div>)}</div><p className="mt-4 text-xs text-muted-foreground">Dispute rate, response time and historical trend reporting need verified measurement data; they are not estimated.</p></section>;
 }

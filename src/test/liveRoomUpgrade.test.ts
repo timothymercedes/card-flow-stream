@@ -257,9 +257,9 @@ describe("unpaid win expiry (review findings 1, 2 and 5)", () => {
     expect(r).toMatchObject({ checked: 2, expired: 1, itemsReturned: 1, skipped: [{ orderId: "o2", why: "payment_in_progress" }] });
     expect(calls.filter((c) => c.args["_provider_clear"] === true).map((c) => c.args["_order_id"])).toEqual(["o1", "o2"]);
   });
-  it("keeps a win whose 3 hours are still running", async () => {
+  it("expires an unpaid win without an after-show grace period", async () => {
     const { db } = fakeDb([order("o1")], installed);
     const r = await expireUnpaidWins(db, { env: on, nowMs: Date.parse("2026-12-19T02:20:00Z"), close: async () => ({ ok: true }) });
-    expect(r).toMatchObject({ checked: 1, kept: 1, expired: 0 });
+    expect(r).toMatchObject({ checked: 1, kept: 0, expired: 1 });
   });
 });
