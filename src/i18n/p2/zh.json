@@ -3814,5 +3814,8 @@
   "\"{{title}}\" is no longer offered by the supplier.": "供应商已不再提供“{{title}}”。",
   "\"{{title}}\" is no longer offered by the supplier and has been removed. No payment was taken.": "供应商已不再提供“{{title}}”，该商品已下架。未扣款。",
   "Only {{available}} of \"{{title}}\" can be supplied right now.": "“{{title}}”目前只能供应 {{available}} 件。",
-  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "“{{title}}”的价格需要更新后才能出售，请稍后再试。"
+  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "“{{title}}”的价格需要更新后才能出售，请稍后再试。",
+  "Your cart could not be loaded.": "无法加载你的购物车。",
+  "Your items are still saved and nothing was charged. Please try again.": "你的商品仍已保存，且未扣款。请重试。",
+  "Your orders could not be loaded right now. They are still saved; please try again.": "目前无法加载你的订单。订单仍已保存，请重试。"
 }

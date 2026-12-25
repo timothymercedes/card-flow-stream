@@ -438,7 +438,9 @@ export function SellerHub() {
       const { data: bp } = await supabase.rpc("public_profiles_by_ids", { _ids: buyerIds as string[] });
       buyerMap = Object.fromEntries(((bp as any[]) || []).map((p: any) => [p.id, p.username || ""]));
     }
-    setOrders(ordersData.map((o: any) => ({ ...o, buyer_username: buyerMap[o.buyer_id] || o.buyer_username || "" })));
+    // A failed read keeps the orders already on screen; it never shows a seller an empty order list.
+    if (ord.error) { console.error("seller orders could not be loaded", ord.error); toast.error(tx("Your orders could not be loaded right now. They are still saved; please try again."), { id: "seller-orders-failed" }); }
+    else setOrders(ordersData.map((o: any) => ({ ...o, buyer_username: buyerMap[o.buyer_id] || o.buyer_username || "" })));
     setListings(list.data || []);
     setReviews(revs.data || []);
     const pp = prof.data as any;

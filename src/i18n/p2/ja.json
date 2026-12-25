@@ -3448,5 +3448,8 @@
   "\"{{title}}\" is no longer offered by the supplier.": "「{{title}}」は仕入れ先での取り扱いが終了しました。",
   "\"{{title}}\" is no longer offered by the supplier and has been removed. No payment was taken.": "「{{title}}」は仕入れ先での取り扱いが終了したため、削除されました。お支払いは行われていません。",
   "Only {{available}} of \"{{title}}\" can be supplied right now.": "「{{title}}」は現在 {{available}} 点までご用意できます。",
-  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "「{{title}}」は価格の更新が必要なため、現在販売できません。後ほどもう一度お試しください。"
+  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "「{{title}}」は価格の更新が必要なため、現在販売できません。後ほどもう一度お試しください。",
+  "Your cart could not be loaded.": "カートを読み込めませんでした。",
+  "Your items are still saved and nothing was charged. Please try again.": "商品は保存されたままで、請求は発生していません。もう一度お試しください。",
+  "Your orders could not be loaded right now. They are still saved; please try again.": "現在、注文を読み込めませんでした。注文は保存されたままです。もう一度お試しください。"
 }

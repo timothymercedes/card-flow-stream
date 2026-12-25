@@ -90,6 +90,7 @@ function Orders() {
   // The member's own order list as last shown in this tab stays on screen while it is read again.
   const shownBefore = useRef(recallPage<{ orders: any[]; reviews: Record<string, any> }>(user?.id, "orders")).current;
   const [orders, setOrders] = useState<any[]>(shownBefore?.orders ?? []);
+  const [ordersFailed, setOrdersFailed] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const pickups = usePickupHandoffs(orders.map((o) => String(o.id)));
   const pickupCards = usePickupSummaries(Object.keys(pickups).length > 0);
@@ -142,7 +143,10 @@ function Orders() {
 
   async function load() {
     if (!user) return;
-    const { data: orderRows } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("buyer_id", user.id).order("created_at", { ascending: false });
+    const { data: orderRows, error: ordersError } = await supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").eq("buyer_id", user.id).order("created_at", { ascending: false });
+    // Keep what is on screen (and what was remembered) when the read fails; unread orders must not look like no orders.
+    if (ordersError) { console.error("orders could not be loaded", ordersError); setOrdersFailed(true); return; }
+    setOrdersFailed(false);
     const data = await attachOrderAddresses(supabase, (orderRows || []) as any[], { id: user.id });
     setOrders(data || []);
     const ids = (data || []).map((o: any) => o.id);
@@ -248,7 +252,7 @@ function Orders() {
   const scoped = entries.filter((p) => purchaseMatches(p, { division, tab: "all", date: when, query, nowMs }, extra(p)));
   const counts = Object.fromEntries(PURCHASE_TABS.map((t) => [t, scoped.filter((p) => purchaseInTab(p, t)).length])) as Record<PurchaseTab, number>;
   const filtered = sortPurchases(scoped.filter((p) => purchaseInTab(p, tab)), sort);
-  const loadFailed = other.bazaarFailed || other.tradesFailed;
+  const loadFailed = ordersFailed || other.bazaarFailed || other.tradesFailed;
   const filtering = tab !== "all" || sort !== "newest" || !!query || division !== "all" || when !== "any";
 
   return (
@@ -293,6 +297,7 @@ function Orders() {
           shown={filtered.length} total={entries.length} noun={entries.length === 1 ? "order" : "orders"} canClear={filtering} onClear={() => setList({ tab: "all", sort: "newest", q: "", src: "all", when: "any" })} />
         {loadFailed && (
           <p role="alert" data-testid="purchases-partial" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+            {ordersFailed && <span className="block" data-testid="purchases-orders-failed">{tx("Your orders could not be loaded right now. They are still saved; please try again.")}</span>}
             {other.bazaarFailed && <span className="block">{tx("PB Bazaar orders could not be loaded right now, so they are missing from this list.")}</span>}
             {other.tradesFailed && <span className="block">{tx("PB Trade exchanges could not be loaded right now, so they are missing from this list.")}</span>}
           </p>

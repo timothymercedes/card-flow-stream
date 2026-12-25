@@ -62,6 +62,8 @@ function Cart() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [liveWins, setLiveWins] = useState(0);
+  // A cart that could not be read is never shown as an empty cart.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [checkoutSeller, setCheckoutSeller] = useState<string | null>(null);
   const [buyerCountry, setBuyerCountry] = useState<string>("US");
   const [sellerCountries, setSellerCountries] = useState<Record<string, string>>({});
@@ -101,11 +103,14 @@ function Cart() {
       soldSeen.current = next;
       setSoldIds(next);
     }
-    const { data } = await supabase.from("orders")
+    const { data, error } = await supabase.from("orders")
       .select(ORDER_MEMBER_COLUMNS as "*")
       .eq("buyer_id", user.id)
       .eq("payment_status", "awaiting_payment")
       .order("created_at", { ascending: false });
+    // Keep what is on screen when the read fails; an unread cart must not look empty.
+    if (error) { console.error("cart could not be loaded", error); setLoadFailed(true); return; }
+    setLoadFailed(false);
     // A won auction is a purchase commitment, not a cart item: it is paid in the show or under Payment Required in
     // My Orders and cannot be removed here.
     setLiveWins((data || []).filter((o: any) => !!o.stream_id).length);
@@ -270,7 +275,13 @@ function Cart() {
 
 
 
-        {Object.keys(groups).length === 0 && offers.needAddress.length === 0 && (
+        {loadFailed && (
+          <div role="alert" data-testid="cart-load-failed" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <p className="min-w-0"><span className="font-bold">{tx("Your cart could not be loaded.")}</span> <span className="text-muted-foreground">{tx("Your items are still saved and nothing was charged. Please try again.")}</span></p>
+            <button type="button" onClick={() => void load()} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Try again")}</button>
+          </div>
+        )}
+        {!loadFailed && Object.keys(groups).length === 0 && offers.needAddress.length === 0 && (
           <div className="rounded-xl bg-card p-8 text-center">
             <Package className="mx-auto h-10 w-10 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">{tx("No items waiting to pay.")}</p>

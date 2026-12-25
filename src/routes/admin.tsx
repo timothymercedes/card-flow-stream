@@ -271,7 +271,8 @@ function Admin() {
       const term = orderSearch.trim();
       q = q.or(`order_number.ilike.%${term}%,title.ilike.%${term}%`);
     }
-    const { data } = await q;
+    const { data, error } = await q;
+    if (error) { console.error("admin orders could not be loaded", error); toast.error("Orders could not be loaded. Please try again.", { id: "admin-orders-failed" }); return; }
     setOrders((data as any[]) || []);
   }
 

@@ -3456,5 +3456,8 @@
   "\"{{title}}\" is no longer offered by the supplier.": "« {{title}} » n'est plus proposé par le fournisseur.",
   "\"{{title}}\" is no longer offered by the supplier and has been removed. No payment was taken.": "« {{title}} » n'est plus proposé par le fournisseur et a été retiré. Aucun paiement n'a été prélevé.",
   "Only {{available}} of \"{{title}}\" can be supplied right now.": "Seulement {{available}} « {{title}} » peuvent être fournis pour le moment.",
-  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "Le prix de « {{title}} » doit être mis à jour avant la vente. Veuillez réessayer plus tard."
+  "The price of \"{{title}}\" needs to be updated before it can be sold. Please try again later.": "Le prix de « {{title}} » doit être mis à jour avant la vente. Veuillez réessayer plus tard.",
+  "Your cart could not be loaded.": "Votre panier n'a pas pu être chargé.",
+  "Your items are still saved and nothing was charged. Please try again.": "Vos articles sont toujours enregistrés et rien n'a été débité. Veuillez réessayer.",
+  "Your orders could not be loaded right now. They are still saved; please try again.": "Vos commandes n'ont pas pu être chargées pour le moment. Elles sont toujours enregistrées ; veuillez réessayer."
 }
