@@ -76,8 +76,9 @@ export function SaleEvidenceHud({ hud, phrase, voiceOn, voiceSupported, recordin
         <Camera className="h-6 w-6" />
         {ready && <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-background" />}
       </button>
-      {compact && <button type="button" onClick={() => setNote((v) => !v)} aria-expanded={note} aria-label="Item photo details" className="pointer-events-auto min-h-11 rounded-full bg-background/90 px-2 text-[10px] font-bold text-foreground">{ready ? "Photo ready" : "Photo info"}</button>}
-      {(!compact || note) && <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-border/60 backdrop-blur">
+      <button type="button" onClick={() => { setNote((v) => !v); setOpen(false); }} aria-expanded={note} aria-label="Item photo details" className="pointer-events-auto min-h-11 rounded-full bg-background/90 px-2 text-[10px] font-bold text-foreground">{ready ? "Photo ready" : "Photo info"}</button>
+      {note && <div className="pointer-events-auto max-w-[15rem] rounded-xl bg-background/90 px-2.5 py-2 text-[10px] font-semibold leading-snug text-foreground shadow-lg ring-1 ring-border/60 backdrop-blur">
+        <button type="button" onClick={() => { setNote(false); setOpen(false); }} aria-label="Close item photo details" className="float-right ml-2 flex h-8 w-8 items-center justify-center rounded-full bg-muted"><X className="h-4 w-4" /></button>
         <p role="status">{ready ? `Item photo ready · ${SOURCE_LABEL[ready]}` : "No item photo yet"}</p>
         <p className="mt-0.5 text-muted-foreground">
           <span className="hidden md:inline">Press F8 · </span>{voiceOn && voiceSupported ? <>say “{phrase}” · </> : null}tap the camera

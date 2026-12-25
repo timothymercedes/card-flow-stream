@@ -133,7 +133,9 @@ export const LivePlayer = forwardRef<HTMLVideoElement, {
         if (video.srcObject !== media) video.srcObject = media;
         video.muted = mutedRef.current;
         // Play as close to live as the browser allows: no extra safety delay in front of the picture or the sound.
-        try { const receiver = event.receiver as RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number | null }; receiver.jitterBufferTarget = 0; receiver.playoutDelayHint = 0; } catch { /* not supported: the browser's default applies */ }
+        const receiver = event.receiver as RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number | null };
+        try { receiver.jitterBufferTarget = 0; } catch { /* not supported: try the other hint independently */ }
+        try { receiver.playoutDelayHint = 0; } catch { /* not supported: the browser's default applies */ }
         void video.play().catch(() => { const wanted = !video.muted; video.muted = true; if (wanted) soundBlocked.current?.(); void video.play().catch(() => {}); });
       };
       try {

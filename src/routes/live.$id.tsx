@@ -1271,7 +1271,13 @@ function LiveDetail() {
       step();
     });
     // A member who leaves is announced only after the grace time, so the roster is rechecked on a timer.
-    const timer = window.setInterval(step, 5000);
+    const timer = window.setInterval(step, 1000);
+    // Navigation removes the channel below; closing the page should also release presence promptly.
+    // Do not untrack on visibilitychange: a hidden tab can still be watching the show.
+    const leavePage = () => { void ch.untrack(); };
+    const returnPage = () => { presenceTrackRef.current?.(presenceNameRef.current); };
+    window.addEventListener("pagehide", leavePage);
+    window.addEventListener("pageshow", returnPage);
     presenceTrackRef.current = (name) => {
       // Usernames always show on join and leave lines (Owner rule). The account key preserves reconnect dedupe.
       if (subscribed && !cancelled) void ch.track({ username: name, liveNoticeOptIn: true, quiet: false });
@@ -1286,6 +1292,8 @@ function LiveDetail() {
       cancelled = true;
       presenceTrackRef.current = null;
       window.clearInterval(timer);
+      window.removeEventListener("pagehide", leavePage);
+      window.removeEventListener("pageshow", returnPage);
       supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

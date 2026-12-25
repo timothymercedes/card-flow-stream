@@ -131,9 +131,9 @@ describe("join and leave notices", () => {
   it("says nothing when someone joins and leaves within one window", () => {
     let state = newActivityState();
     state = stepActivity(state, [], 0, "me").state;
-    state = stepActivity(state, [m("a", "Flash")], 1_000, "me").state;
-    state = stepActivity(state, [], 2_000, "me").state;
-    expect(stepActivity(state, [], 2_000 + LEAVE_GRACE_MS + NOTICE_WINDOW_MS, "me").notices).toEqual([]);
+    state = stepActivity(state, [m("a", "Flash")], NOTICE_WINDOW_MS / 4, "me").state;
+    state = stepActivity(state, [], NOTICE_WINDOW_MS / 2, "me").state;
+    expect(stepActivity(state, [], NOTICE_WINDOW_MS / 2 + LEAVE_GRACE_MS + NOTICE_WINDOW_MS, "me").notices).toEqual([]);
   });
 });
 

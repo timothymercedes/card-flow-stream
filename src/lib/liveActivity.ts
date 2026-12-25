@@ -18,10 +18,10 @@ export type ActivityState = {
   ids: Map<string, string>;
 };
 
-/** A refresh, a rotation or a brief signal loss comes back well inside this, so it is never announced. */
-export const LEAVE_GRACE_MS = 25_000;
+/** Ignore short reconnections without leaving real departures invisible for half a minute. */
+export const LEAVE_GRACE_MS = 8_000;
 /** At most one join line and one leave line per window, however busy the show is. */
-export const NOTICE_WINDOW_MS = 6_000;
+export const NOTICE_WINDOW_MS = 2_000;
 export const HIDE_ACTIVITY_KEY = "pb:live:hide-activity";
 
 export const newActivityState = (): ActivityState => ({ ready: false, present: new Map(), leaving: new Map(), joins: [], leaves: [], lastEmit: 0, seq: 0, ids: new Map() });

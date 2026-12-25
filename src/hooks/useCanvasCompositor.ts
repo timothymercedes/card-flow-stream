@@ -112,8 +112,9 @@ export function useCanvasCompositor(opts: {
     (async () => {
       try {
         // Mixed audio: host mic + every remote audio track
-        const audioCtx = new AudioContext();
+        const audioCtx = new AudioContext({ latencyHint: "interactive" });
         audioCtxRef.current = audioCtx;
+        if (audioCtx.state !== "running") void audioCtx.resume().catch(() => {});
         const dest = audioCtx.createMediaStreamDestination();
         audioDestRef.current = dest;
 

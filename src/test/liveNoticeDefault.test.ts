@@ -36,6 +36,24 @@ describe.each(["Flex Live", "Auction Live"])("%s join and leave lines", () => {
     expect(back.notices).toEqual([]);
     expect(back.state.leaving.size).toBe(0);
   });
+  it("announces a departure after eight seconds and never repeats it", () => {
+    const member = liveNoticeMember("m", [{ username: "johndoe" }]);
+    let state = stepActivity(newActivityState(), [member], 0, "host").state;
+    state = stepActivity(state, [], 1000, "host").state;
+    const before = stepActivity(state, [], 8999, "host");
+    expect(before.notices).toEqual([]);
+    const departure = stepActivity(before.state, [], 9000, "host");
+    expect(departure.notices.map((n) => n.text)).toEqual(["johndoe left live"]);
+    expect(stepActivity(departure.state, [], 12000, "host").notices).toEqual([]);
+  });
+  it("keeps a member present while another tab or device remains in the room", () => {
+    const member = liveNoticeMember("m", [{ username: "johndoe" }, { username: "johndoe" }]);
+    const state = stepActivity(newActivityState(), [member], 0, "host").state;
+    const remaining = liveNoticeMember("m", [{ username: "johndoe" }]);
+    const result = stepActivity(state, [remaining], 12000, "host");
+    expect(result.notices).toEqual([]);
+    expect(result.state.leaving.size).toBe(0);
+  });
   it("names two people, then counts the rest, and each shown name keeps its account", () => {
     const people = ["ann", "bob", "cy", "dee"].map((n) => liveNoticeMember(`id-${n}`, [{ username: n }]));
     const state = stepActivity(newActivityState(), [], 0, "host").state;

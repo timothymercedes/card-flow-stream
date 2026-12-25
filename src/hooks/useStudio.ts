@@ -1022,7 +1022,7 @@ export function useStudio(opts: {
     intentionalStopRef.current = false;
     const publishStartedAt = performance.now();
     try {
-      const audioCtx = new AudioContext();
+      const audioCtx = new AudioContext({ latencyHint: "interactive" });
       audioCtxRef.current = audioCtx;
       const dest = audioCtx.createMediaStreamDestination();
       audioDestRef.current = dest;
