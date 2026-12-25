@@ -13,6 +13,33 @@ export const MAX_LINE_QUANTITY = 50;
 export const MAX_CART_LINES = 50;
 /** Shown wherever PB Bazaar cannot take a payment yet: real payments are not switched on, and the live site never offers test ones. */
 export const BAZAAR_CHECKOUT_NOT_OPEN = "PB Bazaar checkout isn't open yet. No payment was taken.";
+/** A staff member tried to return money on an order from the other payment environment's address. */
+export const BAZAAR_REFUND_WRONG_ADDRESS = "Refunds for real orders are sent only from the live site, and refunds for test orders only from the private preview. Nothing was changed.";
+
+/**
+ * Which payment account a PB Bazaar checkout uses at this address, and whether it may start. The published site takes
+ * real payments only, and only once the Owner has opened them; every other address takes test payments only. A caller
+ * never chooses, and nothing falls back from one to the other (Owner rule, Dec 24 2026).
+ */
+export function bazaarCheckoutGate(mode: "test" | "live", liveReleased: boolean): { environment: "sandbox" | "live"; open: boolean } {
+  return mode === "live" ? { environment: "live", open: liveReleased === true } : { environment: "sandbox", open: true };
+}
+
+/** A payment notice is applied only to an order of the same kind (test or real) that arrived on that kind's own address. */
+export function bazaarNoticeApplies(orderEnvironment: unknown, routeEnvironment: "sandbox" | "live", livemode: boolean): boolean {
+  return (orderEnvironment === "sandbox" || orderEnvironment === "live") && orderEnvironment === routeEnvironment && livemode === (routeEnvironment === "live");
+}
+
+/** The tax service's reasons for the $0 lines of a calculation; they tell "nothing is collected there" from "this item is exempt". */
+export function zeroTaxReasons(calc: { tax_breakdown?: unknown[] | null } | null): string[] {
+  const out = new Set<string>();
+  for (const b of calc?.tax_breakdown ?? []) {
+    const line = b as { amount?: unknown; taxability_reason?: unknown } | null;
+    if (line && line.amount === 0 && typeof line.taxability_reason === "string" && line.taxability_reason) out.add(line.taxability_reason);
+  }
+  return [...out];
+}
+
 export const BAZAAR_TAX_CODE = "txcd_99999999"; // general tangible goods
 
 export type CheckoutSource = "buy_now" | "cart";

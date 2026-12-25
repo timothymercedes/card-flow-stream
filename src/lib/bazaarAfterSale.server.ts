@@ -1,11 +1,13 @@
 /**
- * PB Bazaar after the sale — server only, Stripe TEST MODE only (every PB Bazaar order is a test order today).
+ * PB Bazaar after the sale — server only. An order is a test order or a real one for life, and its money is returned
+ * only through that same payment account, from that account's own address (real: the published site).
  * Staff refunds, cancelling before anything is sent, and shipped / delivered records. Amounts are reserved in the
  * database first, money moves at the provider second, and only a provider-confirmed refund is recorded as returned.
  * Nothing here contacts a supplier.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { createStripeClient, getStripeErrorMessage } from "@/lib/paymentClients.server";
+import { BAZAAR_REFUND_WRONG_ADDRESS } from "@/lib/bazaarCheckout";
 
 type Result = { error: string | null; refundedCents?: number };
 const MESSAGES: Array<[RegExp, string]> = [
@@ -24,6 +26,14 @@ const say = (m: string | undefined, fallback: string) => MESSAGES.find(([r]) => 
 const rpc = (fn: string, args: Record<string, unknown>) => (supabaseAdmin.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)(fn, args);
 
 export async function refundBazaarOrder(input: { orderId: string; staffId: string; amountCents: number | null; reason: string; cancelOrder: boolean }): Promise<Result> {
+  // The payment account is the order's own. It is confirmed before anything is reserved, so a refund started from the
+  // wrong address (a real order opened in the preview, or the reverse) changes nothing at all.
+  const { data: found } = await supabaseAdmin.from("bazaar_orders").select("environment").eq("id", input.orderId).maybeSingle();
+  if (!found) return { error: "Order not found." };
+  if (found.environment !== "sandbox" && found.environment !== "live") return { error: "This order's payment could not be identified. Nothing was changed." };
+  let stripe: ReturnType<typeof createStripeClient>;
+  try { stripe = createStripeClient(found.environment); }
+  catch { return { error: BAZAAR_REFUND_WRONG_ADDRESS }; }
   let amount = input.amountCents;
   if (amount === null) {
     const [{ data: priv }, { data: prior }] = await Promise.all([
@@ -40,7 +50,6 @@ export async function refundBazaarOrder(input: { orderId: string; staffId: strin
   const { refund_id: refundId, payment_intent: paymentIntent, amount_cents: reservedAmount } = begun.data as { refund_id: string; payment_intent: string; amount_cents: number };
   amount = reservedAmount;
   try {
-    const stripe = createStripeClient("sandbox");
     const refund = await stripe.refunds.create({ payment_intent: paymentIntent, amount, metadata: { bazaar_order_id: input.orderId, bazaar_refund_id: refundId } }, { idempotencyKey: `bazaar-refund:${refundId}` });
     if (refund.status === "failed" || refund.status === "canceled") {
       await rpc("bazaar_refund_failed", { _refund_id: refundId, _message: `refund ${refund.status}` });

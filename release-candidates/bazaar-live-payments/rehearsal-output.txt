@@ -1,0 +1,72 @@
+psql:setup.sql:16: NOTICE:  policy "Buyer or admin reads bazaar orders" for relation "public.bazaar_orders" does not exist, skipping
+PASS   1  before: the stock hold, the settlement step and the Tax Center step are byte-for-byte the ones live today -> bazaar_reserve_order_inventory 24fcd28418e3d1242df9ea67e5248e44
+bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
+owner_tax_nexus_progress 6b16c42bcf2a8c533b10bcd03468c378
+PASS   2  apart from the two new tables, five new functions, one new trigger, the widened check and the replaced Tax Center step, nothing in the database changed -> cf28d6e8cbde4ead96037cc13987c41e / cf28d6e8cbde4ead96037cc13987c41e
+PASS   3  applying changes no existing PB Bazaar order, Marketplace order or tax register row -> 1/13ccab6b6f4bb330cb67d25bb2d2700f/1/71091d8fafdf09ddd7aa0d76a52bc480
+PASS   4  with no real PB Bazaar sale, the Tax Center shows exactly the same figures for all 56 places as before -> a0e3d4e7f98c4ba214e05f901f2ffbf3 / a0e3d4e7f98c4ba214e05f901f2ffbf3
+PASS   5  rehearsal rollback returns the database exactly to the state before the change -> 9dc080cb739a96b3e9371333a91a2a0e / 9dc080cb739a96b3e9371333a91a2a0e
+PASS   6  after rollback the three steps are again byte-for-byte the live ones -> bazaar_reserve_order_inventory 24fcd28418e3d1242df9ea67e5248e44
+bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
+owner_tax_nexus_progress 6b16c42bcf2a8c533b10bcd03468c378
+PASS   7  the change applies cleanly again after a rollback
+PASS   8  the switch starts off -> false
+PASS   9  no history line is written by applying -> 0
+PASS  10  with the switch off, the server itself cannot create a real PB Bazaar order -> ERROR: BAZAAR_LIVE_NOT_RELEASED: real PB Bazaar payments are not open
+PASS  11  test orders are created exactly as before -> sandbox
+PASS  12  an order with any other environment is still refused -> ERROR: new row for relation "bazaar_orders" violates check constraint "bazaar_orders_environment_check"
+PASS  13  a test order can never be turned into a real one -> ERROR: BAZAAR_ENVIRONMENT_FIXED: a PB Bazaar order cannot change between test and real
+PASS  14  visitors cannot read the switch -> ERROR: permission denied for table bazaar_payment_release
+PASS  15  members cannot read the switch -> ERROR: permission denied for table bazaar_payment_release
+PASS  16  members cannot change the switch directly -> ERROR: permission denied for table bazaar_payment_release
+PASS  17  the server cannot change the switch directly -> ERROR: permission denied for table bazaar_payment_release
+PASS  18  visitors cannot ask whether real payments are open -> ERROR: permission denied for function bazaar_live_payments_enabled
+PASS  19  members cannot ask whether real payments are open -> ERROR: permission denied for function bazaar_live_payments_enabled
+PASS  20  the server can ask, and the answer is no -> false
+PASS  21  visitors cannot open real payments -> ERROR: permission denied for function owner_set_bazaar_live_payments
+PASS  22  a member cannot open real payments -> ERROR: Only the Owner can open or close PB Bazaar payments
+PASS  23  an administrator cannot open real payments -> ERROR: Only the Owner can open or close PB Bazaar payments
+PASS  24  an administrator cannot read the release figures -> ERROR: Only the Owner can read the PB Bazaar payment release
+PASS  25  the Owner without the personal staff code unlocked cannot open real payments, even by calling the step directly -> ERROR: Enter your staff authorization code to continue
+PASS  26  the Owner must write a note -> ERROR: Write a note of at least 10 characters
+PASS  27  refused attempts changed nothing -> false/0
+PASS  28  Tax Center still counts the paid Marketplace order and no test PB Bazaar order -> 2500/1/200
+PASS  29  an administrator still cannot read tax figures -> ERROR: Only the Owner can read tax figures
+PASS  30  the Owner opens real payments with a note -> true
+PASS  31  the change is kept with who made it -> true/00000000-0000-0000-0000-00000000000a
+PASS  32  the Owner sees the switch on and no real sales yet -> true/0/0
+PASS  33  the server can now create a real order -> live
+PASS  34  a real order can never be turned into a test order -> ERROR: BAZAAR_ENVIRONMENT_FIXED: a PB Bazaar order cannot change between test and real
+PASS  35  other changes to an order still work -> Buyer
+PASS  36  members still cannot create any PB Bazaar order themselves -> ERROR: new row violates row-level security policy for table "bazaar_orders"
+PASS  37  the existing stock hold works for a real order -> true
+PASS  38  a wrong amount is still refused for a real order -> ERROR: AMOUNT_MISMATCH: expected 5400 usd, received 5399 usd
+PASS  39  the existing settlement step marks the real order paid for the exact total -> awaiting_fulfillment_approval
+PASS  40  a repeated payment notice changes nothing -> awaiting_fulfillment_approval
+PASS  41  stock went down once, by the two units sold -> 18
+PASS  42  (a real order for a hidden test product is created) -> live
+PASS  43  a hidden test product can never be held for a real order -> ERROR: PRODUCT_NOT_SELLABLE: items must belong to active PB Bazaar Direct store or sandbox private_test
+PASS  44  the paid real PB Bazaar order is counted in New York; the unpaid one and the test one are not -> 7500/2/600
+PASS  45  the Owner figures show the one real paid order -> 1/5400/1
+PASS  46  (a real order to Texas is paid, then cancelled with a full return) -> live
+PASS  47  a paid real order with no tax is counted in its own state -> 3000/1/0
+PASS  48  a cancelled (fully returned) real order is no longer counted -> 0/0
+PASS  49  every one of the 56 places is still listed once -> 56/56
+PASS  50  (a second real order is waiting for payment) -> live
+PASS  51  (its stock is held) -> true
+PASS  52  the Owner closes real payments -> false
+PASS  53  no new real order can be created once closed -> ERROR: BAZAAR_LIVE_NOT_RELEASED: real PB Bazaar payments are not open
+PASS  54  a payment already on its way is still accepted after closing -> awaiting_fulfillment_approval
+PASS  55  test orders keep working while real payments are closed -> sandbox
+PASS  56  both switch changes are in the history -> 2
+PASS  57  the history cannot be edited, even by the server -> ERROR: permission denied for table bazaar_payment_release_history
+PASS  58  the history cannot be removed by the database owner either -> ERROR: PB Bazaar payment release history cannot be changed or removed
+PASS  59  switch-off keeps every PB Bazaar order and order line exactly as it was -> 7/81acbeba615d9bbd5e05f980c85d92de/3
+PASS  60  switch-off closes real payments and records it -> false/Closed by recovery.sql (production switch-off)
+PASS  61  after switch-off the Owner control cannot reopen real payments -> ERROR: permission denied for function owner_set_bazaar_live_payments
+PASS  62  after switch-off no new real order can be created -> ERROR: BAZAAR_LIVE_NOT_RELEASED: real PB Bazaar payments are not open
+PASS  63  after switch-off the Owner still sees the real sales figures -> false/3
+PASS  64  undoing the switch-off gives the Owner the control back, still closed until the Owner opens it -> false/false
+PASS  65  the destructive rollback refuses to run once real orders exist -> psql:rollback.sql:7: ERROR:  Real PB Bazaar orders exist. Use recovery.sql; this rollback is for rehearsals only.
+PASS  66  after the refused rollback every record and the switch are still there -> 4/true
+ALL 66 CHECKS PASSED

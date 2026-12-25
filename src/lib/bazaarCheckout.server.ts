@@ -1,6 +1,7 @@
 /**
- * PB Bazaar retail checkout — server only, Stripe TEST MODE only.
- * One engine serves Buy Now and cart. Browser prices are never trusted: price, live CJ stock/cost/shipping,
+ * PB Bazaar retail checkout — server only. One engine serves Buy Now and cart, for test payments (every private
+ * address) and real payments (the published site, once the Owner has opened them). The caller passes the one
+ * environment its address uses; the order keeps it for life and every later step uses that same payment account. Browser prices are never trusted: price, live CJ stock/cost/shipping,
  * the $ profit floor and destination tax are all recomputed here. Payment is settled only by the signed webhook.
  * No CJ orders, CJ balance spending or refunds happen anywhere in this file.
  */
@@ -13,9 +14,10 @@ import { retireWithdrawnCjProduct } from "@/lib/suppliers/cjWithdrawn.server";
 import type { PricingRule } from "@/lib/bazaarPricing";
 import { bazaarCheckoutReturnUrl, trustedCheckoutOrigin } from "./checkoutReturnOrigin";
 import { resolveOwnedCustomer } from "./stripeOwnership";
-import { allocateCjCheckoutFreight, BAZAAR_TAX_CODE, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
+import { providerCollecting } from "@/lib/tax/taxRegister";
+import { allocateCjCheckoutFreight, BAZAAR_CHECKOUT_NOT_OPEN, bazaarNoticeApplies, BAZAAR_TAX_CODE, zeroTaxReasons, checkoutExpiry, createSessionWithRetry, normalizeCheckoutLines, sessionTimingProblem, validateShippingAddress, verifiedTaxFromCalculation, type CheckoutLine, type CheckoutSource, type ShippingAddress } from "@/lib/bazaarCheckout";
 
-type StartInput = { userId: string; email: string | null; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
+type StartInput = { userId: string; email: string | null; environment: "sandbox" | "live"; source: CheckoutSource; items: CheckoutLine[]; address: ShippingAddress; returnOrigin: string; allowPrivateTest?: boolean };
 export type StartResult = { error: string } | { clientSecret: string; orderId: string };
 
 const db = () => supabaseAdmin;
@@ -25,8 +27,8 @@ async function cjAdapter() {
   return createCJAdapterFromEnv();
 }
 
-async function resolveCustomer(stripe: ReturnType<typeof createStripeClient>, userId: string, email: string | null) {
-  return resolveOwnedCustomer(stripe, userId, email, "sandbox");
+async function resolveCustomer(stripe: ReturnType<typeof createStripeClient>, userId: string, email: string | null, environment: "sandbox" | "live") {
+  return resolveOwnedCustomer(stripe, userId, email, environment);
 }
 
 /** Published items in the open PB Bazaar Direct store; private_test items only for verified admins (test mode). */
@@ -49,6 +51,9 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   try { lines = normalizeCheckoutLines(input.source, input.items); address = validateShippingAddress(input.address); }
   catch (e) { return { error: (e as Error).message }; }
   const ids = lines.map((l) => l.variantId);
+  const environment = input.environment;
+  // Hidden test products can only ever be bought with a test payment.
+  const allowPrivateTest = environment === "sandbox" && input.allowPrivateTest === true;
 
   // 1. Catalog: published PB Bazaar Direct products in an open store only.
   const { data: variants, error: vErr } = await db().from("bazaar_product_variants")
@@ -60,7 +65,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   for (const l of lines) {
     const v = byId.get(l.variantId);
     const p = v?.bazaar_products as unknown as { id: string; title: string; status: string; store_id: string; bazaar_stores: { slug: string; status: string } } | undefined;
-    if (!v || !p || !v.is_active || !isSellable(p.status, p.bazaar_stores.status, p.bazaar_stores.slug, input.allowPrivateTest === true))
+    if (!v || !p || !v.is_active || !isSellable(p.status, p.bazaar_stores.status, p.bazaar_stores.slug, allowPrivateTest))
       return { error: "One of these items is no longer available. Review your selection." };
     storeId = p.store_id;
   }
@@ -172,8 +177,12 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   }
 
   // 4. Destination tax from a verified provider; unresolved tax blocks checkout.
-  const stripe = createStripeClient("sandbox");
+  let stripe: ReturnType<typeof createStripeClient>;
+  try { stripe = createStripeClient(environment); }
+  catch (e) { console.error("bazaar payment account unavailable", (e as Error).message); return { error: BAZAAR_CHECKOUT_NOT_OPEN }; }
+  const orderId = crypto.randomUUID();
   let tax;
+  let zeroReasons: string[];
   try {
     const calc = await stripe.tax.calculations.create({
       currency: "usd",
@@ -182,21 +191,33 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
       customer_details: { address: { line1: address.line1, line2: address.line2, city: address.city, state: address.state, postal_code: address.postalCode, country: "US" }, address_source: "shipping" },
     });
     tax = verifiedTaxFromCalculation(calc as unknown as { id: string; tax_amount_exclusive: number; tax_breakdown: unknown[] }, subtotal + shipping, address);
+    zeroReasons = zeroTaxReasons(calc as unknown as { tax_breakdown: unknown[] });
   } catch (e) {
     console.error("bazaar tax verification failed", getStripeErrorMessage(e));
+    return { error: "Sales tax couldn't be verified for this address, so checkout is paused. No payment was taken." };
+  }
+  // The Owner's state register decides what the tax answer means for this state: collect it, sell without tax for a
+  // recorded reason, or stop. Any unclear answer stops the payment; a $0 answer alone never means "no tax".
+  try {
+    const { taxRegisterDecision } = await import("@/lib/tax/taxProvider.server");
+    const decision = await taxRegisterDecision({ state: address.state, providerCollecting: providerCollecting(tax.taxCents, zeroReasons), taxCents: tax.taxCents, orderRef: `bazaar:${orderId}`, environment });
+    if (decision.action === "block") return { error: "Sales tax is not set up for this delivery address yet, so this payment cannot start. No payment was taken." };
+  } catch {
     return { error: "Sales tax couldn't be verified for this address, so checkout is paused. No payment was taken." };
   }
   const total = subtotal + shipping + tax.taxCents;
 
   // 5. Create the order (server-only writes).
   const { data: order, error: oErr } = await db().from("bazaar_orders").insert({
-    buyer_id: input.userId, store_id: storeId!, source: input.source, environment: "sandbox", currency: "usd",
+    id: orderId, buyer_id: input.userId, store_id: storeId!, source: input.source, environment, currency: "usd",
     subtotal_cents: subtotal, shipping_cents: shipping, tax_cents: tax.taxCents, total_cents: total,
     tax_calculation_status: "quoted_verified", tax_provider: tax.provider, tax_jurisdiction: tax.jurisdiction, tax_ruleset_version: tax.reference,
     tax_rate_bps: tax.rateBps, taxable_subtotal_cents: tax.taxableCents, tax_country: tax.country, tax_state: tax.state,
     shipping_name: address.name, shipping_line1: address.line1, shipping_line2: address.line2 ?? null, shipping_city: address.city,
     shipping_region: address.state, shipping_postal_code: address.postalCode, shipping_country: "US", shipping_phone: address.phone ?? null,
   }).select("id, order_number").single();
+  // The database refuses a real order while the Owner's switch is off, whatever this server believes.
+  if (oErr && /BAZAAR_LIVE_NOT_RELEASED/.test(oErr.message)) return { error: BAZAAR_CHECKOUT_NOT_OPEN };
   if (oErr || !order) return { error: "Couldn't start your order. Please try again." };
   const discard = async () => { await db().from("bazaar_orders").delete().eq("id", order.id).eq("status", "pending_payment"); };
 
@@ -230,7 +251,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   // settlement path handles immediate payments only. Same idempotency key on every retry.
   let session: Awaited<ReturnType<typeof stripe.checkout.sessions.create>>;
   try {
-    const customer = await resolveCustomer(stripe, input.userId, input.email);
+    const customer = await resolveCustomer(stripe, input.userId, input.email, environment);
     const params = {
       mode: "payment" as const, ui_mode: "embedded_page" as const, customer, payment_method_types: ["card" as const],
       expires_at: expiry.epoch, client_reference_id: order.id,
@@ -240,7 +261,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
         ...(shipping > 0 ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: shipping, product_data: { name: "Shipping" } } }] : []),
         ...(tax.taxCents > 0 ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: tax.taxCents, product_data: { name: `Sales tax (${tax.jurisdiction})` } } }] : []),
       ],
-      metadata: { bazaar_order_id: order.id, environment: "sandbox" },
+      metadata: { bazaar_order_id: order.id, environment },
       payment_intent_data: { description: `PB Bazaar order ${order.order_number}`, metadata: { bazaar_order_id: order.id } },
     };
     const r = await createSessionWithRetry(() => stripe.checkout.sessions.create(params, { idempotencyKey: `bazaar_cs_${order.id}` }));
@@ -259,7 +280,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     return { error: `Payment couldn't be started: ${getStripeErrorMessage(e)}` };
   }
 
-  const problem = session.livemode ? "live_session" : session.amount_total !== total ? "amount_mismatch" : session.currency !== "usd" ? "currency_mismatch" : sessionTimingProblem(session, expiry.epoch);
+  const problem = session.livemode !== (environment === "live") ? "environment_mismatch" : session.amount_total !== total ? "amount_mismatch" : session.currency !== "usd" ? "currency_mismatch" : sessionTimingProblem(session, expiry.epoch);
   if (problem) {
     try { await stripe.checkout.sessions.expire(session.id); } catch { /* expiry still ends it */ }
     await db().rpc("bazaar_release_order_inventory", { _order_id: order.id, _target_status: "canceled" });
@@ -271,12 +292,17 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   return { clientSecret: session.client_secret, orderId: order.id };
 }
 
-/** Signed sandbox webhook handling for Bazaar sessions. Returns null when the event isn't a Bazaar event. */
+/**
+ * Signed payment notices for PB Bazaar sessions, test and real. Returns null when the event isn't a Bazaar event.
+ * A notice is applied only to an order of its own kind: a test notice can never touch a real order, or the reverse.
+ */
 export async function handleBazaarStripeEvent(event: { id: string; type: string; livemode: boolean; data: { object: any } }, env: "sandbox" | "live"): Promise<Response | null> {
   const obj = event.data.object;
   const orderId: unknown = obj?.metadata?.bazaar_order_id;
   if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return null;
-  if (env !== "sandbox" || event.livemode) return Response.json({ received: true, ignored: "bazaar_test_only" });
+  const { data: known } = await db().from("bazaar_orders").select("environment").eq("id", orderId).maybeSingle();
+  if (!known) return Response.json({ received: true, ignored: "bazaar_order_unknown" });
+  if (!bazaarNoticeApplies(known.environment, env, event.livemode)) return Response.json({ received: true, ignored: "bazaar_environment_mismatch" });
   const ledger = { provider: "stripe-bazaar", event_id: event.id, event_type: event.type };
   const { data: seen } = await db().from("processed_webhook_events").select("event_id").eq("provider", ledger.provider).eq("event_id", event.id).maybeSingle();
   if (seen) return Response.json({ received: true, duplicate: true });
@@ -284,7 +310,7 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
   if (event.type === "refund.created" || event.type === "refund.updated") {
     const refundId = obj.metadata?.bazaar_refund_id;
     if (typeof refundId !== "string") return Response.json({ received: true, ignored: "no refund record" });
-    const refund = await createStripeClient("sandbox").refunds.retrieve(obj.id);
+    const refund = await createStripeClient(env).refunds.retrieve(obj.id);
     const { data: record } = await db().from("bazaar_order_refunds").select("order_id,amount_cents").eq("id", refundId).maybeSingle();
     if (!record || record.order_id !== orderId || refund.amount !== record.amount_cents || refund.metadata?.["bazaar_refund_id"] !== refundId) return new Response("Refund mismatch", { status: 400 });
     const { error } = refund.status === "succeeded"
@@ -299,8 +325,8 @@ export async function handleBazaarStripeEvent(event: { id: string; type: string;
     if (obj.payment_status !== "paid") return Response.json({ received: true, pending: true });
     const piId = typeof obj.payment_intent === "string" ? obj.payment_intent : obj.payment_intent?.id;
     if (!piId) return new Response("Missing payment", { status: 500 });
-    const pi = await createStripeClient("sandbox").paymentIntents.retrieve(piId);
-    if (pi.livemode || pi.status !== "succeeded") return Response.json({ received: true, pending: true });
+    const pi = await createStripeClient(env).paymentIntents.retrieve(piId);
+    if (pi.livemode !== (env === "live") || pi.status !== "succeeded") return Response.json({ received: true, pending: true });
     const { data: result, error } = await db().rpc("bazaar_settle_order", { _order_id: orderId, _amount: pi.amount_received, _currency: pi.currency, _stripe_checkout_session_id: obj.id, _stripe_payment_intent_id: pi.id });
     if (error) {
       if (/MISMATCH|MISSING|REQUIRED|INVALID_SETTLEMENT/.test(error.message)) {

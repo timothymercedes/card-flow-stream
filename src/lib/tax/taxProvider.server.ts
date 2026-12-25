@@ -143,6 +143,18 @@ async function registerDecision(quote: TaxQuote, input: TaxQuoteInput, environme
   } catch { throw new Error(TAX_UNAVAILABLE_MESSAGE); }
 }
 
+/**
+ * The Owner's state register applied to a tax answer a checkout obtained itself (PB Bazaar asks per product line).
+ * Same database rule as quoteTax: collect, sell without tax for a recorded reason, or stop. Never a guess.
+ */
+export async function taxRegisterDecision(p: { state: string; providerCollecting: boolean; taxCents: number; orderRef: string; environment: "sandbox" | "live" }): Promise<TaxRegisterDecision> {
+  const quote: TaxQuote = { taxCents: p.taxCents, taxableSubtotalCents: 0, taxRateBps: 0, jurisdiction: null, provider: "stripe_tax", country: "US", state: p.state.trim().toUpperCase(), providerCollecting: p.providerCollecting };
+  const decision = await registerDecision(quote, { itemCents: 0, shippingCents: 0, orderRef: p.orderRef }, p.environment);
+  // Tax worked out for a place the register says is not collected in is a disagreement, never a sale.
+  if (decision.action === "allow_no_tax" && p.taxCents !== 0) return { action: "block", reason: "register_and_provider_disagree" };
+  return decision;
+}
+
 /** Used by every shipped-goods payment path. Throws the buyer's message when tax cannot be worked out; never returns a guess. */
 export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
   let country = (input.buyerCountry || "").trim().toUpperCase();

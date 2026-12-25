@@ -14,7 +14,7 @@ export async function dispatchPaymentEvent(event: Stripe.Event, environment: Str
     const boost = await handleBoostStripeEvent(event as never, environment);
     if (boost) return boost;
   } catch (e) { console.error("boost webhook failed", (e as Error).message); return new Response("Boost processing failed", { status: 500 }); }
-  // PB Bazaar retail orders (test mode only) settle through their own isolated tables.
+  // PB Bazaar retail orders settle through their own tables; a notice is applied only to an order of its own kind (test or real).
   try {
     const { handleBazaarStripeEvent } = await import("./bazaarCheckout.server");
     const bazaar = await handleBazaarStripeEvent(event as never, environment);

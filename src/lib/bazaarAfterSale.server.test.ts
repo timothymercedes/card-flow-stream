@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), create: vi.fn() }));
-vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { rpc: mocks.rpc } }));
-vi.mock('@/lib/paymentClients.server', () => ({ createStripeClient: () => ({ refunds: { create: mocks.create } }), getStripeErrorMessage: () => 'test provider error' }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), create: vi.fn(), client: vi.fn(), order: { environment: 'sandbox' } }));
+// The order's own payment kind is read first; the refund is sent only through that payment account.
+vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { rpc: mocks.rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.order }) }) }) }) } }));
+vi.mock('@/lib/paymentClients.server', () => ({ createStripeClient: (env: string) => { mocks.client(env); return { refunds: { create: mocks.create } }; }, getStripeErrorMessage: () => 'test provider error' }));
 import { refundBazaarOrder } from './bazaarAfterSale.server';
 const input = { orderId: 'order', staffId: 'staff', amountCents: 500, reason: 'damaged box', cancelOrder: false };
-beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockImplementation(async (fn: string) => fn === 'bazaar_refund_begin' ? { data: { refund_id: 'reserved', payment_intent: 'pi_test', amount_cents: 500 }, error: null } : { data: 'confirmed', error: null }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.order = { environment: 'sandbox' }; mocks.rpc.mockImplementation(async (fn: string) => fn === 'bazaar_refund_begin' ? { data: { refund_id: 'reserved', payment_intent: 'pi_test', amount_cents: 500 }, error: null } : { data: 'confirmed', error: null }); });
 describe('Bazaar provider-confirmed refunds', () => {
   it('records exactly the reserved cents only after success', async () => {
     mocks.create.mockResolvedValue({ id: 're_test', status: 'succeeded' });
@@ -28,6 +29,13 @@ describe('Bazaar provider-confirmed refunds', () => {
     mocks.create.mockResolvedValue({ id: 're_test', status: 'failed' });
     expect((await refundBazaarOrder(input)).error).toContain('did not complete');
     expect(mocks.rpc.mock.calls.map(c => c[0])).toEqual(['bazaar_refund_begin', 'bazaar_refund_failed']);
+  });
+  it('a test order is refunded through the test payment account and a real order through the real one', async () => {
+    mocks.create.mockResolvedValue({ id: 're_test', status: 'succeeded' });
+    await refundBazaarOrder(input);
+    mocks.order = { environment: 'live' };
+    await refundBazaarOrder(input);
+    expect(mocks.client.mock.calls.map(c => c[0])).toEqual(['sandbox', 'live']);
   });
   it('an over-refund is refused before contacting Stripe', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { message: 'OVER_REFUND' } });

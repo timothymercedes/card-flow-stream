@@ -11,6 +11,7 @@ import { ORDER_STATUS_LABEL } from "@/lib/bazaarCheckout";
 import { approveBazaarFulfillment, markBazaarDelivered, markBazaarShipped, refundBazaarOrder } from "@/lib/bazaarCheckout.functions";
 import { ClipboardCheck as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
+import { BazaarPaymentRelease } from "@/components/bazaar/BazaarPaymentRelease";
 
 export const Route = createFileRoute("/admin/bazaar-orders")({
   head: () => ({ meta: [{ title: "PB Bazaar Fulfillment Approval — Admin" }, { name: "description", content: "Review paid PB Bazaar orders and approve fulfillment manually." }, { property: "og:title", content: "PB Bazaar Fulfillment Approval" }, { property: "og:description", content: "Manual approval queue for PB Bazaar orders." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
@@ -29,7 +30,7 @@ function QueuePage() {
     return !!(a.data || o.data);
   } });
   const queue = useQuery({ queryKey: ["bz-queue"], enabled: isAdmin.data === true, queryFn: async () => {
-    const { data, error } = await supabase.from("bazaar_orders").select("id, order_number, status, total_cents, tax_cents, tax_jurisdiction, paid_at, shipping_name, shipping_city, shipping_region, shipping_postal_code, bazaar_order_items(id, title, variant_label, quantity, line_total_cents, bazaar_order_item_fulfillments(status, supplier_variant_ref, supplier_unit_cost_cents, supplier_shipping_cents)), bazaar_order_refunds(amount_cents, state), bazaar_order_shipments(carrier, tracking_number, delivered_at)").in("status", ["awaiting_fulfillment_approval", "paid_inventory_exception", "fulfillment_authorized", "shipped"]).order("paid_at", { ascending: true }).limit(200);
+    const { data, error } = await supabase.from("bazaar_orders").select("id, order_number, status, environment, total_cents, tax_cents, tax_jurisdiction, paid_at, shipping_name, shipping_city, shipping_region, shipping_postal_code, bazaar_order_items(id, title, variant_label, quantity, line_total_cents, bazaar_order_item_fulfillments(status, supplier_variant_ref, supplier_unit_cost_cents, supplier_shipping_cents)), bazaar_order_refunds(amount_cents, state), bazaar_order_shipments(carrier, tracking_number, delivered_at)").in("status", ["awaiting_fulfillment_approval", "paid_inventory_exception", "fulfillment_authorized", "shipped"]).order("paid_at", { ascending: true }).limit(200);
     if (error) throw error; return data;
   } });
   const onApprove = async (id: string) => {
@@ -55,11 +56,12 @@ function QueuePage() {
     after(await ship({ data: { orderId: id, carrier, tracking } }), "Marked shipped");
   };
   const onDeliver = async (id: string) => after(await deliver({ data: { orderId: id } }), "Marked delivered");
-  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Bazaar fulfillment approval</>} subtitle={<>Approval is manual. Nothing is sent to a supplier and no supplier balance is spent from this page. Refunds return test payments only.</>} /></div>
+  return <AppShell><div className="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-5"><div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Bazaar fulfillment approval</>} subtitle={<>Approval is manual. Nothing is sent to a supplier and no supplier balance is spent from this page. A refund goes back through the order's own payment: real orders from the live site, test orders from the private preview.</>} /></div>
+    {isAdmin.data === true && <BazaarPaymentRelease />}
     {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
       : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
       : <ul className="divide-y divide-border border-t border-border">{queue.data.map((o) => <li key={o.id} className="space-y-2 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{o.order_number} · {formatCents(o.total_cents)}</p><p className="text-sm text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · tax {formatCents(o.tax_cents)} ({o.tax_jurisdiction}) · {o.shipping_name}, {o.shipping_city} {o.shipping_region} {o.shipping_postal_code}</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{o.order_number} · {formatCents(o.total_cents)} <span data-testid="bazaar-order-kind" className="pb-chip ml-1 text-xs font-normal">{o.environment === "live" ? "Real payment" : "Test payment"}</span></p><p className="text-sm text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · tax {formatCents(o.tax_cents)} ({o.tax_jurisdiction}) · {o.shipping_name}, {o.shipping_city} {o.shipping_region} {o.shipping_postal_code}</p></div>
           <div className="flex flex-wrap gap-2">{o.status === "awaiting_fulfillment_approval" && <Button onClick={() => void onApprove(o.id)}>Approve fulfillment</Button>}
             {o.status === "fulfillment_authorized" && <Button onClick={() => void onShip(o.id)}>Mark shipped</Button>}
             {o.status === "shipped" && <Button onClick={() => void onDeliver(o.id)}>Mark delivered</Button>}

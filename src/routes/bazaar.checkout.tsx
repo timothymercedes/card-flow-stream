@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { checkoutStripeJs, useCheckoutEnvironment } from "@/lib/checkoutStripeJs";
+import { checkoutStripeJs } from "@/lib/checkoutStripeJs";
+import { useBazaarCheckoutStatus } from "@/hooks/useBazaarCheckoutStatus";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { ArrowLeft, Loader2, Lock } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -20,8 +21,9 @@ import { Lock as HeroIcon } from "lucide-react";
 import { PageTitle } from "@/components/PageKit";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
-// PB Bazaar payments exist only as test payments so far. The server says which environment this address uses:
-// the published site takes real payments only, so there this page says checkout isn't open and loads no payment form.
+// The server says which payment account this address uses and whether checkout may start: the published site takes
+// real payments only, once the Owner has opened them; until then this page says checkout isn't open and loads no
+// payment form. Test wording and the test form exist only on private addresses.
 const PENDING_CART_ORDER_KEY = "pbl-bazaar-pending-cart-order";
 
 type Search = { product?: string; variant?: string; qty?: number; from?: "cart" };
@@ -49,20 +51,21 @@ function CheckoutPage() {
     ? [{ productId: search.product!, variantId: search.variant!, quantity: search.qty ?? 1 }]
     : search.from === "cart" ? cart.items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })) : [];
   const ready = buyNow || cart.ready;
-  const environment = useCheckoutEnvironment();
+  const status = useBazaarCheckoutStatus();
+  const environment = status?.environment ?? null;
   return <AppShell><div className="mx-auto max-w-3xl space-y-6 px-3 py-5 sm:px-5">
     <Button asChild variant="ghost" size="sm"><Link to={buyNow ? "/bazaar/products/$id" : "/bazaar/cart"} params={{ id: search.product ?? "" }}><ArrowLeft />{tx("Back")}</Link></Button>
     <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="gold" title={<>Checkout</>} subtitle={<>{tx("PB Bazaar retail order")}</>} /></div>
     {environment === "sandbox" && <p role="status" className="border-b border-border pb-3 text-sm text-muted-foreground">{tx("Test mode — use card 4242 4242 4242 4242. No real money is charged.")}</p>}
-    {environment === "live" ? <section role="status" className="space-y-3 border-t border-border pt-5"><h2 className="font-semibold">{tx("PB Bazaar checkout isn't open yet")}</h2><p className="text-muted-foreground">{tx("You can browse and save items to your cart. Nothing can be charged here until checkout opens.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
-      : loading || !ready || !environment ? <p>{tx("Loading…")}</p>
+    {status && !status.open ? <section role="status" className="space-y-3 border-t border-border pt-5"><h2 className="font-semibold">{tx("PB Bazaar checkout isn't open yet")}</h2><p className="text-muted-foreground">{tx("You can browse and save items to your cart. Nothing can be charged here until checkout opens.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
+      : loading || !ready || !status || !environment ? <p>{tx("Loading…")}</p>
       : !user ? <section className="space-y-3 border-t border-border pt-5"><p>{tx("Sign in to check out. Your cart stays saved.")}</p><Button asChild><Link to="/auth" search={{ returnTo: "/bazaar/checkout" }}>{tx("Sign in")}</Link></Button></section>
       : !lines.length ? <section className="space-y-3 border-t border-border pt-5"><p className="text-muted-foreground">{tx("Nothing to check out.")}</p><Button asChild><Link to="/bazaar">{tx("Browse PB Bazaar")}</Link></Button></section>
-      : <CheckoutForm source={source} lines={lines} email={user.email ?? ""} />}
+      : <CheckoutForm source={source} lines={lines} email={user.email ?? ""} environment={environment} />}
   </div></AppShell>;
 }
 
-function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; lines: { productId: string; variantId: string; quantity: number }[]; email: string }) {
+function CheckoutForm({ source, lines, email, environment }: { source: "buy_now" | "cart"; lines: { productId: string; variantId: string; quantity: number }[]; email: string; environment: "sandbox" | "live" }) {
   useTxLanguage();
   const ids = [...new Set(lines.map((l) => l.productId))].sort();
   const products = useQuery({ queryKey: ["bazaar-checkout-products", ids], queryFn: () => loadCheckoutProducts(ids, true) });
@@ -71,7 +74,7 @@ function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; li
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [secret, setSecret] = useState<string>();
-  const stripePromise = useMemo(() => checkoutStripeJs("sandbox").catch(() => null), []);
+  const stripePromise = useMemo(() => checkoutStripeJs(environment).catch(() => null), [environment]);
   const rows = useMemo(() => lines.map((l) => {
     const p = products.data?.find((x) => x.id === l.productId);
     return { ...l, product: p, variant: p?.bazaar_product_variants.find((v) => v.id === l.variantId) };
@@ -82,7 +85,7 @@ function CheckoutForm({ source, lines, email }: { source: "buy_now" | "cart"; li
     e.preventDefault(); setBusy(true); setError(undefined);
     try {
       const items: CheckoutLine[] = lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity }));
-      const result = await start({ data: { source, items, address: { ...address, line2: address.line2 || undefined, phone: address.phone || undefined }, environment: "sandbox" } });
+      const result = await start({ data: { source, items, address: { ...address, line2: address.line2 || undefined, phone: address.phone || undefined }, environment } });
       if ("error" in result) throw new Error(result.error);
       if (source === "cart") sessionStorage.setItem(PENDING_CART_ORDER_KEY, JSON.stringify({ orderId: result.orderId, lines: items }));
       setSecret(result.clientSecret);

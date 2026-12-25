@@ -67,7 +67,7 @@ describe("one payment environment per address", () => {
       ["src/lib/stripe-connect.functions.ts", "assertCheckoutEnvironment(data.environment)"],
       ["src/lib/cartQuote.functions.ts", "assertCheckoutEnvironment(data.environment)"],
       ["src/lib/buyerDelivery.functions.ts", "assertCheckoutEnvironment("],
-      ["src/lib/bazaarCheckout.functions.ts", "onLiveSite()"],
+      ["src/lib/bazaarCheckout.functions.ts", "bazaarCheckoutStatus()"],
       ["src/lib/listingBoosts.functions.ts", "onLiveSite()"],
       ["src/lib/checkoutConfirmation.functions.ts", "onLiveSite()"],
     ] as const) expect(readFileSync(file, "utf8")).toContain(needle);
@@ -76,7 +76,7 @@ describe("one payment environment per address", () => {
   it("no page loads a test payment form before the server says the address is a test address", () => {
     for (const file of ["src/routes/bazaar.checkout.tsx", "src/routes/pickup_.checkout.$listingId.tsx", "src/routes/admin.checkout-test.tsx", "src/components/StripeCheckout.tsx"]) {
       const source = readFileSync(file, "utf8");
-      expect(source).toContain("useCheckoutEnvironment");
+      expect(source).toMatch(/useCheckoutEnvironment|useBazaarCheckoutStatus/);
       expect(source).not.toMatch(/^const stripePromise = .*sandbox/m);
       expect(source).not.toContain('?? "sandbox"');
     }

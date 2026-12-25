@@ -7,7 +7,7 @@ import { memoryDb } from "./helpers/memoryDb";
  * it -> off sale once, never asked about again; and a shopper who reaches checkout first is refused
  * before any order, stock hold or payment exists.
  */
-const h = vi.hoisted(() => ({ db: null as any, cj: null as any, stripe: null as any, stripeCalls: 0 }));
+const h = vi.hoisted(() => ({ db: null as any, cj: null as any, stripe: null as any, stripeCalls: 0, taxDecision: null as any, taxAsked: [] as any[] }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return h.db; } }));
 vi.mock("@/lib/suppliers/cjAdapter.server", () => ({ createCJAdapterFromEnv: async () => h.cj }));
 vi.mock("@/lib/paymentClients.server", () => ({ createStripeClient: () => { h.stripeCalls++; if (!h.stripe) throw new Error("Stripe must not be reached"); return h.stripe; }, getStripeErrorMessage: (e: unknown) => String(e) }));
@@ -46,6 +46,8 @@ function world() {
     rpc: (fn, a) => {
       if (fn === "bazaar_acquire_scan_lease") return [{ checkpoint: { cursor: { catIndex: 0, page: 1, offset: 0, done: true }, totals: {}, categoriesTotal: 1, categories: [{ id: "c", name: "N", parent: "P", top: "T", topId: "t" }] } }];
       if (fn === "bazaar_save_scan_progress") { const c = db.tables["bazaar_scan_coordinator"]![0]!; if (a["p_release"]) { c["last_error"] = a["p_error"] ?? null; c["last_run_at"] = new Date().toISOString(); } return true; }
+      // The Owner's state register (database rule): what the tax answer means for this state.
+      if (fn === "tax_checkout_decision") { h.taxAsked.push(a); return h.taxDecision; }
       return null;
     },
   });
@@ -69,11 +71,11 @@ function world() {
     getStock: async (vid: string) => { made.push("stock"); return [{ vid, warehouse: null, countryCode: "CN", quantity: 40 }]; },
     calculateShipping: async (input: any) => { made.push("quote"); quotes.push(input); if (mode.quote === "outage") throw OUTAGE(); if (mode.quote === "rate") throw RATE(); return [{ method: "CJPacket", costCents: SHIP, minDays: 7, maxDays: 12 }]; },
   };
-  h.db = db; h.cj = cj; h.stripe = null; h.stripeCalls = 0;
+  h.db = db; h.cj = cj; h.stripe = null; h.stripeCalls = 0; h.taxDecision = { action: "collect", reason: "registered" }; h.taxAsked = [];
   const state = () => ({ product: db.tables["bazaar_products"]![0]!["status"], links: db.tables["bazaar_supplier_product_links"]!.map((l) => `${l["review_status"]}/${l["sync_status"]}`), active: db.tables["bazaar_product_variants"]!.map((v) => v["is_active"]) });
   const frozen = () => ["bazaar_products", "bazaar_product_variants", "bazaar_supplier_product_links", "bazaar_supplier_events"].map(db.snapshot).join("|");
   const tick = () => runHostedTick(db as never, { budgetMs: 50_000, cj: cj as never }) as Promise<Record<string, unknown>>;
-  const buy = (quantity = 1) => startBazaarCheckout({ userId: "u-1", email: "b@example.com", source: "buy_now", items: [{ variantId: V1, quantity }], address: { name: "Pat Buyer", line1: "1 Main St", city: "Albany", state: "NY", postalCode: "12207", country: "US" }, returnOrigin: "https://pullbidlive.com" });
+  const buy = (quantity = 1) => startBazaarCheckout({ userId: "u-1", email: "b@example.com", environment: "sandbox", source: "buy_now", items: [{ variantId: V1, quantity }], address: { name: "Pat Buyer", line1: "1 Main St", city: "Albany", state: "NY", postalCode: "12207", country: "US" }, returnOrigin: "https://pullbidlive.com" });
   return { db, mode, made, quotes, state, frozen, tick, buy };
 }
 
@@ -185,6 +187,38 @@ describe("a published CJ product: outage, recovery and withdrawal", () => {
   });
 });
 
+describe("PB Bazaar sales tax follows the Owner's state register", () => {
+  it("asks the register with the tax service's answer for the delivery state, as a test payment here", async () => {
+    const w = world(); allowMockCheckout();
+    expect(await w.buy()).toMatchObject({ orderId: ORDER });
+    expect(h.taxAsked).toHaveLength(1);
+    expect(h.taxAsked[0]).toMatchObject({ _code: "NY", _provider_collecting: true, _tax_cents: 80, _environment: "sandbox", _record: true });
+    expect(String(h.taxAsked[0]["_order_ref"])).toMatch(/^bazaar:[0-9a-f-]{36}$/);
+  });
+  it("a state the register blocks stops checkout before any order, stock hold or payment form", async () => {
+    const w = world(); allowMockCheckout(); h.taxDecision = { action: "block", reason: "unknown_obligation" };
+    expect(await w.buy()).toEqual({ error: "Sales tax is not set up for this delivery address yet, so this payment cannot start. No payment was taken." });
+    expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
+  });
+  it("an unclear register answer stops checkout the same way", async () => {
+    const w = world(); allowMockCheckout(); h.taxDecision = null;
+    expect("error" in (await w.buy())).toBe(true);
+    expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
+  });
+  it("tax worked out for a state the register says is not collected in is a disagreement, never a sale", async () => {
+    const w = world(); allowMockCheckout(); h.taxDecision = { action: "allow_no_tax", reason: "no_obligation: recorded reason" };
+    expect("error" in (await w.buy())).toBe(true); // the tax service answered $0.80
+    expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
+  });
+  it("a state with no obligation and a $0 answer sells without tax", async () => {
+    const w = world(); allowMockCheckout(); h.taxDecision = { action: "allow_no_tax", reason: "no_obligation: recorded reason" };
+    h.stripe.tax.calculations.create = async () => ({ id: "taxcalc_zero", tax_amount_exclusive: 0, tax_breakdown: [{ amount: 0, taxability_reason: "not_collecting" }] });
+    expect(await w.buy()).toMatchObject({ orderId: ORDER });
+    expect(h.taxAsked[0]).toMatchObject({ _provider_collecting: false, _tax_cents: 0 });
+    expect(w.db.tables["bazaar_orders"]![0]).toMatchObject({ tax_cents: 0, environment: "sandbox" });
+  });
+});
+
 function allowMockCheckout() {
   h.stripe = {
     tax: { calculations: { create: async () => ({ id: "taxcalc_exact_freight", tax_amount_exclusive: 80, tax_breakdown: [{}] }) } },
@@ -195,7 +229,7 @@ describe("Exact CJ freight before any payment — server rehearsal only", () => 
   it("quotes all actual cart quantities together and records exact freight once", async () => {
     const w = world(); allowMockCheckout(); h.cj.createOrder = vi.fn();
     h.cj.calculateShipping = async (input: any) => { w.quotes.push(input); return [{ method: "CJPacket", costCents: 502, minDays: 7, maxDays: 12 }]; };
-    expect(await startBazaarCheckout({ userId: "u-1", email: "b@example.com", source: "cart", items: [{ variantId: V1, quantity: 1 }, { variantId: V2, quantity: 2 }], address: { name: "Pat Buyer", line1: "1 Main St", city: "Albany", state: "NY", postalCode: "12207", country: "US" }, returnOrigin: "https://pullbidlive.com" })).toEqual({ clientSecret: "test-only-secret", orderId: ORDER });
+    expect(await startBazaarCheckout({ userId: "u-1", email: "b@example.com", environment: "sandbox", source: "cart", items: [{ variantId: V1, quantity: 1 }, { variantId: V2, quantity: 2 }], address: { name: "Pat Buyer", line1: "1 Main St", city: "Albany", state: "NY", postalCode: "12207", country: "US" }, returnOrigin: "https://pullbidlive.com" })).toEqual({ clientSecret: "test-only-secret", orderId: ORDER });
     expect(w.quotes).toEqual([{ startCountryCode: "CN", endCountryCode: "US", zip: "12207", products: [{ vid: "vid-1", quantity: 1 }, { vid: "vid-2", quantity: 2 }] }]);
     const details = w.db.tables["bazaar_order_private_details"]![0]!;
     expect(details["landed_cost_cents"]).toBe(2002);

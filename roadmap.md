@@ -1960,3 +1960,12 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Flex picture (host and viewers) has its own box beside the chat and above the controls (Auction Live boxes unchanged); own Reels show their repost count; the Flex start page lists every connected camera once the browser allows the camera; the Flex room offers each other connected camera with one tap.
 - [ ] Real two-camera check of Flex on the Owner's computer (cannot be simulated here), plus what Flex viewers see.
 
+
+## Real payments for PB Bazaar and Local Pickup, tax territories — Dec 25 2026
+- [x] Tax Center: American Samoa, Guam, Northern Mariana Islands and U.S. Virgin Islands recorded as No obligation on the Owner's decision (56 of 56 decided; each with its own history line). The assistant did not verify the territories' tax rules; no threshold recorded for them. New York's filing frequency and next due date are still blank.
+- [x] PB Bazaar real payments built behind an Owner switch, preview only: one checkout for test and real, address decides, tax through the state register, notices and refunds stay with the order's own payment account, Owner card and Real/Test labels on the staff screen. Tests + signed-in browser check of the preview (still a test checkout there).
+- [x] Database change prepared and rehearsed, NOT applied: release-candidates/bazaar-live-payments (66 checks). Until applied, the published site keeps "checkout isn't open yet".
+- [ ] Owner approvals, each separate: apply the database change; add "checkout expired" and "refund updated" to the real payment notices; publish; open real payments; one small real purchase and refund as proof.
+- [ ] Not proven: a real PB Bazaar card payment, refund and payment notice (possible only on the published site after approval).
+- [ ] Found, not changed: a test PB Bazaar purchase in the preview lowers the real catalog's stock count and creates Vault items, because test orders live in the app's own records. Needs the Owner's decision (keep test purchases to the separate test copy, or leave as is).
+- [ ] Local Pickup real payments: not started. The whole programme is switched off, no listing offers pickup, its checkout runs only in the separate test copy, and it needs paid Stripe identity checks. Waits on the Owner's answer about paid ID checks.
