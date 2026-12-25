@@ -1976,3 +1976,8 @@ Built in preview, not published. Real-device tests are still open.
 - [x] Flex and Auction Live share an 8-second departure grace period, a 2-second notice window and a 1-second recheck. Page exit releases presence; returning from the browser's page cache retracks. Short reconnects and another device remaining in the room still suppress departures. Shared regression tests cover the new timing.
 - [x] Both browser broadcast audio mixers request interactive latency; the collaboration mixer also resumes on start. Viewer buffering hints apply independently so refusal of one never skips the other. No camera layout, OBS/provider setting or auction rule changed.
 - [ ] Physical host/viewer lip-sync check and real member exit in both Flex and Auction Live await separate-device testing. Audio mixer involvement is not a confirmed root cause; these latency adjustments are not proof the reported voice lag is resolved. Not published.
+
+## Payment release control repair — Dec 25 2026
+- [x] Owner-approved single-row fix applied live as 0286: PB Bazaar payment switch, Local Pickup payment/ID switches and failed-check limit. Both recovery scripts corrected too; no existing rows or permissions changed.
+- [x] Existing disposable rehearsals with the repaired controls: PB Bazaar 66/66; Local Pickup 120/120; every repaired update/recovery explicitly targets its settings row.
+- [ ] Owner retry in the published page remains unverified. No real payment or ID check performed; switches remain off until the Owner opens them.
