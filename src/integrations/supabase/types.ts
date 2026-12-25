@@ -1652,6 +1652,53 @@ export type Database = {
           },
         ]
       }
+      bazaar_payment_release: {
+        Row: {
+          id: boolean
+          live_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          live_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          live_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      bazaar_payment_release_history: {
+        Row: {
+          changed_at: string
+          changed_by: string
+          id: number
+          live_enabled: boolean
+          note: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by: string
+          id?: never
+          live_enabled: boolean
+          note: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string
+          id?: never
+          live_enabled?: boolean
+          note?: string
+        }
+        Relationships: []
+      }
       bazaar_pricing_rules: {
         Row: {
           created_at: string
@@ -22294,6 +22341,10 @@ export type Database = {
         Args: { _owner: string; _supplier: string; _ttl_seconds?: number }
         Returns: boolean
       }
+      bazaar_live_payments_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       bazaar_mark_delivered: {
         Args: { _order_id: string; _staff: string }
         Returns: string
@@ -24210,6 +24261,10 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_bazaar_payment_release: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       owner_end_seller_custom_rate: {
         Args: { _agreement_id: string; _reason: string }
         Returns: boolean
@@ -24317,6 +24372,10 @@ export type Database = {
         }
       }
       owner_seller_eligibility_apply: { Args: { _user: string }; Returns: Json }
+      owner_set_bazaar_live_payments: {
+        Args: { _note: string; _on: boolean }
+        Returns: boolean
+      }
       owner_set_buyer_fee_label: {
         Args: { _compliance_note: string; _label: string }
         Returns: string

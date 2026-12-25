@@ -1996,6 +1996,13 @@
       "when": 1798205503274,
       "tag": "0284_local_pickup_live_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1798207794425,
+      "tag": "0285_bazaar_live_payments",
+      "breakpoints": true
     }
   ]
 }

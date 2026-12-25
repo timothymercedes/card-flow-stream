@@ -1,4 +1,8 @@
-# PB Bazaar real payments — PREPARED, NOT APPLIED (Dec 25 2026)
+# PB Bazaar real payments — schema.sql APPLIED LIVE Dec 25 2026 (migration 0285), switch OFF, not published
+
+Applied byte-for-byte with Owner approval after the three live hashes (live-hashes.txt) and the columns it reads were
+rechecked. Afterwards confirmed: switch off, no history rows, members/visitors cannot read the switch, the server cannot
+write it, the 4 existing orders are all test orders and unchanged in number. Steps 2-4 below are still open.
 
 Owner direction (Dec 24 2026): PB Bazaar is to take real payments on the published site; no customer-facing test mode and
 no fallback to test payments. Until this is applied and the Owner opens it, the published site says "checkout isn't open yet".
@@ -40,7 +44,7 @@ Not rehearsed: a real card payment, a real refund, the real payment notice. Thos
 - Staff screen: Owner card to open or close real payments (personal staff code needed), and a Real/Test label per order.
 
 ## Needs the Owner's approval, each separately
-1. Apply schema.sql to the live database (one migration; opens nothing).
+1. DONE Dec 25 2026: schema.sql applied as migration 0285 (opens nothing).
 2. Add two notice types to the real payment notice destination: checkout expired and refund updated. Without the first,
    an abandoned real checkout stays "waiting for payment" in the list (its stock hold still ends by itself after 30-35
    minutes). Without the second, a refund the bank confirms late is not recorded until staff retry it.
