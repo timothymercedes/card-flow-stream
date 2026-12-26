@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FinancialAdminGate } from "@/components/admin/FinancialAdminGate";
 import { TaxRegisterPanel } from "@/components/admin/TaxRegisterPanel";
+import { TaxPaymentsPanel } from "@/components/admin/TaxPaymentsPanel";
 import { getLiveTestReadiness, getOwnerTaxCenter, getOwnerTaxOverview } from "@/lib/taxForms.functions";
 import { TAX_CENTER_DIVISION_LABEL } from "@/lib/tax/taxCenter";
 
@@ -20,7 +21,7 @@ const OPEN_ITEMS = [
   "Accountant: states where PullBid Live must collect as a marketplace facilitator, and from what date",
   "Stripe: a tax registration for each of those states in the real account — until then, payments shipped there are stopped",
   "Accountant: product tax code for each department (every item is sent as general physical goods today, so product exemptions are not applied)",
-  "Filing and payment to the states: not set up; no tax has been recorded as remitted",
+  "Filing with the states: not set up here; you pay each state yourself and record the payment under Tax payments to states",
   "Accountant: state 1099-K thresholds and the federal threshold year",
   "Stripe: decision on Stripe's 1099 tax-form product for seller tax IDs and filing",
 ];
@@ -64,17 +65,18 @@ function Page() {
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <div><dt className="text-muted-foreground">Total collected</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.collectedCents)}</dd></div>
               <div><dt className="text-muted-foreground">Refunded to buyers</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.refundedCents)}</dd></div>
-              <div><dt className="text-muted-foreground">Outstanding liability</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.heldCents)}</dd></div>
-              <div><dt className="text-muted-foreground">Remitted to states</dt><dd className="text-lg font-semibold">—</dd></div>
+              <div><dt className="text-muted-foreground">Tax held from this year</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.heldCents)}</dd></div>
+              <div><dt className="text-muted-foreground">Paid to states (all years)</dt><dd className="text-lg font-semibold tabular-nums">{c.payments.read ? money(c.payments.remittedCents) : "—"}</dd></div>
               <div><dt className="text-muted-foreground">Taxed sales</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.taxedSalesCents)}</dd></div>
               <div><dt className="text-muted-foreground">Sales with no tax</dt><dd className="text-lg font-semibold tabular-nums">{money(c.real.untaxedSalesCents)}</dd></div>
               <div><dt className="text-muted-foreground">Paid sales</dt><dd className="text-lg font-semibold tabular-nums">{c.real.sales}</dd></div>
               <div><dt className="text-muted-foreground">Paid sales with no tax</dt><dd className="text-lg font-semibold tabular-nums">{c.untaxedRealSales}</dd></div>
             </dl>
-            <p className="mt-3 text-sm text-muted-foreground">Remitted shows a dash because tax filing and payment to the states are not set up, so nothing has been recorded as paid to a state. Outstanding liability is everything collected minus what was refunded.{c.refundsNotRecorded ? " PB Bazaar does not record the tax part of its refunds separately, so its refunded tax is not included." : ""}</p>
+            <p className="mt-3 text-sm text-muted-foreground">Tax held is everything collected minus what was returned to buyers with refunds. PB Bazaar keeps one amount per refund, so its refunded tax is the same share of the tax as the refund is of the payment; a full refund returns all of it. Payments to states are recorded for all years together in the next section.</p>
             {c.test.sales > 0 && <p className="mt-2 text-sm text-muted-foreground">Test mode (not real money, not a liability): {c.test.sales} sales, {money(c.test.collectedCents)} test tax.</p>}
             <Button className="mt-4" variant="outline" onClick={downloadTax}>Download tax report (CSV)</Button>
           </Card>
+          <TaxPaymentsPanel payments={c.payments} complete={c.unread.length === 0 && !c.truncated} />
           <Card className="p-4">
             <h2 className="font-semibold">By division</h2>
             {c.divisions.length === 0 ? <p className="mt-2 text-sm">No paid sales this year.</p> :

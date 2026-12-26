@@ -69,3 +69,36 @@ export function taxCenterCsv(rows: readonly TaxCenterRow[], year: number): strin
   const lines = rows.map((r) => [year, TAX_CENTER_DIVISION_LABEL[r.division], r.test ? "Test mode (not real money)" : "Real", r.state, r.jurisdiction, r.source, r.sales, usd(r.taxedSalesCents), usd(r.untaxedSalesCents), usd(r.collectedCents), usd(r.refundedCents), usd(r.heldCents)].map(cell).join(","));
   return [head.join(","), ...lines].join("\n") + "\n";
 }
+
+/** Tax part of a refund on a sale that records one refunded amount only: the same share of the tax as of the whole payment. A full refund returns all of it. */
+export function refundedTaxShare(taxCents: number, totalCents: number, refundedCents: number): number {
+  const tax = whole(taxCents), total = whole(totalCents), back = whole(refundedCents);
+  if (tax === 0 || total === 0 || back === 0) return 0;
+  return back >= total ? tax : Math.min(tax, Math.round((tax * back) / total));
+}
+
+export type TaxPaymentLine = { code: string; name: string; heldCents: number; remittedCents: number; stillOwedCents: number };
+
+/** Tax held for each state against what the Owner recorded as paid to it. Held tax with no state on record is listed apart and cannot be marked paid. */
+export function taxPayments(states: readonly { state: string; heldCents: number }[], register: readonly { code: string; name: string; remittedCents: number }[]) {
+  const held = new Map(states.map((s) => [s.state, whole(s.heldCents)]));
+  const lines: TaxPaymentLine[] = [];
+  let assigned = 0, remittedCents = 0;
+  for (const r of register) {
+    const h = held.get(r.code) ?? 0, paid = whole(r.remittedCents);
+    assigned += h; remittedCents += paid;
+    if (h > 0 || paid > 0) lines.push({ code: r.code, name: r.name, heldCents: h, remittedCents: paid, stillOwedCents: Math.max(0, h - paid) });
+  }
+  const heldCents = [...held.values()].reduce((n, v) => n + v, 0);
+  const noStateCents = heldCents - assigned;
+  lines.sort((a, b) => b.stillOwedCents - a.stillOwedCents || a.code.localeCompare(b.code));
+  return { lines, heldCents, remittedCents, noStateCents, stillOwedCents: lines.reduce((n, l) => n + l.stillOwedCents, 0) + noStateCents };
+}
+
+/** Why a payment cannot be recorded, or null. A payment never exceeds the tax still held for that state. */
+export function taxPaymentProblem(amountCents: number, stillOwedCents: number): string | null {
+  if (!Number.isInteger(amountCents) || amountCents <= 0) return "Enter an amount above zero.";
+  if (stillOwedCents <= 0) return "No tax is still held for this state, so there is nothing to record as paid.";
+  if (amountCents > stillOwedCents) return `Only $${usd(stillOwedCents)} is still held for this state. Enter that amount or less.`;
+  return null;
+}

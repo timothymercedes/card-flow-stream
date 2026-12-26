@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { TAX_REGISTER_STATUSES } from "@/lib/tax/taxRegister";
 import { collapseTaxDecisions } from "@/lib/tax/taxDecisionList";
 import { bulkChangeProblem, bulkPatch, reviewStripeRegistrations } from "@/lib/tax/taxRegisterReview";
+import { buildTaxCenter, taxPaymentProblem } from "@/lib/tax/taxCenter";
 
 /** Owner only (the database refuses everyone else): the state register, 12-month sales against thresholds, recent tax decisions. Reads only. */
 export const getOwnerTaxRegister = createServerFn({ method: "POST" })
@@ -126,4 +127,28 @@ export const recordStripeTaxRegistrations = createServerFn({ method: "POST" })
       if (!error) saved.push(t.code);
     }
     return saved.length === review.toRecord.length ? { ok: true as const, saved } : { ok: false as const, message: "Some states could not be recorded.", saved };
+  });
+
+/** Owner only: records a payment the Owner made to a state. It only adds to that state's "remitted" figure (kept in the permanent history); it moves no money and never exceeds the tax still held for the state. */
+export const recordOwnerTaxPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ code: z.string().regex(/^[A-Za-z]{2}$/), amountCents: z.number().int().min(1).max(100_000_000_00) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: isOwner, error: roleError } = await db.rpc("has_role", { _user_id: context.userId, _role: "owner" });
+    if (roleError || isOwner !== true) return { ok: false as const, message: "Only the Owner can record a tax payment." };
+    const code = data.code.toUpperCase();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { readTaxSales, TAX_ALL_FROM, TAX_ALL_TO } = await import("@/lib/tax/taxCenterRead.server");
+    const read = await readTaxSales(supabaseAdmin as any, TAX_ALL_FROM, TAX_ALL_TO);
+    if (read.unread.length > 0 || read.truncated) return { ok: false as const, message: "The tax figures could not be read in full, so nothing was recorded." };
+    const held = buildTaxCenter(read.sales).states.find((s) => s.state === code)?.heldCents ?? 0;
+    const row = await db.from("tax_state_register").select("remitted_cents").eq("code", code).maybeSingle();
+    if (row.error || !row.data) return { ok: false as const, message: "That state could not be read. Nothing was recorded." };
+    const remitted = Number(row.data.remitted_cents ?? 0);
+    const problem = taxPaymentProblem(data.amountCents, held - remitted);
+    if (problem) return { ok: false as const, message: problem };
+    const { error } = await db.rpc("owner_tax_register_set", { _code: code, _patch: { remitted_cents: remitted + data.amountCents } });
+    if (error) return { ok: false as const, message: String(error.message ?? "").includes("Only the Owner") ? "Only the Owner can record a tax payment." : "The payment could not be recorded. Nothing was changed." };
+    return { ok: true as const, remittedCents: remitted + data.amountCents };
   });
