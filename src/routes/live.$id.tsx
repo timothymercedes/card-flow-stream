@@ -5583,7 +5583,7 @@ function LiveDetail() {
           floating
         />
       )}
-      <div className={`absolute left-0 right-0 top-0 ${mobileHost ? "z-50" : "z-10"} flex items-center justify-between gap-1.5 p-2 sm:p-3`}>
+      <div data-testid="live-topbar" className={`live-topbar absolute left-0 right-0 top-0 ${mobileHost ? "z-50" : "z-10"} flex items-center justify-between gap-1.5 p-2 sm:p-3`}>
 
         <div className="flex min-w-0 items-center gap-1.5">
           <Link to="/live" onClick={() => liveSession.close()} data-testid="live-back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/50 backdrop-blur" aria-label="Back to live">

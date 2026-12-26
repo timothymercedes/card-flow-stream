@@ -54,6 +54,8 @@ export async function getPushStatus(): Promise<PushStatus> {
 export async function ensurePushSubscribed(userId: string): Promise<{ ok: boolean; reason?: string }> {
   // Native shell: use APNs / FCM via Capacitor.
   if (isNative()) {
+    // An app build without the notification feature gets a plain answer, never a raw "not implemented" error.
+    if (!nativePluginAvailable("PushNotifications")) return { ok: false, reason: "Notifications need the newest version of the app. Please update it and try again." };
     try {
       const { PushNotifications } = await import("@capacitor/push-notifications");
       const perm = await PushNotifications.requestPermissions();

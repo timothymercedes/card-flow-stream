@@ -1554,9 +1554,25 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
    under it. One rule for all of them; the shared Dialog and Sheet already follow the same two variables. */
 @media (pointer: coarse) {
   .fixed.inset-0 { top: var(--app-vv-top, 0px); bottom: auto; height: var(--app-vvh, 100dvh); }
+  /* The same layers keep everything inside them (close buttons, titles, bottom sheets) clear of the status bar,
+     camera cutout and system navigation, upright or sideways. A transparent edge does it: the layer's own dimming
+     still reaches the screen edges, while its contents, including corner-pinned buttons, start inside the safe
+     area. Layers that already space themselves from the edges are left alone. */
+  @supports (padding: env(safe-area-inset-top)) {
+    .fixed.inset-0:not([class*="safe-area-inset"]) {
+      border-style: solid; border-color: transparent;
+      border-width: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+  }
 }
 /* The live room is the whole visible screen; its bottom controls keep clear of the home indicator. */
 .live-room { height: var(--app-vvh, 100dvh); }
+/* Touch screens: the small round buttons along the top of the room keep their size, so the picture is not covered,
+   but each answers a finger across a 44px-tall area. */
+@media (pointer: coarse) {
+  .live-topbar :is(button, a).rounded-full:not(.absolute):not(.fixed) { position: relative; }
+  .live-topbar :is(button, a).rounded-full:not(.absolute):not(.fixed)::after { content: ""; position: absolute; inset: -6px -2px; }
+}
 /* Phones and tablets: the room sits inside the status bar, camera cutout and side system bars, so the Back button,
    camera controls and menus are never under them (Auction Live and Flex Live, hosts and viewers, upright and
    sideways). The bottom controls keep their own clearance from the gesture bar or three-button navigation. */
@@ -1566,6 +1582,13 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
     margin-left: env(safe-area-inset-left);
     height: calc(var(--app-vvh, 100dvh) - env(safe-area-inset-top));
     width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  /* Screens without the app's top bar (sign in, password reset, legal pages, the store designer) start below the
+     status bar and camera cutout too. Screens that already space their own top edge are left alone. */
+  body:not(:has([class*="safe-area-inset-top"])):not(:has(.live-room)) {
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
   /* The top bar and bottom tab bar keep their contents out of the side cutout when the phone is sideways. */
   .app-header, .pb-bottom-nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }

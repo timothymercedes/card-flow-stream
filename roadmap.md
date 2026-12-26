@@ -2074,4 +2074,4 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Live room (Auction and Flex, host and viewer) sits inside the status bar, cutout and side bars; Back and show-switch buttons are 44px. Checked with simulated insets, not on a physical phone.
 - [ ] Owner: run a new Codemagic Android build after publishing; then confirm on the BLU phone (Google, Apple, passkey, label print, Back button).
 - [ ] Owner: for a copy installed straight from Codemagic, send the SHA-1/SHA-256 the build log prints, or install through Google Play testing, so Google's built-in sheet, app links and passkeys can be trusted for that copy.
-- [ ] Not individually audited for screen-edge spacing: every remaining full-screen overlay outside live rooms, stories, calls and the phone-camera page.
+- [x] Every full-screen layer and every screen without the top bar now starts inside the status bar, cutout and system navigation (one shared rule); checked with simulated insets.
