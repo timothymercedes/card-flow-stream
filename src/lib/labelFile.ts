@@ -1,15 +1,25 @@
-// Opens or saves the original carrier label of the seller's own order through this site, so no browser has to reach
+// Opens or saves the original carrier label of the member's own order or PB Trade shipment through this site, so no browser has to reach
 // the carrier's file store. The file is passed on unchanged, and nothing here can buy postage.
 import { supabase } from "@/integrations/supabase/client";
 
-export type LabelResult = { ok: true; saved: boolean } | { ok: false; error: string };
+export type LabelResult = { ok: true; saved: boolean; embedded?: boolean } | { ok: false; error: string };
+
+/**
+ * True when the site is shown inside another page's window, such as the editor's preview. Browsers refuse to display a
+ * PDF in a tab opened from such a window ("This page has been blocked"), whatever address the PDF has, so the label is
+ * saved to the device there instead of opened. On the site itself this is always false.
+ */
+export function insideEmbeddedWindow(): boolean {
+  try { return typeof window !== "undefined" && window.self !== window.top; } catch { return true; }
+}
 const TRY_AGAIN = "The label could not be opened right now. Nothing was bought. Please try again.";
 
-async function loadLabel(orderId: string): Promise<{ url: string; name: string } | { error: string }> {
+export type LabelKind = "order" | "trade";
+async function loadLabel(id: string, kind: LabelKind): Promise<{ url: string; name: string } | { error: string }> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) return { error: "Sign in again to open this label." };
-  const response = await fetch(`/api/shipping-label/${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => null);
+  const response = await fetch(`/api/${kind === "trade" ? "trade-label" : "shipping-label"}/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => null);
   if (!response) return { error: TRY_AGAIN };
   if (!response.ok) return { error: (await response.text().catch(() => "")).slice(0, 300) || TRY_AGAIN };
   const blob = await response.blob();
@@ -29,10 +39,16 @@ function save(url: string, name: string) {
  * Opens the label in a new tab for printing. Call it directly from the tap or click: the tab is opened at once, before
  * the file arrives, so browsers do not treat it as a pop-up. When a browser refuses the tab, the label is saved instead.
  */
-export async function openLabel(orderId: string): Promise<LabelResult> {
+export async function openLabel(id: string, kind: LabelKind = "order"): Promise<LabelResult> {
+  if (insideEmbeddedWindow()) {
+    const file = await loadLabel(id, kind);
+    if ("error" in file) return { ok: false, error: file.error };
+    save(file.url, file.name);
+    return { ok: true, saved: true, embedded: true };
+  }
   const tab = typeof window === "undefined" ? null : window.open("", "_blank");
   if (tab) { try { tab.opener = null; tab.document.title = "Shipping label"; tab.document.body.textContent = "Opening your label…"; } catch { /* the tab still opens */ } }
-  const file = await loadLabel(orderId);
+  const file = await loadLabel(id, kind);
   if ("error" in file) { tab?.close(); return { ok: false, error: file.error }; }
   if (tab && !tab.closed) { tab.location.replace(file.url); return { ok: true, saved: false }; }
   save(file.url, file.name);
@@ -40,8 +56,8 @@ export async function openLabel(orderId: string): Promise<LabelResult> {
 }
 
 /** Saves the label file to the device. */
-export async function downloadLabel(orderId: string): Promise<LabelResult> {
-  const file = await loadLabel(orderId);
+export async function downloadLabel(id: string, kind: LabelKind = "order"): Promise<LabelResult> {
+  const file = await loadLabel(id, kind);
   if ("error" in file) return { ok: false, error: file.error };
   save(file.url, file.name);
   return { ok: true, saved: true };

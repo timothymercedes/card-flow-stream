@@ -1,5 +1,6 @@
 /**
- * Print and Download for a label that already exists on the seller's own order (tracked label or envelope postage).
+ * Print and Download for a label that already exists on the member's own order (tracked label or envelope postage)
+ * or on their own side of a PB Trade.
  * Both fetch the original carrier file through this site, so they work where a browser blocks the carrier's file
  * store, and neither can buy postage.
  */
@@ -8,7 +9,9 @@ import { Download, Printer } from "lucide-react";
 import { downloadLabel, openLabel } from "@/lib/labelFile";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
-export function LabelActions({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
+export function LabelActions({ orderId, tradeId, compact = false }: { orderId?: string; tradeId?: string; compact?: boolean }) {
+  const id = tradeId ?? orderId ?? "";
+  const of = tradeId ? "trade" as const : "order" as const;
   useTxLanguage();
   const [busy, setBusy] = useState<"print" | "download" | null>(null);
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
@@ -16,9 +19,10 @@ export function LabelActions({ orderId, compact = false }: { orderId: string; co
     if (busy) return;
     setBusy(kind); setNote(null);
     // Called straight from the tap, so the new tab is not treated as a pop-up.
-    const r = await (kind === "print" ? openLabel(orderId) : downloadLabel(orderId)).catch(() => ({ ok: false as const, error: tx("Please try again.") }));
+    const r = await (kind === "print" ? openLabel(id, of) : downloadLabel(id, of)).catch(() => ({ ok: false as const, error: tx("Please try again.") }));
     setBusy(null);
     if (!r.ok) setNote({ bad: true, text: r.error });
+    else if (kind === "print" && r.embedded) setNote({ bad: false, text: tx("This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.") });
     else if (kind === "print" && r.saved) setNote({ bad: false, text: tx("Your browser did not open a new tab, so the label was saved to this device instead.") });
     else if (kind === "download") setNote({ bad: false, text: tx("Label saved to this device.") });
   };

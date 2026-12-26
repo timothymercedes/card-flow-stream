@@ -3573,5 +3573,6 @@
   "Download label": "ラベルをダウンロード",
   "Opening the label…": "ラベルを開いています…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "ブラウザーが新しいタブを開かなかったため、ラベルはこの端末に保存されました。",
-  "Label saved to this device.": "ラベルをこの端末に保存しました。"
+  "Label saved to this device.": "ラベルをこの端末に保存しました。",
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "このプレビューウィンドウではラベルを表示できないため、ダウンロードに保存しました。直接印刷するには、サイトを独立したタブで開いてください。"
 }

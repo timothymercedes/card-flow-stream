@@ -3584,5 +3584,6 @@
   "Download label": "Baixar etiqueta",
   "Opening the label…": "Abrindo a etiqueta…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "Seu navegador não abriu uma nova aba, então a etiqueta foi salva neste dispositivo.",
-  "Label saved to this device.": "Etiqueta salva neste dispositivo."
+  "Label saved to this device.": "Etiqueta salva neste dispositivo.",
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Esta janela de pré-visualização não consegue mostrar uma etiqueta, então ela foi enviada para os seus downloads. Para imprimir diretamente, abra o site em uma aba própria."
 }

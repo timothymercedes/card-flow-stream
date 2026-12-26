@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Truck, CheckCircle2, Flag } from "lucide-react";
 import { TradeLabelBuyer } from "@/components/TradeLabelBuyer";
+import { LabelActions } from "@/components/seller/LabelActions";
 
 type Trade = Awaited<ReturnType<typeof listMyTrades>>[number];
 export function TradeProgress({ trade: t, refresh, readOnly = false }: { trade: Trade; refresh: () => void; readOnly?: boolean }) {
@@ -41,6 +42,8 @@ export function TradeProgress({ trade: t, refresh, readOnly = false }: { trade: 
     {t.status === "completed" && <p className="text-sm text-primary" role="status">Trade complete. The traded items are now in each member’s Vault.</p>}
     {t.has_unresolved_issue && <p className="text-sm text-destructive" role="status">Unresolved issue — completion paused; cards remain locked.</p>}
     {!readOnly && myCards && !t[`${mine}_tracking`] && <TradeLabelBuyer tradeId={t.id} onDone={refresh} />}
+    {/* The label already bought for your shipment: opened again through this site, which never buys postage. */}
+    {myCards && t[`${mine}_tracking`] && t[`${mine}_label_url`] && <div data-testid="trade-label-ready" className="space-y-1"><LabelActions tradeId={t.id} compact /><p className="text-xs text-muted-foreground">Your label is already paid for. Printing or downloading it again never buys postage again.</p></div>}
     {!readOnly && myCards && !t[`${other}_received_at`] && <div className="flex flex-wrap gap-2">
       <Input aria-label="Your carrier" placeholder="Carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)} maxLength={80} disabled={busy} className="sm:w-36" />
       <Input aria-label="Your tracking number" placeholder="Tracking number" value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={120} disabled={busy} className="sm:w-52" />

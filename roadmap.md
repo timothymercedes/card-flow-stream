@@ -2027,3 +2027,4 @@ Built in preview, not published. Real-device tests are still open.
 - Premium UX draft: not merged, by Owner decision.
 - [x] Universal packaging on seller labels (envelope, padded/poly mailer, S/M/L box, custom; card envelopes only for eligible items; prefilled, seller confirms) — Dec 25 2026
 - [x] Seller labels come only from EasyPost (no Shippo backup label): no homemade address sheet as a substitute, real EasyPost errors shown (Dec 25 2026)
+- [ ] Label still not opening for the Owner in his own browser (reported 00:15 UTC Dec 26): reproduce from his preview logs and fix

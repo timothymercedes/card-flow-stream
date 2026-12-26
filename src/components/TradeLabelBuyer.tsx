@@ -5,6 +5,7 @@ import { quoteTradeLabel, buyTradeLabel } from "@/lib/shippo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Printer } from "lucide-react";
+import { LabelActions } from "@/components/seller/LabelActions";
 
 type Rate = { objectId: string; provider: string; service: string; amount: string; days?: number };
 
@@ -25,7 +26,7 @@ export function TradeLabelBuyer({ tradeId, onDone }: { tradeId: string; onDone: 
   });
   if (label) return <div className="space-y-1 text-sm" role="status">
     <p>Label bought for ${label.costUsd.toFixed(2)} · tracking {label.trackingNumber}</p>
-    <a className="text-primary underline" href={label.labelUrl} target="_blank" rel="noreferrer">Print label</a>
+    <LabelActions tradeId={tradeId} compact />
   </div>;
   if (!open) return <Button size="sm" variant="secondary" onClick={() => setOpen(true)}><Printer className="mr-1 h-4 w-4" />Buy a shipping label</Button>;
   const field = (k: keyof typeof dims, label: string) => <Input aria-label={label} placeholder={label} inputMode="decimal" value={dims[k]} onChange={(e) => setDims({ ...dims, [k]: e.target.value })} className="w-24" />;

@@ -174,6 +174,7 @@ import { Route as ApiSaleEvidenceIdRouteImport } from './routes/api/sale-evidenc
 import { Route as ApiSaleEvidenceUploadRouteImport } from './routes/api/sale-evidence.upload'
 import { Route as ApiShippingLabelOrderIdRouteImport } from './routes/api/shipping-label.$orderId'
 import { Route as ApiSmartScanMediaIdRouteImport } from './routes/api/smart-scan-media.$id'
+import { Route as ApiTradeLabelTradeIdRouteImport } from './routes/api/trade-label.$tradeId'
 import { Route as BazaarOrdersIndexRouteImport } from './routes/bazaar.orders.index'
 import { Route as BazaarOrdersIdRouteImport } from './routes/bazaar.orders.$id'
 import { Route as BazaarProductsIdRouteImport } from './routes/bazaar.products.$id'
@@ -1051,6 +1052,11 @@ const ApiSmartScanMediaIdRoute = ApiSmartScanMediaIdRouteImport.update({
   path: '/api/smart-scan-media/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTradeLabelTradeIdRoute = ApiTradeLabelTradeIdRouteImport.update({
+  id: '/api/trade-label/$tradeId',
+  path: '/api/trade-label/$tradeId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BazaarOrdersIndexRoute = BazaarOrdersIndexRouteImport.update({
   id: '/bazaar/orders/',
   path: '/bazaar/orders/',
@@ -1442,6 +1448,7 @@ export interface FileRoutesByFullPath {
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
+  '/api/trade-label/$tradeId': typeof ApiTradeLabelTradeIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1647,6 +1654,7 @@ export interface FileRoutesByTo {
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
+  '/api/trade-label/$tradeId': typeof ApiTradeLabelTradeIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -1855,6 +1863,7 @@ export interface FileRoutesById {
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
   '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
+  '/api/trade-label/$tradeId': typeof ApiTradeLabelTradeIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
   '/bazaar/stores/$slug': typeof BazaarStoresSlugRoute
@@ -2064,6 +2073,7 @@ export interface FileRouteTypes {
     | '/api/sale-evidence/upload'
     | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
+    | '/api/trade-label/$tradeId'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -2269,6 +2279,7 @@ export interface FileRouteTypes {
     | '/api/sale-evidence/upload'
     | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
+    | '/api/trade-label/$tradeId'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -2476,6 +2487,7 @@ export interface FileRouteTypes {
     | '/api/sale-evidence/upload'
     | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
+    | '/api/trade-label/$tradeId'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
     | '/bazaar/stores/$slug'
@@ -2654,6 +2666,7 @@ export interface RootRouteChildren {
   ApiSaleEvidenceUploadRoute: typeof ApiSaleEvidenceUploadRoute
   ApiShippingLabelOrderIdRoute: typeof ApiShippingLabelOrderIdRoute
   ApiSmartScanMediaIdRoute: typeof ApiSmartScanMediaIdRoute
+  ApiTradeLabelTradeIdRoute: typeof ApiTradeLabelTradeIdRoute
   BazaarOrdersIdRoute: typeof BazaarOrdersIdRoute
   BazaarProductsIdRoute: typeof BazaarProductsIdRoute
   BazaarStoresSlugRoute: typeof BazaarStoresSlugRoute
@@ -3852,6 +3865,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSmartScanMediaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trade-label/$tradeId': {
+      id: '/api/trade-label/$tradeId'
+      path: '/api/trade-label/$tradeId'
+      fullPath: '/api/trade-label/$tradeId'
+      preLoaderRoute: typeof ApiTradeLabelTradeIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bazaar/orders/': {
       id: '/bazaar/orders/'
       path: '/bazaar/orders'
@@ -4378,6 +4398,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSaleEvidenceUploadRoute: ApiSaleEvidenceUploadRoute,
   ApiShippingLabelOrderIdRoute: ApiShippingLabelOrderIdRoute,
   ApiSmartScanMediaIdRoute: ApiSmartScanMediaIdRoute,
+  ApiTradeLabelTradeIdRoute: ApiTradeLabelTradeIdRoute,
   BazaarOrdersIdRoute: BazaarOrdersIdRoute,
   BazaarProductsIdRoute: BazaarProductsIdRoute,
   BazaarStoresSlugRoute: BazaarStoresSlugRoute,
