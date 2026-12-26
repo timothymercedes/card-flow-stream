@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ScrollStrip } from "@/components/ScrollStrip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -69,7 +70,7 @@ function BazaarAdmin() {
             {stores.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : !stores.data?.length ? (
               <p className="pb-panel p-6 text-center text-sm text-muted-foreground ring-1 ring-border">Nothing here.</p>
             ) : (
-              <ul className="space-y-3">{stores.data.map((s) => (
+              <ul className="space-y-3"><PagedRecords rows={stores.data} as="li" label="stores">{(page) => page.map((s) => (
                 <li key={s.id} className="space-y-2 pb-panel p-4 ring-1 ring-border">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -88,7 +89,7 @@ function BazaarAdmin() {
                     {s.status === "active" && <Button size="sm" variant="destructive" onClick={() => decide(s.id, { status: "suspended" }, "Store suspended")}>Suspend</Button>}
                   </div>
                 </li>
-              ))}</ul>
+              ))}</PagedRecords></ul>
             )}
             <form onSubmit={createPb} className="space-y-3 pb-panel p-4 ring-1 ring-border">
               <p className="flex items-center gap-1.5 font-bold"><Store className="h-4 w-4" /> Create a Retail Partner Store</p>

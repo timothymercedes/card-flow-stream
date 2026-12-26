@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -110,7 +111,7 @@ export function BetaInvitesAdmin() {
           {rows.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground">No invites yet.</div>
           ) : (
-            rows.map((r) => (
+            <PagedRecords rows={rows} as="div" label="invites">{(page) => page.map((r) => (
               <div key={r.id} className="flex items-center gap-3 p-3 text-sm">
                 <code className="rounded bg-muted px-2 py-1 font-mono text-xs">{r.code}</code>
                 <button
@@ -145,7 +146,7 @@ export function BetaInvitesAdmin() {
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-            ))
+            ))}</PagedRecords>
           )}
         </div>
       </div>

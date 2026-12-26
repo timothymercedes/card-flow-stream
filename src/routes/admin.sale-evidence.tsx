@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -76,7 +77,7 @@ function Page() {
         {note && <p className="mt-3 text-sm text-muted-foreground" role="status">{note}</p>}
         <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <ul className="space-y-2">
-            {rows.map((r) => (
+            <PagedRecords rows={rows} as="li" label="sales">{(page) => page.map((r) => (
               <li key={r.orderId}>
                 <button onClick={() => navigate({ to: ".", search: (p) => ({ ...p, order: r.orderId }) })} className={`w-full rounded-xl border p-3 text-left ${search.order === r.orderId ? "border-primary" : "border-border/60"} bg-card`}>
                   <p className="truncate text-sm font-bold">{r.title}</p>
@@ -85,7 +86,7 @@ function Page() {
                   <p className="mt-1 flex flex-wrap gap-1"><span className={chip(r.photoStatus)}>Photo: {r.photoStatus}</span><span className={chip(r.videoStatus)}>Clip: {r.videoStatus}</span>{r.caseCount > 0 && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">{r.caseCount} case{r.caseCount === 1 ? "" : "s"}</span>}</p>
                 </button>
               </li>
-            ))}
+            ))}</PagedRecords>
           </ul>
           {detail && <Detail d={detail} reload={() => load(String(detail.order["id"]))} />}
         </div>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,13 +66,13 @@ function Page() {
             </form>
             {d.accounts.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No accounts are listed.</p> : (
               <ul className="mt-3 divide-y divide-border" data-testid="test-accounts-list">
-                {d.accounts.map((a) => (
+                <PagedRecords rows={d.accounts} as="li" label="accounts">{(page) => page.map((a) => (
                   <li key={a.user_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm">
                     <div className="min-w-0"><p className="truncate font-bold">@{a.username ?? "unknown"}{a.staff_role && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold capitalize">{a.staff_role}</span>}</p>
                       <p className="truncate text-xs text-muted-foreground">Added {new Date(a.added_at).toLocaleString()}{a.added_by ? ` by @${a.added_by}` : ""}</p></div>
                     <Button variant="outline" size="sm" disabled={m.isPending} aria-label={`Remove @${a.username ?? a.user_id}`} onClick={() => { if (confirm(`Remove @${a.username ?? "this account"} from the test list?`)) m.mutate({ account: a.user_id, on: false }); }}><Trash2 className="h-4 w-4" /> Remove</Button>
                   </li>
-                ))}
+                ))}</PagedRecords>
               </ul>
             )}
           </Card>
@@ -79,7 +80,7 @@ function Page() {
             <h2 className="font-semibold">History</h2>
             {d.history.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No changes yet. The starting accounts were set when this list was created.</p> : (
               <ul className="mt-2 space-y-1 text-sm" data-testid="test-accounts-history">
-                {d.history.map((h) => <li key={h.id}><span className="text-muted-foreground">{new Date(h.at).toLocaleString()}</span> — @{h.actor ?? "unknown"} ({h.actor_role}) {h.action} @{h.username ?? "unknown"}</li>)}
+                <PagedRecords rows={d.history} as="li" label="changes">{(page) => page.map((h) => <li key={h.id}><span className="text-muted-foreground">{new Date(h.at).toLocaleString()}</span> — @{h.actor ?? "unknown"} ({h.actor_role}) {h.action} @{h.username ?? "unknown"}</li>)}</PagedRecords>
               </ul>
             )}
           </Card>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { readCountedPage } from "@/lib/managementLists";
 import { ManagementPagination } from "@/components/ManagementPagination";
 import { announceEventFn } from "@/lib/eventEmail.functions";
@@ -493,7 +494,7 @@ function Admin() {
                   <tr><th className="p-3">When</th><th className="p-3">Type</th><th className="p-3">From</th><th className="p-3">To</th><th className="p-3">Current account</th><th className="p-3">Changed by</th></tr>
                 </thead>
                 <tbody>
-                  {nameChanges.map((r, i) => (
+                  <PagedRecords rows={nameChanges} as="tr" label="name changes">{(page) => page.map((r, i) => (
                     <tr key={i} className="border-t border-border">
                       <td className="p-3 whitespace-nowrap tabular-nums">{new Date(r.at).toLocaleString()}</td>
                       <td className="p-3"><span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{r.kind}</span></td>
@@ -502,7 +503,7 @@ function Admin() {
                       <td className="p-3">{r.username ? <Link to="/@{$username}" params={{ username: r.username }} className="text-primary hover:underline">{r.current}</Link> : <span className="text-muted-foreground">{r.current}</span>}</td>
                       <td className="p-3 capitalize">{r.by}</td>
                     </tr>
-                  ))}
+                  ))}</PagedRecords>
                   {nameChanges.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground">No name changes recorded yet.</td></tr>}
                 </tbody>
               </table>
@@ -534,7 +535,7 @@ function Admin() {
                   {reportStatus === "open" ? "Showing: open" : "Showing: all"}
                 </button>
               </div>
-              {filtered.map(r => (
+              <PagedRecords rows={filtered} as="div" label="reports">{(page) => page.map(r => (
                 <div key={r.id} className="pb-panel p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-bold truncate">
@@ -555,7 +556,7 @@ function Admin() {
                     </div>
                   )}
                 </div>
-              ))}
+              ))}</PagedRecords>
               {filtered.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No reports.</p>}
             </div>
           );
@@ -652,7 +653,7 @@ function Admin() {
               <div>
                 <p className="mb-2 text-[11px] font-bold uppercase text-muted-foreground">Recent signups</p>
                 <div className="space-y-2">
-                  {recentSignups.map((u) => (
+                  <PagedRecords rows={recentSignups} as="div" label="members">{(page) => page.map((u) => (
                     <div key={u.id} className="flex items-center gap-2 pb-panel p-2.5">
                       {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-8 w-8 rounded-full object-cover" alt="" /> : <div className="h-8 w-8 rounded-full bg-muted" />}
                       <div className="min-w-0 flex-1">
@@ -664,11 +665,11 @@ function Admin() {
                       <button onClick={() => setActivityUser(u.id)}
                         className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Activity</button>
                     </div>
-                  ))}
+                  ))}</PagedRecords>
                 </div>
               </div>
             )}
-            {userResults.map((u) => {
+            <PagedRecords rows={userResults} as="div" label="members">{(page) => page.map((u) => {
               const activeSusp = suspensions.find((s) => s.user_id === u.id && s.active);
               return (
                 <div key={u.id} className="pb-panel p-3">
@@ -705,7 +706,7 @@ function Admin() {
                   </div>
                 </div>
               );
-            })}
+            })}</PagedRecords>
             {searchExtra && searchExtra.orders.length > 0 && (
               <div className="space-y-2">
                 <p className="text-[11px] font-bold uppercase text-muted-foreground">Orders</p>
@@ -735,7 +736,7 @@ function Admin() {
 
         {can("disputes") && tab === "disputes" && (
           <div className="space-y-2">
-            {disputes.map((d) => (
+            <PagedRecords rows={disputes} as="div" label="disputes">{(page) => page.map((d) => (
               <AdminDisputeRow
                 key={d.id}
                 d={d}
@@ -756,7 +757,7 @@ function Admin() {
                   await quickSuspend({ id: uid, username }, 0, reason);
                 }}
               />
-            ))}
+            ))}</PagedRecords>
             {disputes.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No disputes.</p>}
           </div>
         )}
@@ -765,7 +766,7 @@ function Admin() {
           <>
             <RestrictionForm key={search.member ?? ""} {...(search.member ? { memberId: search.member } : {})} actorId={user!.id} onDone={loadAll} />
             <div className="space-y-2">
-              {suspensions.map((s) => { const currentName = suspensionNames[s.user_id]; return (
+              <PagedRecords rows={suspensions} as="div" label="restrictions">{(page) => page.map((s) => { const currentName = suspensionNames[s.user_id]; return (
                 <div key={s.id} className="pb-panel p-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-xs font-bold">
@@ -790,7 +791,7 @@ function Admin() {
                   </p>
                   {s.active && <button onClick={() => lift(s.id)} className="mt-2 rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">Lift</button>}
                 </div>
-              ); })}
+              ); })}</PagedRecords>
             </div>
           </>
         )}

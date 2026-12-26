@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage } from '@/components/StorageMedia';
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useMemo, useState } from 'react';
@@ -84,7 +85,7 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
         : shown.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">{staff.length ? 'No staff member matches these filters.' : 'No staff yet.'}</p>
         : (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {shown.map((m) => {
+            <PagedRecords rows={shown} as="li" label="staff members">{(page) => page.map((m) => {
               const picture = pictures.data?.get(m.userId), expanded = open === m.userId;
               const row: RoleRow = { user_id: m.userId, role: m.top, username: m.username, created_at: m.since };
               const editable = isOwner && m.top !== 'owner' && m.userId !== viewer.id;
@@ -127,7 +128,7 @@ export function TeamDirectory({ rows, state, viewer, suspendedIds, onChanged, on
                   )}
                 </li>
               );
-            })}
+            })}</PagedRecords>
           </ul>
         )}
       {adding && <AddStaffDialog viewer={viewer} staff={staff} onClose={() => setAdding(false)} onAdd={async (target, r) => { await change(target, r); setAdding(false); }} busy={busy} />}

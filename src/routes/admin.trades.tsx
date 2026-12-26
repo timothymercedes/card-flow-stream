@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useEffect, useState } from "react";
@@ -61,7 +62,7 @@ function Page() {
         <div className="pb-hero p-4 sm:p-5"><PageTitle icon={HeroIcon} tone="highlight" title={<>PB Trade oversight</>} subtitle={<>Open trades and reported issues.</>} /></div>
         <div className="flex gap-2">{(["open", "issues", "all"] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>{f === "open" ? "Open" : f === "issues" ? `Issues (${openIssueTrades.size})` : "All"}</Button>)}</div>
         {shown.length === 0 && <p className="text-sm text-muted-foreground">No trades here.</p>}
-        {shown.map((t) => (
+        <PagedRecords rows={shown} as="div" label="trades">{(page) => page.map((t) => (
           <Card key={t.id} className="space-y-2 p-3 text-xs">
             <div className="flex items-center justify-between gap-2"><b>{names[t.from_user] ?? "member"} ⇄ {names[t.to_user] ?? "member"}</b><span className="rounded-full bg-muted px-2 py-0.5 font-bold capitalize">{t.status}</span></div>
             <p className="text-muted-foreground">{(t.trade_items ?? []).map((i: any) => `${i.owner_side === "from" ? "→" : "←"} ${i.card_name}`).join(" · ") || "Cash only"}</p>
@@ -77,7 +78,7 @@ function Page() {
             ))}
             {!["completed", "cancelled", "countered"].includes(t.status) && <Button size="sm" variant="outline" onClick={() => void act(t.id, "cancel")}>Cancel trade</Button>}
           </Card>
-        ))}
+        ))}</PagedRecords>
       </div>
     </AppShell>
   );

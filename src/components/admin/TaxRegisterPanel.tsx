@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,11 +99,11 @@ export function TaxRegisterPanel() {
         {!d.decisionsRead ? <p className="mt-2 text-sm">This record could not be read.</p> : d.decisions.length === 0 ? <p className="mt-2 text-sm">Nothing recorded yet.</p> : (
           <>
             <p className="mt-1 text-sm text-muted-foreground">The latest {d.decisions.length}: {blocked.length} blocked, {d.decisions.length - blocked.length} sold without tax.</p>
-            <ul className="mt-2 divide-y divide-border text-sm">{d.decisions.map((x) => (
+            <ul className="mt-2 divide-y divide-border text-sm"><PagedRecords rows={d.decisions} as="li" label="decisions">{(page) => page.map((x) => (
               <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
                 <span><span className={x.action === "block" ? "text-amber-400" : ""}>{x.action === "block" ? "Blocked" : "Sold without tax"}</span> · {x.code ?? "no state"} · {DECISION_REASON[x.reason] ?? x.reason}{x.test ? " · test payment" : ""}{x.attempts > 1 ? ` · tried ${x.attempts} times` : ""}</span>
                 <span className="text-xs text-muted-foreground">{new Date(x.at).toLocaleString()}</span>
-              </li>))}
+              </li>))}</PagedRecords>
             </ul>
           </>)}
       </Card>

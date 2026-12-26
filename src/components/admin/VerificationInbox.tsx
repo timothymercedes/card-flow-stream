@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { announceEventFn } from "@/lib/eventEmail.functions";
 import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
@@ -74,7 +75,7 @@ export function VerificationInbox() {
   return (
     <div className="space-y-2">
       <p className="text-[11px] font-bold uppercase text-muted-foreground">{items.length} pending</p>
-      {items.map((u) => (
+      <PagedRecords rows={items} as="div" label="verifications">{(page) => page.map((u) => (
         <div key={u.id} className="rounded-xl bg-card p-3">
           <div className="flex items-center gap-2">
             {u.avatar_url ? <StorageImage src={u.avatar_url} className="h-9 w-9 rounded-full object-cover" alt="" /> : <div className="h-9 w-9 rounded-full bg-muted" />}
@@ -130,7 +131,7 @@ export function VerificationInbox() {
               className="rounded-lg bg-muted px-3 py-1 text-[10px] font-bold">View profile</a>
           </div>
         </div>
-      ))}
+      ))}</PagedRecords>
     </div>
   );
 }

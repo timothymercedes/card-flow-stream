@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -126,14 +127,14 @@ function AdminRecovery() {
         <div className="space-y-2">
           <h2 className="font-semibold">Active Flex sessions</h2>
           {flex.length === 0 && <p className="text-sm text-muted-foreground">No active Flex sessions.</p>}
-          {flex.map(session => <div key={session.id} className="flex items-center justify-between gap-3 border-b border-border py-3"><div className="min-w-0"><p className="break-words font-semibold">{session.title || 'Flex stream'}</p><p className="text-xs text-muted-foreground">{session.status}</p></div><Button variant="destructive" disabled={busy === session.id} onClick={() => void endFlex(session.id)}>End Flex</Button></div>)}
+          <PagedRecords rows={flex} as="div" label="sessions">{(page) => page.map(session => <div key={session.id} className="flex items-center justify-between gap-3 border-b border-border py-3"><div className="min-w-0"><p className="break-words font-semibold">{session.title || 'Flex stream'}</p><p className="text-xs text-muted-foreground">{session.status}</p></div><Button variant="destructive" disabled={busy === session.id} onClick={() => void endFlex(session.id)}>End Flex</Button></div>)}</PagedRecords>
           <h2 className="pt-4 font-semibold">Stuck auctions</h2>
           {stuck.length === 0 && (
             <p className="rounded-lg bg-muted/30 p-4 text-center text-xs text-muted-foreground">
               ✓ No stuck auctions detected.
             </p>
           )}
-          {stuck.map((s) => (
+          <PagedRecords rows={stuck} as="div" label="streams">{(page) => page.map((s) => (
             <div key={s.id} className="pb-panel p-3 text-xs">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -166,7 +167,7 @@ function AdminRecovery() {
                 </div>
               </div>
             </div>
-          ))}
+          ))}</PagedRecords>
         </div>
       </div>
     </AppShell>

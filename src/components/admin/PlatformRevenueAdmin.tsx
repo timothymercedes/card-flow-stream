@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -121,7 +122,7 @@ export function PlatformRevenueAdmin() {
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <ul className="divide-y divide-border">
-            {((ledger.data?.rows ?? []) as any[]).map((r) => (
+            <PagedRecords rows={((ledger.data?.rows ?? []) as any[])} as="li" label="entries">{(page) => page.map((r) => (
               <li key={r.id} className="py-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-mono">{KIND_LABEL[r.kind] ?? r.kind}</span>
@@ -134,7 +135,7 @@ export function PlatformRevenueAdmin() {
                   {r.stripe_payment_intent_id && <> · <span className="font-mono">{r.stripe_payment_intent_id.slice(0, 14)}…</span></>}
                 </div>
               </li>
-            ))}
+            ))}</PagedRecords>
             {(ledger.data?.rows ?? []).length === 0 && (
               <li className="py-2 text-xs text-muted-foreground">No entries yet.</li>
             )}

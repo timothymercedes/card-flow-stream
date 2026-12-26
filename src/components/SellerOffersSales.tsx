@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage } from '@/components/StorageMedia';
 import { ScrollStrip } from "@/components/ScrollStrip";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -90,7 +91,7 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
         : shown.length === 0 && !failed ? <p className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">{tx(EMPTY[tab])}</p>
         : (
           <ul className="space-y-2">
-            {shown.map((r) => (
+            <PagedRecords rows={shown} as="li" label="offers">{(page) => page.map((r) => (
               <li key={r.key} data-testid="seller-sales-row" className="pb-panel p-3">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
                   {r.imageUrl ? <StorageImage src={r.imageUrl} alt="" loading="lazy" className="h-14 w-14 rounded-lg object-cover" /> : <span className="h-14 w-14 rounded-lg bg-muted" />}
@@ -140,7 +141,7 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
                 {r.offerId && <OfferHistory offerId={r.offerId} viewer="seller" defaultOpen={r.tab === "incoming"} />}
                 {r.tab === "repost" && <p className="mt-2 text-[11px] text-muted-foreground">{tx("Not on sale. Reposting puts back the same listing with its original price, photos, description, condition, shipping and selling options.")}</p>}
               </li>
-            ))}
+            ))}</PagedRecords>
           </ul>
         )}
 

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage } from '@/components/StorageMedia';
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -212,7 +213,7 @@ export function SupportInbox({ canModerate = true, initialTicket, initialMember 
         <label className="block"><span className="sr-only">Search cases</span>
           <input value={words} onChange={(e) => setWords(e.target.value)} placeholder="Member, subject or case number" className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm outline-hidden focus-visible:border-primary" /></label>
         <div className="max-h-[70dvh] space-y-1.5 overflow-y-auto pr-1">
-          {filtered.map((t) => (
+          <PagedRecords rows={filtered} as="div" label="tickets">{(page) => page.map((t) => (
             <button key={t.id} onClick={() => setActive(t)}
               className={`w-full rounded-xl border border-border bg-card p-3 text-left transition hover:bg-muted/40 ${active?.id === t.id ? "ring-2 ring-primary" : ""}`}>
               <div className="flex items-center gap-2">
@@ -224,7 +225,7 @@ export function SupportInbox({ canModerate = true, initialTicket, initialMember 
               <p className="truncate text-[11px] text-muted-foreground">@{t.username || t.user_id.slice(0, 8)} · {t.category}</p>
               <p className="truncate text-[11px] text-muted-foreground">{ticketNumber(t.id)}{caseOf.get(t.id) ? ` · ${TICKET_STAGE_LABEL[caseOf.get(t.id)!.stage]} · ${caseOf.get(t.id)!.assigneeId ? (caseOf.get(t.id)!.assigneeId === user?.id ? "yours" : `@${caseOf.get(t.id)!.assigneeName ?? "staff"}`) : "unassigned"}` : ""}</p>
             </button>
-          ))}
+          ))}</PagedRecords>
           {filtered.length === 0 && <p className="py-12 text-center text-xs text-muted-foreground">No tickets.</p>}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -44,10 +45,10 @@ function VehicleReview() {
     {list.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
     {list.isError && <p role="alert" className="text-sm text-destructive">Couldn't load vehicle listings.</p>}
     {list.data && !rows.length && <p className="text-sm text-muted-foreground">No vehicle listings {onlyFlagged ? 'need attention' : 'yet'}.</p>}
-    {rows.map(r => <div key={r.id} className="rounded-xl border border-border p-3">
+    <PagedRecords rows={rows} as="div" label="listings">{(page) => page.map(r => <div key={r.id} className="rounded-xl border border-border p-3">
       <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate font-semibold">{r.title}</p><p className="text-xs text-muted-foreground">{r.auction_status} · {new Date(r.created_at).toLocaleDateString()} · VIN shown: {(r.product_details as Record<string,string>)?.vin_masked || 'none'}</p></div>
       <Link to="/market/$id" params={{ id: r.id }} className="shrink-0 text-sm font-semibold text-primary">Open</Link></div>
       {r.flags.length ? <ul className="mt-2 space-y-1">{r.flags.map((f, i) => <li key={i} className={`text-xs ${f.level === 'block' ? 'text-destructive' : 'text-muted-foreground'}`}>{f.level === 'block' ? '⛔' : '⚠️'} {f.text}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">✓ No issues found</p>}
-    </div>)}
+    </div>)}</PagedRecords>
   </div></AppShell>;
 }

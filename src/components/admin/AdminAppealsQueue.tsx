@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useCallback, useEffect, useState } from "react";
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { toast } from "sonner";
@@ -59,7 +60,7 @@ export function AdminAppealsQueue() {
         <p className="text-xs text-muted-foreground">Appeals 1 and 2 go to two different administrators who made no earlier decision on the dispute. Appeal 3 is decided by the Owner and is final. A decision here records the outcome; any refund is then issued from the order.</p>
       </div>
       {rows.length === 0 && <p className="text-xs text-muted-foreground">No appeals are waiting.</p>}
-      {rows.map((a) => {
+      <PagedRecords rows={rows} as="div" label="appeals">{(page) => page.map((a) => {
         const mine = a.assigned_reviewer_id === user?.id;
         const choices = staff.filter((s) => (a.appeal_level === 3 ? s.role === "owner" : s.role === "admin"));
         const f = form[a.id] ?? { outcome: "upheld", findings: "", refund: "" };
@@ -93,7 +94,7 @@ export function AdminAppealsQueue() {
             )}
           </div>
         );
-      })}
+      })}</PagedRecords>
     </section>
   );
 }

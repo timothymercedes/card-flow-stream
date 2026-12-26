@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MgmtSection } from '@/components/admin/ManagementKit';
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -77,29 +78,25 @@ function Page() {
             <Button className="mt-4" variant="outline" onClick={downloadTax}>Download tax report (CSV)</Button>
           </Card>
           <TaxPaymentsPanel payments={c.payments} complete={c.unread.length === 0 && !c.truncated} />
-          <Card className="p-4">
-            <h2 className="font-semibold">By division</h2>
+          <MgmtSection id="tax-by-division" title={<>By division</>}><div>
             {c.divisions.length === 0 ? <p className="mt-2 text-sm">No paid sales this year.</p> :
               <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">Division</th><th className="py-1 pr-3 text-right">Sales</th><th className="py-1 pr-3 text-right">Taxed sales</th><th className="py-1 pr-3 text-right">No-tax sales</th><th className="py-1 pr-3 text-right">Collected</th><th className="py-1 pr-3 text-right">Refunded</th><th className="py-1 text-right">Held</th></tr></thead>
                 <tbody>{c.divisions.map((d) => <tr key={`${d.division}-${d.test}`} className="border-t border-border"><td className="py-1 pr-3">{TAX_CENTER_DIVISION_LABEL[d.division]}{d.test && <span className="ml-1 rounded bg-muted px-1 text-[10px]">test mode</span>}</td><td className="py-1 pr-3 text-right tabular-nums">{d.sales}</td><td className="py-1 pr-3 text-right tabular-nums">{money(d.taxedSalesCents)}</td><td className="py-1 pr-3 text-right tabular-nums">{money(d.untaxedSalesCents)}</td><td className="py-1 pr-3 text-right tabular-nums">{money(d.collectedCents)}</td><td className="py-1 pr-3 text-right tabular-nums">{money(d.refundedCents)}</td><td className="py-1 text-right tabular-nums">{money(d.heldCents)}</td></tr>)}</tbody></table></div>}
-          </Card>
-          <Card className="p-4" data-testid="tax-center-jurisdictions">
-            <h2 className="font-semibold">By state and jurisdiction</h2>
+          </div></MgmtSection>
+          <MgmtSection id="tax-by-state-and-jurisdiction" title={<>By state and jurisdiction</>}><div data-testid="tax-center-jurisdictions">
             <p className="mt-1 text-sm text-muted-foreground">The jurisdictions are the state, county, city and special districts the tax service named for the delivery address (or the pickup place).</p>
             {c.rows.length === 0 ? <p className="mt-2 text-sm">No paid sales this year.</p> :
               <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">State</th><th className="py-1 pr-3">Jurisdictions</th><th className="py-1 pr-3">Division</th><th className="py-1 pr-3">Worked out by</th><th className="py-1 pr-3 text-right">Sales</th><th className="py-1 pr-3 text-right">Collected</th><th className="py-1 pr-3 text-right">Refunded</th><th className="py-1 text-right">Held</th></tr></thead>
                 <tbody>{c.rows.map((r) => <tr key={[r.division, r.test, r.state, r.jurisdiction, r.source].join("|")} className="border-t border-border align-top"><td className="py-1 pr-3">{r.state}</td><td className="py-1 pr-3">{r.jurisdiction}</td><td className="py-1 pr-3">{TAX_CENTER_DIVISION_LABEL[r.division]}{r.test && <span className="ml-1 rounded bg-muted px-1 text-[10px]">test mode</span>}</td><td className="py-1 pr-3">{r.source}</td><td className="py-1 pr-3 text-right tabular-nums">{r.sales}</td><td className="py-1 pr-3 text-right tabular-nums">{money(r.collectedCents)}</td><td className="py-1 pr-3 text-right tabular-nums">{money(r.refundedCents)}</td><td className="py-1 text-right tabular-nums">{money(r.heldCents)}</td></tr>)}</tbody></table></div>}
-          </Card>
+          </div></MgmtSection>
           <TaxRegisterPanel />
-          <Card className="p-4" data-testid="tax-center-registrations">
-            <h2 className="font-semibold">Registrations and filing deadlines</h2>
+          <MgmtSection id="tax-registrations-and-filing-deadlines" title={<>Registrations and filing deadlines</>}><div data-testid="tax-center-registrations">
             {!ready ? <p className="mt-2 text-sm text-muted-foreground">Loading…</p> : !ready.live.ok ? <p className="mt-2 text-sm">Stripe's list of tax registrations for the real account could not be read from here.</p> : ready.live.states.length === 0 ? <p className="mt-2 text-sm">No state is registered for tax collection in the real Stripe account. Until a state is registered there, every payment shipped to it is stopped before any charge.</p> :
               <ul className="mt-2 flex flex-wrap gap-2 text-sm">{ready.live.states.map((x) => <li key={x.state} className="rounded-md border border-border px-2 py-1">{x.state} — {x.status}</li>)}</ul>}
             <p className="mt-3 text-sm text-muted-foreground">Each state assigns a filing schedule when PullBid Live registers there; record it and the next due date on that state's line in the register above. Nothing on this page files a return or pays a state.</p>
-          </Card>
+          </div></MgmtSection>
         </>}
-        {ready && <Card className="p-4" data-testid="live-test-readiness">
-          <h2 className="font-semibold">Controlled real-money testing</h2>
+        {ready && <MgmtSection id="tax-controlled-real-money-testing" title={<>Controlled real-money testing</>}><div data-testid="live-test-readiness">
           <p className="mt-1 text-sm text-muted-foreground">Read-only. Real payments between named test accounts only; public seller sales are a separate switch.</p>
           <ul className="mt-3 space-y-1 text-sm">
             <li>Real seller sales for everyone: <strong>{ready.publicSalesOpen ? "open" : "closed"}</strong></li>
@@ -109,24 +106,21 @@ function Page() {
             <li>Stripe tax, test account: <strong>{!ready.test.ok ? "could not be read" : ready.test.states.filter((x) => x.status === "active").map((x) => x.state).join(", ") || "no state registered"}</strong></li>
             {ready.live.ok && <li>Real account default product tax code: <strong>{ready.live.defaultTaxCode ?? "none"}</strong> — test payments send the physical-goods code {ready.testTaxCode} instead</li>}
           </ul>
-        </Card>}
+        </div></MgmtSection>}
         {d && <>
-          <Card className="p-4">
-            <h2 className="font-semibold">Status</h2>
+          <MgmtSection id="tax-status" title={<>Status</>}><div>
             <ul className="mt-2 space-y-1 text-sm">
               <li>Sales tax at checkout: <strong>worked out by Stripe Tax for the delivery address on every shipped purchase, and for the pickup place on Local Pickup</strong></li>
               <li>Seller tax form records: <strong>{d.storageReady ? "set up" : "not set up"}</strong> — {d.forms.onFile} on file</li>
             </ul>
-          </Card>
-          <Card className="p-4">
-            <h2 className="font-semibold">Sales tax held, {d.year}</h2>
+          </div></MgmtSection>
+          <MgmtSection id="tax-sales-tax-held" title={<>Sales tax held, {d.year}</>}><div>
             <p className="mt-1 text-sm text-muted-foreground">Total held {money(d.taxHeld.totalHeldCents)} — of which {money(d.taxHeld.estimatedCents)} was collected under the earlier flat state estimate.{d.truncated ? " Only the first 20,000 orders were read." : ""}</p>
             {d.taxHeld.states.length === 0 ? <p className="mt-3 text-sm">No tax was collected on paid orders this year.</p> :
               <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">Ship-to state</th><th className="py-1 pr-3">Worked out by</th><th className="py-1 pr-3 text-right">Orders</th><th className="py-1 pr-3 text-right">Collected</th><th className="py-1 pr-3 text-right">Refunded</th><th className="py-1 text-right">Held</th></tr></thead>
                 <tbody>{d.taxHeld.states.map((s) => <tr key={`${s.state}-${s.provider}`} className="border-t border-border"><td className="py-1 pr-3">{s.state}</td><td className="py-1 pr-3">{s.provider === "stripe_tax" ? "Stripe Tax" : "Earlier flat estimate"}</td><td className="py-1 pr-3 text-right">{s.orders}</td><td className="py-1 pr-3 text-right">{money(s.collectedCents)}</td><td className="py-1 pr-3 text-right">{money(s.refundedCents)}</td><td className="py-1 text-right font-medium">{money(s.heldCents)}</td></tr>)}</tbody></table></div>}
-          </Card>
-          <Card className="p-4">
-            <h2 className="font-semibold">1099-K worksheet, {d.year}</h2>
+          </div></MgmtSection>
+          <MgmtSection id="tax-1099-k-worksheet" title={<>1099-K worksheet, {d.year}</>}><div>
             <p className="mt-1 text-sm text-muted-foreground">Gross payments per seller before fees and refunds. A worksheet for your accountant, not a filing. Federal line used: over $20,000 and over 200 payments; state lines are not set until the accountant confirms them.</p>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               <div><dt className="text-muted-foreground">Sellers paid</dt><dd className="text-lg font-semibold">{d.forms.sellers}</dd></div>
@@ -135,11 +129,10 @@ function Page() {
               <div><dt className="text-muted-foreground">Of those, no tax form</dt><dd className="text-lg font-semibold">{d.forms.missingIdentity}</dd></div>
             </dl>
             <Button className="mt-4" variant="outline" onClick={download}>Download worksheet (CSV)</Button>
-          </Card>
-          <Card className="p-4">
-            <h2 className="font-semibold">Still needed from the accountant and in Stripe</h2>
+          </div></MgmtSection>
+          <MgmtSection id="tax-still-needed-from-the-accountant-and-in-stripe" title={<>Still needed from the accountant and in Stripe</>}><div>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{OPEN_ITEMS.map((x) => <li key={x}>{x}</li>)}</ul>
-          </Card>
+          </div></MgmtSection>
         </>}
       </div>
     </AppShell>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,11 +50,11 @@ export function TaxPaymentsPanel({ payments, complete }: { payments: TaxPayments
         {p.noStateCents > 0 && <p className="mt-3 text-sm text-amber-600">{usd(p.noStateCents)} of held tax has no state on record, so it cannot be marked as paid here.</p>}
         <h3 className="mt-4 text-sm font-medium">Payments recorded</h3>
         {!p.recordedRead ? <p className="mt-1 text-sm">This record could not be read.</p> : p.recorded.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No payment to a state has been recorded yet.</p> :
-          <ul className="mt-1 divide-y divide-border text-sm">{p.recorded.map((r) => (
+          <ul className="mt-1 divide-y divide-border text-sm"><PagedRecords rows={p.recorded} as="li" label="payments">{(page) => page.map((r) => (
             <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
               <span>{r.code} · {r.changeCents > 0 ? `${usd(r.changeCents)} recorded as paid` : `corrected by −${usd(-r.changeCents)}`}</span>
               <span className="text-xs text-muted-foreground">{new Date(r.at).toLocaleString()}</span>
-            </li>))}
+            </li>))}</PagedRecords>
           </ul>}
         <p className="mt-3 text-xs text-muted-foreground">A payment can never be more than the tax still held for that state. To correct a figure, use Edit on that state's line in the register below; every change is kept permanently.</p>
       </>}

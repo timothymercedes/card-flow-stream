@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -60,7 +61,7 @@ export function AdminVipQueue() {
       </div>
       {rows === null ? <p className="text-sm text-muted-foreground">Loading…</p> : shown.length === 0 ? (
         <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">No VIP reviews in this view.</p>
-      ) : shown.map((r) => (
+      ) : <PagedRecords rows={shown} as="div" label="reviews">{(page) => page.map((r) => (
         <div key={r.id} className="rounded-xl bg-card p-3 text-xs">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <p className="truncate text-sm font-bold">{r.seller?.shop_name || r.seller?.username || r.seller_id} · week of {day(r.week_start)}</p>
@@ -90,7 +91,7 @@ export function AdminVipQueue() {
             <button onClick={() => manual(r)} className="rounded-lg border border-border px-3 py-1">Record adjustment</button>
           </div>
         </div>
-      ))}
+      ))}</PagedRecords>}
     </div>
   );
 }

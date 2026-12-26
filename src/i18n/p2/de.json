@@ -3547,5 +3547,12 @@
   "Label saved to this device.": "Etikett auf diesem Gerät gespeichert.",
   "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Dieses Vorschaufenster kann kein Etikett anzeigen, daher wurde es in Ihre Downloads gelegt. Um es direkt zu drucken, öffnen Sie die Website in einem eigenen Tab.",
   "Postage refund confirmed.": "Portoerstattung bestätigt.",
-  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Portoerstattung beantragt. Das Etikett bleibt verfügbar; kaufe kein Ersatzporto, bis der Versanddienstleister die Erstattung bestätigt."
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Portoerstattung beantragt. Das Etikett bleibt verfügbar; kaufe kein Ersatzporto, bis der Versanddienstleister die Erstattung bestätigt.",
+  "Search this list": "Diese Liste durchsuchen",
+  "Search this list ({{count}})": "Diese Liste durchsuchen ({{count}})",
+  "Priority order": "Nach Priorität",
+  "Nothing in this list matches “{{query}}”.": "Nichts in dieser Liste passt zu „{{query}}“.",
+  "{{from}}–{{to}} of {{total}}": "{{from}}–{{to}} von {{total}}",
+  "Per page": "Pro Seite",
+  "{{count}} per page": "{{count}} pro Seite"
 }

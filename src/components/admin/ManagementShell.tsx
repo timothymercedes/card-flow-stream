@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Store,
+  Store, Pencil, X,
   ArrowLeft, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Gem, LayoutDashboard, Menu, Settings, ShieldAlert, ShoppingBag, Star, UserCog, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { MGMT_GROUPS, activeTool, groupLabel, visibleDepartments, visibleTools, type MgmtGroup, type MgmtTool } from '@/lib/managementCenter';
-import { togglePin, visitTool } from '@/lib/managementShortcuts';
+import { movePin, togglePin, visitTool } from '@/lib/managementShortcuts';
 import { ManagementSearch } from './ManagementSearch';
 import { useMgmtShortcuts } from './useMgmtShortcuts';
 import { STAFF_PORTAL_TITLE, staffTier } from '@/lib/staffPortal';
@@ -62,6 +62,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
   const activeDept = active && departments.find((d) => d.key === active.department.key);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [editPins, setEditPins] = useState(false);
   const [openCats, setOpenCats] = useState<string[]>([]);
   const [shortcuts, updateShortcuts] = useMgmtShortcuts();
   const navigate = useNavigate();
@@ -171,12 +172,27 @@ export function ManagementShell({ children }: { children: ReactNode }) {
         <OpenShiftReminder />
         <main id="main-content" className="mx-auto min-w-0 max-w-7xl px-0 pb-10">
           <ManagementAttention />
+          {(pins.length > 0 || toolKey === 'dashboard') && (
+            <section aria-label="Quick Access" data-testid="mgmt-quick-strip" className="mb-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 lg:px-8">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quick Access</h2>
+              {pins.length === 0 ? <p className="truncate text-xs text-muted-foreground">Open any tool and choose “Add to Quick Access” to keep it here.</p>
+                : <ul className="flex min-w-0 gap-1.5 overflow-x-auto py-0.5">{pins.map(({ tool }, i) => (
+                  <li key={tool.key} className="flex shrink-0 items-center">
+                    <ToolLink tool={tool} current={tool.key === toolKey} className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${tool.key === toolKey ? 'border-primary/60 text-primary' : 'border-border bg-card hover:border-primary/60'}`}><Star className="h-3 w-3 shrink-0 fill-current text-primary" aria-hidden="true" /><span className="whitespace-nowrap">{tool.label}</span></ToolLink>
+                    {editPins && <>
+                      {pins.length > 1 && <button type="button" disabled={i === 0} aria-label={`Move ${tool.label} earlier`} onClick={() => updateShortcuts((s) => movePin(s, tool.key, -1))} className="flex h-10 w-7 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                      <button type="button" aria-label={`Remove ${tool.label} from Quick Access`} onClick={() => updateShortcuts((s) => togglePin(s, tool.key))} className="flex h-10 w-7 items-center justify-center text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                    </>}
+                  </li>))}</ul>}
+              {pins.length > 0 ? <button type="button" aria-pressed={editPins} aria-label="Edit Quick Access" title="Edit Quick Access" onClick={() => setEditPins((e) => !e)} className={`flex h-10 w-10 items-center justify-center rounded-lg ${editPins ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}><Pencil className="h-4 w-4" aria-hidden="true" /></button> : <span />}
+            </section>
+          )}
           <div className="px-4 lg:px-8"><ManagementSearch departments={departments} canRestrict={tier === 'owner' || tier === 'admin'} /></div>
           {active && (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 pt-5 lg:px-8" data-testid="mgmt-page-title">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 pt-3 lg:px-8" data-testid="mgmt-page-title">
               <div className="min-w-0">
-                <p className="text-xl font-semibold tracking-tight lg:text-2xl">{active.tool.label}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{active.tool.about}</p>
+                <p className="text-lg font-semibold tracking-tight lg:text-xl">{active.tool.label}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{active.tool.about}</p>
               </div>
               {offeredActive && active.tool.key !== 'dashboard' && (
                 <button type="button" aria-pressed={pinned} data-testid="mgmt-pin" onClick={() => updateShortcuts((s) => togglePin(s, active.tool.key))} title={pinned ? 'Remove from Quick Access' : 'Add to Quick Access'}

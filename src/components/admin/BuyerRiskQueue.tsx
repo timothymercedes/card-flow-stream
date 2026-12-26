@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage } from '@/components/StorageMedia';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -63,7 +64,7 @@ export function BuyerRiskQueue() {
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {rows.map((r) => (
+          <PagedRecords rows={rows} as="li" label="buyers">{(page) => page.map((r) => (
             <li key={r.id} className="p-3 text-xs">
               <button
                 className="flex w-full items-start gap-3 text-left"
@@ -90,7 +91,7 @@ export function BuyerRiskQueue() {
                 </div>
               </button>
             </li>
-          ))}
+          ))}</PagedRecords>
         </ul>
       )}
 

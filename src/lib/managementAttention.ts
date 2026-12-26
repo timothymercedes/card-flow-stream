@@ -9,3 +9,8 @@ export function attentionForTools(items: readonly AttentionItem[], tools: readon
   const keys = new Set(tools.filter(t => toolVisible(t, roles)).map(t => t.key));
   return items.filter(i => keys.has(i.tool.key));
 }
+/** Queues with work waiting, largest first; a queue whose count could not be read stays listed after them, never hidden. */
+export function attentionOrder(items: readonly AttentionItem[]): AttentionItem[] {
+  return items.filter(i => i.count == null || i.count > 0).map((i, n) => [i, n] as const)
+    .sort((a, b) => (b[0].count ?? -1) - (a[0].count ?? -1) || a[1] - b[1]).map(([i]) => i);
+}

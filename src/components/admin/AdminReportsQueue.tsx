@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -75,7 +76,7 @@ export function AdminReportsQueue({ initialReport, openOnly = false }: { initial
         : shown.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No cases match these filters.</p>
         : (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {shown.map((r) => {
+            <PagedRecords rows={shown} as="li" label="cases" reveal={(r) => r.id === initialReport}>{(page) => page.map((r) => {
               const expanded = openCase === r.id, open = (OPEN_CASE_STATUSES as readonly string[]).includes(r.status);
               const conflict = me === r.reporter_id || me === r.subject_user_id;
               return (
@@ -115,7 +116,7 @@ export function AdminReportsQueue({ initialReport, openOnly = false }: { initial
                   )}
                 </li>
               );
-            })}
+            })}</PagedRecords>
           </ul>
         )}
       {openUser && <AdminUserDossier userId={openUser} onClose={() => setOpenUser(null)} onOpenUser={setOpenUser} />}

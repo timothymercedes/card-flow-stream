@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -54,7 +55,7 @@ export function SellerBadgesAdmin({ initialSeller }: { initialSeller?: string } 
       <Input placeholder="Search seller username" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
       {list.isError && <p role="alert" className="text-sm text-destructive">Couldn't load sellers.</p>}
       <div className="space-y-2">
-        {rows.map((r) => (
+        <PagedRecords rows={rows} as="div" label="sellers">{(page) => page.map((r) => (
           <div key={r.seller_id} className="rounded-lg border p-3 text-sm">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
               <p className="truncate font-semibold">@{r.username ?? r.seller_id.slice(0, 8)}</p>
@@ -74,15 +75,15 @@ export function SellerBadgesAdmin({ initialSeller }: { initialSeller?: string } 
               </> : <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ seller: r.seller_id, action: "reinstate" })}>Reinstate</Button>}
             </div>
           </div>
-        ))}
+        ))}</PagedRecords>
         {list.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">No sellers found.</p>}
       </div>
       <div>
         <h3 className="font-semibold">Badge history</h3>
         <ul className="mt-2 space-y-1 text-xs">
-          {(audit.data ?? []).map((a) => (
+          <PagedRecords rows={(audit.data ?? [])} as="li" label="changes">{(page) => page.map((a) => (
             <li key={a.id}>{new Date(a.created_at).toLocaleString()} · @{names.get(a.seller_id) ?? a.seller_id.slice(0, 8)} · {a.action.replace(/_/g, " ")}{a.note ? ` — ${a.note}` : ""}</li>
-          ))}
+          ))}</PagedRecords>
         </ul>
       </div>
     </div>

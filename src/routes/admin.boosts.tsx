@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Rocket } from "lucide-react";
@@ -97,7 +98,7 @@ function Page() {
           <h2 className="mb-2 text-sm font-bold">Recent listing boosts</h2>
           {rows.length === 0 ? <p className="text-xs text-muted-foreground">No boosts yet.</p> : (
             <ul className="divide-y divide-border text-xs">
-              {rows.map((r) => {
+              <PagedRecords rows={rows} as="li" label="boosts">{(page) => page.map((r) => {
                 const running = r.status === "active" && r.ends_at > now;
                 return (
                   <li key={r.id} className="flex items-center justify-between gap-2 py-2">
@@ -105,7 +106,7 @@ function Page() {
                     <span className="flex shrink-0 items-center gap-2">{running ? "Running" : r.status === "active" ? "expired" : r.status}{(running || r.status === "pending") && <Button size="sm" variant="outline" onClick={() => void cancel(r.id)}>Cancel</Button>}</span>
                   </li>
                 );
-              })}
+              })}</PagedRecords>
             </ul>
           )}
         </Card>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { StorageImage, StorageVideo } from '@/components/StorageMedia';
 import { ScrollStrip } from "@/components/ScrollStrip";
 import { ProtectedImage } from "@/components/ProtectedMedia";
@@ -55,7 +56,7 @@ export function AdminRetainedContent() {
           </div></ScrollStrip>
           {items.length === 0 && <p className="text-sm text-muted-foreground">Nothing in this filter.</p>}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((i) => {
+            <PagedRecords rows={items} as="div" label="items">{(page) => page.map((i) => {
               const st = retainedStatus(i);
               return (
                 <article key={i.kind + i.id} className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -81,7 +82,7 @@ export function AdminRetainedContent() {
                   </div>
                 </article>
               );
-            })}
+            })}</PagedRecords>
           </div>
         </>
       )}

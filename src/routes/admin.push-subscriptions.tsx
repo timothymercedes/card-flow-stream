@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -199,7 +200,7 @@ function Page() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((sub) => {
+                <PagedRecords rows={filtered} as="tr" label="devices">{(page) => page.map((sub) => {
                   const platform = detectPlatform(sub.endpoint);
                   return (
                     <tr key={sub.id} className="border-b border-border/40 hover:bg-muted/30 transition">
@@ -232,7 +233,7 @@ function Page() {
                       </td>
                     </tr>
                   );
-                })}
+                })}</PagedRecords>
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-sm text-muted-foreground">

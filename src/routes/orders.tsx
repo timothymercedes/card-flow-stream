@@ -94,6 +94,7 @@ function Orders() {
   const shownBefore = useRef(recallPage<{ orders: any[]; reviews: Record<string, any> }>(user?.id, "orders")).current;
   const [orders, setOrders] = useState<any[]>(shownBefore?.orders ?? []);
   const [ordersFailed, setOrdersFailed] = useState(false);
+  const [ordersRead, setOrdersRead] = useState(!!shownBefore);
   const [paying, setPaying] = useState<string | null>(null);
   const pickups = usePickupHandoffs(orders.map((o) => String(o.id)));
   const pickupCards = usePickupSummaries(Object.keys(pickups).length > 0);
@@ -153,6 +154,7 @@ function Orders() {
     setOrdersFailed(false);
     const data = await attachOrderAddresses(supabase, (orderRows || []) as any[], { id: user.id });
     setOrders(data || []);
+    setOrdersRead(true);
     const ids = (data || []).map((o: any) => o.id);
     const liveIds = (data || []).filter((o: any) => o.stream_id).map((o: any) => o.id).slice(0, 200);
     const showIds = [...new Set((data || []).map((o: any) => o.stream_id).filter(Boolean))].slice(0, 200) as string[];
@@ -259,7 +261,10 @@ function Orders() {
   const scoped = entries.filter((p) => purchaseMatches(p, { division, tab: "all", date: when, query, nowMs }, extra(p)));
   const counts = Object.fromEntries(PURCHASE_TABS.map((t) => [t, scoped.filter((p) => purchaseInTab(p, t)).length])) as Record<PurchaseTab, number>;
   const terminal = (p: Entry) => purchaseInTab(p, 'delivered') || purchaseInTab(p, 'cancelled') || purchaseInTab(p, 'refunded') || (p.kind === 'order' && isUnpaidWin(p.order) && !!showEnded[p.order.stream_id]);
-  const sectionMatches = (p: Entry) => section === 'history' ? terminal(p) : section === 'payment' ? !terminal(p) && (purchaseInTab(p,'awaiting') || purchaseInTab(p,'payment')) : section === 'tracking' ? !terminal(p) && purchaseInTab(p,'shipped') : section === 'pickup' ? !terminal(p) && p.division === 'pickup' : !terminal(p);
+  const inSection = (p: Entry, section: string) => section === 'history' ? terminal(p) : section === 'payment' ? !terminal(p) && (purchaseInTab(p,'awaiting') || purchaseInTab(p,'payment')) : section === 'tracking' ? !terminal(p) && purchaseInTab(p,'shipped') : section === 'pickup' ? !terminal(p) && p.division === 'pickup' : !terminal(p);
+  const sectionMatches = (p: Entry) => inSection(p, section);
+  // Each card states how many of the member's own purchases it opens; offers are counted inside their own lists.
+  const sectionCount = (key: string) => (key === 'offers' ? undefined : loadFailed ? null : scoped.filter((p) => inSection(p, key)).length);
   const filtered = sortPurchases(scoped.filter((p) => sectionMatches(p) && purchaseInTab(p, tab)), sort);
   const page = managementPage(filtered, Number(search.page) || 1);
   const loadFailed = ordersFailed || other.bazaarFailed || other.tradesFailed;
@@ -276,7 +281,7 @@ function Orders() {
         </div>
         <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
         <nav aria-label={tx("Purchase sections")} className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} className={`pb-panel min-h-20 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}>{tx(label)}</Link>)}
+          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} data-testid={`orders-section-${key}`} className={`pb-panel grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}><span className="min-w-0">{tx(label)}</span>{(() => { const n = sectionCount(key); return n === undefined || (!ordersRead && !loadFailed) || other.loading ? null : <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${n && key === 'payment' ? 'bg-destructive/15 text-destructive' : n ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}>{n ?? '—'}</span>; })()}</Link>)}
         </nav>
         {section !== 'home' && <Link to="/orders" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold">{tx("← Back to purchases")}</Link>}
         {(section === 'offers' || section === 'history') && <div className="mb-4 space-y-4">

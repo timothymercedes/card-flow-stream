@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
@@ -57,11 +58,11 @@ export function SimpleTable<T>({ rows, columns, empty, rowKey }: { rows: T[]; co
         <thead><tr className="border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
           {columns.map((c) => <th key={c.head} className={`px-2 py-2 font-bold ${c.right ? "text-right" : ""}`}>{c.head}</th>)}
         </tr></thead>
-        <tbody>{rows.map((r) => (
+        <tbody><PagedRecords rows={rows} as="tr" label="rows">{(page) => page.map((r) => (
           <tr key={rowKey(r)} className="border-b border-border/50 align-top">
             {columns.map((c) => <td key={c.head} className={`px-2 py-2 ${c.right ? "text-right tabular-nums" : ""}`}>{c.cell(r)}</td>)}
           </tr>
-        ))}</tbody>
+        ))}</PagedRecords></tbody>
       </table>
     </div>
   );

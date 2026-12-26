@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -276,7 +277,7 @@ function IdentityAuditPage() {
               <AlertTriangle className="h-4 w-4" /> Duplicate fingerprints ({visibleDupGroups.length}{q ? ` of ${dupGroups.length}` : ""})
             </h2>
             <div className="space-y-3">
-              {visibleDupGroups.map((g) => {
+              <PagedRecords rows={visibleDupGroups} as="div" label="groups">{(page) => page.map((g) => {
                 const groupBusy = busyId === g.fingerprint;
                 return (
                   <div key={g.fingerprint} className="pb-panel p-3 ring-1 ring-border/60">
@@ -304,7 +305,7 @@ function IdentityAuditPage() {
                     </div>
                   </div>
                 );
-              })}
+              })}</PagedRecords>
             </div>
           </section>
         )}
@@ -315,7 +316,7 @@ function IdentityAuditPage() {
               <Languages className="h-4 w-4" /> Invalid language codes ({visibleBadLang.length}{q ? ` of ${badLang.length}` : ""})
             </h2>
             <div className="pb-panel p-3 ring-1 ring-border/60 space-y-1.5">
-              {visibleBadLang.map((r) => (
+              <PagedRecords rows={visibleBadLang} as="div" label="cards">{(page) => page.map((r) => (
                 <RowLine
                   key={r.id} category={r.category} name={r.name} set={r.set} number={r.number} language={r.language} id={r.id} highlightLang
                   action={
@@ -330,7 +331,7 @@ function IdentityAuditPage() {
                     </button>
                   }
                 />
-              ))}
+              ))}</PagedRecords>
             </div>
           </section>
         )}
@@ -400,7 +401,7 @@ function IdentityAuditPage() {
 
           {log && log.rows.length > 0 && (
             <div className="space-y-1.5">
-              {log.rows.map((r) => (
+              <PagedRecords rows={log.rows} as="div" label="entries">{(page) => page.map((r) => (
                 <div key={r.id} className="rounded-lg bg-card p-2.5 ring-1 ring-border/60">
                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                     <span className="font-semibold">{r.detail}</span>
@@ -442,7 +443,7 @@ function IdentityAuditPage() {
                     {r.reason && <span className="italic">“{r.reason}”</span>}
                   </div>
                 </div>
-              ))}
+              ))}</PagedRecords>
             </div>
           )}
         </section>

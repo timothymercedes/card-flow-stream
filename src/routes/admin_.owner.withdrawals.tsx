@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -105,10 +106,10 @@ function WithdrawalMonitoring() {
           </div>
           {wanted && data && !wantedFound && <p role="alert" className="mb-3 rounded-lg border border-destructive/40 p-3 text-sm">That withdrawal is not in this list.</p>}
           <ul className="space-y-2">
-            {shown.map((w) => <WithdrawalRow key={w.id} w={w} open={open === w.id} busy={busy} onToggle={() => setOpen(open === w.id ? null : w.id)}
+            <PagedRecords rows={shown} as="li" label="withdrawals" reveal={(w) => w.id === wanted}>{(page) => page.map((w) => <WithdrawalRow key={w.id} w={w} open={open === w.id} busy={busy} onToggle={() => setOpen(open === w.id ? null : w.id)}
               onCheck={() => void act(() => check({ data: { id: w.id } }))}
               onNotSent={() => { const reason = askNote(`Record ${money(w.amountCents)} as NOT SENT?\nThe provider is checked first; this is refused if any bank payout or transfer may belong to it. No money moves and the original record is kept.\n\nReason (at least 10 characters):`, 10); if (reason) void act(() => notSent({ data: { id: w.id, reason } })); }}
-              onReview={(id) => markReviewed("sending", String(id))} />)}
+              onReview={(id) => markReviewed("sending", String(id))} />)}</PagedRecords>
             {!shown.length && <EmptyPanel compact title="No withdrawals match" />}
           </ul>
         </Panel>
@@ -116,21 +117,21 @@ function WithdrawalMonitoring() {
         <Panel title="Seller payment accounts — payout control">
           <p className="mb-3 text-xs text-muted-foreground">"Controlled" means the provider pays this account's balance only when PullBid Live asks. Anything else is paid by the provider on its own schedule, outside the release rules.</p>
           <ul className="space-y-2">
-            {data.control.map((c) => <li key={`${c.environment}:${c.account}`} className="rounded-lg border border-border p-3 text-sm">
+            <PagedRecords rows={data.control} as="li" label="accounts">{(page) => page.map((c) => <li key={`${c.environment}:${c.account}`} className="rounded-lg border border-border p-3 text-sm">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                 <div className="min-w-0"><p className="truncate font-semibold">{c.seller ? `@${c.seller}` : "No seller on record"}</p><p className="truncate text-xs text-muted-foreground">{c.account} · {c.environment} · {c.type ?? "unknown"} · {c.country ?? "—"}</p></div>
                 <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${c.status === "controlled" ? "border-gold/60 text-gold" : "border-destructive/60 text-destructive"}`}>{c.status === "controlled" ? "Controlled" : "Not controlled"}</span>
               </div>
               <p className="mt-1 text-xs">Schedule: <span className="font-semibold">{c.interval ?? "unknown"}</span> · Bank payouts {c.payoutsEnabled ? "enabled" : "not enabled"} · Provider balance {money(c.availableCents)} available, {money(c.pendingCents)} pending · checked {when(c.observedAt)}</p>
               {c.reasons.length > 0 && <p className="mt-1 text-xs text-destructive">{c.reasons.map((r) => CONTROL_REASON_LABEL[r] ?? r).join(" · ")}</p>}
-            </li>)}
+            </li>)}</PagedRecords>
             {!data.control.length && <EmptyPanel compact title="No seller account has been checked yet">The payout-control check has not run on these records.</EmptyPanel>}
           </ul>
           {data.controlEvents.length > 0 && <div className="mt-4"><p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Payout control history</p>
-            <ul className="space-y-1 text-xs">{data.controlEvents.map((e) => <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <ul className="space-y-1 text-xs"><PagedRecords rows={data.controlEvents} as="li" label="changes">{(page) => page.map((e) => <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
               <span className={`min-w-0 break-words ${e.alert ? "text-destructive" : ""}`}>{when(e.at)} · {e.account} · {e.event.replace(/_/g, " ")}{e.payoutId ? ` · ${e.payoutId}` : ""}{e.details["amount_cents"] != null ? ` · ${money(Number(e.details["amount_cents"]))}` : ""}{e.details["interval"] ? ` · schedule ${e.details["interval"]}` : ""}</span>
               {e.alert && (e.reviewed ? <span className="text-muted-foreground">Reviewed</span> : <button type="button" disabled={busy} onClick={() => markReviewed("control", String(e.id))} className="min-h-9 rounded-md border border-input px-2 font-semibold">Mark reviewed</button>)}
-            </li>)}</ul></div>}
+            </li>)}</PagedRecords></ul></div>}
         </Panel>
 
         <Panel title="Reconciliation">
@@ -143,11 +144,11 @@ function WithdrawalMonitoring() {
 
         <Panel title="Alerts">
           <ul className="space-y-2 text-sm">
-            {data.alerts.map((a) => <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg border border-border p-3">
+            <PagedRecords rows={data.alerts} as="li" label="alerts">{(page) => page.map((a) => <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg border border-border p-3">
               <div className="min-w-0"><p className="font-semibold">{a.kind.replace(/_/g, " ")}{a.amountCents != null ? ` · ${money(a.amountCents)}` : ""}</p>
                 <p className="break-words text-xs text-muted-foreground">{when(a.at)} · {a.severity}{a.details["account"] ? ` · ${String(a.details["account"])}` : ""}{a.details["payout"] ? ` · ${String(a.details["payout"])}` : ""}</p></div>
               {a.reviewed || a.resolvedAt ? <span className="text-xs text-muted-foreground">Reviewed</span> : <button type="button" disabled={busy} onClick={() => markReviewed("integrity", a.id)} className="min-h-9 rounded-md border border-input px-2 text-xs font-semibold">Mark reviewed</button>}
-            </li>)}
+            </li>)}</PagedRecords>
             {!data.alerts.length && <EmptyPanel compact title="No alerts" />}
           </ul>
         </Panel>

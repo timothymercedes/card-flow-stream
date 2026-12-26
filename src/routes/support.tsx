@@ -7,6 +7,7 @@
  * Writes to support_tickets / support_ticket_messages (RLS enforces ownership).
  * Staff (admin/moderator/support) reply via /admin SupportInbox.
  */
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { PageTitle } from "@/components/PageKit";
 import { LifeBuoy as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -210,7 +211,7 @@ function Support() {
                 <p className="pb-panel p-4 text-center text-xs text-muted-foreground">No tickets yet. Open one above if you need help.</p>
               ) : (
                 <ul className="space-y-2">
-                  {tickets.map((t) => (
+                  <PagedRecords rows={tickets} as="li" label="tickets">{(page) => page.map((t) => (
                     <li key={t.id}>
                       <button onClick={() => setActive(t)} className="flex w-full items-center justify-between gap-2 pb-panel p-3 text-left hover:bg-muted/40">
                         <div className="min-w-0">
@@ -225,7 +226,7 @@ function Support() {
                         }`}>{t.status}</span>
                       </button>
                     </li>
-                  ))}
+                  ))}</PagedRecords>
                 </ul>
               )}
             </section>

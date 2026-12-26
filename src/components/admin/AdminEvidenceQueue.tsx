@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -55,7 +56,7 @@ export function AdminEvidenceQueue() {
         <p className="text-xs text-muted-foreground">Loading…</p>
       ) : (
         <ul className="grid sm:grid-cols-2 gap-2">
-          {rows.map((r) => (
+          <PagedRecords rows={rows} as="li" label="evidence records">{(page) => page.map((r) => (
             <li key={r.id} className="border rounded-lg p-2 text-xs bg-card">
               {r.file_url && r.mime_type?.startsWith("image/") ? (
                 <img src={r.file_url} alt="" className="w-full h-32 object-cover rounded" />
@@ -94,7 +95,7 @@ export function AdminEvidenceQueue() {
                 </div>
               </div>
             </li>
-          ))}
+          ))}</PagedRecords>
           {rows.length === 0 && (
             <li className="text-xs text-muted-foreground col-span-2">No evidence.</li>
           )}

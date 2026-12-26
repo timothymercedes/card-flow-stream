@@ -843,7 +843,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
         {inspection && <aside className="border-b border-primary/40 bg-card p-4" aria-label="Owner preview notice"><h1 className="font-bold text-primary">Owner Preview Mode — Read-Only</h1><p className="mt-1 text-sm">Team Testing only. Actual Seller Hub screens, your own records and the single authorized test shipment. No seller privileges, approval changes, financial transactions or new shipping labels. @timmy013120 remains the separate workflow test seller.</p><Link data-inspection-safe to="/admin" className="mt-2 inline-block text-sm underline">Return to Owner dashboard</Link></aside>}
         <LiveNowPill />
         {/* Header */}
-        <div className="pb-hero mb-4 flex items-start justify-between gap-3 p-4 sm:p-5">
+        <div className="pb-hero mb-3 flex flex-col gap-2 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:p-5">
           <div>
             <PageTitle icon={HeroIcon} tone="primary" title={<>Seller Hub</>} subtitle={<>Manage listings, orders, live streams, shipping & payouts</>} />
             <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
@@ -851,7 +851,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
               <span><span className="font-bold text-foreground">{inspection ? "—" : following}</span> following</span>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1.5">
+          <div className="flex flex-row flex-wrap items-center gap-1.5 whitespace-nowrap sm:flex-col sm:items-end">
             <Link to="/sell" className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">+ New Listing</Link>
             {!inspection && <StaffPortalSwitch />}
               <button data-inspection-safe onClick={() => setSection("analytics")} className="rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold">Analytics</button>

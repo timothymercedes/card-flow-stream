@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -93,7 +94,7 @@ function AdminInsuranceClaims() {
         ) : (
           <div className="space-y-2">
             {claims.length === 0 && <p className="text-sm text-muted-foreground">No claims.</p>}
-            {claims.map((c) => (
+            <PagedRecords rows={claims} as="div" label="claims">{(page) => page.map((c) => (
               <button key={c.id} onClick={() => openClaim(c)}
                 className="w-full rounded-xl border border-border bg-card p-3 text-left hover:bg-muted/30"
               >
@@ -110,7 +111,7 @@ function AdminInsuranceClaims() {
                   </p>
                 )}
               </button>
-            ))}
+            ))}</PagedRecords>
           </div>
         )}
 

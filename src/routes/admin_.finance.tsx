@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
@@ -8,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtimeChannel } from "@/lib/realtime";
 import { toast } from "sonner";
+import { ChevronDown } from "lucide-react";
 import {
   Wallet, TrendingUp, TrendingDown, Receipt, Truck, Users, Radio,
   ArrowDownToLine, RefreshCcw, Clock, CheckCircle2, AlertTriangle,
@@ -344,14 +346,17 @@ function Stat({ icon, label, value, accent, sub }: { icon: React.ReactNode; labe
   );
 }
 
-function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+/** One finance section. Long record lists pass `fold` so they open on request instead of filling the page. */
+function Section({ title, children, right, fold = false }: { title: string; children: React.ReactNode; right?: React.ReactNode; fold?: boolean }) {
+  const [open, setOpen] = useState(!fold);
   return (
-    <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-extrabold">{title}</h2>
+    <div className="rounded-xl border border-border bg-card p-3 sm:p-4" data-open={open ? "true" : "false"}>
+      <div className={`flex items-center justify-between gap-2 ${open ? "mb-2" : ""}`}>
+        {fold ? <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left"><ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" /><h2 className="truncate text-sm font-extrabold">{title}</h2></button>
+          : <h2 className="text-sm font-extrabold">{title}</h2>}
         {right}
       </div>
-      {children}
+      {open && children}
     </div>
   );
 }
@@ -631,27 +636,27 @@ function PlatformTab({ overview, ledger, payouts, onWithdraw }: any) {
         </p>
       </Section>
 
-      <Section title="Platform ledger (earnings and sales tax entries)">
+      <Section fold title="Platform ledger (earnings and sales tax entries)">
         <div className="max-h-96 overflow-y-auto">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-card text-muted-foreground">
               <tr><th className="py-1 text-left">When</th><th className="text-left">Kind</th><th className="text-right">Amount</th></tr>
             </thead>
             <tbody>
-              {ledger.map((r: any) => (
+              <PagedRecords rows={ledger} as="tr" label="entries">{(page) => page.map((r: any) => (
                 <tr key={r.id} className="border-t border-border/40">
                   <td className="py-1 text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
                   <td>{KIND_LABEL[r.kind] ?? r.kind}</td>
                   <td className={`text-right font-bold tabular-nums ${Number(r.amount_cents) < 0 ? "text-destructive" : ""}`}>{fmt(Number(r.amount_cents))}</td>
                 </tr>
-              ))}
+              ))}</PagedRecords>
               {ledger.length === 0 && <tr><td colSpan={3} className="py-3 text-center text-muted-foreground">No revenue events yet.</td></tr>}
             </tbody>
           </table>
         </div>
       </Section>
 
-      <Section title="Platform payout history">
+      <Section fold title="Platform payout history">
         <PayoutsList rows={payouts} kind="platform" />
       </Section>
     </div>
@@ -699,11 +704,11 @@ function PersonalTab({ overview, sellerPayable, orders, payouts, onWithdraw }: a
         </form>
       </Section>
 
-      <Section title="Recent personal orders">
+      <Section fold title="Recent personal orders">
         <OrdersTable rows={orders} />
       </Section>
 
-      <Section title="Personal payout history">
+      <Section fold title="Personal payout history">
         <PayoutsList rows={payouts} kind="personal" />
       </Section>
     </div>
@@ -713,10 +718,10 @@ function PersonalTab({ overview, sellerPayable, orders, payouts, onWithdraw }: a
 function PayoutsTab({ platform, personal }: { platform: any[]; personal: any[] }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <Section title="Platform payouts" right={<Banknote className="h-3 w-3 text-primary" />}>
+      <Section fold title="Platform payouts" right={<Banknote className="h-3 w-3 text-primary" />}>
         <PayoutsList rows={platform} kind="platform" />
       </Section>
-      <Section title="Personal seller payouts" right={<Wallet className="h-3 w-3 text-emerald-500" />}>
+      <Section fold title="Personal seller payouts" right={<Wallet className="h-3 w-3 text-emerald-500" />}>
         <PayoutsList rows={personal} kind="personal" />
       </Section>
     </div>
@@ -727,7 +732,7 @@ function PayoutsList({ rows, kind }: { rows: any[]; kind: "platform" | "personal
   if (!rows || rows.length === 0) return <p className="text-xs text-muted-foreground">No payouts yet.</p>;
   return (
     <ul className="max-h-80 space-y-1 overflow-y-auto text-xs">
-      {rows.map((r) => (
+      <PagedRecords rows={rows} as="li" label="payouts">{(page) => page.map((r) => (
         <li key={r.id} className="flex items-center justify-between rounded-md bg-muted/40 px-2 py-1.5">
           <div>
             <div className="font-bold tabular-nums">{fmt(Number(r.amount_cents))}</div>
@@ -738,7 +743,7 @@ function PayoutsList({ rows, kind }: { rows: any[]; kind: "platform" | "personal
           </div>
           <StatusPill status={r.status} />
         </li>
-      ))}
+      ))}</PagedRecords>
     </ul>
   );
 }
@@ -763,7 +768,7 @@ function OrdersTable({ rows }: { rows: any[] }) {
           <tr><th className="py-1 text-left">When</th><th className="text-left">Item</th><th className="text-right">Gross</th><th className="text-right">Commission</th><th className="text-right">Net</th></tr>
         </thead>
         <tbody>
-          {rows.map((o) => (
+          <PagedRecords rows={rows} as="tr" label="orders">{(page) => page.map((o) => (
             <tr key={o.id} className="border-t border-border/40">
               <td className="py-1 text-muted-foreground">{new Date(o.created_at).toLocaleDateString()}</td>
               <td className="truncate" title={o.title}>{o.title}</td>
@@ -771,7 +776,7 @@ function OrdersTable({ rows }: { rows: any[] }) {
               <td className="text-right tabular-nums text-muted-foreground">{fmt((Number(o.commission_amount) || 0) * 100)}</td>
               <td className="text-right font-bold tabular-nums text-emerald-500">{fmt((Number(o.seller_payout_amount) || 0) * 100)}</td>
             </tr>
-          ))}
+          ))}</PagedRecords>
         </tbody>
       </table>
     </div>
@@ -781,13 +786,13 @@ function OrdersTable({ rows }: { rows: any[] }) {
 function StreamsTab({ rows, loading }: { rows: any[]; loading: boolean }) {
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return (
-    <Section title="Stream revenue analytics">
+    <Section fold title="Stream revenue analytics">
       {rows.length === 0 ? <p className="text-xs text-muted-foreground">No stream sales for this period.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-muted-foreground"><tr><th className="py-1 text-left">Stream</th><th className="text-right">Orders</th><th className="text-right">Gross</th><th className="text-right">Commission</th><th className="text-right">Shipping</th></tr></thead>
             <tbody>
-              {rows.map((s) => (
+              <PagedRecords rows={rows} as="tr" label="shows">{(page) => page.map((s) => (
                 <tr key={s.stream_id} className="border-t border-border/40">
                   <td className="py-1"><Link to="/live/$id" params={{ id: s.stream_id }} className="font-bold text-primary hover:underline">{s.stream_title ?? s.stream_id.slice(0, 8)}</Link></td>
                   <td className="text-right tabular-nums">{s.order_count}</td>
@@ -795,7 +800,7 @@ function StreamsTab({ rows, loading }: { rows: any[]; loading: boolean }) {
                   <td className="text-right tabular-nums text-primary">{fmt(Number(s.commission_cents))}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{fmt(Number(s.shipping_cents))}</td>
                 </tr>
-              ))}
+              ))}</PagedRecords>
             </tbody>
           </table>
         </div>
@@ -807,13 +812,13 @@ function StreamsTab({ rows, loading }: { rows: any[]; loading: boolean }) {
 function SellersTab({ rows, loading }: { rows: any[]; loading: boolean }) {
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return (
-    <Section title="Top sellers by commission" right={<Users className="h-3 w-3 text-muted-foreground" />}>
+    <Section fold title="Top sellers by commission" right={<Users className="h-3 w-3 text-muted-foreground" />}>
       {rows.length === 0 ? <p className="text-xs text-muted-foreground">No seller activity.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-muted-foreground"><tr><th className="py-1 text-left">Seller</th><th className="text-right">Orders</th><th className="text-right">Gross</th><th className="text-right">Commission</th><th className="text-right">Paid out</th></tr></thead>
             <tbody>
-              {rows.map((s) => (
+              <PagedRecords rows={rows} as="tr" label="sellers">{(page) => page.map((s) => (
                 <tr key={s.seller_id} className="border-t border-border/40">
                   <td className="py-1">{s.username ? <Link to="/seller/$username" params={{ username: s.username }} className="font-bold text-primary hover:underline">@{s.username}</Link> : s.seller_id.slice(0, 8)}</td>
                   <td className="text-right tabular-nums">{s.order_count}</td>
@@ -821,7 +826,7 @@ function SellersTab({ rows, loading }: { rows: any[]; loading: boolean }) {
                   <td className="text-right tabular-nums text-primary">{fmt(Number(s.commission_cents))}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{fmt(Number(s.seller_payout_cents))}</td>
                 </tr>
-              ))}
+              ))}</PagedRecords>
             </tbody>
           </table>
         </div>
@@ -842,10 +847,10 @@ function RefundsTab({ ledger, overview }: any) {
         <Stat icon={<AlertTriangle className="h-3 w-3" />} label="Refund losses" value={fmt(overview?.byKind?.refund_loss?.total_cents ?? 0)} accent="text-destructive" />
         <Stat icon={<AlertTriangle className="h-3 w-3" />} label="Dispute losses" value={fmt(overview?.byKind?.dispute_loss?.total_cents ?? 0)} accent="text-destructive" />
       </div>
-      <Section title="Loss events">
+      <Section fold title="Loss events">
         {losses.length === 0 ? <p className="text-xs text-muted-foreground">No losses in this period.</p> : (
           <ul className="max-h-96 space-y-1 overflow-y-auto text-xs">
-            {losses.map((r: any) => (
+            <PagedRecords rows={losses} as="li" label="losses">{(page) => page.map((r: any) => (
               <li key={r.id} className="flex items-center justify-between rounded-md bg-muted/40 px-2 py-1.5">
                 <div>
                   <div className="font-bold">{KIND_LABEL[r.kind] ?? r.kind}</div>
@@ -853,7 +858,7 @@ function RefundsTab({ ledger, overview }: any) {
                 </div>
                 <span className="font-bold tabular-nums text-destructive">{fmt(Number(r.amount_cents))}</span>
               </li>
-            ))}
+            ))}</PagedRecords>
           </ul>
         )}
       </Section>
@@ -864,23 +869,23 @@ function RefundsTab({ ledger, overview }: any) {
 function TransactionsTab({ orders, ledger }: { orders: any[]; ledger: any[] }) {
   return (
     <div className="space-y-3">
-      <Section title="Recent revenue events" right={<Receipt className="h-3 w-3 text-muted-foreground" />}>
+      <Section fold title="Recent revenue events" right={<Receipt className="h-3 w-3 text-muted-foreground" />}>
         <div className="max-h-80 overflow-y-auto">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-card text-muted-foreground"><tr><th className="py-1 text-left">When</th><th className="text-left">Kind</th><th className="text-right">Amount</th></tr></thead>
             <tbody>
-              {ledger.map((r) => (
+              <PagedRecords rows={ledger} as="tr" label="events">{(page) => page.map((r) => (
                 <tr key={r.id} className="border-t border-border/40">
                   <td className="py-1 text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
                   <td>{KIND_LABEL[r.kind] ?? r.kind}</td>
                   <td className={`text-right font-bold tabular-nums ${Number(r.amount_cents) < 0 ? "text-destructive" : ""}`}>{fmt(Number(r.amount_cents))}</td>
                 </tr>
-              ))}
+              ))}</PagedRecords>
             </tbody>
           </table>
         </div>
       </Section>
-      <Section title="Recent personal orders" right={<ShoppingBag className="h-3 w-3 text-muted-foreground" />}>
+      <Section fold title="Recent personal orders" right={<ShoppingBag className="h-3 w-3 text-muted-foreground" />}>
         <OrdersTable rows={orders} />
       </Section>
     </div>
@@ -995,7 +1000,7 @@ function IntegrityTab() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                <PagedRecords rows={rows} as="tr" label="alerts">{(page) => page.map((r) => (
                   <tr key={r.id} className="border-t border-border/50 align-top">
                     <td className="py-1 pr-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
                     <td className="py-1 pr-2">
@@ -1030,7 +1035,7 @@ function IntegrityTab() {
                       )}
                     </td>
                   </tr>
-                ))}
+                ))}</PagedRecords>
               </tbody>
             </table>
           </div>
@@ -1188,7 +1193,7 @@ function AuditTab({ sinceDays }: { sinceDays?: number }) {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((r) => (
+                <PagedRecords rows={filtered} as="tr" label="sales">{(page) => page.map((r) => (
                   <tr key={r.id} className={`border-t border-border/40 ${r.hasDrift ? "bg-destructive/5" : ""} ${r.status === "cancelled" ? "opacity-60" : ""}`}>
                     <td className="py-1 pr-2 whitespace-nowrap font-mono text-[10px] font-bold text-primary" title={r.id}>{r.order_number ?? r.id.slice(0, 8)}</td>
                     <td className="pr-2 whitespace-nowrap text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</td>
@@ -1203,7 +1208,7 @@ function AuditTab({ sinceDays }: { sinceDays?: number }) {
                       {r.hasDrift ? fmt(r.sumDrift || r.commissionDrift || r.payoutDrift) : "—"}
                     </td>
                   </tr>
-                ))}
+                ))}</PagedRecords>
               </tbody>
             </table>
           </div>

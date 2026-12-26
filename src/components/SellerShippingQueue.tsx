@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useOwnerSellerInspection, refuseSellerInspectionWrite } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useMemo, useState } from "react";
@@ -120,7 +121,7 @@ export function SellerShippingQueue() {
     <div className="flex gap-1.5 overflow-x-auto pb-1">{STAGES.map((s) => { const Ico = s.icon, active = stage === s.key, c = counts[s.key] ?? 0; return <button data-inspection-safe key={s.key} onClick={() => setStage(s.key)} className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}><Ico className="h-3.5 w-3.5" /><span className="hidden sm:inline">{tx(s.label)}</span><span className="sm:hidden">{tx(s.short)}</span><span className="rounded-full bg-background/30 px-1.5 text-[10px]">{c}</span></button>; })}</div>
     <p className="text-[11px] text-muted-foreground">{tx("Three-business-day deadlines, carrier selection, protection, combined shipping and seller addresses are unchanged. PB Smart Scan is preparation evidence only.")}</p>
     {filtered.length === 0 && <div className="rounded-2xl border border-dashed border-border p-8 text-center"><Package className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" /><p className="text-sm font-bold">{q ? tx("No matches") : tx("Nothing in this stage")}</p></div>}
-    <ul className="space-y-2">{filtered.map((o) => {
+    <ul className="space-y-2"><PagedRecords rows={filtered} as="li" label="orders">{(page) => page.map((o) => {
       const packed = ["packed", "ready_for_dropoff", "shipped"].includes(o.prep_status);
       const shipped = shippingStage(o) === "transit" || shippingStage(o) === "delivered";
       const deadline = shippingDeadlineLabel(o.shipping_due_at);
@@ -140,7 +141,7 @@ export function SellerShippingQueue() {
         </div>}
         {shipped && <p className="mt-2 text-[10px] text-muted-foreground">{shippingStage(o) === "delivered" ? tx("Delivered {{time}}", { time: o.carrier_delivered_at ? new Date(o.carrier_delivered_at).toLocaleString() : tx("by genuine carrier update") }) : `${tx("Carrier tracking")}: ${tx(CARRIER_STEP_LABEL[carrierStep(o)])}${o.first_scan_at ? ` · ${new Date(o.first_scan_at).toLocaleString()}` : ""}`}</p>}
       </li>;
-    })}</ul>
+    })}</PagedRecords></ul>
     <PackageScanner open={!!scanner} onClose={() => { setScanner(null); void load(); }} onScanned={() => void load()} bulk={scanner?.orderId === null} orderId={scanner?.orderId ?? null} captureMode={scanner?.captureMode ?? "tracked"} />
   </div>;
 }

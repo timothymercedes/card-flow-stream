@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -62,7 +63,7 @@ export function PayoutReductionsPanel() {
       <p className="mb-2 text-[11px] text-muted-foreground">A seller's share drops to 30% or 10% only while documented refund, dispute, late-shipment or fraud grounds exist, and returns to 100% by itself. These records cannot be edited or deleted.</p>
       {data && open.length === 0 && <p className="py-3 text-center text-[11px] text-muted-foreground">No seller is reduced right now.</p>}
       <ul className="space-y-2">
-        {[...open, ...past.slice(0, 20)].map((r) => (
+        <PagedRecords rows={[...open, ...past.slice(0, 20)]} as="li" label="reductions">{(page) => page.map((r) => (
           <li key={r.id} className="rounded-lg bg-muted/40 p-2">
             <p className="text-[11px] text-muted-foreground">{r.username ? `@${r.username}` : "Seller"} · <span className="font-bold">{r.pct}%</span> · since {new Date(r.startedAt).toLocaleDateString()}{r.endedAt ? ` · ended ${new Date(r.endedAt).toLocaleDateString()}` : " · active"}</p>
             <p className="mt-1 text-xs">{r.reasons.join(". ")}</p>
@@ -102,7 +103,7 @@ export function PayoutReductionsPanel() {
               </div>
             )}
           </li>
-        ))}
+        ))}</PagedRecords>
       </ul>
 
       <div className="mt-3 rounded-lg bg-muted/40 p-2">
@@ -124,9 +125,9 @@ export function PayoutReductionsPanel() {
         <button disabled={busy} onClick={exclude} className="mt-2 rounded-md bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">{busy ? "Saving…" : "Record"}</button>
         {(data?.exclusions.length ?? 0) > 0 && (
           <ul className="mt-2 space-y-1">
-            {data!.exclusions.slice(0, 20).map((x) => (
+            <PagedRecords rows={data!.exclusions.slice(0, 20)} as="li" label="exclusions">{(page) => page.map((x) => (
               <li key={x.id} className="text-[11px] text-muted-foreground">{new Date(x.createdAt).toLocaleDateString()} · {x.username ? `@${x.username}` : "Seller"} · {x.kind} · {x.reason}{x.revokedAt ? " · withdrawn" : ""}</li>
-            ))}
+            ))}</PagedRecords>
           </ul>
         )}
       </div>

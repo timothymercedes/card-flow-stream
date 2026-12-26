@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { useCallback, useEffect, useState } from "react";
@@ -136,7 +137,7 @@ function Page() {
             <section className="space-y-2">
               <h2 className="text-sm font-bold">Waiting for a decision ({waiting.length})</h2>
               {waiting.length === 0 && <p className="text-sm text-muted-foreground">No requests are waiting.</p>}
-              {waiting.map((r) => (
+              <PagedRecords rows={waiting} as="div" label="requests">{(page) => page.map((r) => (
                 <Card key={r.id} className="space-y-2 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{r.prize_label ?? "Prize"}</p>
@@ -156,13 +157,13 @@ function Page() {
                     </>
                   )}
                 </Card>
-              ))}
+              ))}</PagedRecords>
             </section>
 
             <section className="space-y-2">
               <h2 className="text-sm font-bold">History ({decided.length})</h2>
               {decided.length === 0 && <p className="text-sm text-muted-foreground">No decisions yet.</p>}
-              {decided.map((r) => (
+              <PagedRecords rows={decided} as="div" label="decisions">{(page) => page.map((r) => (
                 <Card key={r.id} className="space-y-1 p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">{r.prize_label ?? "Prize"}</p>
@@ -174,7 +175,7 @@ function Page() {
                   <p className="text-xs text-muted-foreground">{r.reason_detail}</p>
                   {r.decision_note && <p className="text-xs">Note: {r.decision_note}</p>}
                 </Card>
-              ))}
+              ))}</PagedRecords>
             </section>
 
             {isOwner && (

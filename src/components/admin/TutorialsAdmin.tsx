@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { Trash2, Upload, Plus, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -140,7 +141,7 @@ export function TutorialsAdmin() {
       </div>
 
       <div className="space-y-2">
-        {rows.map(r => (
+        <PagedRecords rows={rows} as="div" label="tutorials">{(page) => page.map(r => (
           <div key={r.id} className="flex items-center gap-3 rounded-xl bg-card p-3">
             <div className="h-12 w-9 flex-shrink-0 overflow-hidden rounded bg-black">
               {r.thumbnail_url && <img src={r.thumbnail_url} alt="" className="h-full w-full object-cover" />}
@@ -157,7 +158,7 @@ export function TutorialsAdmin() {
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
-        ))}
+        ))}</PagedRecords>
         {rows.length === 0 && <p className="text-center text-xs text-muted-foreground py-4">No tutorials yet.</p>}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -165,7 +166,7 @@ function Money({ d }: { d: Live }) {
 function Exceptions({ d, note, busy, act }: { d: Live; note: string; busy: boolean; act: Act }) {
   const resolve = useServerFn(resolveBazaarException);
   return <section className="pb-panel space-y-3 p-4" data-testid="fulfillment-exceptions"><h2 className="font-semibold">Exceptions ({d.exceptions.length})</h2>
-    {!d.exceptions.length ? <p className="text-sm text-muted-foreground">Nothing needs a person.</p> : <ul className="divide-y divide-border">{d.exceptions.map((e) => <li key={e.id} className="space-y-2 py-3">
+    {!d.exceptions.length ? <p className="text-sm text-muted-foreground">Nothing needs a person.</p> : <ul className="divide-y divide-border"><PagedRecords rows={d.exceptions} as="li" label="exceptions">{(page) => page.map((e) => <li key={e.id} className="space-y-2 py-3">
       <p className="font-medium">{e.orderNumber} <span className="text-sm font-normal text-muted-foreground">· {when(e.createdAt)}</span></p>
       <p className="text-sm">This order {EXCEPTION_NOTICE[e.code] ?? "needs a person to look at its fulfillment."}</p>
       <p className="text-sm text-muted-foreground">{e.detail}</p>
@@ -174,16 +175,16 @@ function Exceptions({ d, note, busy, act }: { d: Live; note: string; busy: boole
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void act("Resolved. The order stays with your team.", () => resolve({ data: { exceptionId: e.id, retry: false, note } }))}>Resolved, we handle it by hand</Button>
         <Button asChild size="sm" variant="ghost"><Link to="/admin/bazaar-orders">Open orders</Link></Button>
       </div>
-    </li>)}</ul>}
+    </li>)}</PagedRecords></ul>}
   </section>;
 }
 
 function Orders({ d }: { d: Live }) {
   return <section className="pb-panel space-y-3 p-4" data-testid="fulfillment-orders"><h2 className="font-semibold">Supplier orders (latest 50)</h2>
-    {!d.orders.length ? <p className="text-sm text-muted-foreground">No order has been taken into automatic fulfillment yet.</p> : <ul className="divide-y divide-border">{d.orders.map((o) => <li key={o.id} className="space-y-1 py-3">
+    {!d.orders.length ? <p className="text-sm text-muted-foreground">No order has been taken into automatic fulfillment yet.</p> : <ul className="divide-y divide-border"><PagedRecords rows={d.orders} as="li" label="orders">{(page) => page.map((o) => <li key={o.id} className="space-y-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{o.orderNumber} · {o.supplier}</p><span className="pb-chip text-xs">{o.heldReason ? STAGE_LABEL["held"] : STAGE_LABEL[o.stage] ?? o.stage}</span></div>
       <p className="text-sm text-muted-foreground">Customer paid {formatCents(o.revenueCents)} for goods and shipping · supplier cost at checkout {formatCents(o.quotedCostCents)} · supplier charge {o.chargeCents === null ? "—" : formatCents(o.chargeCents)}{o.trackingNumber ? ` · ${o.carrier ?? "Carrier"} ${o.trackingNumber}` : ""}</p>
       {o.lastError && <p className="text-sm text-muted-foreground">Last try ({o.attempts}): {o.lastError}</p>}
-    </li>)}</ul>}
+    </li>)}</PagedRecords></ul>}
   </section>;
 }

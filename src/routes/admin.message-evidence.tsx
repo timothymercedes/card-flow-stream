@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -77,7 +78,7 @@ function Page() {
         </form>
         {note && <p className="pb-panel p-4 text-sm text-muted-foreground">{note}</p>}
         <ul className="space-y-2">
-          {(rows ?? []).map((r) => (
+          <PagedRecords rows={(rows ?? [])} as="li" label="records">{(page) => page.map((r) => (
             <li key={r.id} className="pb-panel p-3 text-sm">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                 <span className="rounded bg-muted px-1.5 py-0.5 font-bold uppercase text-foreground">{r.scope === "dm" ? "Private" : "Live chat"}</span>
@@ -94,7 +95,7 @@ function Page() {
               {r.reason && <p className="mt-1 text-xs"><span className="text-muted-foreground">Reason or category:</span> {r.reason}</p>}
               <p className="mt-1 text-[10px] text-muted-foreground">Kept until {new Date(r.retain_until).toLocaleDateString()}</p>
             </li>
-          ))}
+          ))}</PagedRecords>
         </ul>
       </div>
     </AppShell>

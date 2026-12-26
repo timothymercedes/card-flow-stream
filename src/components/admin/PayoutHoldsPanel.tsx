@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock, RefreshCw } from "lucide-react";
@@ -52,7 +53,7 @@ export function PayoutHoldsPanel() {
         <p className="text-xs text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">No payouts are on hold.</p>
-      ) : rows.map((r) => (
+      ) : <PagedRecords rows={rows} as="div" label="holds">{(page) => page.map((r) => (
         <div key={r.order_id} className="rounded-xl border border-border bg-card p-3 text-xs">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <p className="min-w-0 truncate font-semibold">{r.title ?? "Order"}</p>
@@ -79,7 +80,7 @@ export function PayoutHoldsPanel() {
             >Release</button>
           </div>
         </div>
-      ))}
+      ))}</PagedRecords>}
     </section>
   );
 }

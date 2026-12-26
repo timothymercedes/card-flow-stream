@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { StorageImage } from '@/components/StorageMedia';
 /**
@@ -90,7 +91,7 @@ export function SellerOffersInbox() {
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-bold">{tx("Incoming offers ({{count}})", { count: rows.length })}</h3>
-      {rows.map((r) => {
+      <PagedRecords rows={rows} as="div" label="offers">{(page) => page.map((r) => {
         const aq = r.auction_queue;
         const isActive = (r.status === "pending" || r.status === "countered") &&
           r.payment_status === "authorized" &&
@@ -174,7 +175,7 @@ export function SellerOffersInbox() {
             )}
           </div>
         );
-      })}
+      })}</PagedRecords>
 
       {counterFor && (
         <CounterOfferDialog

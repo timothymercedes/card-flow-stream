@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -95,7 +96,7 @@ export function AdminDisputesQueue({ openOnly = false }: { openOnly?: boolean } 
         <p className="text-xs text-muted-foreground">Loading…</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => (
+          <PagedRecords rows={rows} as="li" label="disputes">{(page) => page.map((r) => (
             <li key={r.id} className="border rounded-lg p-3 text-xs space-y-1 bg-card">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold">{disputeNumber(r.id)}</span>
@@ -158,7 +159,7 @@ export function AdminDisputesQueue({ openOnly = false }: { openOnly?: boolean } 
               )}
               <p className="text-[10px] text-muted-foreground">Response periods, evidence deadlines, appeals and the Owner’s final decision are enforced by the dispute rules themselves; a step they do not allow is refused.</p>
             </li>
-          ))}
+          ))}</PagedRecords>
           {rows.length === 0 && <li className="text-xs text-muted-foreground">No disputes.</li>}
         </ul>
       )}

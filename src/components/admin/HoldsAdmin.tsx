@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -135,7 +136,7 @@ export function HoldsAdmin() {
           <p className="text-xs text-muted-foreground">No seller trust rows yet.</p>
         ) : (
           <div className="space-y-2">
-            {trusts.map((t) => {
+            <PagedRecords rows={trusts} as="div" label="sellers">{(page) => page.map((t) => {
               const effectivePct = t.manual_override_pct ?? t.instant_release_pct;
               return (
                 <div key={t.user_id} className="rounded-xl border border-border bg-card p-3 text-xs">
@@ -171,7 +172,7 @@ export function HoldsAdmin() {
                   </div>
                 </div>
               );
-            })}
+            })}</PagedRecords>
           </div>
         )
       ) : view === "recoveries" ? (
@@ -179,7 +180,7 @@ export function HoldsAdmin() {
           <p className="text-xs text-muted-foreground">No automatic deductions yet.</p>
         ) : (
           <div className="space-y-2">
-            {recoveries.map((r) => (
+            <PagedRecords rows={recoveries} as="div" label="recoveries">{(page) => page.map((r) => (
               <div key={r.id} className="rounded-xl border border-border bg-card p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 font-bold capitalize">
@@ -196,14 +197,14 @@ export function HoldsAdmin() {
                 </div>
                 {r.reference_id ? <code className="mt-1 block truncate text-[10px] text-muted-foreground">ref: {r.reference_id}</code> : null}
               </div>
-            ))}
+            ))}</PagedRecords>
           </div>
         )
       ) : holds.length === 0 ? (
         <p className="text-xs text-muted-foreground">No holds.</p>
       ) : (
         <div className="space-y-2">
-          {holds.map((h) => (
+          <PagedRecords rows={holds} as="div" label="holds">{(page) => page.map((h) => (
             <div key={h.id} className="rounded-xl border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -236,7 +237,7 @@ export function HoldsAdmin() {
                 )}
               </div>
             </div>
-          ))}
+          ))}</PagedRecords>
         </div>
       )}
     </div>

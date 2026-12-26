@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { feePct } from "@/lib/approvedFeeSchedule";
 import { INTRO_PROMO_CAP_CENTS, INTRO_PROMO_DAYS, INTRO_PROMO_MIN_SALES, INTRO_PROMO_RATE } from "@/lib/introPromotion";
 import { useEffect, useState } from "react";
@@ -62,7 +63,7 @@ export function PromotionAbusePanel() {
           <thead className="text-muted-foreground"><tr><th className="py-1">Seller</th><th>Status</th><th>Approved</th><th>First sale</th><th>{INTRO_PROMO_DAYS} days end</th><th>Paid sales</th><th>Delivered</th><th>On the way</th><th>Left</th><th /></tr></thead>
           <tbody>
             {data?.enrollments.length === 0 && <tr><td colSpan={10} className="py-3 text-center text-muted-foreground">No enrollments yet.</td></tr>}
-            {(data?.enrollments ?? []).map((e) => (
+            <PagedRecords rows={(data?.enrollments ?? [])} as="tr" label="enrollments">{(page) => page.map((e) => (
               <tr key={e.id} className="border-t border-border">
                 <td className="py-1.5">{e.username ? `@${e.username}` : "Deleted account"}{e.linkedAccounts > 0 && <span className="text-muted-foreground"> +{e.linkedAccounts}</span>}</td>
                 <td className="capitalize">{e.status.replace(/_/g, " ")}</td>
@@ -74,7 +75,7 @@ export function PromotionAbusePanel() {
                   {e.status === "revoked" && !e.activatedAt && <button disabled={busy} onClick={() => { const n = askNote("Why reinstate?"); if (n) void run(() => setStatus({ data: { id: e.id, status: "eligible", note: n } }), "Reinstated"); }} className="font-bold text-primary">Reinstate</button>}
                 </td>
               </tr>
-            ))}
+            ))}</PagedRecords>
           </tbody>
         </table>
       </div>
@@ -84,7 +85,7 @@ export function PromotionAbusePanel() {
           <p className="text-[11px] font-bold">Possibly linked accounts ({openLinks.length} open)</p>
           {openLinks.length === 0 && <p className="py-2 text-[11px] text-muted-foreground">Nothing to review.</p>}
           <ul className="space-y-2">
-            {openLinks.map((l) => (
+            <PagedRecords rows={openLinks} as="li" label="links">{(page) => page.map((l) => (
               <li key={l.id} className="rounded-lg bg-muted/40 p-2 text-[11px]">
                 <p className="font-semibold">@{l.a} ↔ @{l.b} <span className="font-normal text-muted-foreground">· {l.context}</span></p>
                 <p className="text-muted-foreground">{l.reasons.map((r) => REASONS[r] ?? r).join(", ")}</p>
@@ -93,14 +94,14 @@ export function PromotionAbusePanel() {
                   <button disabled={busy} onClick={() => { const n = askNote("Why are these the same person?"); if (n) void run(() => resolveLink({ data: { id: l.id, status: "confirmed_duplicate", note: n } }), "Confirmed duplicate"); }} className="rounded-md bg-destructive/15 px-2 py-0.5 font-bold text-destructive">Same person</button>
                 </div>
               </li>
-            ))}
+            ))}</PagedRecords>
           </ul>
         </div>
         <div>
           <p className="text-[11px] font-bold">Sign-in & account alerts ({openEvents.length} open)</p>
           {openEvents.length === 0 && <p className="py-2 text-[11px] text-muted-foreground">No open alerts.</p>}
           <ul className="space-y-2">
-            {openEvents.slice(0, 30).map((ev) => (
+            <PagedRecords rows={openEvents} as="li" label="alerts">{(page) => page.map((ev) => (
               <li key={ev.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg bg-muted/40 p-2 text-[11px]">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{ev.username ? `@${ev.username}` : "Member"} · {ev.event.replace(/_/g, " ")}{ev.country ? ` (${ev.country})` : ""}</p>
@@ -108,7 +109,7 @@ export function PromotionAbusePanel() {
                 </div>
                 <button disabled={busy} onClick={() => { const n = askNote("Resolution note:"); if (n) void run(() => resolveEvent({ data: { id: ev.id, note: n } }), "Resolved"); }} className="shrink-0 font-bold text-primary">Resolve</button>
               </li>
-            ))}
+            ))}</PagedRecords>
           </ul>
         </div>
       </div>
@@ -117,7 +118,7 @@ export function PromotionAbusePanel() {
         <details className="text-[11px]">
           <summary className="cursor-pointer font-bold">Promotion decision history</summary>
           <ul className="mt-1 space-y-1">
-            {data!.history.map((h) => <li key={h.id} className="text-muted-foreground">{new Date(h.createdAt).toLocaleString()} · {h.action.replace(/_/g, " ")} · {h.username ? `@${h.username}` : "—"} by {h.actor ? `@${h.actor}` : "staff"}{h.note ? ` — ${h.note}` : ""}</li>)}
+            <PagedRecords rows={data!.history} as="li" label="decisions">{(page) => page.map((h) => <li key={h.id} className="text-muted-foreground">{new Date(h.createdAt).toLocaleString()} · {h.action.replace(/_/g, " ")} · {h.username ? `@${h.username}` : "—"} by {h.actor ? `@${h.actor}` : "staff"}{h.note ? ` — ${h.note}` : ""}</li>)}</PagedRecords>
           </ul>
         </details>
       )}

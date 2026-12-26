@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,8 +98,8 @@ function Page() {
 
         {d?.active && (d.cases.length === 0
           ? <Card className="p-4 text-sm">No buyer is waiting to be repaid another way.</Card>
-          : d.cases.map((c) => <RefundRepaymentCard key={c.caseKey} c={c} viewerId={d.viewerId}
-              onRecord={(e) => recordM.mutateAsync(e).then(done, fail)} onConfirm={(k) => confirmM.mutateAsync(k).then(done, fail)} />))}
+          : <PagedRecords rows={d.cases} as="div" label="cases">{(page) => page.map((c) => <RefundRepaymentCard key={c.caseKey} c={c} viewerId={d.viewerId}
+              onRecord={(e) => recordM.mutateAsync(e).then(done, fail)} onConfirm={(k) => confirmM.mutateAsync(k).then(done, fail)} />)}</PagedRecords>)}
 
         <Card className="p-4 text-sm">
           <h2 className="font-semibold">Before repaying a buyer</h2>

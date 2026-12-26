@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -61,7 +62,7 @@ function QueuePage() {
     {isAdmin.data === true && <p className="text-sm"><Link to="/admin/owner/bazaar-fulfillment" className="text-primary">Automatic fulfillment (Owner)</Link></p>}
     {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
       : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
-      : <ul className="divide-y divide-border border-t border-border">{queue.data.map((o) => <li key={o.id} className="space-y-2 py-4">
+      : <ul className="divide-y divide-border border-t border-border"><PagedRecords rows={queue.data} as="li" label="orders">{(page) => page.map((o) => <li key={o.id} className="space-y-2 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{o.order_number} · {formatCents(o.total_cents)} <span data-testid="bazaar-order-kind" className="pb-chip ml-1 text-xs font-normal">{o.environment === "live" ? "Real payment" : "Test payment"}</span></p><p className="text-sm text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · tax {formatCents(o.tax_cents)} ({o.tax_jurisdiction}) · {o.shipping_name}, {o.shipping_city} {o.shipping_region} {o.shipping_postal_code}</p></div>
           <div className="flex flex-wrap gap-2">{o.status === "awaiting_fulfillment_approval" && <Button onClick={() => void onApprove(o.id)}>Approve fulfillment</Button>}
             {o.status === "fulfillment_authorized" && <Button onClick={() => void onShip(o.id)}>Mark shipped</Button>}
@@ -71,6 +72,6 @@ function QueuePage() {
           {o.status === "paid_inventory_exception" && <span className="text-sm font-semibold text-destructive">Needs manual inventory review</span>}</div>
         {(() => { const back = (o.bazaar_order_refunds ?? []).filter((r) => r.state === "confirmed").reduce((t, r) => t + r.amount_cents, 0); const sh = Array.isArray(o.bazaar_order_shipments) ? o.bazaar_order_shipments[0] : o.bazaar_order_shipments; return <>{back > 0 && <p className="text-sm font-semibold">Returned to buyer: {formatCents(back)}</p>}{sh && <p className="text-sm text-muted-foreground">Shipped with {sh.carrier} · {sh.tracking_number}</p>}</>; })()}
         <ul className="text-sm">{o.bazaar_order_items.map((i) => { const f = i.bazaar_order_item_fulfillments; return <li key={i.id}>{i.title} ({i.variant_label}) ×{i.quantity} — {formatCents(i.line_total_cents)}{f ? ` · CJ ${f.supplier_variant_ref} · cost ${formatCents((f.supplier_unit_cost_cents ?? 0) + (f.supplier_shipping_cents ?? 0))}/unit · ${f.status}` : ""}</li>; })}</ul>
-      </li>)}</ul>}
+      </li>)}</PagedRecords></ul>}
   </div></AppShell>;
 }

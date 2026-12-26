@@ -3551,5 +3551,12 @@
   "Label saved to this device.": "Etiqueta guardada en este dispositivo.",
   "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Esta ventana de vista previa no puede mostrar una etiqueta, así que se envió a tus descargas. Para imprimirla directamente, abre el sitio en su propia pestaña.",
   "Postage refund confirmed.": "Reembolso del franqueo confirmado.",
-  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Reembolso del franqueo solicitado. La etiqueta sigue disponible; no compres franqueo de reemplazo hasta que el transportista confirme el reembolso."
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Reembolso del franqueo solicitado. La etiqueta sigue disponible; no compres franqueo de reemplazo hasta que el transportista confirme el reembolso.",
+  "Search this list": "Buscar en esta lista",
+  "Search this list ({{count}})": "Buscar en esta lista ({{count}})",
+  "Priority order": "Orden de prioridad",
+  "Nothing in this list matches “{{query}}”.": "Nada en esta lista coincide con «{{query}}».",
+  "{{from}}–{{to}} of {{total}}": "{{from}}–{{to}} de {{total}}",
+  "Per page": "Por página",
+  "{{count}} per page": "{{count}} por página"
 }

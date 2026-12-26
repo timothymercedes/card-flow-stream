@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useMemo, useState, useCallback } from "react";
@@ -555,7 +556,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
             {tx("Cancelled, refunded, and awaiting-payment orders. Kept permanently for your records and excluded from Gross / Net totals.")}
           </p>
           {archivedOrders.length === 0 && <p className="text-xs text-muted-foreground">{tx("No archived orders.")}</p>}
-          {archivedOrders.map((o) => {
+          <PagedRecords rows={archivedOrders} as="div" label="orders">{(page) => page.map((o) => {
             const lc = getLifecycle(o);
             const gross = Number(o.amount || 0);
             return (
@@ -579,7 +580,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
                 <p className="mt-1 text-[10px] text-muted-foreground">{tx("Tap for full details")}{isStaff ? ` (${tx("shipping address visible")})` : ""}</p>
               </button>
             );
-          })}
+          })}</PagedRecords>
         </div>
       )}
 
@@ -589,7 +590,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
           {payouts.length === 0 && recoveries.length === 0 && (
             <p className="text-xs text-muted-foreground">{tx("No payouts or deductions yet.")}</p>
           )}
-          {payouts.filter(p => !focusPayoutId || p.id === focusPayoutId).map((p) => (
+          <PagedRecords rows={payouts.filter(p => !focusPayoutId || p.id === focusPayoutId)} as="div" label="payouts">{(page) => page.map((p) => (
             <div id={`payout-${p.id}`} key={p.id} className="rounded-xl bg-card p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold">{fmt(p.amount_cents / 100)}</span>
@@ -605,11 +606,11 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
               </p>
               {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{memberErrorText(p.failure_reason)}</p>}
             </div>
-          ))}
+          ))}</PagedRecords>
           {recoveries.length > 0 && (
             <p className="px-1 pt-3 text-[11px] font-bold uppercase text-muted-foreground">{tx("Automatic deductions")}</p>
           )}
-          {recoveries.map((r) => (
+          <PagedRecords rows={recoveries} as="div" label="deductions">{(page) => page.map((r) => (
             <div key={r.id} className="rounded-xl bg-card p-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-bold capitalize">{r.source}</span>
@@ -622,7 +623,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
                 <div><span className="text-muted-foreground">{tx("Still owed")}</span><div className="font-bold">{fmt(r.remaining_owed_cents/100)}</div></div>
               </div>
             </div>
-          ))}
+          ))}</PagedRecords>
         </div>
       )}
 
@@ -758,7 +759,7 @@ function CategoryDrillModal({
             <p className="text-xs text-muted-foreground">{tx("Nothing here yet.")}</p>
           ) : (
             <ul className="space-y-1.5">
-              {bucket.orders.map((o) => {
+              <PagedRecords rows={bucket.orders} as="li" label="orders">{(page) => page.map((o) => {
                 const b = breakdownById.get(o.id);
                 const lc = getLifecycle(o);
                 const buyer = buyerNames[o.buyer_id];
@@ -784,7 +785,7 @@ function CategoryDrillModal({
                     </button>
                   </li>
                 );
-              })}
+              })}</PagedRecords>
             </ul>
           )}
         </div>

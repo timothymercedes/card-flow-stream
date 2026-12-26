@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -195,12 +196,12 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
         <section data-testid="test-records" className="pb-panel min-w-0 p-4 sm:p-5">
           {panelHead(FileCheck2, "Test records — not counted", "Kept permanently, apart from your team")}
           <p className="mt-2 text-sm text-muted-foreground">{TEST_RECORD_NOTE} The hours below are not part of any figure above or of anyone's lifetime hours.</p>
-          <ul className="mt-2 divide-y divide-border">{tests.map((p) => { const s = sumDays(testRows, baseFrom, today, p.id); return (
+          <ul className="mt-2 divide-y divide-border"><PagedRecords rows={tests} as="li" label="test records">{(page) => page.map((p) => { const s = sumDays(testRows, baseFrom, today, p.id); return (
             <li key={p.id} data-testid="test-record-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
               <div className="min-w-0"><p className="truncate text-sm font-bold">{personLabel(p)}</p><p className="text-xs text-muted-foreground">{s.shifts} test shift{s.shifts === 1 ? "" : "s"} · {formatHM(s.working)} recorded, not counted</p></div>
               <Button variant="outline" className="min-h-11" onClick={() => setViewing(p.id)}><Eye className="h-4 w-4" />View record</Button>
             </li>
-          ); })}</ul>
+          ); })}</PagedRecords></ul>
         </section>
       )}
 
@@ -215,7 +216,7 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
       <section data-testid="correction-history" className="pb-panel min-w-0 p-4 sm:p-5">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">{panelHead(FileCheck2, "Correction history", "Every request, with who decided it and when")}
           <select aria-label="Show corrections" value={history} onChange={(e) => setHistory(e.target.value as typeof history)} className="min-h-11 rounded-md border border-input bg-background px-3 text-sm"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
-        {shownHistory.length ? <ul className="mt-1 divide-y divide-border">{shownHistory.map((c) => { const d = c.status === "pending" ? (c.staff_id === viewerId ? "the independent reviewer" : "you") : c.decider_username ? `@${c.decider_username}` : undefined; return <CorrectionHistoryRow key={c.id} c={c} {...(d ? { decider: d } : {})} />; })}</ul> : emptyNote(history === "all" ? "No correction requests yet." : `No ${history} correction requests.`)}
+        {shownHistory.length ? <ul className="mt-1 divide-y divide-border"><PagedRecords rows={shownHistory} as="li" label="corrections">{(page) => page.map((c) => { const d = c.status === "pending" ? (c.staff_id === viewerId ? "the independent reviewer" : "you") : c.decider_username ? `@${c.decider_username}` : undefined; return <CorrectionHistoryRow key={c.id} c={c} {...(d ? { decider: d } : {})} />; })}</PagedRecords></ul> : emptyNote(history === "all" ? "No correction requests yet." : `No ${history} correction requests.`)}
         <p className="mt-2 text-xs text-muted-foreground">Requests and decisions are permanent. They cannot be edited or deleted, and the times first recorded are always kept.</p>
       </section>
       </div>

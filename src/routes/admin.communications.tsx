@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { GroupSizeLimit } from "@/components/messaging/GroupInbox";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -110,10 +111,10 @@ function Page() {
       <Card className="space-y-3 p-4">
         <p className="text-sm font-bold">Reported calling abuse</p>
         {!data.open_reports.length && <p className="text-sm text-muted-foreground">No open reports.</p>}
-        {data.open_reports.map(r => <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-border p-3 text-sm">
+        <PagedRecords rows={data.open_reports} as="div" label="reports">{(page) => page.map(r => <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-border p-3 text-sm">
           <div className="min-w-0"><p className="font-semibold">@{r.reporter ?? "member"} reported @{r.reported ?? "member"}</p><p className="[overflow-wrap:anywhere]">{r.reason}</p><p className="text-[11px] text-muted-foreground">{new Date(r.created_at).toLocaleString()}</p></div>
           <Button size="sm" variant="outline" className="min-h-10" onClick={() => void act("staff_review_private_call_report", r.id, "Marked as reviewed")}>Mark reviewed</Button>
-        </div>)}
+        </div>)}</PagedRecords>
       </Card>
 
       <Card className="space-y-3 p-4">
@@ -124,20 +125,20 @@ function Page() {
           <label className="text-xs font-semibold sm:col-span-2">Reason (kept on file)<input value={reason} onChange={e => setReason(e.target.value)} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm" /></label>
         </div>
         <Button variant="outline" className="min-h-11" disabled={who.trim().length < 2 || reason.trim().length < 3} onClick={() => void restrict()}>Restrict calling for this member</Button>
-        {data.restrictions.map(r => <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-border p-3 text-sm">
+        <PagedRecords rows={data.restrictions} as="div" label="restrictions">{(page) => page.map(r => <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-lg border border-border p-3 text-sm">
           <div className="min-w-0"><p className="font-semibold">@{r.username ?? "member"}</p><p className="[overflow-wrap:anywhere]">{r.reason}</p><p className="text-[11px] text-muted-foreground">{r.until ? `Until ${new Date(r.until).toLocaleString()}` : "Until lifted"}</p></div>
           <Button size="sm" variant="outline" className="min-h-10" onClick={() => void act("staff_lift_private_call_restriction", r.id, "Restriction lifted")}>Lift</Button>
-        </div>)}
+        </div>)}</PagedRecords>
         {!data.restrictions.length && <p className="text-sm text-muted-foreground">No member's calling is restricted.</p>}
       </Card>
 
       {data.is_owner && <Card className="space-y-2 p-4">
         <p className="text-sm font-bold">Permanent record of limit changes</p>
         {!data.changes.length && <p className="text-sm text-muted-foreground">No changes yet. The approved limits are in use: 10 minutes, 4-hour cooldown, 8 people.</p>}
-        {data.changes.map(c => <div key={c.id} className="rounded-lg border border-border p-3 text-sm">
+        <PagedRecords rows={data.changes} as="div" label="changes">{(page) => page.map(c => <div key={c.id} className="rounded-lg border border-border p-3 text-sm">
           <p className="font-semibold">@{c.by ?? "owner"} · {new Date(c.changed_at).toLocaleString()}</p>
           <p className="text-xs text-muted-foreground">{Object.keys(LABELS).filter(k => c.before[k] !== c.after[k]).map(k => `${LABELS[k]}: ${String(c.before[k])} → ${String(c.after[k])}`).join(" · ")}</p>
-        </div>)}
+        </div>)}</PagedRecords>
       </Card>}
     </div>
   </AppShell>;

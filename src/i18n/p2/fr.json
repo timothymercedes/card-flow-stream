@@ -3584,5 +3584,12 @@
   "Label saved to this device.": "Étiquette enregistrée sur cet appareil.",
   "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Cette fenêtre d'aperçu ne peut pas afficher une étiquette ; elle a donc été envoyée dans vos téléchargements. Pour l'imprimer directement, ouvrez le site dans son propre onglet.",
   "Postage refund confirmed.": "Remboursement de l’affranchissement confirmé.",
-  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Remboursement de l’affranchissement demandé. L’étiquette reste disponible ; n’achetez pas d’affranchissement de remplacement tant que le transporteur n’a pas confirmé le remboursement."
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Remboursement de l’affranchissement demandé. L’étiquette reste disponible ; n’achetez pas d’affranchissement de remplacement tant que le transporteur n’a pas confirmé le remboursement.",
+  "Search this list": "Rechercher dans cette liste",
+  "Search this list ({{count}})": "Rechercher dans cette liste ({{count}})",
+  "Priority order": "Ordre de priorité",
+  "Nothing in this list matches “{{query}}”.": "Rien dans cette liste ne correspond à « {{query}} ».",
+  "{{from}}–{{to}} of {{total}}": "{{from}}–{{to}} sur {{total}}",
+  "Per page": "Par page",
+  "{{count}} per page": "{{count}} par page"
 }

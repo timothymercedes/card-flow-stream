@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -53,7 +54,7 @@ export function AuditLogsAdmin() {
         <p className="text-sm text-muted-foreground">No audit events yet.</p>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card/40">
-          {rows.map((r) => (
+          <PagedRecords rows={rows} as="li" label="entries">{(page) => page.map((r) => (
             <li key={r.id} className="p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-primary">{r.action}</span>
@@ -71,7 +72,7 @@ export function AuditLogsAdmin() {
                 </pre>
               )}
             </li>
-          ))}
+          ))}</PagedRecords>
         </ul>
       )}
     </div>

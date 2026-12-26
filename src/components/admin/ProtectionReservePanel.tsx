@@ -1,3 +1,4 @@
+import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -117,7 +118,7 @@ export function ProtectionReservePanel() {
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="text-muted-foreground"><tr><th className="py-1.5 pr-3">Date</th><th className="pr-3">Entry</th><th className="pr-3">Reserve</th><th className="pr-3">Funded money</th><th className="pr-3">Share</th><th>Details</th></tr></thead>
               <tbody>
-                {data.entries.slice(0, 300).map((e) => (
+                <PagedRecords rows={data.entries} as="tr" label="entries">{(page) => page.map((e) => (
                   <tr key={e.id} className="border-t border-border/60">
                     <td className="py-1.5 pr-3 tabular-nums">{new Date(e.created_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</td>
                     <td className="pr-3 font-semibold">{reserveEntryLabel(e.entry_kind)}{e.category ? ` · ${e.category.replace("_", " ")}` : ""}</td>
@@ -126,7 +127,7 @@ export function ProtectionReservePanel() {
                     <td className="pr-3">{e.allocation_bps == null ? "—" : `${bpsToPercent(e.allocation_bps)}%`}</td>
                     <td className="max-w-[18rem] truncate text-muted-foreground">{e.note ?? e.reference ?? (e.order_id ? `Order ${e.order_id.slice(0, 8)}` : "—")}</td>
                   </tr>
-                ))}
+                ))}</PagedRecords>
               </tbody>
             </table>
           </div>
@@ -136,7 +137,7 @@ export function ProtectionReservePanel() {
       {data.history.length > 0 && (
         <section className="pb-panel p-4">
           <h2 className="text-sm font-extrabold">Setting changes</h2>
-          <ul className="mt-2 space-y-1 text-xs">{data.history.map((h) => <li key={h.id}><span className="tabular-nums text-muted-foreground">{new Date(h.changed_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}</span> · {h.old_bps == null ? "—" : `${bpsToPercent(h.old_bps)}%`} → {h.new_bps == null ? "—" : `${bpsToPercent(h.new_bps)}%`}{!h.old_active_from && h.new_active_from ? " · switched on" : ""} · {h.reason}</li>)}</ul>
+          <ul className="mt-2 space-y-1 text-xs"><PagedRecords rows={data.history} as="li" label="changes">{(page) => page.map((h) => <li key={h.id}><span className="tabular-nums text-muted-foreground">{new Date(h.changed_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}</span> · {h.old_bps == null ? "—" : `${bpsToPercent(h.old_bps)}%`} → {h.new_bps == null ? "—" : `${bpsToPercent(h.new_bps)}%`}{!h.old_active_from && h.new_active_from ? " · switched on" : ""} · {h.reason}</li>)}</PagedRecords></ul>
         </section>
       )}
       <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Reserve money is PullBid Live's own. It is kept apart from buyer payments, seller earnings, pending payouts, sales tax and operating revenue, and every entry is permanent.</p>
