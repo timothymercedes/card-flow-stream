@@ -15,7 +15,7 @@ import {
 import { csvCell } from "@/lib/csvSafe";
 import { getSellerPayableFn, getSellerTrustFn } from "@/lib/payouts.functions";
 import { useWithdrawalRequest } from "@/hooks/useWithdrawalRequest";
-import { orderIsRealizedSale, sellerOrderMoney } from "@/lib/sellerOrderMoney";
+import { orderIsRealizedSale, orderWasPaid, sellerSalesSummary, sellerOrderMoney } from "@/lib/sellerOrderMoney";
 import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -225,14 +225,14 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
       const [p, t] = await Promise.all([getPayable({}), getTrust({})]);
       setServerPayable(p as any);
       setTrust(t as any);
-    } catch { /* fall back to client math */ }
+    } catch { setServerPayable(null); }
   }, [user, getPayable, getTrust]);
 
   useEffect(() => { load(); }, [load]);
 
   const refreshPayable = useCallback(async () => {
     if (inspection) return;
-    try { setServerPayable((await getPayable({})) as any); } catch { /* keep last values */ }
+    try { setServerPayable((await getPayable({})) as any); } catch { setServerPayable(null); }
   }, [getPayable]);
 
   useEffect(() => {
@@ -269,6 +269,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     return m;
   }, [recoveries]);
 
+  const paidOrders = useMemo(() => orders.filter(orderWasPaid), [orders]);
   const activeOrders = useMemo(() => orders.filter((o) => !isArchivedOrder(o)), [orders]);
   const archivedOrders = useMemo(
     () => orders.filter(isArchivedOrder).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)),
@@ -285,7 +286,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     const m = new Map<string, ReturnType<typeof computeBreakdown>>();
     [...activeOrders, ...archivedOrders].forEach((o) => m.set(o.id, computeBreakdown(o, recoveryByRef)));
     return m;
-  }, [activeOrders, archivedOrders, recoveryByRef]);
+  }, [paidOrders, activeOrders, archivedOrders, recoveryByRef]);
 
   const processingPayoutCents = useMemo(
     () => payouts.filter((p) => p.status === "requested" || p.status === "processing")
@@ -301,12 +302,14 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     });
     const owed = (hold?.balance_owed_cents ?? 0) / 100;
     const processingPayout = processingPayoutCents / 100;
-    const available = serverPayable ? serverPayable.available_cents / 100 : 0;
+    const sales = sellerSalesSummary(orders, PLATFORM_FEE);
+    gross = sales.grossPaid; net = sales.earnings;
+    const available = serverPayable ? serverPayable.payable_cents / 100 : 0;
     const pending = serverPayable ? serverPayable.pending_cents / 100 : 0;
-    const locked = serverPayable ? serverPayable.locked_cents / 100 : 0;
+    const locked = serverPayable ? serverPayable.on_hold_cents / 100 : 0;
     return { gross, platformFee, processingFee, shipping, promo, refund, recovery, net,
              available, pending, locked, owed, processingPayout };
-  }, [breakdowns, hold, processingPayoutCents, serverPayable]);
+  }, [breakdowns, orders, hold, processingPayoutCents, serverPayable]);
 
   // ----- Build category buckets -----
   const buckets = useMemo(() => {
@@ -319,7 +322,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
       return lc === "Chargeback Open" || lc === "Chargeback Lost" || lc === "Admin Review";
     });
     return {
-      gross: { orders: activeOrders, value: totals.gross },
+      gross: { orders: paidOrders, value: totals.gross },
       net: { orders: activeOrders, value: totals.net },
       available: { orders: [], value: totals.available },
       pending_payout: { orders: [], value: totals.processingPayout },
@@ -329,7 +332,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
       disputes: { orders: disputesList, value: disputesList.reduce((s, o) => s + Number(o.amount || 0), 0) },
       reserve: { orders: [], value: totals.locked },
     } as Record<CategoryKey, { orders: Order[]; value: number }>;
-  }, [activeOrders, archivedOrders, totals]);
+  }, [paidOrders, activeOrders, archivedOrders, totals]);
 
   function downloadCsv() {
     const rows = [
@@ -367,11 +370,12 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
   return (
     <div className="space-y-3">
       {inspection && <p role="status">Authorized test-order ledger only. Account balances, trust, reserves and payout history are not loaded in inspection; unavailable figures are not zero.</p>}
+      {!inspection && !serverPayable && <p role="status" className="rounded-xl border border-border p-3 text-sm text-muted-foreground">Withdrawal figures are unavailable. <button type="button" className="min-h-11 text-primary underline" onClick={() => { void refreshPayable(); }}>Try again</button></p>}
       {/* Hero: Available to withdraw */}
       <div className="rounded-2xl bg-gradient-to-br from-primary/15 to-primary/5 p-4">
         {!requestsEnabled && <p role="status" className="mb-3 text-sm text-muted-foreground">{tx("Withdrawals are unavailable here. No payout will be requested.")}</p>}
         <p className="text-[11px] uppercase text-muted-foreground">{tx("Available to withdraw")}</p>
-        <p className="text-3xl font-bold text-primary">{inspection ? "—" : fmt(displayPayable)}</p>
+        <p className="text-3xl font-bold text-primary">{inspection || !serverPayable ? "—" : fmt(displayPayable)}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">
           {tx("No PullBid minimum · Stripe limits apply")}
           {hold ? ` · ${tx("{{amount}} owed will be auto-deducted", { amount: fmt(totals.owed) })}` : ""}
@@ -466,11 +470,11 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
               hint={tx("Before fees & refunds")} icon={<DollarSign className="h-4 w-4" />} onClick={setDrillCategory} />
             <CategoryCard k="net" label={tx("Net Earnings")} value={fmt(totals.net)} count={buckets.net.orders.length}
               hint={tx("After fees & refunds")} icon={<TrendingUp className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
-            <CategoryCard k="available" label={tx("Available Balance")} value={inspection ? "—" : fmt(totals.available)}
+            <CategoryCard k="available" label={tx("Available Balance")} value={inspection || !serverPayable ? "—" : fmt(totals.available)}
               hint={tx("Ready to withdraw")} icon={<Wallet className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
             <CategoryCard k="pending_payout" label={tx("Pending Payouts")} value={inspection ? "—" : fmt(totals.processingPayout)}
               hint={tx("In-flight transfers")} icon={<ArrowDownToLine className="h-4 w-4" />} onClick={setDrillCategory} />
-            <CategoryCard k="reserve" label={tx("Held Reserve")} value={inspection ? "—" : fmt(totals.locked)}
+            <CategoryCard k="reserve" label={tx("Held Reserve")} value={inspection || !serverPayable ? "—" : fmt(totals.locked)}
               hint={tx("Pending delivery / disputes")} icon={<Lock className="h-4 w-4" />} onClick={setDrillCategory} />
             <CategoryCard k="awaiting_payment" label={tx("Awaiting Payment")} value={fmt(buckets.awaiting_payment.value)}
               count={buckets.awaiting_payment.orders.length} hint={tx("Buyer hasn't paid yet")} icon={<Hourglass className="h-4 w-4" />}

@@ -19,3 +19,19 @@ export function csvCell(v: unknown): string {
   const text = String(v ?? '');
   return `"${(/^[\s]*[=+\-@]/.test(text) ? "'" : '') + text.replaceAll('"', '""')}"`;
 }
+
+/** Fill one bounded numbered page despite a lower API cap; the total always comes from the matching count. */
+export async function readCountedPage<T>(make: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown; count: number | null }>, offset: number, size: number) {
+  const rows: T[] = [];
+  let total: number | null = null;
+  while (rows.length < size) {
+    const r = await make(offset + rows.length, offset + size - 1);
+    if (r.error) throw new Error('Records could not be read. Please try again.');
+    if (r.count == null) throw new Error('The matching record count is unavailable.');
+    total = r.count;
+    const batch = r.data ?? [];
+    rows.push(...batch);
+    if (!batch.length || offset + rows.length >= total) break;
+  }
+  return { rows, total: total ?? 0 };
+}

@@ -1,3 +1,5 @@
+import { readCountedPage } from "@/lib/managementLists";
+import { ManagementPagination } from "@/components/ManagementPagination";
 import { announceEventFn } from "@/lib/eventEmail.functions";
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from "@/lib/staffPortalRequest";
 import { recordMediaReference } from '@/lib/storageMedia';
@@ -84,6 +86,8 @@ export const Route = createFileRoute("/admin")({
   validateSearch: zodValidator(z.object({
     tab: z.string().optional(),
     filter: z.string().optional(),
+    attention: z.string().optional(),
+    page: z.number().optional(),
     member: z.string().optional(),
     q: z.string().optional(),
     ticket: z.string().optional(),
@@ -120,6 +124,10 @@ function Admin() {
   const [orders, setOrders] = useState<any[]>([]);
   const [orderFilter, setOrderFilter] = useState<"all" | "issues">(search.filter === "all" ? "all" : "issues");
   const [orderSearch, setOrderSearch] = useState("");
+  const orderPage = Math.max(1, Math.floor(search.page ?? 1));
+  const [orderTotal, setOrderTotal] = useState<number | null>(null);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
@@ -250,7 +258,7 @@ function Admin() {
   useRealtimeChannel({ name: "admin-verif-count", enabled: dataEnabled }, (ch) =>
     ch.on("postgres_changes" as any, { event: "*", schema: "public", table: "profiles" } as any, () => refreshVerif()));
   useEffect(() => { if (dataEnabled && isAdmin && tab === "roles") loadRoles(); }, [dataEnabled, isAdmin, tab]);
-  useEffect(() => { if (dataEnabled && tab === "orders") loadOrders(); }, [dataEnabled, tab, orderFilter, orderSearch]);
+  useEffect(() => { if (dataEnabled && tab === "orders") loadOrders(); }, [dataEnabled, tab, orderFilter, orderSearch, orderPage]);
   useEffect(() => {
     if (!dataEnabled || !isAdmin) return;
     (supabase.rpc as any)("admin_get_signup_stats").then(({ data }: any) => {
@@ -263,17 +271,20 @@ function Admin() {
 
   
   async function loadOrders() {
-    let q = supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*").order("created_at", { ascending: false }).limit(150);
-    if (orderFilter === "issues") {
-      q = q.in("status", ["pending", "disputed"]);
-    }
-    if (orderSearch.trim()) {
-      const term = orderSearch.trim();
-      q = q.or(`order_number.ilike.%${term}%,title.ilike.%${term}%`);
-    }
-    const { data, error } = await q;
-    if (error) { console.error("admin orders could not be loaded", error); toast.error("Orders could not be loaded. Please try again.", { id: "admin-orders-failed" }); return; }
-    setOrders((data as any[]) || []);
+    setOrdersLoading(true); setOrdersError("");
+    try {
+      const r = await readCountedPage<any>((from, to) => {
+        let q = supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*", { count: "exact" }).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to);
+        if (orderFilter === "issues") q = q.in("status", ["pending", "disputed"]);
+        if (orderSearch.trim()) {
+          const term = orderSearch.trim().replace(/[%,().]/g, " ");
+          q = q.or(`order_number.ilike.%${term}%,title.ilike.%${term}%`);
+        }
+        return q;
+      }, (orderPage - 1) * 150, 150);
+      setOrders(r.rows); setOrderTotal(r.total);
+    } catch { setOrders([]); setOrderTotal(null); setOrdersError("Orders could not be loaded. Please try again."); }
+    finally { setOrdersLoading(false); }
   }
 
   async function searchUsers() {
@@ -559,16 +570,19 @@ function Admin() {
         {can(tab) && tab === "orders" && (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => setOrderFilter("issues")} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "issues" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Issues only</button>
-              <button onClick={() => setOrderFilter("all")} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All recent</button>
+              <button onClick={() => { setOrderFilter("issues"); void navigate({ search: prev => ({ ...prev, filter: "issues", page: 1 }) }); }} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "issues" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Issues only</button>
+              <button onClick={() => { setOrderFilter("all"); void navigate({ search: prev => ({ ...prev, filter: "all", page: 1 }) }); }} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All recent</button>
               <input
                 value={orderSearch}
-                onChange={(e) => setOrderSearch(e.target.value)}
+                onChange={(e) => { setOrderSearch(e.target.value); void navigate({ search: prev => ({ ...prev, page: 1 }) }); }}
                 placeholder="Search order # or title…"
                 className="min-w-[180px] flex-1 rounded-full bg-muted px-3 py-1 text-[11px] outline-none"
               />
-              <span className="ml-auto self-center text-[10px] text-muted-foreground">{orders.length} shown</span>
+              <span className="ml-auto self-center text-[10px] text-muted-foreground">{orders.length} shown · {orderTotal ?? "—"} matching</span>
             </div>
+            {ordersLoading && <p role="status">Loading orders…</p>}
+            {ordersError && <p role="alert" className="text-sm text-destructive">{ordersError}</p>}
+            <ManagementPagination page={orderPage} pages={Math.max(1, Math.ceil((orderTotal ?? 0) / 150))} onPage={(page) => { void navigate({ search: prev => ({ ...prev, page }) }); }} />
             {orders.map((o) => (
               <div key={o.id} className="pb-panel p-3">
                 <div className="flex items-start gap-3">
@@ -806,8 +820,8 @@ function Admin() {
         {tab === "buyer_risk" && isAdmin && <BuyerRiskQueue />}
         {tab === "fraud_security" && isAdmin && <FraudSecurityCenter />}
         {tab === "mod_users" && isAdmin && <AdminUserSearch key={search.member ?? ""} {...(search.member ? { initialId: search.member } : {})} />}
-        {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue key={search.report ?? ""} {...(search.report ? { initialReport: search.report } : {})} />}
-        {tab === "mod_disputes" && isAdmin && <><AdminAppealsQueue /><AdminDisputesQueue /></>}
+        {tab === "mod_reports" && can("mod_reports") && <AdminReportsQueue openOnly={search.attention === "open"} key={`${search.report ?? ""}|${search.attention ?? ""}`} {...(search.report ? { initialReport: search.report } : {})} />}
+        {tab === "mod_disputes" && isAdmin && <><AdminAppealsQueue /><AdminDisputesQueue openOnly={search.attention === "open"} key={search.attention ?? ""} /></>}
         {tab === "evidence" && isAdmin && <AdminEvidenceQueue />}
         {tab === "mod_audit" && isAdmin && <AdminAuditLog />}
         {tab === "mod_content" && isAdmin && <AdminRetainedContent />}

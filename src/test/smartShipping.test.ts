@@ -234,7 +234,7 @@ describe("shipping funds are accounted for on their own", () => {
     expect(shippingFundsLine(paid)).toMatchObject({ state: "awaiting_fulfillment", unassignedCents: 0 });
     expect(shippingFundsLine({ ...paid, shipping_amount: 8, label_purchased_at: "x", label_cost_cents: 500 })).toMatchObject({ state: "postage_purchased", overCents: 300, underCents: 0 });
     expect(shippingFundsLine({ ...paid, label_purchased_at: "x", label_cost_cents: 200 })).toMatchObject({ underCents: 120, overCents: 0 });
-    expect(shippingFundsLine({ ...paid, shipping_amount: 0, label_purchased_at: "x", label_cost_cents: 450 })).toMatchObject({ sellerFundedCents: 450 });
+    expect(shippingFundsLine({ ...paid, shipping_amount: 0, label_purchased_at: "x", label_cost_cents: 450 })).toMatchObject({ sellerFundedCents: 0, underCents: 450 });
     expect(shippingFundsLine({ ...paid, payment_status: "refunded" }).state).toBe("refunded_or_cancelled");
   });
   it("every open order's shipping money sits in exactly one place", () => {

@@ -134,3 +134,10 @@ describe("a quote is bought only for the addresses it was made for", () => {
     expect(quoteOlderThanCorrection(null, "2026-12-25T10:05:00Z")).toBe(true);
   });
 });
+
+import { labelRefundable } from './shippingProtection';
+describe('postage refund request protection', () => {
+  it.each(['QUEUED','PENDING','SUCCESS'])('cannot repeat a %s tracked refund', label_refund_status => {
+    expect(labelRefundable({label_transaction_id:'shp_x',shipping_status:'label_created',label_refund_status})).toBe(false);
+  });
+});

@@ -1,3 +1,4 @@
+import { LiveCategorySelect } from "@/components/live/LiveCategorySelect";
 import { KoRequestDialog } from "@/components/live/KoRequestDialog";
 import { LiveShowCover } from "@/components/LiveShowCover";
 import { useDiscoveryPreferences } from "@/hooks/useDiscoveryPreferences";
@@ -483,17 +484,14 @@ function LiveList() {
 
       {composeOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={() => setComposeOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-2 pb-panel p-4">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md max-h-[calc(var(--app-vvh,100dvh)-2rem)] overflow-y-auto space-y-2 pb-panel p-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-bold">Schedule a show</p>
               <button onClick={() => setComposeOpen(false)}><X className="h-4 w-4" /></button>
             </div>
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Title" className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none" />
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description (optional)" rows={2} className="w-full resize-none rounded-lg bg-input px-3 py-2 text-sm outline-none" />
-            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none">
-              <option value="">Pick a category…</option>
-              {LISTING_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
-            </select>
+            <LiveCategorySelect value={form.category ? [form.category] : []} onChange={(tags) => setForm({ ...form, category: tags[0] ?? "" })} sellerId={user?.id} compact />
             <input value={form.thumbnail_url} onChange={(e) => setForm({ ...form, thumbnail_url: e.target.value })} placeholder="Thumbnail URL (optional)" className="w-full rounded-lg bg-input px-3 py-2 text-sm outline-none" />
             <div className="flex gap-2">
               <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="flex-1 rounded-lg bg-input px-3 py-2 text-sm outline-none" />

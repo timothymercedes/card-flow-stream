@@ -101,3 +101,9 @@ describe("controlled live-money testing", () => {
     for (const bad of ["0", "-5", "999999", "abc", "10.5"]) expect(controlledTestCapCents(bad)).toBe(2500);
   });
 });
+
+import { cancellationPaymentProblem } from './paymentConfirmation';
+describe('processing payments stay open for reconciliation', () => {
+  it.each(['processing','authorized'])('refuses cancellation of %s money', status => { expect(cancellationPaymentProblem(status)).toContain('reconciled'); });
+  it('leaves confirmed and genuinely unpaid payments on their existing paths', () => { expect(cancellationPaymentProblem('paid')).toBeNull(); expect(cancellationPaymentProblem('awaiting_payment')).toBeNull(); });
+});

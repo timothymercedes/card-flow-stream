@@ -163,7 +163,7 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { userId } = context;
 
-    const [{ data: bd }, { data: trust }, { data: locks }, { data: inflight }, { data: hold }] =
+    const results =
       await Promise.all([
         supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId }),
         supabaseAdmin
@@ -189,6 +189,8 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
           .maybeSingle(),
       ]);
 
+    if (results.some(r => r.error)) throw new Error("Withdrawal figures could not be read. Please try again.");
+    const [{ data: bd }, { data: trust }, { data: locks }, { data: inflight }, { data: hold }] = results;
     const b = (bd ?? {}) as any;
     const available_cents = Number(b.available_cents ?? 0);
     const pending_cents = Number(b.pending_cents ?? 0);

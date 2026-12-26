@@ -8,7 +8,7 @@ import { carrierEventKey, carrierTimeline, mapCarrierStatus, notifyCarrierEvent,
 import { runCarrierEvent, supabaseClaimStore, type ClaimStore } from "./carrierEventClaim.server";
 
 type Db = SupabaseClient<any>;
-export type RecoveryOrder = { id: string; tracking_number: string; carrier: string | null; shipped_at: string | null };
+export type RecoveryOrder = { id: string; tracking_number: string; carrier: string | null; shipped_at: string | null; label_transaction_id?: string | null };
 export type RecoverySummary = { ok: boolean; skipped?: string; inFlight: number; checked: number; applied: number; known: number; failed: number; unsupported: number; unreachable: number; delayed: number };
 
 export const RECOVERY_BATCH = 20;
@@ -27,7 +27,7 @@ export const scanId = (status: string | undefined | null, when: unknown) => { co
 export async function recordedScans(db: Db, orderId: string): Promise<Set<string> | null> {
   const { data, error } = await db.from("shipment_events")
     .select("tracking_status, scan_a:raw->tracking_status->>status_date, scan_b:raw->>status_date")
-    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "carrier_easypost"]).limit(500);
+    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "easypost_recovery", "carrier_easypost"]).limit(500);
   if (error) return null;
   const out = new Set<string>();
   for (const r of (data ?? []) as unknown as { tracking_status: string | null; scan_a: string | null; scan_b: string | null }[]) {
@@ -73,8 +73,8 @@ export async function recoverOrderTracking(db: Db, order: RecoveryOrder, track: 
       const mapped = mapCarrierStatus(e.status, !firstMovement);
       const raw = { ...e, eta: track.eta ?? null, recovered: true };
       const res = mapped
-        ? await db.rpc("set_order_shipping_status", { _order_id: order.id, _status: mapped, _source: "shippo_recovery", _tracking_status: e.status, _location: location, _message: e.status_details || null, _raw: raw })
-        : await db.from("shipment_events").insert({ order_id: order.id, source: "shippo_recovery", tracking_status: e.status, location, message: e.status_details || null, raw, occurred_at: e.status_date });
+        ? await db.rpc("set_order_shipping_status", { _order_id: order.id, _status: mapped, _source: "easypost_recovery", _tracking_status: e.status, _location: location, _message: e.status_details || null, _raw: raw })
+        : await db.from("shipment_events").insert({ order_id: order.id, source: "easypost_recovery", tracking_status: e.status, location, message: e.status_details || null, raw, occurred_at: e.status_date });
       if (res.error) throw new Error("Status update failed.");
     }, newest ? () => notifyCarrierEvent(db as never, order.id, e, firstMovement) : undefined);
     if (r === "applied") applied++; else if (r === "duplicate" || r === "busy") known++; else { failed++; break; } // keep order: stop at the first unfinished scan
@@ -89,33 +89,38 @@ export function recoveryWindow(total: number, now: number, batch = RECOVERY_BATC
   return { from: (slot * batch) % total, count: batch };
 }
 
-export type TrackReader = (carrier: string, tracking: string) => Promise<LiveTrack | null>;
+export type TrackReader = (carrier: string, tracking: string, shipmentId?: string | null) => Promise<LiveTrack | null>;
 
-/** Genuine carrier history from the shipping service. Null when unreachable. */
-export function shippoTrackReader(key: string): TrackReader {
-  return async (carrier, tracking) => {
-    try {
-      const res = await fetch(`https://api.goshippo.com/tracks/${carrier}/${encodeURIComponent(tracking)}/`, { headers: { Authorization: `ShippoToken ${key}` }, signal: AbortSignal.timeout(8000) });
-      return res.ok ? await res.json() as LiveTrack : null;
-    } catch { return null; }
+/** Read an already purchased EasyPost shipment and its automatic tracker; never create paid trackers here. */
+export function easyPostTrackReader(env: Record<string, string | undefined>): TrackReader {
+  return async (carrier, tracking, shipmentId) => {
+    if (!shipmentId || !/^shp_[a-z0-9]+$/i.test(shipmentId)) return null;
+    const { easyPost } = await import("./easypost.server");
+    const shipment = await easyPost<{ id: string; mode: string; tracking_code?: string; tracker?: { id?: string } }>(`/shipments/${encodeURIComponent(shipmentId)}`, undefined, env);
+    if (!shipment.ok || shipment.body?.id !== shipmentId || shipment.body.mode !== "production" || shipment.body.tracking_code !== tracking || !shipment.body.tracker?.id) return null;
+    const tracker = await easyPost<{ mode: string; tracking_code: string; estimated_delivery_date?: string; tracking_details?: { status: string; datetime: string; message?: string; tracking_location?: { city?: string; state?: string; country?: string } }[] }>(`/trackers/${encodeURIComponent(shipment.body.tracker.id)}`, undefined, env);
+    if (!tracker.ok || tracker.body?.mode !== "production" || tracker.body.tracking_code !== tracking) return null;
+    const statuses: Record<string, string> = { pre_transit: "PRE_TRANSIT", in_transit: "TRANSIT", out_for_delivery: "TRANSIT", available_for_pickup: "TRANSIT", delivered: "DELIVERED", return_to_sender: "RETURNED", failure: "FAILURE", error: "FAILURE" };
+    const history: CarrierEntry[] = (tracker.body.tracking_details ?? []).flatMap(e => statuses[e.status] ? [{ status: statuses[e.status], status_date: e.datetime, status_details: e.message ?? "", location: e.tracking_location ?? null }] : []);
+    return { test: false, carrier, tracking_number: tracking, transaction: shipmentId, eta: tracker.body.estimated_delivery_date ?? null, tracking_history: history };
   };
 }
 
 /** One recovery pass. Runs only with the genuine (live) carrier key on the app's own backend; test keys cannot read real parcels. */
 export async function runTrackingRecovery(db: Db, env: Record<string, string | undefined>, opts: { now?: number; read?: TrackReader } = {}): Promise<RecoverySummary> {
   const empty = { inFlight: 0, checked: 0, applied: 0, known: 0, failed: 0, unsupported: 0, unreachable: 0, delayed: 0 };
-  const { carrierKey } = await import("./teamTestEnvironment");
-  const key = carrierKey(env);
+  const { easyPostKey } = await import("./easypost.server");
+  const key = easyPostKey(env);
   const now = opts.now ?? Date.now();
-  const { data, error } = await db.from("orders").select("id, tracking_number, carrier, shipped_at")
+  const { data, error } = await db.from("orders").select("id, tracking_number, carrier, shipped_at,label_transaction_id")
     .not("tracking_number", "is", null).in("shipping_status", IN_FLIGHT as unknown as string[]).eq("payment_status", "paid")
     .gte("created_at", new Date(now - 60 * 86_400_000).toISOString()).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
   if (error) return { ok: false, ...empty };
   const all = ((data ?? []) as RecoveryOrder[]).filter((o) => !!o.tracking_number?.trim());
   const delayed = all.filter((o) => { const t = moment(o.shipped_at); return t !== null && now - t > DELAYED_AFTER_DAYS * 86_400_000; }).length;
   // Parcels on their way and overdue ones are counted in every mode, so the Owner's page always has them.
-  if (!opts.read && !key?.startsWith("shippo_live_")) return { ok: true, skipped: "carrier service is not in live mode here", ...empty, inFlight: all.length, delayed };
-  const read = opts.read ?? shippoTrackReader(key!);
+  if (!opts.read && key?.mode !== "production") return { ok: true, skipped: "carrier service is not in live mode here", ...empty, inFlight: all.length, delayed };
+  const read = opts.read ?? easyPostTrackReader(env);
   const w = recoveryWindow(all.length, now);
   const pick = Array.from({ length: w.count }, (_, i) => all[(w.from + i) % all.length]!);
   const sum = { ...empty, inFlight: all.length, delayed };
@@ -124,7 +129,7 @@ export async function runTrackingRecovery(db: Db, env: Record<string, string | u
     await Promise.all(pick.slice(i, i + 5).map(async (o) => {
       const token = carrierToken(o.carrier, o.tracking_number);
       if (!token) { sum.unsupported++; return; }
-      const track = await read(token, o.tracking_number);
+      const track = await read(token, o.tracking_number, o.label_transaction_id);
       if (!track) { sum.unreachable++; return; }
       // The carrier's record must be the genuine one for this exact number.
       if (track.test === true || track.tracking_number !== o.tracking_number) { sum.unreachable++; return; }

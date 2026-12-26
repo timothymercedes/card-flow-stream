@@ -8,8 +8,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from:
     : table === "profiles" ? { full_name: "Fixture Host", address_line1: "1 Fixture St", address_city: "Los Angeles", address_state: "CA", address_zip: "90001", address_country: "US" } : { stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture" };
   const q: any = { didUpdate: false, select: () => q, update: () => { q.didUpdate = true; return q; }, eq: () => q, is: () => q, order: () => q, limit: () => (table === "seller_return_addresses" ? Promise.resolve({ data: [], error: null }) : q), single: async () => ({ data: row, error: null }), maybeSingle: async () => ({ data: q.didUpdate && !state.claim ? null : row, error: null }) }; return q;
 } } }));
+vi.mock("@/lib/shippingProviders.server", () => ({
+  bindEasyPostRate: async () => ({quotedRate:{provider:"USPS",amount:"1.00"},quotedAt:null,signature:false}),
+  purchaseEasyPost: async () => { state.transactionRequests++; return null; },
+}));
 import { buyShippoLabel } from "./shippo.functions";
-const run = () => (buyShippoLabel as any)({ data: { orderId: "order", rateId: "rate" }, context: { userId: "caller" } });
+const run = () => (buyShippoLabel as any)({ data: { orderId: "order", rateId: "ep:shp_fixture:rate_fixture" }, context: { userId: "caller" } });
 
 beforeEach(() => {
   state.owner = "caller"; state.transactionRequests = 0; state.claim = true;

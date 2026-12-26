@@ -229,6 +229,7 @@ export const listReportsFn = createServerFn({ method: "POST" })
     z
       .object({
         status: z.enum(["open", "investigating", "resolved", "dismissed", "escalated"]).optional(),
+        openOnly: z.boolean().optional(),
         limit: z.number().min(1).max(200).default(100),
       })
       .parse(d),
@@ -242,7 +243,9 @@ export const listReportsFn = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(data.limit);
     if (data.status) q = q.eq("status", data.status);
-    const { data: rows } = await q;
+    if (data.openOnly) q = q.in("status", [...OPEN_CASE_STATUSES]);
+    const { data: rows, error } = await q;
+    if (error) throw new Error("The queue could not be read.");
     return { rows: rows ?? [] };
   });
 
@@ -343,6 +346,7 @@ export const listDisputesFn = createServerFn({ method: "POST" })
     z
       .object({
         lifecycle: z.string().optional(),
+        openOnly: z.boolean().optional(),
         limit: z.number().min(1).max(200).default(100),
       })
       .parse(d),
@@ -356,7 +360,9 @@ export const listDisputesFn = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(data.limit);
     if (data.lifecycle) q = q.eq("lifecycle_status", data.lifecycle as any);
-    const { data: rows } = await q;
+    if (data.openOnly) q = q.is("closed_at", null).is("resolved_at", null);
+    const { data: rows, error } = await q;
+    if (error) throw new Error("The queue could not be read.");
     return { rows: rows ?? [] };
   });
 

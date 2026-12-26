@@ -1,3 +1,4 @@
+import { ManagementPagination } from "@/components/ManagementPagination";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
@@ -13,15 +14,17 @@ export function AdminShipmentsPanel() {
   const list = useServerFn(listAllShipmentsFn);
   const [st, setSt] = useState<Awaited<ReturnType<typeof getShippoStatus>> | null>(null);
   const [data, setData] = useState<Awaited<ReturnType<typeof listAllShipmentsFn>> | null>(null);
+  const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<Filter>("all");
   const [err, setErr] = useState("");
   useEffect(() => { status().then(setSt).catch((e) => setErr(e.message)); }, []);
-  useEffect(() => { setData(null); list({ data: { filter } }).then(setData).catch((e) => setErr(e.message)); }, [filter]);
+  useEffect(() => { setData(null); list({ data: { filter, page } }).then(setData).catch((e) => setErr(e.message)); }, [filter, page]);
   return <div className="space-y-4">
     <ShippingProvidersCard />
     <SellerPostageCard />
     <Card className="p-4">
-      <h2 className="mb-2 font-semibold">Shippo connection</h2>
+      <h2 className="mb-2 font-semibold">Historical Shippo records</h2>
+      <p className="mb-2 text-xs text-muted-foreground">New postage uses EasyPost only. This information is retained for earlier shipments.</p>
       {!st ? <p className="text-sm text-muted-foreground">Checking…</p> : <div className="grid gap-1 text-sm sm:grid-cols-2">
         <p>Mode: <strong>{st.mode === "test" ? "Test (no real postage)" : st.mode}</strong></p>
         <p>Reachable: <strong>{st.reachable ? "Yes" : "No"}</strong></p>
@@ -44,15 +47,16 @@ export function AdminShipmentsPanel() {
     <Card className="p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">All shipments</h2>
-        {(["all", "delayed", "problems"] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>
+        {(["all", "delayed", "problems"] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => { setFilter(f); setPage(1); }}>
           {f === "all" ? "All" : f === "delayed" ? "No scan 48h+" : "Failed / returned / lost"}
         </Button>)}
       </div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      {data && <><p className="text-xs text-muted-foreground">{data.orderTotal} matching order shipments · {data.tradeTotal} matching trades</p><ManagementPagination page={page} pages={data.pages} onPage={setPage} /></>}
       {!data ? <p className="text-sm text-muted-foreground">Loading…</p> : <div className="max-h-[32rem] space-y-2 overflow-auto">
         {data.orders.map((o: any) => <div key={o.id} className="rounded border border-border p-2 text-sm">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><p className="truncate font-medium">{o.title}</p><span className="text-xs">{String(o.shipping_status).replace(/_/g, " ")}</span></div>
-          <p className="text-xs text-muted-foreground break-all">{o.carrier} · {o.tracking_number} · seller @{o.seller} → buyer @{o.buyer}</p>
+          <p className="text-xs text-muted-foreground break-all">{o.carrier ?? "Letter / unconfirmed purchase"} · {o.tracking_number ?? (o.envelope_mailed_at ? "Untracked envelope mailed" : "Untracked postage or purchase awaiting confirmation")} · seller @{o.seller} → buyer @{o.buyer}</p>
           <p className="text-xs text-muted-foreground">
             {o.signature_required ? "Signature · " : ""}{o.shipment_insured_cents ? `Insured $${(o.shipment_insured_cents / 100).toFixed(2)} · ` : ""}
             {o.label_refund_status ? `Label refund ${String(o.label_refund_status).toLowerCase()} · ` : ""}{o.disputed ? "Open dispute · " : ""}

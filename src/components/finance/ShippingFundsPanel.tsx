@@ -18,8 +18,7 @@ export function ShippingFundsPanel() {
   const tiles: [string, string, string][] = [
     ["Buyer-paid shipping", usd(t.buyerPaidCents), "On open, paid orders"], ["Postage bought", usd(t.postageCents), "Labels actually purchased"],
     ["Awaiting fulfillment", usd(t.awaitingCents), "Paid, not shipped yet"], ["Unassigned", usd(t.unassignedCents), "Shipped with no postage bought"],
-    ["Overpayments", usd(t.overCents), "Buyer paid more than postage"], ["Underpayments", usd(t.underCents), "Seller shortfalls, under review"],
-    ["Seller-funded", usd(t.sellerFundedCents), "Free shipping postage owed by sellers"],
+    ["Overpayments", usd(t.overCents), "Buyer paid more than postage"], ["Underpayments", usd(t.underCents), "Funding differences, under review"],
   ];
   const flagged = lines.filter((l: FundsLine) => l.state === "no_postage_purchased" || l.state === "awaiting_fulfillment").slice(0, 50);
   return (

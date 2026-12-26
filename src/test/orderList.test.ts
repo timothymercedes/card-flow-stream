@@ -40,3 +40,17 @@ describe("order list rules", () => {
   });
   it("ignores unknown saved choices", () => { expect(asOrderTab("nonsense")).toBe("all"); expect(asOrderSort("x")).toBe("newest"); expect(asOrderTab("pickup")).toBe("pickup"); });
 });
+
+import { sellerWorkTab } from '@/lib/orderList';
+describe('buyer and seller fulfillment parity', () => {
+  it.each(['pending','paid','processing',''])('paid %s is processing for buyers and shipping work for sellers', status => {
+    const o = { status, payment_status: 'paid' };
+    expect(orderInTab(o,'to_ship')).toBe(true); expect(sellerWorkTab(o)).toBe('to_ship');
+  });
+  it('pickup work never becomes shipping and terminal or unpaid records never count as paid work', () => {
+    expect(sellerWorkTab({status:'pending',payment_status:'paid'},true)).toBe('pickup');
+    expect(sellerWorkTab({status:'cancelled',payment_status:'paid'})).toBeNull();
+    expect(sellerWorkTab({status:'pending',payment_status:'refunded'})).toBeNull();
+    expect(sellerWorkTab({status:'pending',payment_status:'awaiting_payment'})).toBe('awaiting');
+  });
+});

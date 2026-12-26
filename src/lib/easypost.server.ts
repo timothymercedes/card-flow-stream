@@ -91,3 +91,11 @@ export function verifyEasyPostWebhook(rawBody: string, header: string | null, se
     return a.length === b.length && timingSafeEqual(a, b);
   } catch { return false; }
 }
+
+/** Uses the same existing address-check contract, now backed only by EasyPost. No postage is purchased. */
+export async function validateEasyPostAddress(address: { name: string; street1: string; street2?: string; city: string; state: string; zip: string; country: string }) {
+  const response = await easyPost<{ street1?: string; street2?: string; city?: string; state?: string; zip?: string; verifications?: { delivery?: { success?: boolean; errors?: { message?: string }[] } } }>('/addresses', { method: 'POST', body: { address, verify: ['delivery'] } });
+  const result = response.body, checked = result?.verifications?.delivery;
+  if (!response.ok || typeof checked?.success !== 'boolean') return null;
+  return { ...result, validation_results: { is_valid: checked.success, messages: (checked.errors ?? []).map(e => ({ text: e.message ?? '' })) } };
+}

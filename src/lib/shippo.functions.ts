@@ -1,3 +1,4 @@
+import { readCountedPage } from "./managementLists";
 import { labelPurchaseProblem } from "./labelEligibility";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 import { resolveReturnAddress, recordShipmentAddresses, recordTradeShipmentAddresses } from "./returnAddresses.server";
@@ -14,7 +15,7 @@ import { packageProtection, shippoExtra, labelRefundable, transactionRateDetails
 import { verifyBuyerPayment } from "./stripeOwnership";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService, sellerLabelOptions } from "./shippingMargin";
 import { recordLabelPurchase, recordLabelRefund } from "./shippingMargin.server";
-import { parseEasyPostRate, providerOfTransaction } from "./shippingProviders";
+import { parseEasyPostRate, requireEasyPostRate, providerOfTransaction } from "./shippingProviders";
 import { estimateEasyPost, tradeLabelPlan, quoteEasyPostTrade, bindEasyPostTradeRate, purchaseEasyPostTrade, orderLabelPlan, quoteEasyPostOrder, bindEasyPostRate, purchaseEasyPost, refundEasyPost, easyPostEnvironment, recordEasyPostRefundConfirmed, NO_PROVIDER_MESSAGE, SRC as PROVIDER_SRC } from "./shippingProviders.server";
 import { minimalQuoteOrigin, quoteContextSchema, resolveQuoteSellerId, sellerAuthorizesQuotes, type QuoteListing, type QuoteOrder, type QuoteSeller } from "./shippingQuoteAccess";
 
@@ -148,31 +149,15 @@ export const getShippoRates = createServerFn({ method: "POST" })
       zip: order.ship_zip,
       country: order.ship_country || "US",
     };
-    // EasyPost is asked first; Shippo is the backup for tracked packages (Owner decision, Dec 19 2026).
+    // EasyPost alone quotes all new platform labels.
     const plan = await orderLabelPlan(supabaseAdmin, order.id);
     if (!plan.length) throw new Error(NO_PROVIDER_MESSAGE);
-    // Validate the buyer's address with the carrier before quoting.
-    let vr: any = null;
-    const validateWithShippo = async () => {
-      const checked = await shippo<any>("/addresses/", {
-        method: "POST",
-        body: JSON.stringify({ ...addressTo, validate: true }),
-      });
-      vr = checked?.validation_results;
-      if (vr && vr.is_valid === false) {
-        const why = (vr.messages || []).map((m: any) => m.text).filter(Boolean).join("; ");
-        throw new Error(`The buyer's address couldn't be verified${why ? `: ${why}` : ""}. Message the buyer to confirm it.`);
-      }
-    };
-    if (plan[0] === "shippo") await validateWithShippo();
-
     // $100+ packages: insured for full value + signature (unless buyer waived and seller allows).
     const valueCents = Math.max(0, Math.round(Number((order as any).amount ?? 0) * 100) - Math.round(Number((order as any).shipping_amount ?? 0) * 100));
     const protection = packageProtection(valueCents, {
       buyerWaivedSignature: !!(order as any).signature_waived,
       sellerAllowsWaiver: !!(seller as any).allow_signature_waiver,
     });
-    const extra = shippoExtra(protection, String((order as any).title || "Collectible"));
 
     const addressFrom = {
       name: seller.full_name || "Seller",
@@ -198,41 +183,9 @@ export const getShippoRates = createServerFn({ method: "POST" })
       if (q.kind === "rates") { quotedShipmentId = q.shipmentId; rawRates = q.rates; easyPostVerified = q.addressVerified; }
       // A quote EasyPost could not give goes to the backup; nothing was bought, so nothing can be bought twice.
       // The seller is told what EasyPost actually answered, never a vague notice.
-      else if (!plan.includes("shippo")) throw new Error(`EasyPost could not price this package: ${q.reason}. Nothing was bought.`);
+      else throw new Error(`EasyPost could not price this package: ${q.reason}. Nothing was bought.`);
     }
-    if (!rawRates) {
-      if (!vr) await validateWithShippo();
-      const shipment = await shippo<any>("/shipments/", {
-        method: "POST",
-        body: JSON.stringify({
-          address_from: addressFrom,
-          // Unless the seller later gets a separate return address, carrier returns
-          // go back to this seller's own verified origin—not a platform default.
-          address_return: addressFrom,
-          address_to: addressTo,
-          ...(extra ? { extra } : {}),
-          parcels: [{
-            length: String(data.lengthIn),
-            width: String(data.widthIn),
-            height: String(data.heightIn),
-            distance_unit: "in",
-            weight: String(data.weightOz),
-            mass_unit: "oz",
-          }],
-          async: false,
-        }),
-      });
-
-      rawRates = (shipment.rates || []).map((r: any) => ({
-        objectId: r.object_id,
-        provider: r.provider,
-        service: r.servicelevel?.name,
-        amount: r.amount,
-        currency: r.currency,
-        days: r.estimated_days,
-      }));
-      quotedShipmentId = shipment.object_id;
-    }
+    if (!rawRates) throw new Error("EasyPost shipping rates are unavailable. Nothing was bought.");
     const pricedRates = sortRatesCheapestFirst(rawRates ?? []);
     // PullBid Live picks the label: the seller gets only the cheapest suitable option, as carrier,
     // service and speed with no price. Giveaway hosts are billed the exact label cost on their own
@@ -253,12 +206,12 @@ export const getShippoRates = createServerFn({ method: "POST" })
       parcel_weight_oz: data.weightOz,
       parcel_dims: { lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn },
       signature_required: protection.signature,
-      ship_address_validated_at: vr?.is_valid || easyPostVerified ? new Date().toISOString() : null,
+      ship_address_validated_at: easyPostVerified ? new Date().toISOString() : null,
     } as any).eq("id", order.id);
     return {
       shipmentId: quotedShipmentId, rates, recommendedRateId: recommended?.objectId ?? null,
       protection: { insuredUsd: protection.insureCents / 100, signature: protection.signature, required: protection.required },
-      addressVerified: !!vr?.is_valid || easyPostVerified,
+      addressVerified: easyPostVerified,
     };
   });
 
@@ -371,17 +324,7 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
 
     // Fallback when seller hasn't set their address — use offline estimate
     if (!seller?.address_zip || !seller.address_line1) {
-      const oz = weightOz;
-      const shipping = isInternational
-        ? 15.5 + Math.max(0, oz - 4) * 0.85
-        : oz <= 2 ? 0.99 : 4.75 + Math.max(0, oz - 4) * 0.35;
-      return {
-        amountUsd: shipping,
-        currency: "USD",
-        isInternational,
-        source: "fallback" as const,
-        message: "Seller hasn't set a return address yet",
-      };
+      throw new Error("The seller must set a return address before carrier rates can be shown.");
     }
 
     // The primary provider answers first; the backup is asked only when it cannot. Nothing is bought by an estimate.
@@ -395,68 +338,7 @@ export const estimateShippoRates = createServerFn({ method: "POST" })
       if (first) return { amountUsd: first.amountUsd, currency: "USD", carrier: first.carrier, service: first.service, isInternational, source: "easypost" as const };
     } catch (e) { console.error("[easypost] estimate failed", e instanceof Error ? e.message : e); }
 
-    try {
-      const shipment = await shippo<any>("/shipments/", {
-        method: "POST",
-        body: JSON.stringify({
-          address_from: minimalQuoteOrigin(seller, sellerCountry),
-          address_to: {
-            name: "Buyer",
-            street1: "—",
-            city: buyerCountry === "US" ? "New York" : "London",
-            state: buyerCountry === "US" ? "NY" : "",
-            zip: buyerZip || (buyerCountry === "US" ? "10001" : "SW1A1AA"),
-            country: buyerCountry,
-          },
-          parcels: [{
-            length: String(lengthIn),
-            width: String(widthIn),
-            height: String(heightIn),
-            distance_unit: "in",
-            weight: String(weightOz),
-            mass_unit: "oz",
-          }],
-          async: false,
-        }),
-      });
-
-      const rates = (shipment.rates || []).map((r: any) => ({
-        provider: r.provider,
-        service: r.servicelevel?.name,
-        amount: Number(r.amount),
-      })).filter((r: any) => r.amount > 0).sort((a: any, b: any) => a.amount - b.amount);
-
-      if (rates.length === 0) {
-        // No carrier rates returned — fall back
-        const oz = weightOz;
-        const shipping = isInternational
-          ? 15.5 + Math.max(0, oz - 4) * 0.85
-          : oz <= 2 ? 0.99 : 4.75 + Math.max(0, oz - 4) * 0.35;
-        return { amountUsd: shipping, currency: "USD", isInternational, source: "fallback" as const, message: "No carrier rates returned" };
-      }
-
-      const cheapest = rates[0];
-      return {
-        amountUsd: cheapest.amount,
-        currency: "USD",
-        carrier: cheapest.provider,
-        service: cheapest.service,
-        isInternational,
-        source: "shippo" as const,
-      };
-    } catch (e: any) {
-      const oz = weightOz;
-      const shipping = isInternational
-        ? 15.5 + Math.max(0, oz - 4) * 0.85
-        : oz <= 2 ? 0.99 : 4.75 + Math.max(0, oz - 4) * 0.35;
-      return {
-        amountUsd: shipping,
-        currency: "USD",
-        isInternational,
-        source: "fallback" as const,
-        message: e?.message?.slice(0, 200) || "Carrier API unavailable",
-      };
-    }
+    throw new Error("EasyPost shipping rates are unavailable. No estimated price was substituted.");
   });
 
 const BuyInput = z.object({
@@ -486,7 +368,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     let sellerAllowsWaiver = false;
     let quotedRate: any = null;
     // A rate quoted by EasyPost is bought from EasyPost; any other rate is Shippo's.
-    const ep = parseEasyPostRate(data.rateId);
+    const ep = requireEasyPostRate(data.rateId);
     // The quote must have been made from the return address the seller selected for this label.
     const ret = await resolveReturnAddress(supabaseAdmin, order.seller_id, data.returnAddressId);
     const origin = { address_zip: ret.zip, address_country: ret.country, street1: ret.street1 };
@@ -499,46 +381,6 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       quotedRate = bound.quotedRate;
       quotedAt = bound.quotedAt;
       shipmentExtra = bound.signature ? { signature_confirmation: "STANDARD" } : {};
-    } else {
-      const rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
-      quotedRate = rate;
-      const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
-      const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
-      const resolveAddr = async (a: any) =>
-        typeof a === "string" ? await shippo<any>(`/addresses/${encodeURIComponent(a)}`) : a;
-      if (shipment) {
-        shipment.address_from = await resolveAddr(shipment.address_from);
-        shipment.address_to = await resolveAddr(shipment.address_to);
-        labelAddresses = { from: shipment.address_from, to: shipment.address_to };
-      }
-      const { data: sellerAddr } = await supabaseAdmin
-        .from("profiles")
-        .select("address_zip, address_country, allow_signature_waiver")
-        .eq("id", order.seller_id)
-        .single();
-      sellerAllowsWaiver = !!(sellerAddr as any)?.allow_signature_waiver;
-      shipmentExtra = shipment?.extra ?? null;
-      const bound = rateBoundToOrder({ rateShipmentId: shipmentId, shipment, order: order as any, seller: origin });
-      if (!bound.ok) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
-      if (!quotedFromSelectedAddress(shipment?.address_from?.street1, ret.street1)) throw new Error("This shipping rate doesn't match this order. Refresh rates and try again.");
-      quotedAt = shipment?.object_created ?? null;
-      // PullBid Live picks the label: only the cheapest suitable option may be bought, whatever the
-      // browser sends. Giveaway hosts pay the label themselves and may pick any.
-      if (!(order as any).is_giveaway) {
-        const toCents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-        const all = (Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => toCents(r?.amount)).filter((c: number) => c > 0);
-        const rateCents = toCents(rate?.amount);
-        const cheapest = all.length ? Math.min(...all) : rateCents;
-        // A buyer who paid for a faster service gets that service: the one label allowed is the same one the
-        // seller was offered for it, whatever the browser sends.
-        const buyerService = liveBuyerService((order as any).delivery_choice);
-        if (buyerService) {
-          const offered = buyerServiceRate((Array.isArray(shipment?.rates) ? shipment.rates : []).map((r: any) => ({ objectId: r.object_id, provider: r.provider, service: r.servicelevel?.name, amount: r.amount, days: r.estimated_days })), buyerService);
-          if (!offered || offered.objectId !== data.rateId) throw new Error(`The buyer paid for ${buyerService.carrier} ${buyerService.service}. Refresh the options and print that label.`);
-        } else if (!labelChoiceAllowed(rateCents, cheapest)) {
-          throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
-        }
-      }
     }
 
     // Packages worth $100+ must carry insurance; refuse rates quoted without it.
@@ -599,16 +441,6 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       // One shipment can be bought once; an answer that never arrived is settled by reading the shipment back.
       tx = await purchaseEasyPost(supabaseAdmin, order.id, ep, insuredUsd, quotedRate);
       if (!tx) throw new Error("The carrier did not confirm the label outcome. Do not retry until this order is checked for a purchased label.");
-    } else try {
-      tx = await shippo<any>("/transactions/", {
-        method: "POST",
-        body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false }),
-      });
-    } catch (providerError) {
-      // A timeout can happen after the carrier accepts the request. Keep the
-      // claim closed until staff reconcile the provider transaction by rate/order.
-      console.error("Label purchase outcome unknown; keeping duplicate guard", { orderId: order.id, rateId: data.rateId, error: providerError });
-      throw new Error("The carrier did not confirm the label outcome. Do not retry until this order is checked for a purchased label.");
     }
 
     if (tx.status !== "SUCCESS") {
@@ -703,23 +535,6 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     if (lifecycleError) {
       console.error("Label lifecycle persistence failed", { orderId: order.id, transactionId: tx.object_id, code: lifecycleError.code });
       throw new Error("Tracking was saved, but the shipment history needs reconciliation. Do not buy another label.");
-    }
-
-    // Register webhook tracking with Shippo (best-effort) so we get scan updates
-    try {
-      // EasyPost follows every label it sells on its own; only Shippo labels need registering.
-      if (!ep && tx.tracking_number && rateDetails?.provider) {
-        await shippo("/tracks/", {
-          method: "POST",
-          body: JSON.stringify({
-            carrier: carrierToken(String(rateDetails.provider)) ?? String(rateDetails.provider).toLowerCase(),
-            tracking_number: tx.tracking_number,
-            metadata: order.id,
-          }),
-        });
-      }
-    } catch (e) {
-      console.error("Shippo track registration failed", e);
     }
 
     // Shipping Margin Revenue: every label PullBid Live pays for is recorded privately (owner/admin
@@ -847,11 +662,9 @@ export const refundShippoLabel = createServerFn({ method: "POST" })
     const { error: refundPersistError } = await supabaseAdmin.from("orders").update({
       label_refund_status: status,
       label_refund_requested_at: new Date().toISOString(),
-      tracking_number: null, tracking_url: null, label_url: null, carrier: null,
-      label_purchase_started_at: null,
-      shipping_status: "pending_shipment",
     } as any).eq("id", (order as any).id);
     if (refundPersistError) throw new Error(`Label refund ${status.toLowerCase()}, but the order needs reconciliation. Do not buy another label.`);
+    if (status === "SUCCESS") await (await import("./postageRefundCompletion.server")).releaseConfirmedTrackedRefund(supabaseAdmin, order.id, String(order.label_transaction_id));
     const { error: refundEventError } = await supabaseAdmin.from("shipment_events").insert({
       order_id: (order as any).id,
       shipping_status: "pending_shipment",
@@ -882,24 +695,19 @@ export const getShippoStatus = createServerFn({ method: "GET" })
     const key = process.env.SHIPPO_API_KEY || "";
     const mode = key.startsWith("shippo_test_") ? "test" : key.startsWith("shippo_live_") ? "live" : key ? "unknown" : "missing";
     let reachable = false; let carriers: string[] = [];
-    try {
-      const r = await shippo<any>("/carrier_accounts/?results=50");
-      reachable = true;
-      carriers = [...new Set<string>((r.results || []).filter((a: any) => a.active).map((a: any) => String(a.carrier)))].sort();
-    } catch { reachable = false; }
     const { data: last } = await supabaseAdmin.from("shippo_webhook_events" as any).select("received_at").order("received_at", { ascending: false }).limit(1).maybeSingle();
     // Tracking recovery and delays, for the Owner's shipping page. A figure that could not be read is null, never zero.
     const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
     const overdue = new Date(Date.now() - 10 * 86_400_000).toISOString();
     const [rec, lastRec, stuck, inFlight, delayed] = await Promise.all([
-      supabaseAdmin.from("shipment_events").select("id", { count: "exact", head: true }).eq("source", "shippo_recovery").gte("created_at", dayAgo),
-      supabaseAdmin.from("shipment_events").select("created_at").eq("source", "shippo_recovery").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("shipment_events").select("id", { count: "exact", head: true }).in("source", ["shippo_recovery", "easypost_recovery"]).gte("created_at", dayAgo),
+      supabaseAdmin.from("shipment_events").select("created_at").in("source", ["shippo_recovery", "easypost_recovery"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("shippo_webhook_events" as any).select("event_key", { count: "exact", head: true }).is("processed_at", null).not("last_error", "is", null),
       supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["label_created", "shipped", "in_transit"]).eq("payment_status", "paid"),
       supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["shipped", "in_transit"]).eq("payment_status", "paid").lt("shipped_at", overdue),
     ]);
     const n = (r: { count: number | null; error: unknown }) => (r.error ? null : r.count ?? 0);
-    const tracking = { recoveredLastDay: n(rec), lastRecoveredAt: (lastRec.data as any)?.created_at ?? null, unfinishedUpdates: n(stuck), parcelsOnTheWay: n(inFlight), parcelsOverdue: n(delayed), recoveryActive: mode === "live" };
+    const tracking = { recoveredLastDay: n(rec), lastRecoveredAt: (lastRec.data as any)?.created_at ?? null, unfinishedUpdates: n(stuck), parcelsOnTheWay: n(inFlight), parcelsOverdue: n(delayed), recoveryActive: easyPostEnvironment() === "production" };
     return { mode, reachable, carriers, webhookSecretSet: !!(process.env.SHIPPO_WEBHOOK_SECRET || process.env.SHIPPO_WEBHOOK_TOKEN), lastWebhookAt: (last as any)?.received_at ?? null, tracking };
   });
 
@@ -949,21 +757,9 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
     if (plan[0] === "easypost") {
       const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...mine, email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
       if (ep) return { rates: sortRatesCheapestFirst(ep) };
-      if (!plan.includes("shippo")) throw new Error("EasyPost returned no rates for this package. Check both addresses, the weight and the size, then try again. Nothing was bought.");
+      throw new Error("EasyPost returned no rates for this package. Check both addresses, the weight and the size, then try again. Nothing was bought.");
     }
-    const shipment = await shippo<any>("/shipments/", {
-      method: "POST",
-      body: JSON.stringify({
-        address_from: { ...mine, email: meAuth?.user?.email || "" }, address_to: addr(them),
-        parcels: [{ length: String(data.lengthIn), width: String(data.widthIn), height: String(data.heightIn), distance_unit: "in", weight: String(data.weightOz), mass_unit: "oz" }],
-        metadata: `trade:${data.tradeId}:${side}`,
-        async: false,
-      }),
-    });
-    const rates = sortRatesCheapestFirst((shipment.rates || []).map((r: any) => ({
-      objectId: r.object_id, provider: r.provider, service: r.servicelevel?.name, amount: r.amount, currency: r.currency, days: r.estimated_days,
-    })));
-    return { rates }; // recipient's address is never returned to the sender
+    throw new Error("EasyPost returned no rates for this package. Nothing was bought.");
   });
 
 export const buyTradeLabel = createServerFn({ method: "POST" })
@@ -972,7 +768,7 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { trade, side } = await tradeSideFor(data.tradeId, context.userId);
     if (trade[`${side}_tracking`]) throw new Error("You've already added a shipment for this trade");
-    const ep = parseEasyPostRate(data.rateId);
+    const ep = requireEasyPostRate(data.rateId);
     let rate: any;
     if (ep) {
       const bound = await bindEasyPostTradeRate(data.tradeId, side, ep);
@@ -980,12 +776,6 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
       // unless its label already exists and this press only finishes recording it.
       if (!bound.alreadyBought && !(await tradeLabelPlan(supabaseAdmin, data.tradeId, side)).includes("easypost")) throw new Error("That option is no longer available. Get rates again.");
       rate = { amount: (bound.costCents / 100).toFixed(2), provider: bound.carrier };
-    } else {
-      rate = await shippo<any>(`/rates/${encodeURIComponent(data.rateId)}`);
-      const shipmentId = typeof rate?.shipment === "string" ? rate.shipment : rate?.shipment?.object_id;
-      const shipment = shipmentId ? await shippo<any>(`/shipments/${encodeURIComponent(shipmentId)}`) : null;
-      if (shipment?.metadata !== `trade:${data.tradeId}:${side}`) throw new Error("This rate doesn't match this trade. Get rates again.");
-      if (!(await tradeLabelPlan(supabaseAdmin, data.tradeId, side)).includes("shippo")) throw new Error("That option is no longer available. Get rates again.");
     }
     const costCents = Math.round(Number(rate.amount ?? 0) * 100);
     if (!(costCents > 0)) throw new Error("This rate doesn't match this trade. Get rates again.");
@@ -1014,8 +804,6 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
       // because the card charge is keyed to this option and the provider sells one shipment only once.
       if (bought.outcome === "unknown") throw new Error("The label wasn't confirmed yet. Wait a minute, then press Buy on the same option again. You will not be charged twice.");
       tx = bought.outcome === "bought" ? { status: "SUCCESS", tracking_number: bought.tracking, label_url: bought.labelUrl, object_id: bought.shipmentId } : { status: "ERROR" };
-    } else {
-      tx = await shippo<any>("/transactions/", { method: "POST", body: JSON.stringify({ rate: data.rateId, label_file_type: "PDF", async: false, metadata: `trade:${data.tradeId}:${side}` }) });
     }
     if (tx.status !== "SUCCESS") {
       await stripe.refunds.create({ payment_intent: intent.id }, { idempotencyKey: `trade-label-refund:${intent.id}` });
@@ -1028,38 +816,38 @@ export const buyTradeLabel = createServerFn({ method: "POST" })
     if (error) console.error("trade_action ship after label failed", error.message);
     await supabaseAdmin.from("trades").update({ [`${side}_label_url`]: tx.label_url, [`${side}_label_transaction_id`]: tx.object_id } as any).eq("id", data.tradeId);
     await recordTradeShipmentAddresses(supabaseAdmin, { tradeId: data.tradeId, side, senderId: context.userId, provider: ep ? "easypost" : "shippo", shipmentId: tx.object_id ?? null, easyPostShipmentId: ep?.shipmentId ?? null });
-    // EasyPost follows its own labels and reports them through its signed notices; only Shippo labels are registered here.
-    if (!ep) try {
-      await shippo("/tracks/", { method: "POST", body: JSON.stringify({ carrier: carrierToken(String(rate.provider)) ?? String(rate.provider).toLowerCase(), tracking_number: tx.tracking_number, metadata: `trade:${data.tradeId}:${side}` }) });
-    } catch (e) { console.error("trade track registration failed", e); }
+    // EasyPost follows this purchased shipment automatically.
     return { labelUrl: tx.label_url as string, trackingNumber: tx.tracking_number as string, carrier: rate.provider as string, costUsd: costCents / 100 };
   });
 
 // Admin: every shipment (orders + trades) with status, carrier and protection. No street addresses.
 export const listAllShipmentsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ filter: z.enum(["all", "problems", "delayed"]).default("all") }).parse(d ?? {}))
+  .inputValidator((d: unknown) => z.object({ filter: z.enum(["all", "problems", "delayed"]).default("all"), page: z.number().int().positive().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { data: roles } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId);
     if (!(roles || []).some((r: any) => r.role === "owner" || r.role === "admin")) throw new Error("Not allowed");
-    let q = supabaseAdmin.from("orders")
-      .select("id, title, buyer_id, seller_id, carrier, tracking_number, shipping_status, label_purchased_at, first_scan_at, carrier_delivered_at, signature_required, shipment_insured_cents, insurance_status, label_refund_status, payment_status")
-      .not("tracking_number", "is", null)
-      .order("label_purchased_at", { ascending: false, nullsFirst: false })
-      .limit(200);
-    if (data.filter === "problems") q = q.in("shipping_status", ["delivery_failed", "returned", "lost_package"]);
-    if (data.filter === "delayed") q = q.eq("shipping_status", "label_created").lt("label_purchased_at", new Date(Date.now() - 48 * 3600_000).toISOString());
-    const { data: orders, error } = await q;
-    if (error) throw new Error("Couldn't load shipments");
-    const { data: trades } = await supabaseAdmin.from("trades")
-      .select("id, from_user, to_user, status, from_carrier, from_tracking, from_carrier_status, from_carrier_delivered_at, to_carrier, to_tracking, to_carrier_status, to_carrier_delivered_at")
-      .or("from_tracking.not.is.null,to_tracking.not.is.null").order("updated_at", { ascending: false }).limit(100);
+    const page = data.page ?? 1;
+    const orderPage = await readCountedPage<any>((from,to) => {
+      let q = supabaseAdmin.from("orders")
+        .select("id, title, buyer_id, seller_id, carrier, tracking_number, shipping_status, label_purchased_at, first_scan_at, carrier_delivered_at, signature_required, shipment_insured_cents, insurance_status, label_refund_status, payment_status,label_purchase_started_at,envelope_mailed_at", {count:"exact"})
+        .or("tracking_number.not.is.null,label_purchase_started_at.not.is.null").order("label_purchased_at", {ascending:false,nullsFirst:false}).order("id",{ascending:false}).range(from,to);
+      if (data.filter === "problems") q = q.in("shipping_status", ["delivery_failed", "returned", "lost_package"]);
+      if (data.filter === "delayed") q = q.eq("shipping_status", "label_created").lt("label_purchased_at", new Date(Date.now() - 48 * 3600_000).toISOString());
+      return q;
+    }, (page-1)*100,100);
+    const orders = orderPage.rows;
+    const tradePage = data.filter === "all" ? await readCountedPage<any>((from,to) => supabaseAdmin.from("trades")
+      .select("id, from_user, to_user, status, from_carrier, from_tracking, from_carrier_status, from_carrier_delivered_at, to_carrier, to_tracking, to_carrier_status, to_carrier_delivered_at", {count:"exact"})
+      .or("from_tracking.not.is.null,to_tracking.not.is.null").order("updated_at",{ascending:false}).order("id",{ascending:false}).range(from,to), (page-1)*50,50) : {rows:[],total:0};
+    const trades = tradePage.rows;
     const ids = [...new Set([...(orders || []).flatMap((o: any) => [o.buyer_id, o.seller_id]), ...(trades || []).flatMap((t: any) => [t.from_user, t.to_user])])];
     const { data: profs } = ids.length ? await supabaseAdmin.from("profiles").select("id, username").in("id", ids) : { data: [] as any[] };
     const name = new Map((profs || []).map((p: any) => [p.id, p.username || String(p.id).slice(0, 8)]));
     const { data: disputes } = (orders || []).length ? await supabaseAdmin.from("disputes").select("order_id").in("order_id", (orders || []).map((o: any) => o.id)).is("closed_at", null) : { data: [] as any[] };
     const disputed = new Set((disputes || []).map((d: any) => d.order_id));
     return {
+      orderTotal: orderPage.total, tradeTotal: tradePage.total, pages: Math.max(1, Math.ceil(orderPage.total/100), Math.ceil(tradePage.total/50)),
       orders: (orders || []).map((o: any) => ({ ...o, buyer: name.get(o.buyer_id), seller: name.get(o.seller_id), disputed: disputed.has(o.id) })),
       trades: (trades || []).map((t: any) => ({ ...t, fromName: name.get(t.from_user), toName: name.get(t.to_user) })),
     };

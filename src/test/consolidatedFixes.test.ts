@@ -87,6 +87,12 @@ describe("seller figures", () => {
     const s = sellerSalesSummary([{ ...base, amount: 3, status: "pending", payment_status: "awaiting_payment" }, { ...base, amount: 3, status: "pending", payment_status: "failed" }]);
     expect(s).toEqual({ grossPaid: 0, refunds: 0, netSales: 0, fees: 0, earnings: 0, pending: 0 });
   });
+  it("retains the current and historical partial refund status in paid sales", () => {
+    for (const payment_status of ["partial_refund", "partially_refunded"]) {
+      const s = sellerSalesSummary([{ ...base, amount: 10, status: "delivered", payment_status, refunded_amount: 2 }]);
+      expect(s.grossPaid).toBe(10); expect(s.refunds).toBe(2); expect(s.netSales).toBe(8);
+    }
+  });
   it("keeps a refunded sale in gross paid sales and takes it out of net sales and earnings", () => {
     const s = sellerSalesSummary([
       { ...base, amount: 3, status: "delivered", payment_status: "paid", paid_at: "2026-12-18T21:45:00Z" },

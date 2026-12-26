@@ -20,7 +20,7 @@ type Db = any;
 const notInstalled = (e: { code?: string } | null) => e?.code === "PGRST205" || e?.code === "42P01";
 const DECLINE_WINDOW_MS = 24 * 3_600_000;
 export const NO_PROVIDER_MESSAGE = "Postage can't be bought right now. Nothing was charged. Please try again shortly.";
-export const SRC = { declined: "easypost_label_declined", bought: "easypost_label_purchase", envelope: "easypost_envelope_postage", envelopeRefund: "easypost_envelope_refund", letterScan: "easypost_letter_scan" } as const;
+export const SRC = { declined: "easypost_label_declined", bought: "easypost_label_purchase", envelopeAttempt: "easypost_envelope_attempt", envelope: "easypost_envelope_postage", envelopeRefund: "easypost_envelope_refund", letterScan: "easypost_letter_scan" } as const;
 
 // The alerts table accepts info, warning and critical only; anything else is refused and the alert would be lost.
 async function alertOwner(db: Db, kind: string, orderId: string | null, details: Record<string, unknown>, opts: { severity?: "info" | "warning" | "critical"; amountCents?: number } = {}) {
@@ -206,9 +206,14 @@ export async function envelopePostageAccess(db: Db, userId: string): Promise<{ a
   return (data ?? []).length ? { available: true, test: true, reason: null } : { available: false, test: true, reason: "test_mode" };
 }
 async function findEnvelope(db: Db, orderId: string): Promise<{ shipmentId: string; orderIds: string[] } | null> {
-  const { data } = await db.from("shipment_events").select("source,raw,created_at").eq("order_id", orderId).in("source", [SRC.envelope, SRC.envelopeRefund]).order("created_at", { ascending: false }).limit(1);
-  const row = ((data ?? []) as { source: string; raw: { shipment_id?: string; orders?: string[] } | null }[])[0];
-  if (!row || row.source !== SRC.envelope || !row.raw?.shipment_id) return null;
+  const { data } = await db.from("shipment_events").select("source,raw,created_at").eq("order_id", orderId).in("source", [SRC.envelope, SRC.envelopeRefund, SRC.envelopeAttempt]).order("created_at", { ascending: false }).limit(1);
+  const row = ((data ?? []) as { source: string; raw: { shipment_id?: string; orders?: string[]; status?: string } | null }[])[0];
+  if (!row || !row.raw?.shipment_id || (row.source === SRC.envelopeRefund && row.raw.status === "SUCCESS")) return null;
+  if (row.source === SRC.envelopeAttempt) {
+    const carrier = await getShipment(row.raw.shipment_id);
+    if (!carrier.ok) throw new Error("The existing postage attempt could not be checked. Do not buy replacement postage.");
+    if (!carrier.body?.postage_label?.label_url || carrier.body.refund_status === "refunded") return null;
+  }
   return { shipmentId: row.raw.shipment_id, orderIds: Array.isArray(row.raw.orders) && row.raw.orders.length ? row.raw.orders : [orderId] };
 }
 const findEnvelopeShipment = async (db: Db, orderId: string) => (await findEnvelope(db, orderId))?.shipmentId ?? null;
@@ -342,12 +347,20 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   // No letter rate means USPS will not carry this as a letter. Never a package service in its place.
   if (!letter) { await release(); return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." }; }
 
+  // Durable trusted provider identity BEFORE purchase: an interrupted history save cannot hide purchased postage.
+  const attempt = await db.from("shipment_events").insert(ids.map(id => ({ order_id: id, source: SRC.envelopeAttempt,
+    message: "EasyPost envelope prepared; purchase outcome must be checked before any replacement.",
+    raw: { provider: "easypost", shipment_id: created.body!.id, orders: ids } })));
+  if (attempt.error) { await release(); return { ok: false, error: "The postage attempt could not be saved. Nothing was bought." }; }
+
   const tx = await purchaseEasyPost(db, order.id, { shipmentId: created.body.id, rateId: letter.id }, 0, { provider: "USPS", servicelevel: { name: "First-Class Mail letter" } });
   if (!tx) return { ok: false, error: "USPS postage was not confirmed. Do not retry until this order is checked for printed postage." };
   if (tx.status !== "SUCCESS" || !tx.label_url) { await release(); return { ok: false, error: `${(tx.messages ?? []).map((m) => m.text).join("; ") || "EasyPost did not return a label"}. Nothing was charged.` }; }
 
   // Both addresses exactly as printed are kept with each order in the envelope; later profile changes never reach them.
-  for (const id of ids) await recordShipmentAddresses(db, { orderId: id, senderId: userId, returnAddress: ret, kind: "envelope", provider: "easypost", shipmentId: created.body.id, from: created.body.from_address ?? ret, to: created.body.to_address });
+  let addressesSaved = true;
+  for (const id of ids) if (!await recordShipmentAddresses(db, { orderId: id, senderId: userId, returnAddress: ret, kind: "envelope", provider: "easypost", shipmentId: created.body.id, from: created.body.from_address ?? ret, to: created.body.to_address })) addressesSaved = false;
+  if (!addressesSaved) await alertOwner(db, "envelope_address_not_recorded", order.id, { shipment_id: created.body.id, orders: ids });
   const mode = easyPostEnvironment() ?? "test";
   // The order stays "to ship" and untracked: no tracking number, no shipped status, no payout timer.
   const ev = await db.from("shipment_events").insert(ids.map((id) => ({ order_id: id, source: SRC.envelope, message: ids.length > 1 ? `Prepaid letter postage printed for ${ids.length} orders in one envelope. No order is shipped until the seller confirms it was mailed.` : "Prepaid letter postage printed. The order is not shipped until the seller confirms it was mailed.", raw: { provider: "easypost", kind: "letter", shipment_id: created.body!.id, nonmachinable: decision.nonmachinable, test: mode === "test", ...(ids.length > 1 ? { orders: ids } : {}) } })));
@@ -409,9 +422,11 @@ export async function envelopePostagePrinted(db: Db, userId: string, orderIds: s
   const { data: own } = await db.from("orders").select("id").eq("seller_id", userId).in("id", orderIds);
   const mine = ((own ?? []) as { id: string }[]).map((o) => o.id);
   if (mine.length === 0) return [];
-  const { data } = await db.from("shipment_events").select("order_id,source,created_at").in("order_id", mine).in("source", [SRC.envelope, SRC.envelopeRefund]).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
+  const { data } = await db.from("shipment_events").select("order_id,source,created_at,raw").in("order_id", mine).in("source", [SRC.envelope, SRC.envelopeRefund, SRC.envelopeAttempt]).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
   const last = new Map<string, string>();
-  for (const row of (data ?? []) as { order_id: string; source: string }[]) last.set(row.order_id, row.source);
+  for (const row of (data ?? []) as { order_id: string; source: string; raw?: { status?: string } }[]) if (row.source !== SRC.envelopeRefund || row.raw?.status === "SUCCESS") last.set(row.order_id, row.source);
+  const recovered = await Promise.all(mine.filter(id => last.get(id) === SRC.envelopeAttempt).map(async id => ({ id, found: await findEnvelope(db, id).catch(() => null) })));
+  for (const r of recovered) if (r.found) last.set(r.id, SRC.envelope);
   return mine.filter((id) => last.get(id) === SRC.envelope);
 }
 
@@ -438,8 +453,10 @@ export async function refundEnvelopePostage(db: Db, userId: string, orderId: str
   }
   const allIds = coveredIds.map((o) => o.id);
   await db.from("shipment_events").insert(allIds.map((id) => ({ order_id: id, source: SRC.envelopeRefund, message: `Unused letter postage refund ${r.status === "SUCCESS" ? "confirmed" : "requested"}`, raw: { provider: "easypost", shipment_id: shipmentId, status: r.status } })));
-  await db.from("orders").update({ label_purchase_started_at: null }).in("id", allIds).is("tracking_number", null);
-  if (r.status === "SUCCESS") await recordEasyPostRefundConfirmed(db, shipmentId);
+  if (r.status === "SUCCESS") {
+    await (await import("./postageRefundCompletion.server")).releaseConfirmedEnvelopeRefund(db, shipmentId);
+    await recordEasyPostRefundConfirmed(db, shipmentId);
+  }
   return { ok: true, status: r.status };
 }
 
@@ -530,7 +547,7 @@ export type ProvidersReport = {
   /** Labels and letter postage recorded on orders since the ledger began, against ledger lines. Null when unreadable. */
   reconciliation: { purchasesRecorded: number; ledgerLines: number; missing: number; since: string; complete: boolean } | null;
 };
-const FAILURE_KINDS = [TRADE_DECLINED, "envelope_postage_shortfall", "shipping_provider_failed", "shipping_provider_outcome_unknown", "shipping_provider_failover_blocked", "envelope_postage_not_recorded", "label_cost_not_recorded", "label_refund_not_recorded", "shipping_ledger_not_recorded"];
+const FAILURE_KINDS = [TRADE_DECLINED, "envelope_postage_shortfall", "shipping_provider_failed", "shipping_provider_outcome_unknown", "shipping_provider_failover_blocked", "envelope_postage_not_recorded", "envelope_address_not_recorded", "label_cost_not_recorded", "label_refund_not_recorded", "shipping_ledger_not_recorded"];
 
 export async function readProvidersReport(db: Db, userId: string): Promise<ProvidersReport | null> {
   const roles = await db.from("user_roles").select("role").eq("user_id", userId).in("role", ["owner", "admin"]);
@@ -541,9 +558,9 @@ export async function readProvidersReport(db: Db, userId: string): Promise<Provi
   const env = process.env;
   const ep = easyPostKey(env);
   const shippoRaw = env["SHIPPO_API_KEY"] ?? "";
-  const [epPing, shippoPing, wallet] = await Promise.all([
+  const [epPing, wallet] = await Promise.all([
     ep ? easyPost("/shipments?page_size=1") : Promise.resolve(null),
-    carrierKey(env) ? fetch("https://api.goshippo.com/carrier_accounts/?results=1", { headers: { Authorization: `ShippoToken ${carrierKey(env)}` }, signal: AbortSignal.timeout(8000) }).then((r) => r.ok).catch(() => false) : Promise.resolve(false),
+
     isOwner && ep?.mode === "production" ? easyPost<{ balance?: string }>("/users") : Promise.resolve(null),
   ]);
   const spendOf = async (provider: ProviderKey): Promise<ProviderOverview["spend"]> => {
@@ -564,9 +581,9 @@ export async function readProvidersReport(db: Db, userId: string): Promise<Provi
     const isEp = p === "easypost";
     const balance = isEp && wallet?.ok ? Math.round(Number(wallet.body?.balance ?? NaN) * 100) : NaN;
     providers.push({
-      provider: p, name: PROVIDER_NAME[p], role: isEp ? "Primary — prepaid envelopes and tracked packages" : "Backup — tracked packages only", enabled: settings[p],
+      provider: p, name: PROVIDER_NAME[p], role: isEp ? "Exclusive provider — prepaid envelopes and tracked packages" : "Historical records only — no new postage", enabled: isEp && settings[p],
       mode: isEp ? (ep?.mode ?? "missing") : shippoRaw.startsWith("shippo_test_") ? "test" : shippoRaw.startsWith("shippo_live_") ? "production" : shippoRaw ? "unknown" : "missing",
-      reachable: isEp ? !!epPing?.ok : shippoPing === true,
+      reachable: isEp ? !!epPing?.ok : false,
       trackingSecretSet: isEp ? !!env["EASYPOST_WEBHOOK_SECRET"] : !!(env["SHIPPO_WEBHOOK_SECRET"] || env["SHIPPO_WEBHOOK_TOKEN"]),
       walletCents: Number.isFinite(balance) ? balance : null,
       walletNote: !isOwner ? "Shown to the Owner only" : isEp ? (ep?.mode === "production" ? (Number.isFinite(balance) ? "EasyPost wallet" : "EasyPost did not report a balance") : "Test mode has no wallet; the balance appears once the real key is released") : "Shippo does not report a balance; postage is billed to the card on the Shippo account",
@@ -590,7 +607,7 @@ async function reconcilePostage(db: Db): Promise<ProvidersReport["reconciliation
   const ev = await db.from("shipment_events").select("order_id,source,raw").in("source", ["shippo_label_purchase", SRC.bought, SRC.envelope]).gte("created_at", SHIPPING_LEDGER_SINCE).order("created_at", { ascending: false }).limit(RECON_LIMIT + 1);
   if (ev.error) return null;
   // One postage can cover a bundle of envelope orders: it is expected once, on the order that holds its ledger line.
-  const rawEvents = ((ev.data ?? []) as { order_id: string; source: string; raw: { shipment_id?: string; orders?: string[] } | null }[]).slice(0, RECON_LIMIT);
+  const rawEvents = ((ev.data ?? []) as { order_id: string; source: string; raw: { shipment_id?: string; orders?: string[]; status?: string } | null }[]).slice(0, RECON_LIMIT);
   const bundles = new Map<string, string[]>();
   for (const e of rawEvents) if (e.source === SRC.envelope && e.raw?.shipment_id && (e.raw.orders?.length ?? 0) > 1) bundles.set(e.raw.shipment_id, e.raw.orders!);
   const holder = new Map<string, string>();

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { profileToReturnAddress, returnAddressProblem, savedToReturnAddress, type ReturnAddress } from "./returnAddresses";
 import { readSavedReturnAddresses } from "./returnAddresses.server";
-import { validateShippoAddress } from "./shippoClient.server";
+import { validateEasyPostAddress } from "./easypost.server";
 
 const PROFILE = "full_name,address_line1,address_city,address_state,address_zip,address_country,phone";
 const SaveInput = z.object({
@@ -32,7 +32,7 @@ export const saveReturnAddress = createServerFn({ method: "POST" })
     const country = data.country.toUpperCase();
     const problem = returnAddressProblem({ ...data, country });
     if (problem) return { ok: false, error: problem };
-    const checked = (await validateShippoAddress({ name: data.name, street1: data.street1, city: data.city, state: data.state, zip: data.zip, country })) as { validation_results?: { is_valid?: boolean } } | null;
+    const checked = (await validateEasyPostAddress({ name: data.name, street1: data.street1, ...(data.street2 ? { street2: data.street2 } : {}), city: data.city, state: data.state, zip: data.zip, country })) as { validation_results?: { is_valid?: boolean } } | null;
     if (!checked) return { ok: false, error: "The carrier could not validate this address right now. No change was saved." };
     if (checked.validation_results?.is_valid === false) return { ok: false, error: "The carrier could not verify this address. Check the street, city and ZIP." };
     const now = new Date().toISOString();

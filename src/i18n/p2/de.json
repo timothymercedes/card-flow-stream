@@ -3545,5 +3545,7 @@
   "Opening the label…": "Etikett wird geöffnet…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "Ihr Browser hat keinen neuen Tab geöffnet, daher wurde das Etikett auf diesem Gerät gespeichert.",
   "Label saved to this device.": "Etikett auf diesem Gerät gespeichert.",
-  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Dieses Vorschaufenster kann kein Etikett anzeigen, daher wurde es in Ihre Downloads gelegt. Um es direkt zu drucken, öffnen Sie die Website in einem eigenen Tab."
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Dieses Vorschaufenster kann kein Etikett anzeigen, daher wurde es in Ihre Downloads gelegt. Um es direkt zu drucken, öffnen Sie die Website in einem eigenen Tab.",
+  "Postage refund confirmed.": "Portoerstattung bestätigt.",
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Portoerstattung beantragt. Das Etikett bleibt verfügbar; kaufe kein Ersatzporto, bis der Versanddienstleister die Erstattung bestätigt."
 }

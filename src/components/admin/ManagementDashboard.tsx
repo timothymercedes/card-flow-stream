@@ -10,6 +10,7 @@ import { ArrowLeft, Star, X } from 'lucide-react';
 import { MGMT_DEPARTMENTS, toolVisible, visibleTools, type MgmtTool } from '@/lib/managementCenter';
 import { movePin, togglePin } from '@/lib/managementShortcuts';
 import { useMgmtShortcuts } from './useMgmtShortcuts';
+import { useManagementAttention } from '@/hooks/useManagementAttention';
 import { ToolLink } from './ManagementShell';
 
 type Tile = { label: string; value: number | string | null | undefined; note?: string; tool: string; alert?: boolean };
@@ -111,20 +112,8 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
   const x = extra.data, f = finance.data;
   const wait = <T,>(v: T) => (extra.isPending && lead ? undefined : v);
 
-  const attention: Tile[] = [
-    { label: 'New reports', value: lead ? (counts['modReports'] ?? 0) + openReports : openReports, note: 'waiting for review', tool: lead ? 'mod_reports' : 'reports', alert: ((counts['modReports'] ?? 0) + openReports) > 0 },
-    { label: 'Open support tickets', value: openSupport, tool: 'support', alert: openSupport > 0 },
-    ...(lead ? [
-      { label: 'Open disputes', value: openDisputes, tool: 'mod_disputes', alert: openDisputes > 0 },
-      { label: 'Orders needing attention', value: counts['issues'], note: `of ${counts['orders'] ?? '—'} orders`, tool: 'orders', alert: (counts['issues'] ?? 0) > 0 },
-      { label: 'Pending appeals', value: wait(x?.appeals), tool: 'mod_disputes', alert: (x?.appeals ?? 0) > 0 },
-    ] satisfies Tile[] : []),
-    ...(tier !== 'support' ? [{ label: 'Pending verifications', value: pendingVerifications, tool: 'verifications', alert: pendingVerifications > 0 }] : []),
-    ...(lead ? [
-      { label: 'Security alerts', value: alerts.isPending ? undefined : alerts.data ? alerts.data.investigations.filter((i) => i.open > 0).length : null, note: alerts.data ? `accounts to review · ${alerts.data.openSerious} alerts medium or higher` : 'accounts to review', tool: 'fraud_security', alert: (alerts.data?.openSerious ?? 0) > 0 },
-      { label: 'Urgent cases', value: wait(x?.urgent), note: 'high-priority reports and tickets', tool: 'mod_reports', alert: (x?.urgent ?? 0) > 0 },
-    ] satisfies Tile[] : []),
-  ];
+  const shared = useManagementAttention();
+  const attention: Tile[] = shared.items.map(i => ({ label: i.label, value: i.count, tool: i.tool.key, alert: (i.count ?? 0) > 0 }));
   const work: Tile[] = lead ? [
     { label: 'Assigned cases', value: wait(x?.assigned), note: 'reports with a staff member', tool: 'mod_reports' },
     { label: 'Unassigned cases', value: wait(x?.unassigned), note: 'reports nobody has taken', tool: 'mod_reports', alert: (x?.unassigned ?? 0) > 0 },
@@ -146,12 +135,12 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
   return (
     <div className="space-y-6" data-testid="management-dashboard">
       {owner && <Link to="/admin/owner/pb-hub" className="block rounded-xl border border-primary/40 bg-card p-4"><span className="font-bold text-primary">PB Store · Phase 2</span><span className="mt-1 block text-sm text-muted-foreground">Private inventory and activation. Public shopping stays off.</span></Link>}
-      <Shortcuts roles={roles} />
-      <section aria-label="Action Center" data-testid="action-center">
-        <h2 className="text-base font-semibold">Action Center</h2>
+      <section aria-label="Queue overview" data-testid="action-center">
+        <h2 className="text-base font-semibold">Queue overview</h2>
         <p className="mb-2 text-sm text-muted-foreground">Approvals, alerts, disputes and tasks waiting for a decision. Items with something waiting come first.</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">{[...attention].sort((a, b) => Number(!!b.alert) - Number(!!a.alert)).map((t) => <StatTile key={t.label} tile={t} roles={roles} />)}</div>
       </section>
+      <Shortcuts roles={roles} />
       {work.length > 0 && <Group title="Cases and members" tiles={work} roles={roles} />}
       {owner && (
         <>

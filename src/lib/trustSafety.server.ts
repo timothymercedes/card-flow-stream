@@ -187,11 +187,12 @@ export async function securityAlerts(adminId: string) {
   await assertOwnerOrAdmin(adminId);
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const columns = "id,user_id,event,risk_level,status,created_at,details,resolved_at,resolution_note";
-  const [open, recent] = await Promise.all([
-    db.from("security_events").select(columns).eq("status", "open").order("created_at", { ascending: false }).limit(3000),
-    db.from("security_events").select(columns).eq("status", "resolved").gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+  const [open, recent, serious] = await Promise.all([
+    db.from("security_events").select(columns, { count: "exact" }).eq("status", "open").order("created_at", { ascending: false }).limit(3000),
+    db.from("security_events").select(columns, { count: "exact" }).eq("status", "resolved").gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
+    db.from("security_events").select("id", { count: "exact", head: true }).eq("status", "open").neq("risk_level", "low"),
   ]);
-  if (open.error || recent.error) throw new Error("Security alerts are unavailable.");
+  if (open.error || recent.error || serious.error) throw new Error("Security alerts are unavailable.");
   const rows = [...(open.data ?? []), ...(recent.data ?? [])] as Array<Record<string, any>>;
   const events: SecurityEvent[] = rows.map((r) => ({ id: r["id"], user_id: r["user_id"], event: r["event"], risk_level: r["risk_level"], status: r["status"], created_at: r["created_at"],
     country: typeof r["details"]?.country === "string" ? r["details"].country : null, resolved_at: r["resolved_at"], resolution_note: r["resolution_note"],
@@ -212,7 +213,7 @@ export async function securityAlerts(adminId: string) {
     context[id] = { devices: distinct((r) => r.device_hash), browsers: distinct((r) => r.ua_hash), networks: distinct((r) => r.network_hash) };
   }
   const investigations = groupAlerts(events, names).map((g) => ({ ...g, events: g.events.slice(0, 200), context: context[g.userId] ?? null }));
-  return { investigations, openEvents: (open.data ?? []).length, openSerious: (open.data ?? []).filter((r: any) => r.risk_level !== "low").length, bounded: (open.data ?? []).length === 3000 };
+  return { investigations, openEvents: open.count ?? (open.data ?? []).length, openSerious: serious.count ?? null, bounded: open.count == null || recent.count == null || open.count > (open.data ?? []).length || recent.count > (recent.data ?? []).length };
 }
 
 /** Mark one account's open alerts reviewed, with the reviewer's written reason. Each event stays on record with its original time. */

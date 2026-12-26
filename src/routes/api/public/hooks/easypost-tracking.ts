@@ -59,8 +59,11 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
           if (labelled) await recordLabelRefund(db, { orderId: labelled.id, transactionId: shipmentId, refundId: shipmentId, status: "SUCCESS" });
           const line = await recordEasyPostRefundConfirmed(db, shipmentId);
           if (line === "failed") return new Response("retry", { status: 500 });
-          const { error } = await db.from("orders").update({ label_refund_status: "SUCCESS" }).eq("label_transaction_id", shipmentId);
-          if (error) return new Response("retry", { status: 500 });
+          try {
+            const { releaseConfirmedTrackedRefund, releaseConfirmedEnvelopeRefund } = await import("@/lib/postageRefundCompletion.server");
+            if (labelled) await releaseConfirmedTrackedRefund(db, labelled.id, shipmentId);
+            await releaseConfirmedEnvelopeRefund(db, shipmentId);
+          } catch { return new Response("retry", { status: 500 }); }
           return json({ ok: true, ledger: line });
         }
         if (kind !== "tracker.updated" && kind !== "tracker.created") return json({ ok: true, ignored: "not a tracking event" });

@@ -12,7 +12,7 @@ function fakeDb(rpcResult: { data?: unknown; error?: unknown }, pending: any[] =
     rpc: async (fn: string, args: any) => { rpcCalls.push({ fn, args }); return { data: rpcResult.data ?? null, error: rpcResult.error ?? null }; },
     from: (table: string) => {
       if (table === "financial_integrity_alerts") return { insert: async (row: any) => { alerts.push(row); return { error: null }; } };
-      if (table === "orders") { const q: any = { update: (v: any) => { orderUpdates.push(v); return q; }, eq: () => q, in: async () => ({ error: null }) }; return q; }
+      if (table === "orders") { const q: any = { update: (v: any) => { orderUpdates.push(v); return q; }, eq: () => q, is: () => Promise.resolve({error:null}), in: async () => ({ error: null }) }; return q; }
       const q: any = { select: () => q, eq: () => q, not: () => q, limit: async () => ({ data: pending, error: null }) };
       return q;
     },

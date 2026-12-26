@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getStripe } from "@/lib/paymentClients.server";
-import { refundConfirmed } from "@/lib/paymentConfirmation";
+import { cancellationPaymentProblem, refundConfirmed } from "@/lib/paymentConfirmation";
 import { describeCaseOutcome } from "@/lib/refundRouting";
 import { dispatchRefund, type DispatchStripe } from "@/lib/refundDispatch.server";
 import { databaseRefundCaseStore, supabaseRefundCaseDb } from "@/lib/refundCaseStore.server";
@@ -34,6 +34,8 @@ async function isAdminOrOwner(userId: string) {
  */
 async function refundOrderIfPaid(order: any, reason?: string): Promise<string> {
   const current = (order.payment_status || "") as string;
+  const problem = cancellationPaymentProblem(current);
+  if (problem) throw new Error(problem);
   if (current === "refunded") return "refunded";
   if (["chargeback", "chargeback_lost", "disputed"].includes(current)) return current;
 

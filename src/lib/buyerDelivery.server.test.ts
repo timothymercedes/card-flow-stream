@@ -12,11 +12,11 @@ function fixture(input: {amount?:number;free?:boolean;country?:string;channel?:s
 }
 beforeEach(()=>{
  vi.stubEnv("SHIPPO_API_KEY","shippo_test_isolated_not_a_real_key");
- vi.stubEnv("EASYPOST_TEST_API_KEY","");vi.stubEnv("EASYPOST_API_KEY","");
- vi.stubGlobal("fetch",vi.fn(async()=>Response.json({rates:[
-  {object_id:"ground-rate",currency:"USD",amount:"4.75",provider:"USPS",estimated_days:5,servicelevel:{name:"Ground Advantage"}},
-  {object_id:"priority-rate",currency:"USD",amount:"8.25",provider:"USPS",estimated_days:2,servicelevel:{name:"Priority Mail"}},
-  {object_id:"express-rate",currency:"USD",amount:"20.00",provider:"USPS",estimated_days:1,servicelevel:{name:"Express"}},
+ vi.stubEnv("EASYPOST_TEST_API_KEY","EZTK_isolated_not_a_real_key");vi.stubEnv("EASYPOST_API_KEY","");
+ vi.stubGlobal("fetch",vi.fn(async()=>Response.json({id:"shp_fixture",rates:[
+  {id:"rate_ground",rate:"4.75",carrier:"USPS",delivery_days:5,service:"GroundAdvantage"},
+  {id:"rate_priority",rate:"8.25",carrier:"USPS",delivery_days:2,service:"Priority"},
+  {id:"rate_express",rate:"20.00",carrier:"USPS",delivery_days:1,service:"Express"},
  ]})));
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
@@ -42,34 +42,30 @@ describe("signed server delivery flow",()=>{
   const f=fixture();await expect(quoteBuyerDelivery(f.db,buyerId,[orderId],{live:true})).rejects.toThrow("temporarily unavailable");
   expect(vi.mocked(fetch).mock.calls.some(c=>String(c[0]).includes("goshippo"))).toBe(false);
  });
- it("asks the backup when the primary provider cannot answer",async()=>{
-  vi.stubEnv("EASYPOST_TEST_API_KEY","EZTK_isolated_not_a_real_key");
-  const calls:string[]=[];
-  vi.stubGlobal("fetch",vi.fn(async(url:unknown)=>{calls.push(String(url));if(String(url).includes("easypost"))return new Response("{}",{status:503});
-   return Response.json({rates:[{object_id:"ground-rate",currency:"USD",amount:"4.75",provider:"USPS",estimated_days:5,servicelevel:{name:"Ground Advantage"}}]});}));
-  const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
-  expect(calls.some(u=>u.includes("goshippo"))).toBe(true);
-  expect(q.options.find(o=>o.id==="ground-rate")?.buyerCents).toBe(475);
+ it("never asks Shippo when EasyPost cannot answer",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response("{}",{status:503})));
+  const f=fixture();await expect(quoteBuyerDelivery(f.db,buyerId,[orderId])).rejects.toThrow("temporarily unavailable");
+  expect(vi.mocked(fetch).mock.calls.some(c=>String(c[0]).includes("goshippo"))).toBe(false);
  });
  it("quotes 80-cent standard cards and actual tracked and 2-day prices",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
   expect(q.options.find(o=>o.id==="standard")?.buyerCents).toBe(80);
-  expect(q.options.find(o=>o.id==="ground-rate")?.buyerCents).toBe(475);
-  expect(q.options.find(o=>o.id==="priority-rate")?.days).toBe(2);
+  expect(q.options.find(o=>o.id==="ep:shp_fixture:rate_ground")?.buyerCents).toBe(475);
+  expect(q.options.find(o=>o.id==="ep:shp_fixture:rate_priority")?.days).toBe(2);
   const call=vi.mocked(fetch).mock.calls[0];const body=JSON.parse(String(call?.[1]?.body));
-  expect(body.parcels[0].height).toBe("1");
-  expect(body.address_from.street1).not.toBe("Private origin street");
+  expect(body.shipment.parcel.height).toBe(1);
+  expect(body.shipment.from_address.street1).not.toBe("Private origin street");
  });
  it("saves a verified test choice and reprices only in-memory payment input",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);const paymentRows=[{...f.order}];
-  await applySandboxBuyerDelivery(f.db,buyerId,paymentRows,{token:q.token,optionId:"priority-rate"});
+  await applySandboxBuyerDelivery(f.db,buyerId,paymentRows,{token:q.token,optionId:"ep:shp_fixture:rate_priority"});
   expect(paymentRows[0]?.shipping_amount).toBe(8.25);expect(paymentRows[0]?.amount).toBe(18.25);
   expect(f.order.shipping_amount).toBe(.8);expect(f.updates).toHaveLength(1);
   expect(Object.keys(f.updates[0] as object)).toEqual(["delivery_choice"]);
  });
  it("rejects a tampered quote without any database write",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);
-  await expect(applySandboxBuyerDelivery(f.db,buyerId,[{...f.order}],{token:q.token+"changed",optionId:"ground-rate"})).rejects.toThrow();
+  await expect(applySandboxBuyerDelivery(f.db,buyerId,[{...f.order}],{token:q.token+"changed",optionId:"ep:shp_fixture:rate_ground"})).rejects.toThrow();
   expect(f.updates).toHaveLength(0);
  });
  it("rejects another buyer before contacting the carrier",async()=>{
@@ -94,7 +90,7 @@ describe("signed server delivery flow",()=>{
  });
  it("invalidates the quote when the real destination changes",async()=>{
   const f=fixture();const q=await quoteBuyerDelivery(f.db,buyerId,[orderId]);f.order.ship_zip="90210";
-  await expect(applySandboxBuyerDelivery(f.db,buyerId,[{...f.order}],{token:q.token,optionId:"priority-rate"})).rejects.toThrow("changed or expired");expect(f.updates).toHaveLength(0);
+  await expect(applySandboxBuyerDelivery(f.db,buyerId,[{...f.order}],{token:q.token,optionId:"ep:shp_fixture:rate_priority"})).rejects.toThrow("changed or expired");expect(f.updates).toHaveLength(0);
  });
 });
 
@@ -104,7 +100,7 @@ describe("real delivery price restoration", () => {
   const f=fixture({country:"CA"});
   const q=await quoteBuyerDelivery(f.db,buyerId,[orderId],{live:true});
   const rows=[{...f.order,delivery_choice:null as Record<string,unknown>|null}];
-  await applyLiveBuyerDelivery(f.db,buyerId,rows,{token:q.token,optionId:"priority-rate"});
+  await applyLiveBuyerDelivery(f.db,buyerId,rows,{token:q.token,optionId:"ep:shp_fixture:rate_priority"});
   expect(rows[0]?.shipping_amount).toBeGreaterThan(.8);
   expect(rows[0]?.delivery_choice?.["standardShippingCents"]).toBe(80);
   Object.assign(f.order,rows[0]);

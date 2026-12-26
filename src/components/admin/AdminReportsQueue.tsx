@@ -20,10 +20,10 @@ const NEXT_LABEL: Record<string, string> = { investigating: "Take under review",
  * again, and a staff member who is part of a case cannot handle it; the server applies the same rules.
  */
 /** initialReport opens that exact case (whatever its status) and brings it into view. */
-export function AdminReportsQueue({ initialReport }: { initialReport?: string } = {}) {
+export function AdminReportsQueue({ initialReport, openOnly = false }: { initialReport?: string; openOnly?: boolean } = {}) {
   const { user } = useAuth();
   const me = user?.id ?? "";
-  const [status, setStatus] = useState<Status | "">(initialReport ? "" : "open");
+  const [status, setStatus] = useState<Status | "">(initialReport || openOnly ? "" : "open");
   const [filter, setFilter] = useState<CaseFilter>({ assignment: "all", severity: "all" });
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -35,7 +35,7 @@ export function AdminReportsQueue({ initialReport }: { initialReport?: string } 
 
   async function refresh() {
     setState("loading");
-    try { const r = await list({ data: { ...(status ? { status } : {}), limit: 200 } }); setRows(r.rows as Row[]); setState("ready"); }
+    try { const r = await list({ data: { ...(status ? { status } : {}), ...(openOnly && !status ? { openOnly: true } : {}), limit: 200 } }); setRows(r.rows as Row[]); setState("ready"); }
     catch { setState("error"); }
   }
   useEffect(() => { void refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [status]);

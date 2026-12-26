@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { addressCorrectionProblem } from './orderAddressCorrection';
-import { validateShippoAddress } from './shippoClient.server';
+import { validateEasyPostAddress } from './easypost.server';
 
 const Input = z.object({
   orderId: z.string().uuid(), name: z.string().trim().min(1).max(120), street: z.string().trim().min(1).max(200),
@@ -18,7 +18,7 @@ export const correctOrderDeliveryAddress = createServerFn({ method: 'POST' })
     if (error || !order) throw new Error('Order not found.');
     const problem = addressCorrectionProblem(order, context.userId, data.state, data.country);
     if (problem) throw new Error(problem);
-    const checked = await validateShippoAddress({ name: data.name, street1: data.street, city: data.city, state: data.state, zip: data.zip, country: data.country.toUpperCase() }) as any;
+    const checked = await validateEasyPostAddress({ name: data.name, street1: data.street, city: data.city, state: data.state, zip: data.zip, country: data.country.toUpperCase() }) as any;
     if (!checked) throw new Error('The carrier could not validate this address right now. No change was saved.');
     if (checked.validation_results?.is_valid === false) throw new Error('The carrier could not verify this address. Check the street, city and ZIP.');
     const updatedAt = new Date().toISOString();

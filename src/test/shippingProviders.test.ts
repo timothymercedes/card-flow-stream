@@ -2,7 +2,8 @@
 // envelope eligibility, mail scans that never count as delivery, signed notices, and ledger lines.
 import { createHmac } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { envelopeShortfall, usableByMode, TRADE_SHIPMENT_KIND, DEFAULT_PROVIDER_SETTINGS, LETTER_SCAN_IS_DELIVERY_PROOF, easyPostCarrierName, easyPostPackageStep, easyPostServiceName, failoverAllowed, letterDecision, normalizeProviderSettings, parseEasyPostRate, providerOfTransaction, providerPlan, purchaseOutcome, type EnvelopeFacts } from "@/lib/shippingProviders";
+import { envelopeShortfall, usableByMode, TRADE_SHIPMENT_KIND, DEFAULT_PROVIDER_SETTINGS, LETTER_SCAN_IS_DELIVERY_PROOF, easyPostCarrierName, easyPostPackageStep, easyPostServiceName, failoverAllowed, letterDecision, normalizeProviderSettings, parseEasyPostRate, requireEasyPostRate, providerOfTransaction, providerPlan, purchaseOutcome, type EnvelopeFacts } from "@/lib/shippingProviders";
+import { releaseConfirmedTrackedRefund, releaseConfirmedEnvelopeRefund } from "@/lib/postageRefundCompletion.server";
 import { easyPostKey, refundStatus, shipmentCostCents, verifyEasyPostWebhook } from "@/lib/easypost.server";
 
 type Row = Record<string, any>;
@@ -177,6 +178,21 @@ describe("EasyPost purchases", () => {
   const ep = { shipmentId: "shp_test1", rateId: "rate_ga" };
   const quoted = { provider: "USPS", servicelevel: { name: "Ground Advantage" } };
 
+  it("keeps a pending refund's label accessible and its purchase lock closed", async () => {
+    state.tables["orders"]![0].label_purchase_started_at = "2026-12-25T23:52:50Z";
+    state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_envelope_postage", created_at: "2026-12-25", raw: { shipment_id: "shp_test1" } }];
+    answer = (c) => ({ status: 200, body: shipment({ refund_status: "submitted", postage_label: { label_url: "https://easypost.test/label.pdf" } }) });
+    const s = await server();
+    expect(await s.refundEnvelopePostage(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: true, status: "QUEUED" });
+    expect(state.tables["orders"]![0].label_purchase_started_at).toBe("2026-12-25T23:52:50Z");
+    expect(await s.reprintEnvelopePostage(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: true, labelUrl: "https://easypost.test/label.pdf" });
+    expect(await s.envelopePostagePrinted(fakeDb(), SELLER, [ORDER])).toContain(ORDER);
+  });
+  it("refuses old or invented provider rates before a new purchase", () => {
+    expect(() => requireEasyPostRate("old-shippo-rate")).toThrow("EasyPost");
+    expect(() => requireEasyPostRate("ep:shp_x:rate_x/../y")).toThrow("EasyPost");
+    expect(requireEasyPostRate("ep:shp_x:rate_y")).toEqual({ shipmentId: "shp_x", rateId: "rate_y" });
+  });
   it.each(["rejected", "not_applicable"])("retains refused envelope postage and records %s", async (refusal) => {
     state.tables["orders"]![0].label_purchase_started_at = "2026-12-25T23:52:50Z";
     state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_envelope_postage", created_at: "2026-12-25", raw: { shipment_id: "shp_test1", orders: [ORDER] } }];
@@ -343,15 +359,15 @@ describe("test keys, bundles, trades and estimates", () => {
   const letterShipment = (over: Row = {}) => shipment({ id: "shp_env2", reference: `envelope:${ORDER}`, rates: [{ id: "rate_first", carrier: "USPS", service: "First", rate: "1.07" }], ...over });
   const sold = letterShipment({ postage_label: { label_url: "https://easypost.test/b.pdf" }, fees: [{ type: "PostageFee", amount: "1.07000" }] });
 
-  it("never lets a test key serve while the other provider is live", () => {
-    expect(usableByMode({ easypost: "test", shippo: "test" })).toEqual({ easypost: true, shippo: true });
-    expect(usableByMode({ easypost: "test", shippo: "production" })).toEqual({ easypost: false, shippo: true });
+  it("does not let a retained Shippo key disable the exclusive EasyPost provider", () => {
+    expect(usableByMode({ easypost: "test", shippo: "test" })).toEqual({ easypost: true, shippo: false });
+    expect(usableByMode({ easypost: "test", shippo: "production" })).toEqual({ easypost: true, shippo: false });
     expect(usableByMode({ easypost: "production", shippo: "test" })).toEqual({ easypost: true, shippo: false });
-    expect(usableByMode({ easypost: null, shippo: "test" })).toEqual({ easypost: false, shippo: true });
+    expect(usableByMode({ easypost: null, shippo: "test" })).toEqual({ easypost: false, shippo: false });
   });
-  it("leaves the test provider out of a real order's plan once the backup key is live", async () => {
+  it("ignores a retained live Shippo key when selecting EasyPost", async () => {
     process.env["SHIPPO_API_KEY"] = "shippo_live_fixture";
-    expect((await server()).usableProviders({ EASYPOST_TEST_API_KEY: "EZTKfixture", SHIPPO_API_KEY: "shippo_live_fixture", SUPABASE_URL: "https://yklpitgmqyclscnsswte.supabase.co" })).toEqual({ easypost: false, shippo: true });
+    expect((await server()).usableProviders({ EASYPOST_TEST_API_KEY: "EZTKfixture", SHIPPO_API_KEY: "shippo_live_fixture", SUPABASE_URL: "https://yklpitgmqyclscnsswte.supabase.co" })).toEqual({ easypost: true, shippo: false });
   });
   it("names the seller for a stiff envelope the listing did not declare, and for free shipping; nothing when the buyer paid enough", () => {
     expect(envelopeShortfall({ postageCents: 127, buyerShippingCents: 80, nonmachinable: true, declaredStiff: false })).toMatchObject({ cents: 47, owedBy: "seller" });
@@ -376,7 +392,7 @@ describe("test keys, bundles, trades and estimates", () => {
     // A refund frees both orders, and is refused once either was mailed.
     answer = () => ({ status: 200, body: { ...sold, refund_status: "submitted" } });
     expect(await s.refundEnvelopePostage(fakeDb(), SELLER, ORDER2)).toMatchObject({ ok: true });
-    expect(state.tables["orders"]!.every((o) => o.label_purchase_started_at === null)).toBe(true);
+    expect(state.tables["orders"]!.every((o) => !!o.label_purchase_started_at)).toBe(true);
   });
   it("refuses a shared envelope across addresses, above $20 together, or once one order was mailed, without contacting the carrier", async () => {
     answer = () => ({ status: 500, body: {} });
@@ -582,5 +598,79 @@ describe("EasyPost tracking notices", () => {
     expect(state.rpc.filter((r) => r.name === "record_label_refund")[0]?.args).toMatchObject({ _transaction_id: "shp_pkg1", _status: "SUCCESS" });
     expect(state.tables["shipping_ledger"]!.filter((l) => l.kind === "postage_refunded")).toHaveLength(1);
     expect(state.tables["orders"]![0].label_refund_status).toBe("SUCCESS");
+  });
+});
+
+describe('durable envelope purchase identity', () => {
+  beforeEach(() => {
+    calls.length = 0; state.tables = { orders: [order()], profiles: [{ id: SELLER, full_name: "Seller", address_line1: "350 5th Ave", address_city: "New York", address_state: "NY", address_zip: "10118", address_country: "US" }], user_roles: [{ user_id: SELLER, role: "owner" }] };
+    state.rpc = []; state.rpcError = null; state.missing = new Set(["shipping_provider_settings"]);
+    process.env['EASYPOST_TEST_API_KEY'] = 'EZTKfixture';
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const c = { method: init?.method ?? 'GET', path: String(url).replace('https://api.easypost.com/v2',''), body: init?.body ? JSON.parse(String(init.body)) : null };
+      calls.push(c);
+      return Response.json(shipment({ postage_label: {label_url:'https://easypost.test/recovered.pdf'} }));
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env['EASYPOST_TEST_API_KEY']; });
+  it('recovers purchased postage from the trusted attempt even when the final lifecycle event is missing', async () => {
+    state.tables['shipment_events'] = [{order_id:ORDER,source:'easypost_envelope_attempt',created_at:'2026-12-26',raw:{shipment_id:'shp_test1',orders:[ORDER]}}];
+    const s = await import('@/lib/shippingProviders.server');
+    expect(await s.reprintEnvelopePostage(fakeDb(), SELLER, ORDER)).toMatchObject({ok:true,labelUrl:'https://easypost.test/recovered.pdf'});
+    expect(await s.envelopePostagePrinted(fakeDb(), SELLER, [ORDER])).toEqual([ORDER]);
+    expect(calls.every(c=>c.method==='GET')).toBe(true);
+  });
+});
+
+describe('postage is not bought without a durable attempt', () => {
+  it('stops before paying if the trusted purchase record cannot be saved', async () => {
+    state.tables = { orders: [order()], profiles: [{id:SELLER,full_name:'Seller',address_line1:'350 5th Ave',address_city:'New York',address_state:'NY',address_zip:'10118',address_country:'US'}],user_roles:[{user_id:SELLER,role:'owner'}] };
+    state.rpc = []; state.rpcError = null; state.missing = new Set(['shipping_provider_settings','shipment_events']); calls.length=0;
+    process.env['EASYPOST_TEST_API_KEY']='EZTKfixture';
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => { const path = String(url).replace('https://api.easypost.com/v2',''); calls.push({path,method:init?.method??'GET',body:null}); return Response.json(shipment({rates:[{id:'rate_first',carrier:'USPS',service:'First',rate:'1.07'}]})); });
+    try {
+      const s = await import('@/lib/shippingProviders.server');
+      expect(await s.buyEnvelopePostage(fakeDb(), SELLER, envelope)).toMatchObject({ok:false,error:expect.stringContaining('Nothing was bought')});
+      expect(calls.some(c=>c.path.endsWith('/buy'))).toBe(false);
+    } finally { vi.unstubAllGlobals(); delete process.env['EASYPOST_TEST_API_KEY']; }
+  });
+});
+
+
+describe("confirmed postage refund completion", () => {
+  beforeEach(() => { state.tables = {}; state.missing.clear(); });
+  it("releases only the matching unused tracked label and keeps a scanned label and newer replacement", async () => {
+    state.tables.orders = [
+      {id:'unused',label_transaction_id:'shp_old',first_scan_at:null,tracking_number:'old',label_purchase_started_at:'locked'},
+      {id:'scanned',label_transaction_id:'shp_old',first_scan_at:'scan',tracking_number:'old'},
+      {id:'replaced',label_transaction_id:'shp_new',first_scan_at:null,tracking_number:'new'},
+    ];
+    const db=fakeDb();
+    for (const id of ['unused','scanned','replaced']) await releaseConfirmedTrackedRefund(db,id,'shp_old');
+    expect(state.tables.orders[0]).toMatchObject({tracking_number:null,label_transaction_id:null,label_purchase_started_at:null,shipping_status:'pending_shipment'});
+    expect(state.tables.orders[1]?.tracking_number).toBe('old');
+    expect(state.tables.orders[2]?.tracking_number).toBe('new');
+  });
+  it("records one envelope SUCCESS and releases its purchase lock on replay", async () => {
+    state.tables.orders=[{id:'letter',first_scan_at:null,tracking_number:null,label_purchase_started_at:'locked'}];
+    state.tables.shipment_events=[{id:'a',created_at:'2026-01-01',order_id:'letter',source:'easypost_envelope_postage',raw:{shipment_id:'shp_letter'}}];
+    const db=fakeDb(); await releaseConfirmedEnvelopeRefund(db,'shp_letter'); await releaseConfirmedEnvelopeRefund(db,'shp_letter');
+    expect(state.tables.orders[0]?.label_purchase_started_at).toBeNull();
+    expect(state.tables.shipment_events.filter(r=>r.source==='easypost_envelope_refund' && r.raw.status==='SUCCESS')).toHaveLength(1);
+  });
+  it("a delayed envelope refund cannot unlock newer postage", async () => {
+    state.tables.orders=[{id:'letter',first_scan_at:null,tracking_number:null,label_purchase_started_at:'new-lock'}];
+    state.tables.shipment_events=[{id:'a',created_at:'2026-01-01',order_id:'letter',source:'easypost_envelope_postage',raw:{shipment_id:'shp_old'}},
+      {id:'b',created_at:'2026-01-02',order_id:'letter',source:'easypost_envelope_postage',raw:{shipment_id:'shp_new'}}];
+    await releaseConfirmedEnvelopeRefund(fakeDb(),'shp_old');
+    expect(state.tables.orders[0]?.label_purchase_started_at).toBe('new-lock');
+  });
+  it("a failed confirmation-history write leaves the duplicate-purchase lock intact", async () => {
+    state.tables.orders=[{id:'letter',first_scan_at:null,tracking_number:null,label_purchase_started_at:'locked'}];
+    state.tables.shipment_events=[{id:'a',created_at:'2026-01-01',order_id:'letter',source:'easypost_envelope_postage',raw:{shipment_id:'shp_letter'}}];
+    const db=fakeDb(), original=db.from;
+    db.from=(table:string)=>{const q=original(table);if(table==='shipment_events')q.insert=async()=>({error:{message:'failed'}});return q;};
+    await expect(releaseConfirmedEnvelopeRefund(db,'shp_letter')).rejects.toThrow('replacement postage stays blocked');
+    expect(state.tables.orders[0]?.label_purchase_started_at).toBe('locked');
   });
 });

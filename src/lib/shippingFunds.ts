@@ -23,8 +23,8 @@ export function shippingFundsLine(o: FundsOrder): FundsLine {
   if (closed) return { ...base, state: "refunded_or_cancelled", overCents: 0, underCents: 0, unassignedCents: 0, sellerFundedCents: 0, note: postageCents > 0 ? "Postage was bought before this order closed; review the label refund." : "Closed. Check the buyer's refund covers shipping." };
   if (postageCents > 0) {
     const diff = buyerPaidCents - postageCents;
-    return { ...base, state: "postage_purchased", overCents: Math.max(0, diff), underCents: Math.max(0, -diff), unassignedCents: 0, sellerFundedCents: buyerPaidCents === 0 ? postageCents : 0,
-      note: buyerPaidCents === 0 ? "Seller-funded shipping: the seller owes the postage." : diff > 0 ? "Buyer paid more than the postage." : diff < 0 ? "Buyer paid less than the postage: seller shortfall, subject to review." : "Buyer payment equals the postage." };
+    return { ...base, state: "postage_purchased", overCents: Math.max(0, diff), underCents: Math.max(0, -diff), unassignedCents: 0, sellerFundedCents: 0,
+      note: diff > 0 ? "Buyer paid more than the postage." : diff < 0 ? "Buyer paid less than the postage. Funding responsibility needs verified evidence; this is not an asserted seller debt." : "Buyer payment equals the postage." };
   }
   const left = o.status === "shipped" || o.status === "delivered" || !!o.envelope_mailed_at;
   if (left) return { ...base, state: "no_postage_purchased", overCents: 0, underCents: 0, unassignedCents: buyerPaidCents, sellerFundedCents: 0, note: o.envelope_mailed_at || /untracked/i.test(o.carrier ?? "") ? "Letter envelope mailed with the seller's own stamp. No postage was bought; the buyer's payment is unassigned." : "Shipped with the seller's own label. No postage was bought here; the buyer's payment is unassigned." };

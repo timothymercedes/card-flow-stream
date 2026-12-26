@@ -200,11 +200,12 @@ export const updateTradeProgress = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     // Register carrier tracking so delivery updates arrive automatically (best-effort).
     if (data.action === "ship" && data.carrier && data.tracking) {
-      const { data: t } = await context.supabase.from("trades").select("from_user, to_user").eq("id", data.tradeId).maybeSingle();
+      const { data: t } = await context.supabase.from("trades").select("from_user, to_user,from_label_transaction_id,to_label_transaction_id").eq("id", data.tradeId).maybeSingle();
       const side = t?.from_user === context.userId ? "from" : t?.to_user === context.userId ? "to" : null;
       if (side) {
-        const { registerShippoTrack } = await import("./shippoClient.server");
-        await registerShippoTrack(data.carrier, data.tracking, `trade:${data.tradeId}:${side}`);
+        const { existingEasyPostTracking } = await import("./easypostTracking.server");
+        const shipment = side === "from" ? t?.from_label_transaction_id : t?.to_label_transaction_id;
+        await existingEasyPostTracking(shipment, data.tracking);
       }
     }
     return { status };

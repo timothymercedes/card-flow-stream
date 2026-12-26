@@ -1,3 +1,20 @@
+# Coordinated platform-wide correction — Dec 26 2026
+Original directive: docs/development/platform-wide-correction-2026-12-26.md (verbatim). Main preview only; not published. Consolidated evidence: docs/verification/platform-wide-correction-2026-12-26.md.
+- [x] Share seller financial display calculations, recognize both partial-refund statuses, use payable/held amounts correctly and report failed reads instead of fabricated zeroes. No money or payout policy changed.
+- [x] EasyPost-only new platform labels, quotes, address verification and purchased-shipment tracking recovery; retain historical Shippo refunds/evidence. Keep labels and duplicate-purchase locks during pending refunds, and release only matching unused postage after confirmation.
+- [x] Align seller pickup/work tabs and attention links; paginate matching administrative orders and shipment records with exact counts; prevent cancellation while payment is processing or authorized.
+- [x] Shared role-scoped portal/account/sidebar attention counts; Owner-only Bazaar exception count uses the existing authorized projection before a private aggregate. Unknown sources stay unknown.
+- [x] Needs Your Attention precedes search/Quick Access in the shared staff shell and Seller Hub; View Now selects the matching support/order/report/dispute queues.
+- [x] Desktop 1280×1800, phone 390×844 and tablet 768×1024 checks; actual delivered PB-001083 PDF downloaded without buying postage. Tablet attention has no page overflow.
+- [x] Use broad show categories in scheduling; preserve existing division, camera and payment safeguards. Limit security review when source history is incomplete and keep test shifts separate.
+- [x] Full regression suite: 4,651 passed, 9 isolated-only Stripe tests skipped, 0 failed. Fresh build OK. Independent review finding on pending-refund completion fixed and regression-tested.
+- [ ] Instant cross-device updates for every currently unpublished queue: separately approved privacy-reviewed notification/aggregation schema work; existing published notification/support sources update live, other counts refresh on focus/30 seconds.
+- [ ] Complete full-history security aggregation and account-event pagination; requires reviewed aggregate/data-access work before bounded histories can safely be declared fully reviewed.
+- [ ] Full financial/provider reconciliation, historical adjustments and an actual payout to the bank: authoritative provider evidence and separately approved production changes. PB Bazaar profit is not fully integrated into Owner Finance.
+- [ ] Non-card envelope photo eligibility and external-label EasyPost registration: approved server eligibility/provider release changes; existing unsupported paths stay fail-closed.
+- [ ] Positive checks inside staff-code-protected queues for every role and two-physical-device camera/chat/broadcast/end-payment acceptance: authorized unlocked sessions and real devices/provider test environment.
+- [ ] PB Bazaar automatic spending remains off: funded and verified supplier payment access, publication and scheduled worker activation. Approved limits were saved earlier; no buying or paying during this correction.
+
 # EasyPost label retrieval and refund explanations — Dec 26 2026
 - [x] Follow only approved carrier label redirects; distinguish timeout, connection, HTTP and file errors without another purchase.
 - [x] Preserve refund refusal status in history and show it without changing postage. Dec 26 preview: 73 focused tests passed; PB-001083 existing PDF downloaded and Print opened; independent review clean, build OK. No postage bought, refund requested or order changed; not published.

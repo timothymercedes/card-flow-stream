@@ -109,3 +109,8 @@ export function liveSalesSettings(env: Record<string, string | undefined>) {
 export function refundConfirmed(status: string | null | undefined): boolean {
   return status === "succeeded";
 }
+
+/** In-flight money must be reconciled before an order is closed; never pretend processing means unpaid. */
+export function cancellationPaymentProblem(status: string | null | undefined): string | null {
+  return ['processing','authorized'].includes(status ?? '') ? 'This payment must be reconciled before the order can be cancelled.' : null;
+}

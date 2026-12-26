@@ -1,6 +1,5 @@
 /**
- * Shipping providers (Owner decision Dec 19 2026): EasyPost is the primary postage provider, Shippo the backup for
- * tracked packages. Pure and client-safe. One rule set decides which provider is asked, when the backup may be used,
+ * Shipping providers (Owner decision Dec 19 2026): EasyPost is the exclusive new-postage provider; Shippo identifies retained historical records. Pure and client-safe. One rule set decides which provider is asked, when the backup may be used,
  * whether an envelope may carry letter postage, and what a mail-piece scan means.
  */
 import { CARD_TRACKED_VALUE_CENTS } from "./shippingRules";
@@ -33,9 +32,7 @@ export type ProviderMode = "test" | "production" | null;
  * a real order must not receive test postage just because the test provider is asked first.
  */
 export function usableByMode(modes: Record<ProviderKey, ProviderMode>): Record<ProviderKey, boolean> {
-  const anyLive = PROVIDERS.some((p) => modes[p] === "production");
-  const ok = (m: ProviderMode) => m !== null && (!anyLive || m === "production");
-  return { easypost: ok(modes.easypost), shippo: ok(modes.shippo) };
+  return { easypost: modes.easypost !== null, shippo: false };
 }
 
 /** PB Trade: receipt needs a carrier-recorded delivery, so a trade always ships tracked and never as a letter. */
@@ -46,6 +43,12 @@ export const tradeReference = (tradeId: string, side: "from" | "to") => `trade:$
 export function parseEasyPostRate(rateId: string): { shipmentId: string; rateId: string } | null {
   const m = /^ep:(shp_[a-z0-9]+):(rate_[a-z0-9]+)$/i.exec(rateId);
   return m ? { shipmentId: m[1]!, rateId: m[2]! } : null;
+}
+/** New purchases fail before a provider request or charge when the supplied rate is not EasyPost's. */
+export function requireEasyPostRate(rateId: string) {
+  const rate = parseEasyPostRate(rateId);
+  if (!rate) throw new Error("Refresh shipping rates. New labels must be issued by EasyPost.");
+  return rate;
 }
 export const easyPostRateId = (shipmentId: string, rateId: string) => `ep:${shipmentId}:${rateId}`;
 /** Which provider sold a label, read from the stored transaction. Historical Shippo labels keep answering "shippo". */

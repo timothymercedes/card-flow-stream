@@ -29,7 +29,7 @@ export function sellerActionCounts(orders: OrderRow[], isPickup: (o: OrderRow) =
   };
 }
 
-export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restrictions = 0, onOpen }: { sellerId: string | undefined; orders: OrderRow[]; isPickup: (o: OrderRow) => boolean; pickedUp: (o: OrderRow) => boolean; restrictions?: number; onOpen: (t: ActionTarget) => void }) {
+export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restrictions = 0, onOpen, onCounts }: { sellerId: string | undefined; orders: OrderRow[]; isPickup: (o: OrderRow) => boolean; pickedUp: (o: OrderRow) => boolean; restrictions?: number; onOpen: (t: ActionTarget) => void; onCounts?: (counts: Record<string, number | null>) => void }) {
   const [revision, setRevision] = useState(0);
   useRealtimeChannel({ name: `seller-attention-offers-${sellerId}`, enabled: !!sellerId }, ch => ch.on("postgres_changes", { event: "*", schema: "public", table: "offers", filter: `seller_id=eq.${sellerId}` }, () => setRevision(r => r + 1)));
   // Disputes are not in the live publication yet; refresh bounded counts without opening a refused channel.
@@ -47,11 +47,12 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
     return () => { cancelled = true; };
   }, [sellerId, revision, orders]);
   const c = sellerActionCounts(orders, isPickup, pickedUp, Date.now());
+  useEffect(() => { onCounts?.({ orders: c.toShip + c.pickups, shipping: c.toShip, pickup: c.pickups, offers, disputes }); }, [onCounts, c.toShip, c.pickups, offers, disputes]);
   const all: { key: string; label: string; n: number | null; icon: typeof Truck; tone: "primary" | "amber" | "red"; go?: () => void; href?: string }[] = [
     { key: "failed", label: "Failed transactions", n: orders.filter(o => o.payment_status === "chargeback" && !["cancelled","canceled","refunded"].includes(o.status ?? "")).length, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "failed" }) },
     { key: "overdue", label: "Overdue shipments", n: c.overdue, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "to_ship" }) },
     { key: "disputes", label: "Open disputes", n: disputes, icon: ShieldAlert, tone: "red", href: "/disputes" },
-    { key: "restrictions", label: "Account restrictions", n: restrictions, icon: Ban, tone: "red", go: () => { document.getElementById("seller-standing")?.scrollIntoView({ behavior: "smooth", block: "center" }); } },
+    { key: "restrictions", label: "Account restrictions", n: restrictions, icon: Ban, tone: "red", go: () => { const standing = document.getElementById("seller-standing"); if (standing) standing.scrollIntoView({ behavior: "smooth", block: "center" }); else onOpen({ section: "overview" }); } },
     { key: "ship", label: "Paid orders to ship", n: c.toShipOnTime, icon: Truck, tone: "primary", go: () => onOpen({ section: "orders", tab: "to_ship" }) },
     { key: "offers", label: "Pending offers", n: offers, icon: HandCoins, tone: "amber", go: () => onOpen({ section: "offers" }) },
     { key: "pickup", label: "Pickup appointments", n: c.pickups, icon: MapPin, tone: "amber", go: () => onOpen({ section: "orders", tab: "pickup" }) },
@@ -72,6 +73,7 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
             const body = <>
               <span className="flex items-center justify-between gap-2"><Icon className={`h-4 w-4 shrink-0 ${tone(t)}`} /><span data-testid={`action-${t.key}`} className={`text-xl font-extrabold tabular-nums ${tone(t)}`}>{t.n ?? "—"}</span></span>
               <span className="mt-1 block text-left text-[11px] font-semibold leading-tight text-muted-foreground">{t.label}</span>
+              <span className="mt-2 block text-xs font-semibold text-primary">View Now →</span>
             </>;
             const cls = "block min-h-16 rounded-xl border border-border bg-card p-2.5 text-left transition hover:border-primary/60";
             return t.href ? <Link key={t.key} to="/disputes" className={cls}>{body}</Link> : <button key={t.key} type="button" onClick={t.go} className={cls}>{body}</button>;

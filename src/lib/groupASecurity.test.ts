@@ -58,8 +58,8 @@ describe("Finding 16: Shippo rate must belong to the order", () => {
   it("rejects shipment id mismatch", () => expect(rateBoundToOrder({ ...base, rateShipmentId: "shp_2" }).ok).toBe(false));
   it("buyShippoLabel validates the rate before the transaction call", () => {
     const code = src("src/lib/shippo.functions.ts");
-    expect(code.indexOf("rateBoundToOrder({")).toBeGreaterThan(-1);
-    expect(code.indexOf("rateBoundToOrder({")).toBeLessThan(code.indexOf('shippo<any>("/transactions/"'));
+    expect(code.indexOf("bindEasyPostRate(supabaseAdmin")).toBeGreaterThan(-1);
+    expect(code.indexOf("bindEasyPostRate(supabaseAdmin")).toBeLessThan(code.indexOf("purchaseEasyPost(supabaseAdmin"));
   });
 });
 

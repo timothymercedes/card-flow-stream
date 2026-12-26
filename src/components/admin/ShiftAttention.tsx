@@ -74,6 +74,8 @@ export function TeamShiftsToCheck({ now }: { now: number }) {
   const load = useServerFn(getOwnerTimesheets);
   const today = easternDate(new Date(now));
   const q = useQuery({ queryKey: ["owner-timesheets", user?.id, "to-check", today], enabled: !!user, queryFn: () => load({ data: dayRange(shiftCalendarDay(today, -34), today) }), staleTime: 60_000, retry: false });
-  if (!q.data?.installed || q.data.error) return null;
-  return <ShiftAttentionList shifts={q.data.shifts} now={now} showPerson />;
+  if (q.isPending) return <p role="status" className="px-4 text-sm text-muted-foreground">Checking timesheet exceptions…</p>;
+  if (q.isError || q.data?.error) return <p role="alert" className="px-4 text-sm text-destructive">Timesheet exceptions could not be checked. <button type="button" className="min-h-11 underline" onClick={() => { void q.refetch(); }}>Try again</button></p>;
+  if (!q.data?.installed) return <p role="status" className="px-4 text-sm text-muted-foreground">Timesheet exception tracking is unavailable.</p>;
+  return <ShiftAttentionList shifts={q.data.shifts.filter(s => !isTestRecord(s.staff_id))} now={now} showPerson />;
 }

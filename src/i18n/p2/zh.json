@@ -3940,5 +3940,7 @@
   "Opening the label…": "正在打开标签…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "您的浏览器没有打开新标签页，因此标签已保存到此设备。",
   "Label saved to this device.": "标签已保存到此设备。",
-  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "此预览窗口无法显示标签，因此已将其保存到您的下载中。如需直接打印，请在单独的标签页中打开网站。"
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "此预览窗口无法显示标签，因此已将其保存到您的下载中。如需直接打印，请在单独的标签页中打开网站。",
+  "Postage refund confirmed.": "邮资退款已确认。",
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "已申请邮资退款。标签仍可使用；在承运商确认退款之前，请勿购买替代邮资。"
 }

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { carrierCheckApplies, interpretCarrierCheck, UNAVAILABLE, type CarrierCheck } from "./addressCheck";
-import { validateShippoAddress } from "./shippoClient.server";
+import { validateEasyPostAddress } from "./easypost.server";
 
 const Input = z.object({
   name: z.string().max(120),
@@ -19,7 +19,7 @@ export const checkDeliveryAddress = createServerFn({ method: "POST" })
   .inputValidator((d) => Input.parse(d))
   .handler(async ({ data }): Promise<CarrierCheck> => {
     if (!carrierCheckApplies(data.country)) return UNAVAILABLE;
-    const raw = await validateShippoAddress({
+    const raw = await validateEasyPostAddress({
       name: data.name, street1: data.street, city: data.city, state: data.state, zip: data.zip, country: "US",
     });
     return interpretCarrierCheck(data, raw);

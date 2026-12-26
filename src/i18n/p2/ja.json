@@ -3574,5 +3574,7 @@
   "Opening the label…": "ラベルを開いています…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "ブラウザーが新しいタブを開かなかったため、ラベルはこの端末に保存されました。",
   "Label saved to this device.": "ラベルをこの端末に保存しました。",
-  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "このプレビューウィンドウではラベルを表示できないため、ダウンロードに保存しました。直接印刷するには、サイトを独立したタブで開いてください。"
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "このプレビューウィンドウではラベルを表示できないため、ダウンロードに保存しました。直接印刷するには、サイトを独立したタブで開いてください。",
+  "Postage refund confirmed.": "郵便料金の返金が確認されました。",
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "郵便料金の返金を申請しました。ラベルは引き続き利用できます。配送業者が返金を確認するまで、代わりの郵便料金を購入しないでください。"
 }

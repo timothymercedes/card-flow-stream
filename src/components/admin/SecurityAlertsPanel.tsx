@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -19,6 +19,7 @@ export function SecurityAlertsPanel() {
   const load = useServerFn(getSecurityAlertsFn), resolve = useServerFn(resolveSecurityAlertsFn);
   const client = useQueryClient();
   const q = useQuery({ queryKey: ['security-alerts'], queryFn: () => load(), staleTime: 30_000, retry: false });
+  const [shown, setShown] = useState(100);
   const [severity, setSeverity] = useState('all');
   const [status, setStatus] = useState<'open' | 'resolved' | 'all'>('open');
   const [account, setAccount] = useState('');
@@ -27,16 +28,18 @@ export function SecurityAlertsPanel() {
   const [note, setNote] = useState('');
   const review = useMutation({
     mutationFn: (userId: string) => resolve({ data: { userId, note } }),
-    onSuccess: (r) => { toast.success(`${r.resolved} ${r.resolved === 1 ? 'alert' : 'alerts'} marked reviewed`); setNote(''); void client.invalidateQueries({ queryKey: ['security-alerts'] }); },
+    onSuccess: (r) => { toast.success(`${r.resolved} ${r.resolved === 1 ? 'alert' : 'alerts'} marked reviewed`); setNote(''); void client.invalidateQueries({ queryKey: ['security-alerts'] }); void client.invalidateQueries({ queryKey: ['management-attention'] }); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'The alerts could not be updated.'),
   });
   const list = filterInvestigations(q.data?.investigations ?? [], { severity, status, account, ...(days ? { sinceDays: days } : {}) });
+  useEffect(() => { setShown(100); }, [severity, status, account, days]);
   return (
     <section className="space-y-3" data-testid="security-alerts" aria-label="Security alerts">
       <div>
         <h2 className="text-base font-semibold">Security alerts by account</h2>
         <p className="text-sm text-muted-foreground">Alerts for one account are reviewed together. Every alert is kept with its original time.{q.data ? ` ${q.data.openEvents} open, ${q.data.openSerious} medium or higher.` : ''}</p>
       </div>
+      {q.data?.bounded && <p role="status" className="rounded-lg border border-warning/40 p-3 text-sm">This is a partial security history; counts shown are not the full totals. Every stored alert is kept.</p>}
       <div className="flex flex-wrap gap-2">
         <label><span className="sr-only">Severity</span><select value={severity} onChange={(e) => setSeverity(e.target.value)} className={field}><option value="all">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
         <label><span className="sr-only">Status</span><select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={field}><option value="open">Needs review</option><option value="resolved">Reviewed</option><option value="all">All</option></select></label>
@@ -48,7 +51,7 @@ export function SecurityAlertsPanel() {
         : list.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No accounts match these filters.</p>
         : (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {list.slice(0, 100).map((i) => {
+            {list.slice(0, shown).map((i) => {
               const expanded = openId === i.userId;
               return (
                 <li key={i.userId}>
@@ -81,7 +84,7 @@ export function SecurityAlertsPanel() {
                         <div className="space-y-2">
                           <label className="block"><span className="mb-1 block font-medium">What you checked (required)</span>
                             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="w-full rounded-lg border border-border bg-background p-2 text-sm outline-hidden focus-visible:border-primary" /></label>
-                          <Button size="sm" disabled={note.trim().length < 10 || review.isPending} onClick={() => review.mutate(i.userId)}>{review.isPending ? 'Saving…' : `Mark ${i.open} reviewed`}</Button>
+                          <Button size="sm" disabled={note.trim().length < 10 || review.isPending || i.total > i.events.length || q.data?.bounded === true} onClick={() => review.mutate(i.userId)}>{review.isPending ? 'Saving…' : `Mark ${i.open} reviewed`}</Button>
                         </div>
                       )}
                     </div>
@@ -91,6 +94,7 @@ export function SecurityAlertsPanel() {
             })}
           </ul>
         )}
+      {list.length > shown && <Button variant="outline" onClick={() => setShown(n => n + 100)}>Show more accounts ({list.length - shown} remaining)</Button>}
     </section>
   );
 }

@@ -48,7 +48,7 @@ export function orderIsRealizedSale(o: { status?: string | null; payment_status?
 
 /** True once the buyer's payment was ever taken, including sales refunded afterwards. Used for gross paid sales and for history. */
 export function orderWasPaid(o: { payment_status?: string | null; paid_at?: string | null }): boolean {
-  return !!o.paid_at || ["paid", "refunded", "partially_refunded"].includes(String(o.payment_status ?? ""));
+  return !!o.paid_at || ["paid", "refunded", "partial_refund", "partially_refunded"].includes(String(o.payment_status ?? ""));
 }
 
 type SummaryOrder = OrderMoneyInput & { status?: string | null; payment_status?: string | null; paid_at?: string | null; refunded_amount?: number | string | null };
@@ -68,7 +68,7 @@ export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate 
     const m = sellerOrderMoney(o, defaultRate);
     grossPaid += cents(m.item);
     if (o.payment_status === "refunded") { refunds += cents(m.item); continue; }
-    if (o.payment_status === "partially_refunded") refunds += Math.min(cents(m.item), cents(Number(o.refunded_amount || 0)));
+    if (o.payment_status === "partial_refund" || o.payment_status === "partially_refunded") refunds += Math.min(cents(m.item), cents(Number(o.refunded_amount || 0)));
     if (!orderIsRealizedSale(o)) continue;
     fees += cents(m.commission) + cents(m.processing);
     earnings += cents(m.net);

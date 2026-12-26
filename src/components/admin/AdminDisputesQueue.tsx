@@ -22,7 +22,7 @@ const LIFECYCLES = [
   "closed",
 ] as const;
 
-export function AdminDisputesQueue() {
+export function AdminDisputesQueue({ openOnly = false }: { openOnly?: boolean } = {}) {
   const [lifecycle, setLifecycle] = useState<string>("");
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ export function AdminDisputesQueue() {
   async function refresh() {
     setLoading(true);
     try {
-      const r = await list({ data: { lifecycle: lifecycle || undefined, limit: 100 } });
+      const r = await list({ data: { lifecycle: lifecycle || undefined, ...(openOnly && !lifecycle ? { openOnly: true } : {}), limit: 100 } });
       setRows(r.rows);
     } finally {
       setLoading(false);

@@ -91,7 +91,8 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
     try {
       const r = await refund({ data: { orderId } });
       if (!r.ok) { toast.error(r.error); return; }
-      setLabelUrl(null); onPrinted(false); toast.message(tx("Postage refund requested. You can choose another shipping option."));
+      if (r.status === "SUCCESS") { setLabelUrl(null); onPrinted(false); toast.message(tx("Postage refund confirmed.")); }
+      else toast.message(tx("Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund."));
     } catch { toast.error(tx("Please try again.")); } finally { setBusy(false); }
   };
   const input = "h-9 w-full rounded-md border border-border bg-background px-2 text-xs";

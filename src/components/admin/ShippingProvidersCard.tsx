@@ -13,7 +13,7 @@ const MODE: Record<string, string> = { test: "Test (no real postage)", productio
 const FAILURE: Record<string, string> = {
   shipping_provider_failed: "Provider refused a label", shipping_provider_outcome_unknown: "Label outcome not confirmed — order locked",
   shipping_provider_failover_blocked: "Backup blocked: first label may exist", envelope_postage_not_recorded: "Envelope postage not written to history",
-  label_cost_not_recorded: "Label cost not recorded", label_refund_not_recorded: "Label refund not recorded", shipping_ledger_not_recorded: "Shipping ledger line not written",
+  envelope_address_not_recorded: "Envelope addresses need reconciliation", label_cost_not_recorded: "Label cost not recorded", label_refund_not_recorded: "Label refund not recorded", shipping_ledger_not_recorded: "Shipping ledger line not written",
 };
 
 export function ShippingProvidersCard() {
@@ -38,7 +38,7 @@ export function ShippingProvidersCard() {
   return (
     <Card className="p-4" data-testid="shipping-providers">
       <h2 className="mb-1 font-semibold">Shipping providers</h2>
-      <p className="mb-3 text-xs text-muted-foreground">EasyPost is asked first. Shippo is the backup for tracked packages and is used only when EasyPost clearly could not serve an order, so a label is never bought twice.</p>
+      <p className="mb-3 text-xs text-muted-foreground">EasyPost is the only provider for new platform postage. Shippo records stay available for historical labels, refunds and tracking; no new Shippo postage is offered.</p>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       {!r && !err && <p className="text-sm text-muted-foreground">Checking…</p>}
       {r && <div className="space-y-3">
@@ -58,11 +58,11 @@ export function ShippingProvidersCard() {
                 <p>Real postage bought: <strong>{usd(p.spend.production.boughtCents)}</strong> on {p.spend.production.labels} label{p.spend.production.labels === 1 ? "" : "s"}; refunded <strong>{usd(p.spend.production.refundedCents)}</strong></p>
                 <p className="text-xs text-muted-foreground">Test postage (no money): {usd(p.spend.test.boughtCents)} on {p.spend.test.labels} label{p.spend.test.labels === 1 ? "" : "s"}; refunded {usd(p.spend.test.refundedCents)}</p>
               </> : <p className="text-xs text-muted-foreground">{r.isOwner ? "Postage spending could not be read." : "Postage spending is shown to the Owner only."}</p>}
-              {r.isOwner && <Button size="sm" variant="outline" disabled={busy} onClick={() => toggle(p.provider, p.name, !p.enabled)}>{p.enabled ? `Switch ${p.name} off` : `Switch ${p.name} on`}</Button>}
+              {r.isOwner && p.provider === "easypost" && <Button size="sm" variant="outline" disabled={busy} onClick={() => toggle(p.provider, p.name, !p.enabled)}>{p.enabled ? `Switch ${p.name} off` : `Switch ${p.name} on`}</Button>}
             </div>
           ))}
         </div>
-        {!r.settingsInstalled && <p className="rounded bg-amber-500/10 p-2 text-xs text-amber-500">The on/off switches could not be found in the database, so both providers are treated as on.</p>}
+        {!r.settingsInstalled && <p className="rounded bg-amber-500/10 p-2 text-xs text-amber-500">The on/off switches could not be found in the database, so EasyPost availability must be checked before new postage.</p>}
         <div className="grid gap-3 text-sm md:grid-cols-2">
           <div>
             <h3 className="font-semibold">Failed provider transactions (30 days, open)</h3>

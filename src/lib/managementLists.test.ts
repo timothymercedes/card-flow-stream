@@ -33,3 +33,16 @@ describe('coordinated seller and order rules', () => {
     const m=performanceMetrics([{status:'cancelled',payment_status:'cancelled'},{status:'delivered',payment_status:'paid'}],[]);expect(m.completion).toBe(100);expect(m.cancellation).toBe(0);expect(m.rating).toBeNull();expect(m.onTime).toBeNull();
   });
 });
+
+import { readCountedPage } from './managementLists';
+describe('complete numbered management pages', () => {
+  it('fills the requested page under a lower service cap without including records from other pages', async () => {
+    const all = Array.from({length: 401}, (_,id) => ({id}));
+    const r = await readCountedPage(async (from,to) => ({data:all.slice(from,Math.min(to+1,from+37)),count:all.length,error:null}),150,150);
+    expect(r.total).toBe(401); expect(r.rows).toEqual(all.slice(150,300));
+  });
+  it('refuses partial records and unknown totals on failed reads', async () => {
+    await expect(readCountedPage(async () => ({data:[],count:null,error:null}),0,150)).rejects.toThrow('count');
+    await expect(readCountedPage(async () => ({data:[],count:1,error:'offline'}),0,150)).rejects.toThrow('read');
+  });
+});

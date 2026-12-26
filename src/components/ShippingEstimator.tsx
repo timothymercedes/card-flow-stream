@@ -3,7 +3,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { estimateShippoRates } from "@/lib/shippo.functions";
 import { Truck, Globe2, Loader2 } from "lucide-react";
 import { SHIPPING_PRESETS, type ShippingPresetKey } from "@/lib/shippingPresets";
-import { estimateShippingAndImportFees } from "@/lib/shippingEstimate";
 import type { QuoteContext } from "@/lib/shippingQuoteAccess";
 import { tx } from "@/lib/phase2Text";
 
@@ -59,20 +58,7 @@ export function ShippingEstimator({
     let cancelled = false;
     setState({ loading: true });
     if (!quoteFor) {
-      const fb = estimateShippingAndImportFees({
-        subtotal: subtotalUsd,
-        buyerCountry: buyerCountry || "US",
-        sellerCountry: "US",
-        weightOz: weightOz ?? SHIPPING_PRESETS[(presetKey || "bubble") as ShippingPresetKey]?.weightOz ?? 4,
-      });
-      const result: EstimateResult = {
-        ok: true,
-        amountUsd: fb.shipping,
-        isInternational: !fb.domestic,
-        source: "fallback",
-      };
-      setState({ loading: false, result });
-      onResolved?.({ amountUsd: result.amountUsd, isInternational: result.isInternational });
+      setState({ loading: false, error: "Select an item or order to check shipping rates." });
       return () => { cancelled = true; };
     }
     const t = setTimeout(async () => {
@@ -104,22 +90,7 @@ export function ShippingEstimator({
         onResolved?.({ amountUsd: result.amountUsd, isInternational: result.isInternational, carrier: result.carrier, service: result.service });
       } catch (e: any) {
         if (cancelled) return;
-        // Offline fallback
-        const fb = estimateShippingAndImportFees({
-          subtotal: subtotalUsd,
-          buyerCountry: buyerCountry || "US",
-          sellerCountry: "US",
-          weightOz: weightOz ?? SHIPPING_PRESETS[(presetKey || "bubble") as ShippingPresetKey]?.weightOz ?? 4,
-        });
-        const result: EstimateResult = {
-          ok: true,
-          amountUsd: fb.shipping,
-          isInternational: !fb.domestic,
-          source: "fallback",
-          message: e?.message || "Using estimate",
-        };
-        setState({ loading: false, result, error: e?.message });
-        onResolved?.({ amountUsd: result.amountUsd, isInternational: result.isInternational });
+        setState({ loading: false, error: e?.message || "EasyPost shipping rates are unavailable." });
       }
     }, 250);
     return () => { cancelled = true; clearTimeout(t); };
@@ -133,7 +104,8 @@ export function ShippingEstimator({
     );
   }
 
-  const r = state.result!;
+  if (!state.result) return <span role="status" className={`text-xs text-muted-foreground ${className}`}>{state.error ?? "Shipping rates are unavailable."}</span>;
+  const r = state.result;
   const Icon = r.isInternational ? Globe2 : Truck;
   const amount = `$${r.amountUsd.toFixed(2)}`;
   const label = r.source === "flat"

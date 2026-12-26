@@ -9,7 +9,7 @@ type Deps = {
   readOrder: (orderId: string) => Promise<OrderRow | null>;
   register: (carrier: string, trackingNumber: string, metadata: string) => Promise<boolean>;
   logEvent: (orderId: string, message: string, raw: Record<string, unknown>) => Promise<void>;
-  /** Shippo test keys only follow Shippo's sample numbers, so real carrier numbers can't be subscribed. */
+  /** Test-mode carrier records cannot follow genuine production parcels. */
   testMode?: boolean;
 };
 
@@ -30,6 +30,6 @@ export async function registerSellerOrderTracking(deps: Deps, userId: string, or
   }
   // Metadata = order id, so the webhook ties every scan to this order (and ignores it if the number is later replaced).
   const ok = await deps.register(token, tracking, order.id);
-  await deps.logEvent(order.id, ok ? `Carrier updates turned on (${token})` : `Carrier updates could not be turned on (${token})`, { carrier: token, registered: ok });
+  await deps.logEvent(order.id, ok ? `Carrier updates turned on (${token})` : `Automatic updates are unavailable for this tracking number (${token}). EasyPost labels are followed automatically; external-label tracker registration is not released.`, { carrier: token, registered: ok });
   return { status: ok ? "registered" : "provider_failed" };
 }

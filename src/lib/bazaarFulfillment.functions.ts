@@ -32,6 +32,16 @@ export const getBazaarFulfillment = createServerFn({ method: "POST" }).middlewar
     return fulfillmentView(data);
   });
 
+/** Only a successful existing Owner projection permits the privileged aggregate; no costs or records leave this endpoint. */
+export const getBazaarExceptionCount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{count: number | null; error: boolean}> => {
+    const allowed = await (context.supabase as any).rpc("owner_bazaar_fulfillment");
+    if (allowed.error || !allowed.data) return {count:null,error:true};
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await (supabaseAdmin as any).from("bazaar_fulfillment_exceptions").select("id",{head:true,count:"exact"}).is("resolved_at",null);
+    return {count:result.error ? null : result.count,error:!!result.error};
+  });
+
 export const setBazaarFulfillment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ on: z.boolean(), perOrderLimitCents: z.number().int().min(100).max(100_000), dailyLimitCents: z.number().int().min(100).max(1_000_000),
     maxCostIncreaseBps: z.number().int().min(0).max(5000), maxCostIncreaseCents: z.number().int().min(0).max(100_000), minProfitBps: z.number().int().min(0).max(9000), minProfitCents: z.number().int().min(0).max(100_000), note }).parse(i))

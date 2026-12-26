@@ -3549,5 +3549,7 @@
   "Opening the label…": "Abriendo la etiqueta…",
   "Your browser did not open a new tab, so the label was saved to this device instead.": "Tu navegador no abrió una pestaña nueva, así que la etiqueta se guardó en este dispositivo.",
   "Label saved to this device.": "Etiqueta guardada en este dispositivo.",
-  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Esta ventana de vista previa no puede mostrar una etiqueta, así que se envió a tus descargas. Para imprimirla directamente, abre el sitio en su propia pestaña."
+  "This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.": "Esta ventana de vista previa no puede mostrar una etiqueta, así que se envió a tus descargas. Para imprimirla directamente, abre el sitio en su propia pestaña.",
+  "Postage refund confirmed.": "Reembolso del franqueo confirmado.",
+  "Postage refund requested. The label remains available; do not buy replacement postage until the carrier confirms the refund.": "Reembolso del franqueo solicitado. La etiqueta sigue disponible; no compres franqueo de reemplazo hasta que el transportista confirme el reembolso."
 }

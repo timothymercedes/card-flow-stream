@@ -132,6 +132,7 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      <TeamShiftsToCheck now={now} />
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
         <TimeStat testId="team-today" icon={Clock} label="All staff combined · today" hint="Every staff member added together" value={formatHM(sumDays(rows, today, today).working)} />
         <TimeStat testId="team-week" icon={CalendarDays} label="All staff combined · this week" value={formatHM(sumDays(rows, thisMonday, today).working)} hint="Added together · Monday to Sunday" />
@@ -139,7 +140,6 @@ export function OwnerTimesheetsPanel({ compact = false, onOpenFull, initialStaff
         <TimeStat testId="team-now" icon={Users} label="Currently clocked in" value={String(count("in"))} hint={<>{count("break")} on break · {count("out")} clocked out · {corr.data ? pending.length : "—"} correction{pending.length === 1 ? "" : "s"} pending</>} />
       </div>
       <p className="text-xs text-muted-foreground" data-testid="combined-note">The figures above add every staff member's hours together, so they can exceed the hours in a day. One person's own hours are in the staff list below and on their timesheet.</p>
-      <TeamShiftsToCheck now={now} />
       {hours.data.truncated && <p role="status" className="text-xs font-semibold text-warning">There are more shifts in this period than one report can read, so some totals may be short. Open a person's timesheet and choose shorter dates for exact figures.</p>}
       {hours.data.rosterIncomplete && <p role="status" className="text-xs font-semibold text-warning">The staff list could not be read, so only accounts with recorded hours are shown.</p>}
 

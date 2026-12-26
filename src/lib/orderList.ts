@@ -111,3 +111,10 @@ export function sortOrders<T extends OrderListRow>(rows: T[], sort: OrderSort): 
 
 export const asOrderTab = (v: unknown, allowed: readonly OrderTab[] = ORDER_TABS): OrderTab => (allowed as readonly unknown[]).includes(v) ? (v as OrderTab) : "all";
 export const asOrderSort = (v: unknown): OrderSort => (ORDER_SORTS as readonly unknown[]).includes(v) ? (v as OrderSort) : "newest";
+
+/** Seller work uses the same fulfillment states as the buyer's Processing list. */
+export function sellerWorkTab(o: OrderListRow, pickup = false): "awaiting" | "to_ship" | "pickup" | null {
+  if (isCancelled(o) || isRefunded(o) || !["pending", "paid", "processing", ""].includes(o.status ?? "")) return null;
+  if (o.payment_status === "paid") return pickup ? "pickup" : "to_ship";
+  return (o.payment_status ?? "awaiting_payment") === "awaiting_payment" ? "awaiting" : null;
+}

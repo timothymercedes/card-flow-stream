@@ -25,6 +25,7 @@ import { sendWelcomeEmail } from "@/lib/welcome.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ManagementCount } from "@/components/ManagementCount";
 import { AdminAlertBadge } from "@/components/AdminAlertBadge";
 import { NotifyPrompt } from "@/components/NotifyPrompt";
 import {
@@ -391,7 +392,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link to="/admin" className="font-bold text-warning"><Crown className="mr-2 h-4 w-4" />{staffTitle}</Link>
+                      <Link to="/admin" className="font-bold text-warning"><Crown className="mr-2 h-4 w-4" />{staffTitle}<ManagementCount /></Link>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -602,6 +603,7 @@ function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNaviga
                 <span className="flex min-h-11 min-w-0 items-center gap-3 px-3 py-3 text-sm">
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1 whitespace-normal break-words">{tx(it.label)}</span>
+                  {it.to === "/admin" && <ManagementCount />}
                   {typeof it.badge === "number" && (
                     <span className="rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground">
                       {it.badge}

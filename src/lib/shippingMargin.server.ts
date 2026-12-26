@@ -78,7 +78,8 @@ export async function syncPendingLabelRefunds(db: Db, getRefund: (refundId: stri
     if (status !== "SUCCESS" && status !== "ERROR") continue;
     const r = await recordLabelRefund(db, { orderId: row.order_id, transactionId: row.transaction_id, refundId: row.refund_id, status });
     if (!r.recorded) continue;
-    await db.from("orders").update({ label_refund_status: status }).eq("id", row.order_id).in("label_refund_status", ["QUEUED", "PENDING"]);
+    if (status === "SUCCESS") await (await import("./postageRefundCompletion.server")).releaseConfirmedTrackedRefund(db, row.order_id, row.transaction_id);
+    else await db.from("orders").update({ label_refund_status: status }).eq("id", row.order_id).eq("label_transaction_id", row.transaction_id).in("label_refund_status", ["QUEUED", "PENDING"]);
     if (status === "SUCCESS") out.confirmed++; else out.denied++;
   }
   return out;

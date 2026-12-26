@@ -54,7 +54,7 @@ describe("missed carrier scan recovery", () => {
     const first = await recoverOrderTracking(db as never, ORDER, track([DEPART, ARRIVE]), store);
     expect(first).toEqual({ applied: 2, known: 0, failed: 0 });
     expect(db.applied.map((a) => a.raw["status_details"])).toEqual(["Arrived at USPS facility", "Departed USPS facility"]);
-    expect(db.applied.every((a) => a.source === "shippo_recovery" && a.raw["eta"] === "2026-12-17T00:00:00Z")).toBe(true);
+    expect(db.applied.every((a) => a.source === "easypost_recovery" && a.raw["eta"] === "2026-12-17T00:00:00Z")).toBe(true);
     expect(db.applied.map((a) => a.status)).toEqual(["shipped", "in_transit"]);
     expect(notices).toEqual(["Departed USPS facility"]);
     // The next five-minute run finds nothing new: no second record, no second notice.

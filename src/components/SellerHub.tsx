@@ -1,3 +1,4 @@
+import { sellerWorkTab } from "@/lib/orderList";
 import { useQuery } from '@tanstack/react-query';
 import { getSellerPerformance } from '@/lib/sellerManagement.functions';
 import { useNavigate } from '@tanstack/react-router';
@@ -135,12 +136,7 @@ function PaymentStatusBadge({ s }: { s: string }) {
 }
 
 /** Which Seller Hub tab an open order belongs to. Unpaid orders never count as "Needs Shipping". */
-function orderTabOf(o: { status: string; payment_status: string | null }, pickup = false): "awaiting" | "to_ship" | "pickup" | null {
-  if (o.status !== "pending" || ["failed", "chargeback", "refunded", "cancelled"].includes(o.payment_status ?? "")) return null;
-  // Local Pickup orders are never shipping work: no labels, deadlines, reminders or shipping penalties.
-  if (o.payment_status === "paid") return pickup ? "pickup" : "to_ship";
-  return "awaiting";
-}
+const orderTabOf = sellerWorkTab;
 
 function SubTabs<T extends string>({ tabs, value, onChange }: { tabs: { k: T; l: string; n?: number }[]; value: T; onChange: (v: T) => void }) {
   return (
@@ -698,6 +694,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     toast.success("Shipping settings saved");
   }
 
+  const [sellerTasks, setSellerTasks] = useState<Record<string, number | null>>({});
   // Derived counts
   const counts = useMemo(() => {
     const o = orders;
@@ -814,7 +811,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const tabOrders = orders.filter((o) =>
     showFilter ? o.stream_id === showFilter :
     ordersTab === "all" ? true :
-    ordersTab === "pickup" ? isPickup(o) && o.status !== "cancelled" && o.payment_status !== "refunded" :
+    ordersTab === "pickup" ? isPickup(o) && !pickups[o.id]?.pickedUpAt && o.status !== "cancelled" && o.payment_status === "paid" :
     ordersTab === "awaiting" || ordersTab === "to_ship" ? orderTabOf(o, isPickup(o)) === ordersTab :
     ordersTab === "shipped" ? o.status === "shipped" :
     ordersTab === "delivered" ? o.status === "delivered" :
@@ -862,21 +859,22 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
           </div>
         </div>
 
+        {!tutorial && !inspection && <SellerActionCenter onCounts={setSellerTasks} sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt} restrictions={[sellerStanding.payout_hold, sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date(), sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date()].filter(Boolean).length}
+          onOpen={(t) => { void navigate({ to: "/store/manage/$section", params: { section: t.section }, search: { ...(t.tab ? { tab: t.tab } : {}) } }); window.scrollTo({ top: 0 }); }} />}
         {/* Section nav — a compact selector on phones and persistent sidebar on desktop */}
         <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-5">
           <SellerPhoneNav active={phoneMore ? "more" : (["overview", "orders", "listings", "live", "payouts"] as string[]).includes(section) ? (section as SellerPhoneTab) : "more"} ordersCount={counts.to_ship}
             onPick={(t) => { if (t === "more") { setPhoneMore((v) => !v); return; } setPhoneMore(false); setSection(t); window.scrollTo({ top: 0 }); }} />
           <nav aria-label="More Seller Hub sections" data-testid="seller-hub-phone-nav" hidden={!phoneMore} className={`-mx-4 mb-4 gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden ${phoneMore ? "flex flex-wrap" : ""}`}>
-            {SECTIONS.filter((s) => !["overview", "orders", "listings", "live", "payouts"].includes(s.k)).map(s => { const Icon = s.icon; const n = 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => { setSection(s.k); setPhoneMore(false); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
+            {SECTIONS.filter((s) => !["overview", "orders", "listings", "live", "payouts"].includes(s.k)).map(s => { const Icon = s.icon; const n = sellerTasks[s.k] ?? 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => { setSection(s.k); setPhoneMore(false); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
           </nav>
           <nav aria-label="Seller Hub sections" className="mb-4 hidden shrink-0 space-y-1 self-start rounded-2xl border border-border bg-card/70 p-2 lg:sticky lg:top-4 lg:block">
-            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{s.k === "orders" && counts.to_ship > 0 && <span data-testid="seller-hub-orders-count" className={`shrink-0 rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{counts.to_ship}</span>}</button>; })}
+            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{(sellerTasks[s.k] ?? 0) > 0 && <span data-testid="seller-hub-orders-count" className={`shrink-0 rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{sellerTasks[s.k]}</span>}</button>; })}
           </nav>
           <div className="min-w-0 pb-6">
         {section === "overview" && <>
         {/* 1 · Needs Your Attention, then account restrictions */}
-        {!tutorial && !inspection && <SellerActionCenter sellerId={user?.id} orders={orders} isPickup={isPickup} pickedUp={(o) => !!pickups[o.id]?.pickedUpAt} restrictions={[sellerStanding.payout_hold, sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date(), sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date()].filter(Boolean).length}
-          onOpen={(t) => { void navigate({ to: "/store/manage/$section", params: { section: t.section }, search: { ...(t.tab ? { tab: t.tab } : {}) } }); window.scrollTo({ top: 0 }); }} />}
+
         {(sellerStanding.payout_hold || (sellerStanding.visibility_penalty_until && new Date(sellerStanding.visibility_penalty_until) > new Date()) || (sellerStanding.selling_restricted_until && new Date(sellerStanding.selling_restricted_until) > new Date())) && (
           <div id="seller-standing" className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3">
             <p className="text-sm font-bold text-red-400">⚠️ Seller standing alert</p>

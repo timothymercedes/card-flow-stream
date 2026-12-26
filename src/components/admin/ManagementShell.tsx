@@ -17,6 +17,9 @@ import { OpenShiftReminder } from './ShiftAttention';
 import { StaffActivityReporter } from './StaffActivityReporter';
 import { AdministrationBrand, AdministrationFavicon } from './AdministrationBrand';
 import { AdministrationSignOut } from './AdministrationSignOut';
+import { ManagementAttention } from './ManagementAttention';
+import { useManagementAttention } from '@/hooks/useManagementAttention';
+import { attentionForTools, attentionTotal } from '@/lib/managementAttention';
 import { PageBack } from '@/components/NavigationBack';
 
 const ICONS: Record<MgmtGroup, LucideIcon> = { overview: LayoutDashboard, finance: Wallet, members: Users, commerce: ShoppingBag, founders: Gem, team: UserCog, safety: ShieldAlert, settings: Settings };
@@ -24,7 +27,7 @@ const COLLAPSE_KEY = 'pbl_mgmt_sidebar_collapsed', OPEN_KEY = 'pbl_mgmt_open_cat
 
 /** A link to a management tool: a workspace of the main management page, or a tool's own page. */
 export function ToolLink({ tool, className, children, onClick, current }: { tool: MgmtTool; className?: string; children: ReactNode; onClick?: () => void; current?: boolean }) {
-  const search = tool.tab ? { tab: tool.tab } : tool.search;
+  const search = tool.tab ? { ...tool.search, tab: tool.tab } : tool.search;
   return <Link to={(tool.tab ? '/admin' : tool.to ?? '/admin') as never} {...(search ? { search: search as never } : {})} className={className} onClick={onClick} aria-current={current ? 'page' : undefined}>{children}</Link>;
 }
 
@@ -49,6 +52,8 @@ export function useStaffRoles() {
  */
 export function ManagementShell({ children }: { children: ReactNode }) {
   const { roles, ready } = useStaffRoles();
+  const attention = useManagementAttention();
+  const badge = (tools: readonly MgmtTool[]) => { const selected = attentionForTools(attention.items, tools, roles); if (!selected.length) return null; const n = attentionTotal(selected); return n === 0 ? null : <span className="ml-auto shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs tabular-nums text-primary-foreground">{n ?? '—'}</span>; };
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const tab = useRouterState({ select: (st) => (st.location.search as { tab?: unknown }).tab });
   const departments = useMemo(() => visibleDepartments(roles), [roles]);
@@ -98,13 +103,14 @@ export function ManagementShell({ children }: { children: ReactNode }) {
             const Icon = ICONS[g.key], on = activeDept?.group === g.key, tools = list.flatMap((d) => d.tools), single = tools.length === 1 ? tools[0] : undefined;
             const expanded = !slim && (on || openCats.includes(g.key));
             const cls = `flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold transition-colors ${slim ? 'justify-center px-0' : ''} ${on ? 'text-primary' : 'text-foreground/85 hover:bg-foreground/5 hover:text-foreground'} ${on && (slim || single) ? 'bg-primary/15' : ''}`;
-            if (single) return <li key={g.key}><ToolLink tool={single} current={on} {...(close ? { onClick: close } : {})} className={cls}><Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /><span className={slim ? 'sr-only' : 'truncate'}>{g.label}</span></ToolLink></li>;
+            if (single) return <li key={g.key}><ToolLink tool={single} current={on} {...(close ? { onClick: close } : {})} className={cls}><Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /><span className={slim ? 'sr-only' : 'truncate'}>{g.label}</span>{badge([single])}</ToolLink></li>;
             return (
               <li key={g.key}>
                 <button type="button" className={cls} aria-expanded={expanded} aria-controls={`mgmt-cat-${g.key}`} title={g.label}
                   onClick={() => { if (slim) { toggle(); if (!openCats.includes(g.key)) toggleCat(g.key); } else if (!on) toggleCat(g.key); }}>
                   <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                   <span className={slim ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{g.label}</span>
+                  {!slim && badge(tools)}
                   {!slim && (expanded ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />)}
                 </button>
                 {expanded && (
@@ -112,7 +118,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
                     {list.map((d) => (
                       <div key={d.key}>
                         {list.length > 1 && <p className="px-2 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{d.label}</p>}
-                        <ul>{d.tools.map((t) => { const cur = t.key === toolKey; return <li key={t.key}><ToolLink tool={t} current={cur} {...(close ? { onClick: close } : {})} className={`flex min-h-10 items-center rounded-lg px-2 text-sm ${cur ? 'bg-primary/15 font-semibold text-primary' : 'text-foreground/80 hover:bg-foreground/5 hover:text-foreground'}`}><span className="truncate">{t.label}</span></ToolLink></li>; })}</ul>
+                        <ul>{d.tools.map((t) => { const cur = t.key === toolKey; return <li key={t.key}><ToolLink tool={t} current={cur} {...(close ? { onClick: close } : {})} className={`flex min-h-10 items-center rounded-lg px-2 text-sm ${cur ? 'bg-primary/15 font-semibold text-primary' : 'text-foreground/80 hover:bg-foreground/5 hover:text-foreground'}`}><span className="truncate">{t.label}</span>{badge([t])}</ToolLink></li>; })}</ul>
                       </div>
                     ))}
                   </div>
@@ -151,7 +157,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
           <div className="flex min-h-14 items-center gap-2 px-3 py-1.5 lg:gap-3 lg:px-8">
             <button type="button" onClick={() => setDrawer(true)} aria-label="Open the management menu" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border lg:hidden"><Menu className="h-5 w-5" aria-hidden="true" /></button>
-            <ManagementSearch departments={departments} canRestrict={tier === 'owner' || tier === 'admin'} />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{tier ? STAFF_PORTAL_TITLE[tier] : "Management"}</span>
             <Link to="/store" data-testid="mgmt-to-seller-hub" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold hover:border-primary hover:text-primary" aria-label="Switch to your Seller Hub"><Store className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Seller Hub</span></Link>
             <span className="hidden shrink-0 text-xs text-muted-foreground xl:block">Authorized personnel only</span>
           </div>
@@ -164,6 +170,8 @@ export function ManagementShell({ children }: { children: ReactNode }) {
         </header>
         <OpenShiftReminder />
         <main id="main-content" className="mx-auto min-w-0 max-w-7xl px-0 pb-10">
+          <ManagementAttention />
+          <div className="px-4 lg:px-8"><ManagementSearch departments={departments} canRestrict={tier === 'owner' || tier === 'admin'} /></div>
           {active && (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 pt-5 lg:px-8" data-testid="mgmt-page-title">
               <div className="min-w-0">
@@ -180,7 +188,7 @@ export function ManagementShell({ children }: { children: ReactNode }) {
                 <label className="col-span-2 block max-w-sm" data-testid="mgmt-workspaces">
                   <span className="text-xs text-muted-foreground">More in {activeDept?.label}</span>
                   <select className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-base sm:text-sm" value={active.tool.key}
-                    onChange={(e) => { const t = siblings.find((x) => x.key === e.target.value); if (!t) return; const search = t.tab ? { tab: t.tab } : t.search; void navigate({ to: (t.tab ? '/admin' : t.to ?? '/admin') as never, ...(search ? { search: search as never } : {}) }); }}>
+                    onChange={(e) => { const t = siblings.find((x) => x.key === e.target.value); if (!t) return; const search = t.tab ? { ...t.search, tab: t.tab } : t.search; void navigate({ to: (t.tab ? '/admin' : t.to ?? '/admin') as never, ...(search ? { search: search as never } : {}) }); }}>
                     {siblings.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
                   </select>
                 </label>
