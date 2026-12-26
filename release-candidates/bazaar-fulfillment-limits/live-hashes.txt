@@ -1,0 +1,3 @@
+bazaar_auto_reserve_payment 19c5041dfaf8c942b0f0459b46087de4
+owner_bazaar_fulfillment fdac96045bea7c7b29e0ee17a3bb03fa
+owner_set_bazaar_fulfillment 969f9eae46f3fd57de57dd3ced6dc26a

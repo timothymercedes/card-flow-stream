@@ -10,3 +10,6 @@ REVOKE EXECUTE ON FUNCTION public.owner_set_bazaar_fulfillment(boolean, integer,
 REVOKE EXECUTE ON FUNCTION public.owner_set_bazaar_supplier_automation(uuid, boolean, boolean, text) FROM authenticated;
 REVOKE EXECUTE ON FUNCTION public.bazaar_auto_claim(uuid) FROM service_role;
 REVOKE EXECUTE ON FUNCTION public.bazaar_auto_reserve_payment(uuid, integer, text) FROM service_role;
+-- The six-rule Owner step added by bazaar-fulfillment-limits (when it is applied).
+DO $$ BEGIN IF to_regprocedure('public.owner_set_bazaar_fulfillment_limits(boolean, integer, integer, integer, integer, integer, integer, text)') IS NOT NULL THEN
+  REVOKE EXECUTE ON FUNCTION public.owner_set_bazaar_fulfillment_limits(boolean, integer, integer, integer, integer, integer, integer, text) FROM authenticated; END IF; END $$;
