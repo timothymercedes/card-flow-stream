@@ -25,6 +25,15 @@ export function hasShippingLabel(o: ShippingStageFacts): boolean {
   return !!(o.label_url || o.label_transaction_id || o.tracking_number || o.label_purchased_at);
 }
 
+/** Order actions are independent of list filters. Existing postage is readable even after fulfillment. */
+export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: boolean; postagePrinted?: boolean; labelUrl?: string | null } = {}) {
+  const labelReady = !ui.pickup && (hasShippingLabel(o) || !!ui.postagePrinted || !!ui.labelUrl);
+  const accepted = !!(o.envelope_mailed_at || o.shipped_at || o.first_scan_at || o.carrier_delivered_at || ACCEPTED.has(String(o.status ?? "")) || ACCEPTED.has(String(o.shipping_status ?? "")) || o.prep_status === "shipped" || o.prep_status === "delivered");
+  const canPrepare = !ui.pickup && o.payment_status === "paid" && !accepted && !["cancelled", "canceled", "refunded"].includes(String(o.status ?? ""));
+  const scanned = !!o.dropoff_scanned_at || o.prep_status === "ready_for_dropoff";
+  return { labelReady, canPrepare, canGenerate: canPrepare && !labelReady, canScan: canPrepare && labelReady && !scanned, canMail: canPrepare && !!ui.postagePrinted && !hasShippingLabel(o), scanned };
+}
+
 /**
  * Empty for an order that is unpaid, cancelled or refunded: there is nothing to ship.
  * postagePrinted: envelope postage exists for the order. It is kept in the order's shipping history, not on the order,
@@ -33,7 +42,7 @@ export function hasShippingLabel(o: ShippingStageFacts): boolean {
 export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean } = {}): ShippingStage[] {
   if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
   const prep = String(o.prep_status ?? "");
-  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || o.carrier_delivered_at || ACCEPTED.has(String(o.shipping_status ?? "")) || prep === "shipped" || prep === "delivered");
+  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || o.carrier_delivered_at || ACCEPTED.has(String(o.status ?? "")) || ACCEPTED.has(String(o.shipping_status ?? "")) || prep === "shipped" || prep === "delivered");
   const scanned = accepted || !!o.dropoff_scanned_at || prep === "ready_for_dropoff";
   const label = scanned || hasShippingLabel(o) || !!ui.postagePrinted;
   const done: Record<ShippingStageKey, boolean> = { received: true, prepare: label || !!ui.preparing, label, print: scanned, scan: scanned, dropoff: accepted };

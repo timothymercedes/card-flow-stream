@@ -74,16 +74,15 @@ import { OrderProgress } from "@/components/OrderProgress";
 import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
 import { EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
-import { EnvelopeLabelReprint } from "@/components/seller/EnvelopePostage";
+import { PackageScanner } from "@/components/PackageScanner";
 import { LabelActions } from "@/components/seller/LabelActions";
 import { envelopePostagePrintedFn } from "@/lib/shippingProviders.functions";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
-import { hasShippingLabel } from "@/lib/shippingStages";
+import { hasShippingLabel, sellerShippingActions } from "@/lib/shippingStages";
 import { ShippingCenter } from "@/components/seller/ShippingCenter";
 import { SmartBundlesPanel } from "@/components/seller/SmartBundlesPanel";
 import { SellerPhoneNav, type SellerPhoneTab } from "@/components/seller/SellerPhoneNav";
-import { isUntrackedEnvelope } from "@/lib/orderList";
 import { ORDER_SOURCE_LABEL, orderFromSource, orderSource, type OrderSource } from "@/lib/orderList";
 import { liveBuyerService } from "@/lib/shippingMargin";
 import { winDisplayTitle } from "@/lib/paymentRecovery";
@@ -422,6 +421,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [ratesLoading, setRatesLoading] = useState<Record<string, boolean>>({});
   const [labelUrls, setLabelUrls] = useState<Record<string, string>>({});
   // Orders whose envelope postage is already printed. That fact lives in the order's shipping history, so it is asked for here.
+  const [packageScanner, setPackageScanner] = useState<{ orderId: string; captureMode: "tracked" | "untracked" } | null>(null);
   const [envelopePrinted, setEnvelopePrinted] = useState<Record<string, boolean>>({});
   const loadEnvelopePrinted = useServerFn(envelopePostagePrintedFn);
   // Packaging: the package the seller picked per order, and what is known about each ordered product.
@@ -749,10 +749,15 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   }, [orders]);
 
   useEffect(() => {
-    const ids = orders.filter((o) => o.payment_status === "paid" && o.status !== "cancelled" && !hasShippingLabel(o) && !o.envelope_mailed_at && !o.shipped_at).map((o) => o.id as string).slice(0, 100);
+    const ids = orders.filter((o) => !hasShippingLabel(o)).map((o) => o.id as string);
     if (ids.length === 0) return;
     let live = true;
-    loadEnvelopePrinted({ data: { orderIds: ids } }).then((printed) => {
+    const readPrinted = async () => {
+      const printed: string[] = [];
+      for (let i = 0; i < ids.length; i += 100) printed.push(...await loadEnvelopePrinted({ data: { orderIds: ids.slice(i, i + 100) } }));
+      return printed;
+    };
+    readPrinted().then((printed) => {
       if (!live) return;
       const has = new Set(printed);
       setEnvelopePrinted((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, has.has(id)])) }));
@@ -1038,6 +1043,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                 const amount = Number(o.amount || 0);
                 // Same stored figures as Sales & Wallet: commission and card processing both come off.
                 const money = sellerOrderMoney(o, COMMISSION);
+                const shipping = sellerShippingActions(o, { pickup: isPickup(o), postagePrinted: !!envelopePrinted[o.id], labelUrl: labelUrls[o.id] });
                 return (
                   <div id={`seller-order-${o.id}`} key={o.id} className="pb-panel p-3">
                     <div className="flex items-start gap-3">
@@ -1065,24 +1071,26 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       </div>
                     </div>
                     {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} postagePrinted={!!envelopePrinted[o.id]} />}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && !labelOpen[o.id] && !envelopePrinted[o.id] && (
+                    {shipping.canGenerate && !labelOpen[o.id] && (
                       <button type="button" data-testid="generate-label" onClick={() => { setExpandedSellerOrders((p) => ({ ...p, [o.id]: true })); setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
-                    {!isPickup(o) && (o.label_url || labelUrls[o.id]) && (
+                    {shipping.labelReady && !shipping.canMail && (
                       <div data-testid="label-ready" className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2">
                         <LabelActions orderId={o.id} />
                         <p className="mt-1 text-[10px] text-muted-foreground">The label is already paid for. Printing or downloading it again never buys postage again.</p>
                       </div>
                     )}
                     {/* Envelope postage already printed: the label and the mailing confirmation stay on the order itself, so nothing has to be chosen again. */}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && envelopePrinted[o.id] && (
+                    {shipping.canMail && (
                       <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)} onUseTracked={() => undefined}
                         onPostage={(printed) => setEnvelopePrinted((m) => ({ ...m, [o.id]: printed }))} />
                     )}
+                    {shipping.canScan && <button type="button" data-testid="scan-package" onClick={() => setPackageScanner({ orderId: o.id, captureMode: o.tracking_number ? "tracked" : "untracked" })}
+                      className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground"><ScanLine className="h-4 w-4" /> {tx("Scan Package")}</button>}
                     <button type="button" aria-expanded={expandedSellerOrders[o.id] ?? focusOrder === o.id} onClick={() => setExpandedSellerOrders(p => ({...p,[o.id]: !(p[o.id] ?? focusOrder === o.id)}))} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-xs font-semibold">{(expandedSellerOrders[o.id] ?? focusOrder === o.id) ? 'Hide order details' : 'Order details & fulfillment'}</button>
                     {(expandedSellerOrders[o.id] ?? focusOrder === o.id) && <>
-                    <OrderProgress order={o} pickup={isPickup(o)} />
+                    {isPickup(o) && <OrderProgress order={o} pickup />}
                     {liveBuyerService(o.delivery_choice) && <p data-testid="order-buyer-service" className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">🚀 Buyer paid for {liveBuyerService(o.delivery_choice)!.carrier} {liveBuyerService(o.delivery_choice)!.service} — the label must be this service</p>}
                     <p className="mt-2 text-[11px] text-muted-foreground">
                       Buyer: <span className="font-semibold text-foreground">{(pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u) ? `@${pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u}` : "Buyer (no public username)"}</span>
@@ -1110,7 +1118,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     {o.label_refund_status && <p className="text-[11px] text-muted-foreground">Label refund: {String(o.label_refund_status).toLowerCase()}</p>}
                     {o.signature_required && <p className="text-[11px] text-muted-foreground">✍️ Signature required{o.shipment_insured_cents ? ` · insured $${(o.shipment_insured_cents / 100).toFixed(2)}` : ""}</p>}
 
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && o.shipping_due_at && (() => {
+                    {shipping.canPrepare && o.shipping_due_at && (() => {
                       const dueMs = new Date(o.shipping_due_at).getTime() - Date.now();
                       const hrs = Math.round(dueMs / 3_600_000);
                       if (o.is_late_shipment || dueMs < 0) {
@@ -1133,7 +1141,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     {ordersTab === "awaiting" && (
                       <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !o.shipment_verified_at && (
+                    {shipping.canPrepare && !o.shipment_verified_at && (
                       <div data-testid="item-check" className="mt-2 rounded-lg border border-border bg-muted/40 p-2">
                         <p className="text-[11px] font-bold">1 · Check the item <span className="font-normal text-muted-foreground">(separate from the label)</span></p>
                         <p className="mb-2 text-[10px] text-muted-foreground">Confirm you are packing the right item. Scan or type its barcode if it has one, or confirm by hand. You can create the label either way.</p>
@@ -1149,16 +1157,12 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         <button data-testid="item-check-manual" onClick={() => verifyShipment(o, true)} className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-muted">No barcode — I checked it by hand</button>
                       </div>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && o.shipment_verified_at && (
+                    {shipping.canPrepare && o.shipment_verified_at && (
                       <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
                         ✅ Item checked{o.shipment_verification_code && o.shipment_verification_code !== MANUAL_ITEM_CHECK ? ` · code ${String(o.shipment_verification_code).slice(0, 12)}` : " by hand"}
                       </p>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !labelOpen[o.id] && !o.label_url && !envelopePrinted[o.id] && (
-                      <button data-testid="create-label" onClick={() => { setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
-                    )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && !o.label_url && !labelUrls[o.id] && !envelopePrinted[o.id] && (
+                    {shipping.canGenerate && labelOpen[o.id] && (
                       <div className="mt-2 space-y-2">
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                           <div className="flex items-center justify-between">
@@ -1271,7 +1275,6 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         {o.envelope_mailed_at ? "Delivery is confirmed when the buyer says they received it." : "Delivery is confirmed by carrier tracking."}
                       </p>
                     )}
-                    {ordersTab !== "to_ship" && isUntrackedEnvelope(o) && orderAddressOpenToSeller(o) && <EnvelopeLabelReprint orderId={o.id} />}
                     {ordersTab === "failed" && o.payment_status !== "resolved" && (
                       <button
                         onClick={() => markResolved(o)}
@@ -1284,7 +1287,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       <details data-testid="order-more-actions" className="mt-2 rounded-lg bg-muted/50">
                         <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center gap-1 px-3 text-[11px] font-bold text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-4 w-4" /> More actions</summary>
                         <div className="space-y-2 p-2 pt-0">
-                          {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && (
+                          {shipping.canPrepare && !shipping.labelReady && (
                             <div className="rounded-lg border border-border p-2">
                               <p className="mb-1 text-[11px] font-bold">I shipped with my own label</p>
                               <div className="flex gap-2">
@@ -1296,7 +1299,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                               <button onClick={() => ship(o)} className="mt-2 w-full rounded-lg bg-muted py-2 text-xs font-bold">Mark as Shipped</button>
                             </div>
                           )}
-                          {(ordersTab === "to_ship" || ordersTab === "shipped") && (
+                          {(o.payment_status === "paid" && (o.status === "pending" || o.status === "shipped")) && (
                             <button onClick={() => setCancelOrder(o)} className="flex w-full items-center justify-center gap-1 rounded-lg bg-muted py-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
                               <XCircle className="h-3.5 w-3.5" /> Cancel order
                             </button>
@@ -1506,6 +1509,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
           onChanged={load}
         />
       )}
+      {packageScanner && <PackageScanner open onClose={() => { setPackageScanner(null); void load(); }} onScanned={() => void load()} orderId={packageScanner.orderId} captureMode={packageScanner.captureMode} />}
       <KpiDrillModal open={kpiOpen} onClose={() => setKpiOpen(null)} orders={orders} buyerMap={buyerMap} />
     </AppShell>
   );

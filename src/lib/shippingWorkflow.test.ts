@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addressSnapshot, pickReturnAddress, profileToReturnAddress, returnAddressProblem, NO_RETURN_ADDRESS, RETURN_ADDRESS_GONE, type SavedReturnAddressRow } from "./returnAddresses";
-import { deliveryAddressLocked, sellerShippingStages, SHIPPING_STAGES } from "./shippingStages";
+import { deliveryAddressLocked, sellerShippingActions, sellerShippingStages, SHIPPING_STAGES } from "./shippingStages";
 import { addressCorrectionProblem } from "./orderAddressCorrection";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 
@@ -70,6 +70,39 @@ describe("six shipping stages", () => {
   it("shows nothing for an unpaid, cancelled or refunded order", () => {
     expect(sellerShippingStages({ payment_status: "pending" })).toEqual([]);
     expect(sellerShippingStages({ payment_status: "paid", status: "refunded" })).toEqual([]);
+  });
+});
+
+describe("seller shipping actions follow the order, not the list tab", () => {
+  const paid = { payment_status: "paid", status: "pending" };
+  it("keeps envelope labels accessible after mailing, shipment and delivery without another purchase", () => {
+    for (const status of ["pending", "shipped", "delivered"]) {
+      const actions = sellerShippingActions({ ...paid, status, envelope_mailed_at: "2026-12-26" }, { postagePrinted: true });
+      expect(actions.labelReady).toBe(true);
+      expect(actions.canGenerate).toBe(false);
+      expect(actions.canMail).toBe(false);
+    }
+  });
+  it("offers a package scan after envelope or tracked postage is generated", () => {
+    expect(sellerShippingActions(paid, { postagePrinted: true })).toMatchObject({ canScan: true, canMail: true, canGenerate: false });
+    expect(sellerShippingActions({ ...paid, label_url: "label.pdf", tracking_number: "9400" })).toMatchObject({ canScan: true, labelReady: true, canGenerate: false });
+  });
+  it("keeps tracked labels readable after delivery but offers no further preparation", () => {
+    expect(sellerShippingActions({ ...paid, status: "delivered", label_url: "label.pdf" })).toMatchObject({ labelReady: true, canPrepare: false, canScan: false, canGenerate: false });
+  });
+  it("stops offering Scan Package once the package is scanned", () => {
+    expect(sellerShippingActions({ ...paid, label_url: "label.pdf", prep_status: "ready_for_dropoff" }).canScan).toBe(false);
+    expect(sellerShippingActions({ ...paid, label_url: "label.pdf", dropoff_scanned_at: "2026-12-26" }).canScan).toBe(false);
+  });
+  it("never prepares unpaid, cancelled, refunded or pickup orders, or scans before postage exists", () => {
+    for (const o of [{ payment_status: "pending" }, { ...paid, status: "cancelled" }, { ...paid, payment_status: "refunded" }]) {
+      expect(sellerShippingActions(o)).toMatchObject({ canPrepare: false, canGenerate: false, canScan: false });
+    }
+    expect(sellerShippingActions(paid, { pickup: true })).toMatchObject({ labelReady: false, canPrepare: false, canScan: false });
+    expect(sellerShippingActions(paid)).toMatchObject({ canGenerate: true, canScan: false });
+  });
+  it("the six-stage tracker completes from recorded shipment or delivery status", () => {
+    for (const status of ["shipped", "delivered"]) expect(sellerShippingStages({ ...paid, status }).every((s) => s.state === "done")).toBe(true);
   });
 });
 

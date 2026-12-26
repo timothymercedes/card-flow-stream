@@ -1,3 +1,7 @@
+# Seller order label access and scanning — Dec 26 2026
+- [x] Keep original labels accessible in All, direct links and after mailing/shipment; expose existing Scan Package and order-based actions; remove conflicting seller tracker.
+- [x] PB-001083 direct link verified on desktop and 390px phone: existing PDF downloaded, envelope scanner opened, six stages only; no postage bought or fulfillment changed. Post-shipment/tracked eligibility covered by focused tests; real device camera capture not performed.
+
 # Coordinated Seller Hub / Order Management — Owner approved Dec 25 2026 20:28 UTC
 Original brief: docs/development/seller-order-management-2026-12-25.md (verbatim). Full per-area status: docs/development/checklist.md. PARTIAL PREVIEW, not a live release.
 - [x] Seller dashboard in requested order with compact dedicated boxes/pages; grouped seller-scoped search; no duplicate order system.
