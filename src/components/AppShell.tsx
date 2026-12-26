@@ -22,10 +22,14 @@ import { bottomTabs, DESKTOP_LINK_TO, orderGroups, pinnedItems, type NavLayout }
 import { useAccountSync } from "@/hooks/useAccountSync";
 import { useNavLayout } from "@/hooks/useNavLayout";
 import { sendWelcomeEmail } from "@/lib/welcome.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { memberRoles } from "@/lib/memberRoles";
 import { NotificationBell } from "@/components/NotificationBell";
 import { ManagementCount } from "@/components/ManagementCount";
+import { CountBadge } from "@/components/CountBadge";
+import { useMemberAttention, useMemberAttentionLive } from "@/hooks/useMemberAttention";
+import { useManagementAttention } from "@/hooks/useManagementAttention";
+import { attentionParts } from "@/lib/managementAttention";
+import { destinationBadge, parentBadge, type BadgeCount, type Count, type MemberCounts } from "@/lib/memberAttention";
 import { AdminAlertBadge } from "@/components/AdminAlertBadge";
 import { NotifyPrompt } from "@/components/NotifyPrompt";
 import {
@@ -40,7 +44,7 @@ import { HelpBubble, openHelp } from "@/components/HelpBubble";
 import { MessagesBubble } from "@/components/MessagesBubble";
 import { useInbox } from "@/hooks/useInbox";
 import { useChatAlerts, useMessageSound } from "@/hooks/useChatAlerts";
-import { SaleAlerts, useSellerOpenOrders } from "@/components/SaleAlerts";
+import { SaleAlerts } from "@/components/SaleAlerts";
 import { ReturnToLiveBadge } from "@/components/ReturnToLiveBadge";
 import { FeedbackWidget, openFeedback } from "@/components/FeedbackWidget";
 import { SellMenu } from "@/components/SellMenu";
@@ -51,12 +55,10 @@ import { CollabInviteBanner } from "@/components/CollabInviteBanner";
 import { AchievementToastListener, LevelUpListener } from "@/components/AchievementToastListener";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTutorialMode } from "@/lib/tutorialMode";
-import { useRealtimeChannel } from "@/lib/realtime";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { Button } from "@/components/ui/button";
 import { brandHeaderLogo as logo, BRAND_HEADER_LOGO_SIZE } from "@/lib/brand";
-import { forgetRecent, recentRead } from '@/lib/recentRead';
 import { staffPortalTitle } from '@/lib/staffPortal';
 import { ManagementShell } from '@/components/admin/ManagementShell';
 import { SiteFooter } from '@/components/site/SiteFooter';
@@ -121,9 +123,14 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const [isStaff, setIsStaff] = useState(false);
   // Unknown until the roles are read: no portal name is shown before the role is confirmed.
   const [staffTitle, setStaffTitle] = useState<string | null>(null);
-  const [cartCount, setCartCount] = useState(0);
-  // Paid orders a seller still has to send: shown on every Seller Hub button, updated live.
-  const sellerOrders = useSellerOpenOrders(tutorial ? undefined : user?.id, isSeller && !tutorial);
+  // One shared set of counts for every badge in the top bar, the menus and the phone bar (src/lib/memberAttention.ts).
+  const attention = useMemberAttention(!tutorial);
+  useMemberAttentionLive(tutorial ? undefined : user?.id, isSeller && !tutorial);
+  const counts: MemberCounts = tutorial ? { cart: 2 } : attention.counts;
+  const management = useManagementAttention();
+  // The portal's own queues join a parent badge once they have been read, each queue once.
+  const portalCounts: Count[] = management.staff ? attentionParts(management.items) : [];
+  const sellerOrders = counts.toShip ?? 0;
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -136,32 +143,10 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   }, [user?.id, tutorial]);
 
   useEffect(() => {
-    if (tutorial) { setCartCount(2); return; }
-    if (!user) { setCartCount(0); return; }
+    if (tutorial || !user) return;
     void memberRoles(user.id).then((roles) => { const staff = roles.filter((r) => ["owner","admin","moderator","support"].includes(r)); setIsStaff(staff.length > 0); setStaffTitle(staffPortalTitle(staff)); });
-    refreshCart(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, tutorial]);
-
-  function refreshCart(fresh = true) {
-    if (!user) return;
-    const key = `cart-count:${user.id}`;
-    if (fresh) forgetRecent(key);
-    // Every page draws this frame again; the count read a moment ago is reused, and live updates always re-read.
-    void recentRead(key, 15_000, () => supabase.from("orders").select("id", { count: "exact", head: true })
-      // A won auction is never a cart item: it is paid in the show or under Payment Required in My Orders.
-      .eq("buyer_id", user.id).eq("payment_status", "awaiting_payment").is("stream_id", null))
-      .then(({ count }) => setCartCount(count || 0), () => undefined);
-  }
-
-  useRealtimeChannel(
-    { name: `cart-${user?.id ?? "none"}`, enabled: !!user && !tutorial },
-    (ch) => ch.on(
-      "postgres_changes" as any,
-      { event: "*", schema: "public", table: "orders", filter: `buyer_id=eq.${user?.id ?? ""}` },
-      () => refreshCart(),
-    ),
-  );
 
   const isActive = (to: string) =>
     loc.pathname === to || (to !== "/" && loc.pathname.startsWith(to));
@@ -184,6 +169,8 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
   const onHome = loc.pathname === "/";
   const desktopNav = PRIMARY.filter((t) => DESKTOP_VISIBLE.includes(t.to)).sort((a, b) => DESKTOP_VISIBLE.indexOf(a.to) - DESKTOP_VISIBLE.indexOf(b.to));
   const chatInBar = DESKTOP_VISIBLE.includes("/messages");
+  // The phone More button adds up what its own menu holds and the bar does not already show.
+  const moreCount = parentBadge(counts, moreMenuGroups({ signedIn: !!user, username: profile?.username ?? null, isSeller, pbStoreOpen }).flatMap((g) => g.items.map((i) => i.to)).filter((to) => !mobileTabs.some((tab) => tab.to === to)), portalCounts);
   const desktopMore = [
     ...PRIMARY.filter((t) => !DESKTOP_VISIBLE.includes(t.to) && (t.to !== "/shop" || pbStoreOpen)),
     ...(isSeller ? [{ to: "/store", labelKey: "nav.sellerHub", icon: Package }] : []),
@@ -237,7 +224,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {/* Every link shows its name beside its icon at every computer width (owner rule). */}
                   <span className="whitespace-nowrap">{label}</span>
-                  {tab.to === "/messages" && chatUnread > 0 && <span data-testid="chat-unread" className="flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+                  {tab.to === "/messages" ? <CountBadge count={chatUnread} testId="chat-unread" label={tx("Chat, {{label}} unread", { label: chatUnread })} /> : <CountBadge {...destinationBadge(counts, tab.to)} />}
                   {tab.to === "/messages" && chatWaiting && <span data-testid="chat-waiting" className="h-2 w-2 rounded-full bg-live"><span className="sr-only">{tx("Requests waiting")}</span></span>}
                 </Link>
               );
@@ -245,12 +232,12 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {desktopMore.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[13px] font-medium leading-none text-muted-foreground hover:bg-muted hover:text-foreground xl:px-3 xl:text-sm">
-                  {t("nav.more", "More")} <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("nav.more", "More")} <CountBadge {...parentBadge(counts, desktopMore.map((x) => x.to))} testId="desktop-more-count" /> <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-52">
                   {desktopMore.map((tab) => { const Icon = tab.icon; return (
                     <DropdownMenuItem key={tab.to} asChild>
-                      <Link to={tab.to}><Icon className="mr-2 h-4 w-4" />{t(tab.labelKey as string)}</Link>
+                      <Link to={tab.to}><Icon className="mr-2 h-4 w-4" />{t(tab.labelKey as string)}<CountBadge {...destinationBadge(counts, tab.to)} className="ml-auto" /></Link>
                     </DropdownMenuItem>
                   ); })}
                 </DropdownMenuContent>
@@ -268,7 +255,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             {!tutorial && user && (
               <Link to="/messages" aria-label={chatUnread > 0 ? tx("Messages, {{label}} unread", { label: chatUnread }) : "Messages"} title="Messages" aria-current={onMessages ? "page" : undefined} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground sm:h-9 sm:w-9 ${chatInBar ? "lg:hidden" : ""} ${onMessages ? "text-primary" : "text-muted-foreground"}`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                {chatUnread > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground sm:right-0 sm:top-0">{chatUnread > 99 ? "99+" : chatUnread}</span>}
+                <CountBadge count={chatUnread} className="pointer-events-none absolute right-0 top-0" />
                 {chatWaiting && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-live sm:right-1 sm:top-1"><span className="sr-only">{tx("Requests waiting")}</span></span>}
               </Link>
             )}
@@ -278,11 +265,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             <Button asChild variant="ghost" size="icon" className="hidden md:inline-flex lg:hidden xl:inline-flex" title="Saved Center"><Link to="/favorites" aria-label="Saved Center"><Heart className="size-4" /></Link></Button>
             <Link to="/cart" aria-label={t("nav.cart", "Cart")} className="relative hidden h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex">
               <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-              {cartCount > 0 && (
-                <span aria-hidden="true" className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">
-                  {cartCount}
-                </span>
-              )}
+              <CountBadge count={counts.cart} testId="cart-count" className="pointer-events-none absolute right-0 top-0" />
             </Link>
             {/* Account menu — mobile opens a sheet, desktop opens a dropdown.
                 Trigger is the user's avatar/profile icon (replaces old hamburger). */}
@@ -293,6 +276,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               </div>
             ) : (<>
             <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
+              <span className="relative shrink-0 lg:hidden">
               <SheetTrigger
                 aria-label={t("nav.account", "Account")}
                 className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ring-1 ring-border hover:bg-accent lg:hidden"
@@ -303,11 +287,15 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   <User className="h-4 w-4" aria-hidden="true" />
                 )}
               </SheetTrigger>
+              {/* The account menu's own entries, each counted once; Chat, the bell and More keep their own badges. */}
+              <CountBadge {...parentBadge(counts, ["/orders", ...(isSeller ? ["/store"] : [])], portalCounts)} testId="account-count" className="pointer-events-none absolute -right-0.5 -top-0.5" />
+              </span>
               <SheetContent side="right" className="w-[90vw] max-w-sm overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))] [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
                 <SheetHeader>
                   <SheetTitle>{t("nav.account", "Account")}</SheetTitle>
                 </SheetHeader>
                 <AccountSheet
+                  counts={counts}
                   onNavigate={() => setAccountOpen(false)}
                   email={user?.email ?? null}
                   signedIn={!!user}
@@ -331,6 +319,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                     <User className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                 </span>
+                <CountBadge {...parentBadge(counts, ["/orders", "/trades", ...(isSeller ? ["/store"] : [])], portalCounts)} testId="account-count-desktop" />
                 <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72 overflow-hidden rounded-2xl p-0">
@@ -356,23 +345,23 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
-                  <Link to="/messages"><MessageCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.chat", "Messages")}{chatUnread > 0 && <span className="ml-auto rounded-full bg-live px-1.5 text-[10px] font-bold text-live-foreground">{chatUnread}</span>}</Link>
+                  <Link to="/messages"><MessageCircle className="mr-2 h-4 w-4 text-primary" />{t("nav.chat", "Messages")}<CountBadge count={chatUnread} className="ml-auto" /></Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/vault"><Lock className="mr-2 h-4 w-4 text-primary" />{t("nav.myVault", "My Vault")}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/orders"><Package className="mr-2 h-4 w-4 text-primary" />{t("nav.myOrders", "Purchases & Orders")}</Link>
+                  <Link to="/orders"><Package className="mr-2 h-4 w-4 text-primary" />{t("nav.myOrders", "Purchases & Orders")}<CountBadge {...destinationBadge(counts, "/orders")} className="ml-auto" /></Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link to="/trades"><ArrowLeftRight className="mr-2 h-4 w-4 text-primary" />PB Trade</Link>
+                  <Link to="/trades"><ArrowLeftRight className="mr-2 h-4 w-4 text-primary" />PB Trade<CountBadge {...destinationBadge(counts, "/trades")} className="ml-auto" /></Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Selling</DropdownMenuLabel>
                 {isSeller ? (
                   <>
                     <DropdownMenuItem asChild>
-                      <Link to="/store" search={sellerOrders > 0 ? { section: "orders" } : {}}><BarChart3 className="mr-2 h-4 w-4 text-primary" />{t("nav.sellerHub", "Seller Hub")}{sellerOrders > 0 && <span data-testid="seller-orders-badge" className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground" aria-label={`${sellerOrders} paid orders to send`}>{sellerOrders}</span>}</Link>
+                      <Link to="/store" search={sellerOrders > 0 ? { section: "orders" } : {}}><BarChart3 className="mr-2 h-4 w-4 text-primary" />{t("nav.sellerHub", "Seller Hub")}<CountBadge {...destinationBadge(counts, "/store")} testId="seller-orders-badge" className="ml-auto" /></Link>
                     </DropdownMenuItem>
                     {profile?.username && (
                       <DropdownMenuItem asChild>
@@ -426,7 +415,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
                   isStaff={isStaff} portalTitle={staffTitle}
                   signedIn={!!user}
                   username={profile?.username ?? null}
-                  cartCount={cartCount} sellerOrders={sellerOrders}
+                  counts={counts}
                 />
               </SheetContent>
             </Sheet>
@@ -553,7 +542,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
               >
                 <span className="relative">
                   <Icon className="h-5 w-5" aria-hidden="true" />
-                  {tab.to === "/messages" && chatUnread > 0 && <span data-chat-unread className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{chatUnread > 99 ? "99+" : chatUnread}<span className="sr-only"> unread messages</span></span>}
+                  <CountBadge {...(tab.to === "/messages" ? { count: chatUnread } : destinationBadge(counts, tab.to))} {...(tab.to === "/messages" ? { label: `${chatUnread} unread messages` } : {})} className="absolute -right-3 -top-1.5" />
                   {tab.to === "/messages" && chatWaiting && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-live"><span className="sr-only">{tx("Requests waiting")}</span></span>}
                 </span>
                 <span className="max-w-full truncate px-0.5">{tx(tab.label)}</span>
@@ -567,7 +556,10 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
             aria-label={t("nav.more", "More")}
             className="flex h-auto min-h-12 flex-col items-center justify-center gap-0.5 rounded-none py-2 text-[10px] font-medium text-muted-foreground"
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
+            <span className="relative">
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              <CountBadge {...moreCount} testId="more-count" className="absolute -right-3 -top-1.5" />
+            </span>
             {t("nav.more", "More")}
           </Button>
         </div>
@@ -585,7 +577,7 @@ export function AppShell({ children, fullBleed = false }: { children: ReactNode;
 }
 
 /* ----------- Shared sheet menu renderer ----------- */
-type MenuItem = { to?: string; onClick?: () => void; icon: any; label: string; badge?: number };
+type MenuItem = { to?: string; onClick?: () => void; icon: any; label: string; badge?: BadgeCount };
 type MenuSection = { title: string; items: MenuItem[] };
 
 function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNavigate: () => void }) {
@@ -604,11 +596,7 @@ function SheetMenu({ sections, onNavigate }: { sections: MenuSection[]; onNaviga
                   <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1 whitespace-normal break-words">{tx(it.label)}</span>
                   {it.to === "/admin" && <ManagementCount />}
-                  {typeof it.badge === "number" && (
-                    <span className="rounded-full bg-live px-2 py-0.5 text-[10px] font-bold text-live-foreground">
-                      {it.badge}
-                    </span>
-                  )}
+                  {it.badge && <CountBadge {...it.badge} />}
                 </span>
               );
               const cls = `block w-full text-left hover:bg-muted/50 ${i !== 0 ? "border-t border-border/60" : ""}`;
@@ -644,6 +632,7 @@ const adminSection = (portalTitle: string): MenuSection => ({
 
 /* ----------- Account sheet (top-right avatar menu) ----------- */
 function AccountSheet({
+  counts,
   onNavigate,
   email,
   signedIn,
@@ -653,6 +642,7 @@ function AccountSheet({
   isStaff = false,
   portalTitle = null,
 }: {
+  counts: MemberCounts;
   onNavigate: () => void;
   email: string | null;
   signedIn: boolean;
@@ -691,6 +681,9 @@ function AccountSheet({
     },
   ];
 
+  // Every entry carries the same count as its destination shows elsewhere.
+  for (const section of sections) for (const item of section.items) if (item.to) item.badge = destinationBadge(counts, item.to);
+
   return (
     <>
       {email && (
@@ -724,30 +717,27 @@ function PlatformSheet({
   portalTitle = null,
   signedIn,
   username,
-  cartCount,
-  sellerOrders = 0,
+  counts,
   navLayout,
   pbStoreOpen = false,
 }: {
-  sellerOrders?: number;
   onNavigate: () => void;
   isSeller: boolean;
   isStaff?: boolean;
   portalTitle?: string | null;
   signedIn: boolean;
   username: string | null;
-  cartCount: number;
+  counts: MemberCounts;
   navLayout: NavLayout;
   pbStoreOpen?: boolean;
 }) {
-  const badge = (key: string) => (key === "cart" && cartCount > 0 ? cartCount : key === "seller-hub" && sellerOrders > 0 ? sellerOrders : undefined);
   const groups = orderGroups(moreMenuGroups({ signedIn, username, isSeller, pbStoreOpen }), navLayout.groups);
   const pins = pinnedItems(navLayout, groups);
   const sections: MenuSection[] = [
-    ...(pins.length ? [{ title: "Pinned", items: pins.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label })) }] : []),
+    ...(pins.length ? [{ title: "Pinned", items: pins.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, badge: destinationBadge(counts, i.to) })) }] : []),
     ...groups.map((g) => ({
       title: g.title,
-      items: g.items.map((i) => { const b = badge(i.key); return { to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, ...(b ? { badge: b } : {}) }; }),
+      items: g.items.map((i) => ({ to: i.to, icon: MORE_ICONS[i.key] ?? Menu, label: i.label, badge: destinationBadge(counts, i.to) })),
     })),
     ...(isStaff && portalTitle ? [adminSection(portalTitle)] : []),
   ];

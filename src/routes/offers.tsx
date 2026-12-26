@@ -1,3 +1,4 @@
+import { MemberAttention } from "@/components/MemberAttention";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Gavel, HandCoins } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -29,6 +30,7 @@ function BidsAndOffers() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-5">
+        <MemberAttention only={["buyerOffers", "receivedOffers", "sellerOffers"]} className="" />
         <header className="pb-hero p-4 sm:p-5">
           <PageTitle icon={HandCoins} tone="primary" title={<>{tx("Bids & Offers")}</>} subtitle={<>{tx("Your open auction bids, and the offers you sent and received, with their countdowns.")}</>} />
         </header>

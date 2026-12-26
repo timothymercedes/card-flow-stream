@@ -3949,5 +3949,21 @@
   "Nothing in this list matches “{{query}}”.": "此列表中没有与“{{query}}”匹配的内容。",
   "{{from}}–{{to}} of {{total}}": "第 {{from}}–{{to}} 项，共 {{total}} 项",
   "Per page": "每页",
-  "{{count}} per page": "每页 {{count}} 项"
+  "{{count}} per page": "每页 {{count}} 项",
+  "Needs Your Attention": "需要您处理",
+  "View Now": "立即查看",
+  "Count unavailable": "数量暂不可用",
+  "{{count}} waiting": "{{count}} 项待处理",
+  "Payment required": "需要付款",
+  "Paid orders to ship": "待发货的已付款订单",
+  "Open disputes on your purchases": "您购买的未结争议",
+  "Open disputes on your sales": "您销售的未结争议",
+  "Counteroffers waiting for your answer": "等待您答复的还价",
+  "Offers on your Vault items": "对您 Vault 物品的报价",
+  "Offers on your listings": "对您商品的报价",
+  "Trade offers to answer": "待答复的交换请求",
+  "Items waiting in your cart": "购物车中等待的商品",
+  "Unread notifications": "未读通知",
+  "Show all": "显示全部",
+  "Show fewer": "收起"
 }

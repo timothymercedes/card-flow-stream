@@ -1,3 +1,4 @@
+import { MemberAttention } from "@/components/MemberAttention";
 import { AccountSyncNote } from "@/components/AccountSyncNote";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -108,6 +109,7 @@ function YourActivity() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-5">
+        <MemberAttention className="" />
         <header className="pb-hero p-4 sm:p-5">
           <PageTitle icon={History} tone="primary" title={<>{tx("Your Activity")}</>} subtitle={<>{tx("Pick up where you left off. Only you can see this.")}</>} />
         </header>

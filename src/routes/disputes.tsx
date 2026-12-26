@@ -1,3 +1,4 @@
+import { MemberAttention } from "@/components/MemberAttention";
 import { announceEventFn } from "@/lib/eventEmail.functions";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { PageTitle } from "@/components/PageKit";
@@ -79,6 +80,7 @@ function Disputes() {
   return (
     <AppShell>
       <div className="px-4 py-4 space-y-4">
+        <MemberAttention only={["buyerDisputes", "sellerDisputes"]} className="" />
         <div className="pb-hero flex items-center justify-between gap-3 p-4 sm:p-5">
           <PageTitle icon={HeroIcon} tone="live" title={<>{tx("Disputes")}</>} />
           <button onClick={() => setCreating((v) => !v)} className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">

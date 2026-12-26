@@ -1,3 +1,4 @@
+import { MemberAttention } from "@/components/MemberAttention";
 import { ManagementPagination } from '@/components/ManagementPagination';
 import { managementPage, readManagementRows } from '@/lib/managementLists';
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
@@ -273,6 +274,7 @@ function Orders() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
+        <MemberAttention only={["payment", "cart", "buyerOffers", "buyerDisputes"]} />
         <div className="pb-hero mb-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
           <div>
             <PageTitle icon={HeroIcon} tone="primary" title={<>{tx("My Purchases & Orders")}</>} subtitle={<>{tx("Everything you bought across PullBid Live, in one place")}</>} />

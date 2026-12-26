@@ -1,3 +1,4 @@
+import { MemberAttention } from "@/components/MemberAttention";
 import { StorageImage } from '@/components/StorageMedia';
 import { PageTitle } from "@/components/PageKit";
 import { ArrowLeftRight as HeroIcon } from "lucide-react";
@@ -124,6 +125,7 @@ function TradesPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl space-y-4 p-4">
+        <MemberAttention only={["trades"]} className="" />
         <div className="pb-hero flex items-center justify-between gap-2 p-4 sm:p-5">
           <div>
             <PageTitle icon={HeroIcon} title="Trade Center" subtitle="Swap cards from your vault with other collectors." />

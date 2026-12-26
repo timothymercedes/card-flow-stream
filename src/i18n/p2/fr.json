@@ -3591,5 +3591,21 @@
   "Nothing in this list matches “{{query}}”.": "Rien dans cette liste ne correspond à « {{query}} ».",
   "{{from}}–{{to}} of {{total}}": "{{from}}–{{to}} sur {{total}}",
   "Per page": "Par page",
-  "{{count}} per page": "{{count}} par page"
+  "{{count}} per page": "{{count}} par page",
+  "Needs Your Attention": "Nécessite votre attention",
+  "View Now": "Voir maintenant",
+  "Count unavailable": "Nombre indisponible",
+  "{{count}} waiting": "{{count}} en attente",
+  "Payment required": "Paiement requis",
+  "Paid orders to ship": "Commandes payées à expédier",
+  "Open disputes on your purchases": "Litiges ouverts sur vos achats",
+  "Open disputes on your sales": "Litiges ouverts sur vos ventes",
+  "Counteroffers waiting for your answer": "Contre-offres en attente de votre réponse",
+  "Offers on your Vault items": "Offres sur vos articles du Vault",
+  "Offers on your listings": "Offres sur vos annonces",
+  "Trade offers to answer": "Offres d’échange à traiter",
+  "Items waiting in your cart": "Articles en attente dans votre panier",
+  "Unread notifications": "Notifications non lues",
+  "Show all": "Tout afficher",
+  "Show fewer": "Afficher moins"
 }

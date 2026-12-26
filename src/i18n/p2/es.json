@@ -3558,5 +3558,21 @@
   "Nothing in this list matches “{{query}}”.": "Nada en esta lista coincide con «{{query}}».",
   "{{from}}–{{to}} of {{total}}": "{{from}}–{{to}} de {{total}}",
   "Per page": "Por página",
-  "{{count}} per page": "{{count}} por página"
+  "{{count}} per page": "{{count}} por página",
+  "Needs Your Attention": "Requiere tu atención",
+  "View Now": "Ver ahora",
+  "Count unavailable": "Recuento no disponible",
+  "{{count}} waiting": "{{count}} pendientes",
+  "Payment required": "Pago requerido",
+  "Paid orders to ship": "Pedidos pagados por enviar",
+  "Open disputes on your purchases": "Disputas abiertas en tus compras",
+  "Open disputes on your sales": "Disputas abiertas en tus ventas",
+  "Counteroffers waiting for your answer": "Contraofertas que esperan tu respuesta",
+  "Offers on your Vault items": "Ofertas por tus artículos del Vault",
+  "Offers on your listings": "Ofertas por tus publicaciones",
+  "Trade offers to answer": "Ofertas de intercambio por responder",
+  "Items waiting in your cart": "Artículos esperando en tu carrito",
+  "Unread notifications": "Notificaciones sin leer",
+  "Show all": "Mostrar todo",
+  "Show fewer": "Mostrar menos"
 }

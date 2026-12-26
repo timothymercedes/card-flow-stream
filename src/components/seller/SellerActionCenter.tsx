@@ -29,16 +29,16 @@ export function sellerActionCounts(orders: OrderRow[], isPickup: (o: OrderRow) =
   };
 }
 
-export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restrictions = 0, onOpen, onCounts }: { sellerId: string | undefined; orders: OrderRow[]; isPickup: (o: OrderRow) => boolean; pickedUp: (o: OrderRow) => boolean; restrictions?: number; onOpen: (t: ActionTarget) => void; onCounts?: (counts: Record<string, number | null>) => void }) {
+export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restrictions = 0, onOpen, onCounts }: { sellerId: string | undefined; orders: OrderRow[]; isPickup: (o: OrderRow) => boolean; pickedUp: (o: OrderRow) => boolean; restrictions?: number; onOpen: (t: ActionTarget) => void; onCounts?: (counts: Record<string, number | null | undefined>) => void }) {
   const [revision, setRevision] = useState(0);
   useRealtimeChannel({ name: `seller-attention-offers-${sellerId}`, enabled: !!sellerId }, ch => ch.on("postgres_changes", { event: "*", schema: "public", table: "offers", filter: `seller_id=eq.${sellerId}` }, () => setRevision(r => r + 1)));
   // Disputes are not in the live publication yet; refresh bounded counts without opening a refused channel.
   useEffect(() => { const t = setInterval(() => { if (document.visibilityState === 'visible') setRevision(r => r + 1); },30_000); return () => clearInterval(t); }, []);
-  const [offers, setOffers] = useState<number | null>(null);
-  const [disputes, setDisputes] = useState<number | null>(null);
+  // Not yet read is undefined (nothing shown); a read that failed is null (a dash), so loading never looks like a fault.
+  const [offers, setOffers] = useState<number | null | undefined>(undefined);
+  const [disputes, setDisputes] = useState<number | null | undefined>(undefined);
   useEffect(() => {
-    setOffers(null); setDisputes(null);
-    if (!sellerId) return;
+    if (!sellerId) { setOffers(undefined); setDisputes(undefined); return; }
     let cancelled = false;
     void supabase.from("offers").select("id", { count: "exact", head: true }).eq("seller_id", sellerId).eq("status", "pending").gt("expires_at", new Date().toISOString())
       .then(({ count, error }) => { if (!cancelled) setOffers(error ? null : count ?? 0); }, () => undefined);
@@ -48,7 +48,7 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
   }, [sellerId, revision, orders]);
   const c = sellerActionCounts(orders, isPickup, pickedUp, Date.now());
   useEffect(() => { onCounts?.({ orders: c.toShip + c.pickups, shipping: c.toShip, pickup: c.pickups, offers, disputes }); }, [onCounts, c.toShip, c.pickups, offers, disputes]);
-  const all: { key: string; label: string; n: number | null; icon: typeof Truck; tone: "primary" | "amber" | "red"; go?: () => void; href?: string }[] = [
+  const all: { key: string; label: string; n: number | null | undefined; icon: typeof Truck; tone: "primary" | "amber" | "red"; go?: () => void; href?: string }[] = [
     { key: "failed", label: "Failed transactions", n: orders.filter(o => o.payment_status === "chargeback" && !["cancelled","canceled","refunded"].includes(o.status ?? "")).length, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "failed" }) },
     { key: "overdue", label: "Overdue shipments", n: c.overdue, icon: AlertTriangle, tone: "red", go: () => onOpen({ section: "orders", tab: "to_ship" }) },
     { key: "disputes", label: "Open disputes", n: disputes, icon: ShieldAlert, tone: "red", href: "/disputes" },
@@ -58,7 +58,7 @@ export function SellerActionCenter({ sellerId, orders, isPickup, pickedUp, restr
     { key: "pickup", label: "Pickup appointments", n: c.pickups, icon: MapPin, tone: "amber", go: () => onOpen({ section: "orders", tab: "pickup" }) },
   ];
   // A tile is shown when it needs action or when its count could not be read; zeros are left out.
-  const tiles = all.filter((t) => t.n === null || t.n > 0);
+  const tiles = all.filter((t) => t.n === null || (t.n ?? 0) > 0);
   const caughtUp = all.every((t) => t.n === 0);
   const tone = (t: (typeof all)[number]) => (t.n === null ? "text-muted-foreground" : t.tone === "red" ? "text-red-400" : t.tone === "amber" ? "text-amber-300" : "text-primary");
   return (

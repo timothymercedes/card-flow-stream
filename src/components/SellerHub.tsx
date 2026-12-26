@@ -1,4 +1,5 @@
 import { sellerWorkTab } from "@/lib/orderList";
+import { CountBadge } from "@/components/CountBadge";
 import { useQuery } from '@tanstack/react-query';
 import { getSellerPerformance } from '@/lib/sellerManagement.functions';
 import { useNavigate } from '@tanstack/react-router';
@@ -694,7 +695,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     toast.success("Shipping settings saved");
   }
 
-  const [sellerTasks, setSellerTasks] = useState<Record<string, number | null>>({});
+  const [sellerTasks, setSellerTasks] = useState<Record<string, number | null | undefined>>({});
   // Derived counts
   const counts = useMemo(() => {
     const o = orders;
@@ -866,10 +867,10 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
           <SellerPhoneNav active={phoneMore ? "more" : (["overview", "orders", "listings", "live", "payouts"] as string[]).includes(section) ? (section as SellerPhoneTab) : "more"} ordersCount={counts.to_ship}
             onPick={(t) => { if (t === "more") { setPhoneMore((v) => !v); return; } setPhoneMore(false); setSection(t); window.scrollTo({ top: 0 }); }} />
           <nav aria-label="More Seller Hub sections" data-testid="seller-hub-phone-nav" hidden={!phoneMore} className={`-mx-4 mb-4 gap-1.5 overflow-x-auto px-4 pb-1 lg:hidden ${phoneMore ? "flex flex-wrap" : ""}`}>
-            {SECTIONS.filter((s) => !["overview", "orders", "listings", "live", "payouts"].includes(s.k)).map(s => { const Icon = s.icon; const n = sellerTasks[s.k] ?? 0; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => { setSection(s.k); setPhoneMore(false); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{n}</span>}</button>; })}
+            {SECTIONS.filter((s) => !["overview", "orders", "listings", "live", "payouts"].includes(s.k)).map(s => { const Icon = s.icon; const n = sellerTasks[s.k]; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => { setSection(s.k); setPhoneMore(false); }} className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4 shrink-0" />{s.label}<CountBadge count={n} /></button>; })}
           </nav>
           <nav aria-label="Seller Hub sections" className="mb-4 hidden shrink-0 space-y-1 self-start rounded-2xl border border-border bg-card/70 p-2 lg:sticky lg:top-4 lg:block">
-            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{(sellerTasks[s.k] ?? 0) > 0 && <span data-testid="seller-hub-orders-count" className={`shrink-0 rounded-full px-1.5 text-[10px] ${section === s.k ? 'bg-primary-foreground/20' : 'bg-primary text-primary-foreground'}`}>{sellerTasks[s.k]}</span>}</button>; })}
+            {SECTIONS.map(s => { const Icon = s.icon; return <button data-inspection-safe key={s.k} aria-current={section === s.k ? 'page' : undefined} onClick={() => setSection(s.k)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-bold ${section === s.k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span><CountBadge count={sellerTasks[s.k]} testId="seller-hub-orders-count" /></button>; })}
           </nav>
           <div className="min-w-0 pb-6">
         {section === "overview" && <>

@@ -9,6 +9,7 @@ import { socialNotificationLink } from "@/lib/personalProfileLinks";
 import { noticeTarget } from "@/lib/notificationLinks";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { Button } from "@/components/ui/button";
+import { CountBadge } from "@/components/CountBadge";
 import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export function NotificationBell() {
@@ -30,7 +31,7 @@ export function NotificationBell() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild><button className="relative flex h-8 w-8 items-center justify-center rounded-full bg-muted" aria-label={unreadCount ? tx("Notifications, {{count}} unread", { count: unreadCount }) : tx("Notifications")}>
         <Bell className="h-4 w-4" />
-        {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-live px-1 text-[9px] font-bold text-live-foreground">{unreadCount > 9 ? "9+" : unreadCount}</span>}
+        <CountBadge count={unreadCount} className="pointer-events-none absolute -right-1 -top-1" />
       </button></DialogTrigger>
         <DialogContent aria-describedby={undefined} className="max-h-[75dvh] w-[calc(100%-2rem)] max-w-sm gap-0 overflow-hidden p-0">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">

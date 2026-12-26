@@ -19,7 +19,8 @@ import { AdministrationBrand, AdministrationFavicon } from './AdministrationBran
 import { AdministrationSignOut } from './AdministrationSignOut';
 import { ManagementAttention } from './ManagementAttention';
 import { useManagementAttention } from '@/hooks/useManagementAttention';
-import { attentionForTools, attentionTotal } from '@/lib/managementAttention';
+import { attentionBadge, attentionForTools } from '@/lib/managementAttention';
+import { CountBadge } from '@/components/CountBadge';
 import { PageBack } from '@/components/NavigationBack';
 
 const ICONS: Record<MgmtGroup, LucideIcon> = { overview: LayoutDashboard, finance: Wallet, members: Users, commerce: ShoppingBag, founders: Gem, team: UserCog, safety: ShieldAlert, settings: Settings };
@@ -53,7 +54,7 @@ export function useStaffRoles() {
 export function ManagementShell({ children }: { children: ReactNode }) {
   const { roles, ready } = useStaffRoles();
   const attention = useManagementAttention();
-  const badge = (tools: readonly MgmtTool[]) => { const selected = attentionForTools(attention.items, tools, roles); if (!selected.length) return null; const n = attentionTotal(selected); return n === 0 ? null : <span className="ml-auto shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs tabular-nums text-primary-foreground">{n ?? '—'}</span>; };
+  const badge = (tools: readonly MgmtTool[]) => { const selected = attentionForTools(attention.items, tools, roles); if (!selected.length) return null; return <CountBadge {...attentionBadge(selected)} className="ml-auto" />; };
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const tab = useRouterState({ select: (st) => (st.location.search as { tab?: unknown }).tab });
   const departments = useMemo(() => visibleDepartments(roles), [roles]);

@@ -12,3 +12,15 @@ describe('permission-aware attention counts', () => {
     expect(attentionForTools([{ ...item('tax',2), tool: finance }], [finance], ['support'])).toEqual([]);
   });
 });
+
+describe("portal badges keep known work visible when one queue cannot be read", () => {
+  it("adds each queue once and marks the total as at least", async () => {
+    const { attentionBadge, attentionParts } = await import("@/lib/managementAttention");
+    const tool = { key: "support" } as never;
+    const items = [{ key: "support", label: "Support", count: 4, tool }, { key: "support", label: "Support", count: 4, tool }, { key: "fraud", label: "Security", count: null, tool }];
+    expect(attentionParts(items)).toEqual([4, null]);
+    expect(attentionBadge(items)).toEqual({ count: 4, atLeast: true });
+    expect(attentionBadge([{ key: "fraud", label: "Security", count: null, tool }])).toEqual({ count: null, atLeast: false });
+    expect(attentionBadge([{ key: "support", label: "Support", count: 0, tool }])).toEqual({ count: 0, atLeast: false });
+  });
+});

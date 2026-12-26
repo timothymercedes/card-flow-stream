@@ -3583,5 +3583,21 @@
   "Nothing in this list matches “{{query}}”.": "このリストに「{{query}}」に一致するものはありません。",
   "{{from}}–{{to}} of {{total}}": "{{total}} 件中 {{from}}–{{to}}",
   "Per page": "1ページあたり",
-  "{{count}} per page": "1ページ {{count}} 件"
+  "{{count}} per page": "1ページ {{count}} 件",
+  "Needs Your Attention": "対応が必要です",
+  "View Now": "今すぐ見る",
+  "Count unavailable": "件数を取得できません",
+  "{{count}} waiting": "{{count}}件が待機中",
+  "Payment required": "お支払いが必要です",
+  "Paid orders to ship": "発送待ちの支払い済み注文",
+  "Open disputes on your purchases": "購入に関する未解決の紛争",
+  "Open disputes on your sales": "販売に関する未解決の紛争",
+  "Counteroffers waiting for your answer": "返答待ちのカウンターオファー",
+  "Offers on your Vault items": "Vaultアイテムへのオファー",
+  "Offers on your listings": "出品へのオファー",
+  "Trade offers to answer": "返答が必要なトレードの申し出",
+  "Items waiting in your cart": "カートに入っている商品",
+  "Unread notifications": "未読の通知",
+  "Show all": "すべて表示",
+  "Show fewer": "表示を減らす"
 }
