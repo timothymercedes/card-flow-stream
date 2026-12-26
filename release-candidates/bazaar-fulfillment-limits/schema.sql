@@ -9,6 +9,29 @@ ALTER TABLE public.bazaar_fulfillment_control
   ADD COLUMN IF NOT EXISTS max_cost_increase_cents integer NOT NULL DEFAULT 100000 CONSTRAINT bazaar_fulfillment_control_max_cost_increase_cents_check CHECK (max_cost_increase_cents BETWEEN 0 AND 100000),
   ADD COLUMN IF NOT EXISTS min_profit_bps integer NOT NULL DEFAULT 0 CONSTRAINT bazaar_fulfillment_control_min_profit_bps_check CHECK (min_profit_bps BETWEEN 0 AND 9000);
 
+-- Supplier-order costs are private, written only by the trusted cost-confirmation step. Legacy records with no
+-- cost breakdown stay in the exception queue when the net margin rule is enabled; no guessed fee is accepted.
+ALTER TABLE public.bazaar_supplier_orders
+  ADD COLUMN IF NOT EXISTS actual_payment_fee_cents integer CONSTRAINT bazaar_supplier_orders_actual_fee_check CHECK (actual_payment_fee_cents >= 0),
+  ADD COLUMN IF NOT EXISTS other_cost_cents integer CONSTRAINT bazaar_supplier_orders_other_cost_check CHECK (other_cost_cents >= 0);
+
+CREATE FUNCTION public.bazaar_auto_confirm_costs(_supplier_order_id uuid, _payment_intent_id text, _fee_cents integer) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE s public.bazaar_supplier_orders%ROWTYPE; p public.bazaar_order_private_details%ROWTYPE; v_other numeric;
+BEGIN
+  SELECT * INTO s FROM public.bazaar_supplier_orders WHERE id = _supplier_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'SUPPLIER_ORDER_NOT_FOUND'; END IF;
+  SELECT * INTO p FROM public.bazaar_order_private_details WHERE order_id = s.order_id;
+  IF p.stripe_payment_intent_id IS DISTINCT FROM _payment_intent_id OR _payment_intent_id IS NULL OR _fee_cents IS NULL OR _fee_cents < 0 THEN RETURN false; END IF;
+  IF jsonb_typeof(p.validation_snapshot #> '{automation_costs,other_cost_cents}') IS DISTINCT FROM 'number' THEN RETURN false; END IF;
+  v_other := (p.validation_snapshot #>> '{automation_costs,other_cost_cents}')::numeric;
+  IF v_other < 0 OR v_other > 2147483647 OR v_other <> trunc(v_other) THEN RETURN false; END IF;
+  UPDATE public.bazaar_supplier_orders SET actual_payment_fee_cents = _fee_cents, other_cost_cents = v_other::integer, updated_at = now() WHERE id = s.id;
+  RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.bazaar_auto_confirm_costs(uuid, text, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.bazaar_auto_confirm_costs(uuid, text, integer) TO service_role;
+
 -- The spending decision, with the two added rules. Everything else is unchanged.
 CREATE OR REPLACE FUNCTION public.bazaar_auto_reserve_payment(_supplier_order_id uuid, _charge_cents integer, _payment_ref text) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -51,10 +74,16 @@ BEGIN
   v_profit := s.expected_profit_cents::bigint - (_charge_cents - s.quoted_cost_cents);
   v_revenue := COALESCE(o.subtotal_cents, 0)::bigint + COALESCE(o.shipping_cents, 0);
 
+  IF s.actual_payment_fee_cents IS NOT NULL AND s.other_cost_cents IS NOT NULL THEN
+    v_profit := v_revenue - _charge_cents - s.actual_payment_fee_cents - s.other_cost_cents;
+  END IF;
+
   IF o.status <> 'fulfillment_authorized' OR o.environment <> 'live' THEN
     v_code := 'order_not_open'; v_detail := 'The order is no longer open for fulfillment (it is ' || o.status || '), so the supplier was not paid.';
   ELSIF NOT COALESCE(a.auto_pay, false) OR k IS NULL OR NOT k.can_pay THEN
     v_code := 'pay_not_enabled'; v_detail := 'Automatic payment is not switched on, or not verified in the last 7 days, for this supplier. The supplier order is placed and waits for payment.';
+  ELSIF c.min_profit_bps > 0 AND (s.actual_payment_fee_cents IS NULL OR s.other_cost_cents IS NULL) THEN
+    v_code := 'costs_unverified'; v_detail := 'The payment fee or other cost breakdown is not confirmed. Nothing was paid to the supplier.';
   ELSIF _charge_cents > c.per_order_limit_cents THEN
     v_code := 'over_order_limit'; v_detail := 'The supplier asks ' || _charge_cents || ' cents, above the per-order limit of ' || c.per_order_limit_cents || ' cents.';
   ELSIF _charge_cents::bigint * 10000 > s.quoted_cost_cents::bigint * (10000 + c.max_cost_increase_bps)

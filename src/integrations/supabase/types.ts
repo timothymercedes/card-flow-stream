@@ -1215,6 +1215,8 @@ export type Database = {
           daily_limit_cents: number
           id: boolean
           max_cost_increase_bps: number
+          max_cost_increase_cents: number
+          min_profit_bps: number
           min_profit_cents: number
           paused: boolean
           per_order_limit_cents: number
@@ -1227,6 +1229,8 @@ export type Database = {
           daily_limit_cents?: number
           id?: boolean
           max_cost_increase_bps?: number
+          max_cost_increase_cents?: number
+          min_profit_bps?: number
           min_profit_cents?: number
           paused?: boolean
           per_order_limit_cents?: number
@@ -1238,6 +1242,8 @@ export type Database = {
           daily_limit_cents?: number
           id?: boolean
           max_cost_increase_bps?: number
+          max_cost_increase_cents?: number
+          min_profit_bps?: number
           min_profit_cents?: number
           paused?: boolean
           per_order_limit_cents?: number
@@ -2403,6 +2409,7 @@ export type Database = {
       }
       bazaar_supplier_orders: {
         Row: {
+          actual_payment_fee_cents: number | null
           attempts: number
           carrier: string | null
           charge_cents: number | null
@@ -2414,6 +2421,7 @@ export type Database = {
           last_error: string | null
           next_attempt_at: string
           order_id: string
+          other_cost_cents: number | null
           paid_at: string | null
           payment_group_ref: string | null
           payment_ref: string | null
@@ -2428,6 +2436,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actual_payment_fee_cents?: number | null
           attempts?: number
           carrier?: string | null
           charge_cents?: number | null
@@ -2439,6 +2448,7 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           order_id: string
+          other_cost_cents?: number | null
           paid_at?: string | null
           payment_group_ref?: string | null
           payment_ref?: string | null
@@ -2452,6 +2462,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          actual_payment_fee_cents?: number | null
           attempts?: number
           carrier?: string | null
           charge_cents?: number | null
@@ -2463,6 +2474,7 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           order_id?: string
+          other_cost_cents?: number | null
           paid_at?: string | null
           payment_group_ref?: string | null
           payment_ref?: string | null
@@ -22803,6 +22815,14 @@ export type Database = {
         Returns: string
       }
       bazaar_auto_claim: { Args: { _order_id: string }; Returns: string }
+      bazaar_auto_confirm_costs: {
+        Args: {
+          _fee_cents: number
+          _payment_intent_id: string
+          _supplier_order_id: string
+        }
+        Returns: boolean
+      }
       bazaar_auto_delivered: {
         Args: { _supplier_order_id: string }
         Returns: string
@@ -24948,6 +24968,19 @@ export type Database = {
           _auto: boolean
           _daily_limit_cents: number
           _max_cost_increase_bps: number
+          _min_profit_cents: number
+          _note: string
+          _per_order_limit_cents: number
+        }
+        Returns: boolean
+      }
+      owner_set_bazaar_fulfillment_limits: {
+        Args: {
+          _auto: boolean
+          _daily_limit_cents: number
+          _max_cost_increase_bps: number
+          _max_cost_increase_cents: number
+          _min_profit_bps: number
           _min_profit_cents: number
           _note: string
           _per_order_limit_cents: number

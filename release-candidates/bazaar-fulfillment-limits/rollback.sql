@@ -105,3 +105,6 @@ BEGIN
 END $$;
 
 DROP FUNCTION IF EXISTS public.owner_set_bazaar_fulfillment_limits(boolean, integer, integer, integer, integer, integer, integer, text);
+
+REVOKE ALL ON FUNCTION public.bazaar_auto_confirm_costs(uuid, text, integer) FROM service_role;
+DROP FUNCTION IF EXISTS public.bazaar_auto_confirm_costs(uuid, text, integer);

@@ -229,7 +229,7 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
     order_id: order.id, idempotency_key: crypto.randomUUID(),
     landed_cost_cents: priced.reduce((n, x) => n + x.itemCost * x.line.quantity + x.freightTotal, 0),
     profit_cents: priced.reduce((n, x) => n + x.profitTotal, 0),
-    validation_snapshot: { cj_freight: cjFreight, freight_allocation: "quantity_proportional_exact_cents", checked_at: new Date().toISOString(), tax_reference: tax.reference, lines: priced.map((x) => ({ variant_id: x.line.variantId, qty: x.line.quantity, unit: x.unit, item_cost: x.itemCost, ship: x.ship, freight_total_cents: x.freightTotal, unit_shipping_is_ceiling: true, profit: x.profit, profit_total_cents: x.profitTotal })) },
+    validation_snapshot: { automation_costs: { other_cost_cents: Math.round(Number(rule.other_cost_cents) * cjLines.reduce((n, l) => n + l.quantity, 0)) }, cj_freight: cjFreight, freight_allocation: "quantity_proportional_exact_cents", checked_at: new Date().toISOString(), tax_reference: tax.reference, lines: priced.map((x) => ({ variant_id: x.line.variantId, qty: x.line.quantity, unit: x.unit, item_cost: x.itemCost, ship: x.ship, freight_total_cents: x.freightTotal, unit_shipping_is_ceiling: true, profit: x.profit, profit_total_cents: x.profitTotal })) },
   });
   if (iErr || pErr || !items) { await discard(); return { error: "Couldn't start your order. Please try again." }; }
   const { error: fErr } = await db().from("bazaar_order_item_fulfillments").insert(items.map((it) => {

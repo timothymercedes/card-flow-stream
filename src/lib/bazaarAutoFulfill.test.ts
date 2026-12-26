@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { advance, exceptionNotice, runAutoFulfillment, type AutoSupplier, type FulfillStore, type OrderForSupplier, type PayOutcome, type Stage, type SupplierOrder, type SupplierState } from "./bazaarAutoFulfill";
 
 const ORDER: OrderForSupplier = { shippingMethod: "CJPacket", recipient: { name: "Pat Buyer", phone: "", address: "1 Main St", city: "Buffalo", province: "NY", zip: "14202", countryCode: "US", country: "United States" }, lines: [{ vid: "V1", quantity: 2 }] };
-const so = (over: Partial<SupplierOrder> = {}): SupplierOrder => ({ id: "so1", orderId: "o1", supplierId: "cj", reference: "PB-BZR-BZ-1", stage: "claimed", supplierOrderRef: null, chargeCents: null, ...over });
+const so = (over: Partial<SupplierOrder> = {}): SupplierOrder => ({ id: "so1", orderId: "o1", supplierId: "cj", reference: "PB-BZR-BZ-1", stage: "claimed", supplierOrderRef: null, chargeCents: null, quotedCostCents: 1000, ...over });
 
 /** A supplier that behaves like the documented flow: created, confirmed (unpaid), paid, shipped. */
-function supplier(over: { stock?: number; status?: string; quote?: { result: number; payRef: string | null; chargeCents: number | null }; pay?: PayOutcome | Error; tracking?: string | null } = {}) {
+function supplier(over: { stock?: number; status?: string; quote?: { result: number; payRef: string | null; chargeCents: number | null }; pay?: PayOutcome | Error; balance?: number | Error; tracking?: string | null } = {}) {
   const log: string[] = [];
   let status = over.status ?? "CREATED";
   const s: AutoSupplier = {
+    balance: async () => { if (over.balance instanceof Error) throw over.balance; return over.balance ?? 50000; },
     stock: async () => over.stock ?? 5,
     place: async (reference) => { log.push(`place ${reference}`); return { supplierOrderRef: "CJ1" }; },
     state: async (): Promise<SupplierState> => ({ status, paymentGroupRef: status === "UNPAID" ? "SD1" : null, trackingNumber: over.tracking ?? null, carrier: over.tracking ? "USPS" : null }),
@@ -19,9 +20,10 @@ function supplier(over: { stock?: number; status?: string; quote?: { result: num
   return { s, log, set: (v: string) => { status = v; } };
 }
 
-function store(over: { begin?: string; reserve?: string; running?: boolean; waiting?: string[]; claim?: string; due?: SupplierOrder[]; fresh?: boolean; confirmFails?: boolean } = {}) {
+function store(over: { begin?: string; costs?: boolean; reserve?: string; running?: boolean; waiting?: string[]; claim?: string; due?: SupplierOrder[]; fresh?: boolean; confirmFails?: boolean } = {}) {
   const log: string[] = [];
   const st: FulfillStore = {
+    confirmCosts: async () => over.costs ?? true,
     running: async () => over.running ?? true,
     waitingOrders: async () => over.waiting ?? [],
     claim: async (id) => { log.push(`claim ${id}`); return over.claim ?? "claimed"; },
@@ -44,6 +46,42 @@ function store(over: { begin?: string; reserve?: string; running?: boolean; wait
 }
 
 describe("automatic supplier fulfillment: one paid order", () => {
+  it("requires confirmed costs before placing a supplier order", async () => {
+    const sup = supplier(), db = store({ costs: false });
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("costs_unverified");
+    expect(sup.log).toEqual([]);
+    expect(db.log).toEqual(["exception so1 costs_unverified", "notify o1 costs_unverified"]);
+  });
+  it("insufficient funds stop purchasing before placing anything", async () => {
+    const sup = supplier({ balance: 999 }), db = store();
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("insufficient_funds");
+    expect(sup.log).toEqual([]);
+    expect(db.log).toEqual(["exception so1 insufficient_funds", "notify o1 insufficient_funds"]);
+  });
+  it("an unreadable balance never allows purchasing", async () => {
+    const sup = supplier({ balance: new Error("unavailable") }), db = store();
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("funds_unverified");
+    expect(sup.log).toEqual([]);
+  });
+  it("checks funds again against the actual supplier charge before payment", async () => {
+    const sup = supplier({ balance: 1000 }), db = store();
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("insufficient_funds");
+    expect(sup.log.some(x => x.startsWith("pay"))).toBe(false);
+  });
+  it("a pause after cost and stock checks prevents placing the order", async () => {
+    const sup = supplier(), db = store();
+    let checks = 0;
+    db.st.beginPlace = async () => ++checks === 1 ? "ok" : "off";
+    expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("off");
+    expect(checks).toBe(2);
+    expect(sup.log).toEqual([]);
+  });
+  it("a pause after reservation prevents supplier payment", async () => {
+    const sup = supplier(), db = store({ running: false });
+    expect(await advance({ store: db.st, supplier: sup.s }, so({ stage: "placed", supplierOrderRef: "CJ1" }))).toBe("off");
+    expect(db.log).toContain("reserve so1 1050 PAY1");
+    expect(sup.log.some(x => x.startsWith("pay"))).toBe(false);
+  });
   it("re-checks stock, places the order, has the exact charge reserved, then pays once and tells no one", async () => {
     const sup = supplier(), db = store();
     expect(await advance({ store: db.st, supplier: sup.s }, so())).toBe("paid");

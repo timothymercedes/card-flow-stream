@@ -30,14 +30,29 @@ export function fulfillStore(): FulfillStore {
       const skip = new Set(((handed ?? []) as { order_id: string }[]).map((e) => e.order_id));
       return ids.filter((id) => !skip.has(id)).slice(0, limit);
     },
+    async confirmCosts(order) {
+      const { data: p, error } = await db().from("bazaar_order_private_details").select("stripe_payment_intent_id, validation_snapshot").eq("order_id", order.orderId).maybeSingle();
+      if (error || !p?.stripe_payment_intent_id) return false;
+      const costs = p.validation_snapshot?.automation_costs;
+      if (!Number.isSafeInteger(costs?.other_cost_cents) || costs.other_cost_cents < 0) return false;
+      try {
+        const { createStripeClient } = await import("./paymentClients.server");
+        const pi = await createStripeClient("live").paymentIntents.retrieve(p.stripe_payment_intent_id, { expand: ["latest_charge.balance_transaction"] });
+        const charge = pi.latest_charge;
+        if (!pi.livemode || pi.status !== "succeeded" || typeof charge !== "object" || !charge || charge.payment_intent !== pi.id || !charge.paid) return false;
+        const fee = charge.balance_transaction;
+        if (!fee || typeof fee !== "object" || fee.currency !== "usd" || !Number.isSafeInteger(fee.fee) || fee.fee < 0) return false;
+        return await call<boolean>("bazaar_auto_confirm_costs", { _supplier_order_id: order.id, _payment_intent_id: pi.id, _fee_cents: fee.fee });
+      } catch { return false; }
+    },
     claim: (orderId) => call<string>("bazaar_auto_claim", { _order_id: orderId }),
     beginPlace: (id) => call<string>("bazaar_auto_begin_place", { _supplier_order_id: id }),
     async due(limit, stages: Stage[]) {
-      const { data, error } = await db().from("bazaar_supplier_orders").select("id, order_id, supplier_id, reference, stage, supplier_order_ref, charge_cents")
+      const { data, error } = await db().from("bazaar_supplier_orders").select("id, order_id, supplier_id, reference, stage, supplier_order_ref, charge_cents, quoted_cost_cents")
         .is("held_reason", null).in("stage", stages).lte("next_attempt_at", new Date().toISOString()).order("next_attempt_at", { ascending: true }).limit(limit);
       if (error) return [];
       return ((data ?? []) as Record<string, unknown>[]).map((r): SupplierOrder => ({ id: String(r["id"]), orderId: String(r["order_id"]), supplierId: String(r["supplier_id"]), reference: String(r["reference"]), stage: r["stage"] as Stage,
-        supplierOrderRef: typeof r["supplier_order_ref"] === "string" ? r["supplier_order_ref"] : null, chargeCents: typeof r["charge_cents"] === "number" ? r["charge_cents"] : null }));
+        supplierOrderRef: typeof r["supplier_order_ref"] === "string" ? r["supplier_order_ref"] : null, chargeCents: typeof r["charge_cents"] === "number" ? r["charge_cents"] : null, quotedCostCents: Number(r["quoted_cost_cents"]) }));
     },
     async orderFor(order): Promise<OrderForSupplier | null> {
       const [{ data: o }, { data: items }, { data: priv }] = await Promise.all([
@@ -95,6 +110,7 @@ async function supplierFor(supplierId: string, running: boolean): Promise<AutoSu
   const { createCJAdapterFromEnv } = await import("@/lib/suppliers/cjAdapter.server");
   const cj = await createCJAdapterFromEnv({ minIntervalMs: 1100, automation: { orders: running && a?.auto_order === true, payments: running && a?.auto_pay === true } });
   return {
+    balance: async () => (await cj.getBalance()).amountCents,
     stock: async (vid) => (await cj.getStock(vid)).reduce((n, x) => n + x.quantity, 0),
     place: async (reference, order) => ({ supplierOrderRef: (await cj.createOrder({ orderNumber: reference, shippingMethod: order.shippingMethod ?? "", recipient: order.recipient, products: order.lines })).supplierOrderId }),
     state: (ref) => cj.getOrder(ref),

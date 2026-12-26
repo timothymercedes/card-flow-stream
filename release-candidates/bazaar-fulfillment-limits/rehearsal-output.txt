@@ -1,0 +1,244 @@
+psql:../bazaar-live-payments/setup.sql:16: NOTICE:  policy "Buyer or admin reads bazaar orders" for relation "public.bazaar_orders" does not exist, skipping
+psql:../bazaar-fulfillment-limits/schema.sql:10: NOTICE:  column "max_cost_increase_cents" of relation "bazaar_fulfillment_control" already exists, skipping
+psql:../bazaar-fulfillment-limits/schema.sql:10: NOTICE:  column "min_profit_bps" of relation "bazaar_fulfillment_control" already exists, skipping
+psql:../bazaar-fulfillment-limits/schema.sql:16: NOTICE:  column "actual_payment_fee_cents" of relation "bazaar_supplier_orders" already exists, skipping
+psql:../bazaar-fulfillment-limits/schema.sql:16: NOTICE:  column "other_cost_cents" of relation "bazaar_supplier_orders" already exists, skipping
+PASS   1  before: the settlement step and the notice step this change relies on are byte-for-byte the ones live today -> bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
+notify_user c8b38f2914b4d94ea0baa2cd41e93491
+PASS   2  apart from the seven new tables, their twenty-two functions and two triggers, nothing in the database changed (no live function is replaced) -> 4a78760532738607fe0fa48075c793ed / 4a78760532738607fe0fa48075c793ed
+PASS   3  applying changes no existing PB Bazaar order, fulfillment line, Marketplace order or supplier -> 1/8899d9fe6ed18b508cdf0fa108f5d87c/0/1/3
+PASS   4  after applying, the settlement and notice steps are still byte-for-byte the live ones -> bazaar_settle_order 9f2675c3d13389dd3cb058c01aec5e55
+notify_user c8b38f2914b4d94ea0baa2cd41e93491
+PASS   5  every new function fixes its search path -> 0
+PASS   6  no visitor or member can run any server or internal step -> 0
+PASS   7  no visitor can run an Owner step -> 0
+PASS   8  rehearsal rollback returns the database exactly to the state before the change -> 4a78760532738607fe0fa48075c793ed / 4a78760532738607fe0fa48075c793ed
+PASS   9  the change applies cleanly again after a rollback
+PASS  10  automatic buying starts off, not paused, with the starting limits -> false/false/5000/20000
+PASS  11  no supplier is switched on by applying -> 0
+PASS  12  no history line is written by applying -> 0
+PASS  13  the server is told automatic buying is not running -> false
+PASS  14  while off, a paid real order is not taken -> off
+PASS  15  and it still waits for manual approval, exactly as today -> awaiting_fulfillment_approval
+PASS  16  visitors cannot read bazaar_fulfillment_control -> ERROR: permission denied for table bazaar_fulfillment_control
+PASS  17  members cannot read bazaar_fulfillment_control -> ERROR: permission denied for table bazaar_fulfillment_control
+PASS  18  even the Owner's browser cannot read bazaar_fulfillment_control directly -> ERROR: permission denied for table bazaar_fulfillment_control
+PASS  19  visitors cannot read bazaar_fulfillment_control_history -> ERROR: permission denied for table bazaar_fulfillment_control_history
+PASS  20  members cannot read bazaar_fulfillment_control_history -> ERROR: permission denied for table bazaar_fulfillment_control_history
+PASS  21  even the Owner's browser cannot read bazaar_fulfillment_control_history directly -> ERROR: permission denied for table bazaar_fulfillment_control_history
+PASS  22  visitors cannot read bazaar_supplier_automation -> ERROR: permission denied for table bazaar_supplier_automation
+PASS  23  members cannot read bazaar_supplier_automation -> ERROR: permission denied for table bazaar_supplier_automation
+PASS  24  even the Owner's browser cannot read bazaar_supplier_automation directly -> ERROR: permission denied for table bazaar_supplier_automation
+PASS  25  visitors cannot read bazaar_supplier_capability_checks -> ERROR: permission denied for table bazaar_supplier_capability_checks
+PASS  26  members cannot read bazaar_supplier_capability_checks -> ERROR: permission denied for table bazaar_supplier_capability_checks
+PASS  27  even the Owner's browser cannot read bazaar_supplier_capability_checks directly -> ERROR: permission denied for table bazaar_supplier_capability_checks
+PASS  28  visitors cannot read bazaar_supplier_orders -> ERROR: permission denied for table bazaar_supplier_orders
+PASS  29  members cannot read bazaar_supplier_orders -> ERROR: permission denied for table bazaar_supplier_orders
+PASS  30  even the Owner's browser cannot read bazaar_supplier_orders directly -> ERROR: permission denied for table bazaar_supplier_orders
+PASS  31  visitors cannot read bazaar_supplier_payments -> ERROR: permission denied for table bazaar_supplier_payments
+PASS  32  members cannot read bazaar_supplier_payments -> ERROR: permission denied for table bazaar_supplier_payments
+PASS  33  even the Owner's browser cannot read bazaar_supplier_payments directly -> ERROR: permission denied for table bazaar_supplier_payments
+PASS  34  visitors cannot read bazaar_fulfillment_exceptions -> ERROR: permission denied for table bazaar_fulfillment_exceptions
+PASS  35  members cannot read bazaar_fulfillment_exceptions -> ERROR: permission denied for table bazaar_fulfillment_exceptions
+PASS  36  even the Owner's browser cannot read bazaar_fulfillment_exceptions directly -> ERROR: permission denied for table bazaar_fulfillment_exceptions
+PASS  37  the server cannot change the control directly -> ERROR: permission denied for table bazaar_fulfillment_control
+PASS  38  the server cannot write a supplier payment directly -> ERROR: permission denied for table bazaar_supplier_payments
+PASS  39  the server cannot switch a supplier on directly -> ERROR: permission denied for table bazaar_supplier_automation
+PASS  40  members cannot ask whether it is running -> ERROR: permission denied for function bazaar_fulfillment_running
+PASS  41  visitors cannot take an order into fulfillment -> ERROR: permission denied for function bazaar_auto_claim
+PASS  42  members cannot take an order into fulfillment -> ERROR: permission denied for function bazaar_auto_claim
+PASS  43  the Owner's browser cannot ask for a supplier payment -> ERROR: permission denied for function bazaar_auto_reserve_payment
+PASS  44  the Owner's browser cannot record a supplier check -> ERROR: permission denied for function bazaar_record_supplier_capability
+PASS  45  the Owner's browser cannot mark a supplier order shipped -> ERROR: permission denied for function bazaar_auto_shipped
+PASS  46  the server cannot call the internal exception step -> ERROR: permission denied for function bazaar_fulfillment_note_exception
+PASS  47  the server cannot use the Owner's settings step -> ERROR: Only the Owner can change PB Bazaar fulfillment
+PASS  48  an Admin cannot read the fulfillment dashboard -> ERROR: Only the Owner can read PB Bazaar fulfillment
+PASS  49  an Admin cannot switch automatic buying on -> ERROR: Only the Owner can change PB Bazaar fulfillment
+PASS  50  an Owner without the staff code unlocked cannot switch it on -> ERROR: Enter your staff authorization code to continue
+PASS  51  a change needs a written note -> ERROR: Write a note of at least 10 characters
+PASS  52  it cannot be switched on before a supplier is -> ERROR: Switch on automatic buying for at least one verified supplier first
+PASS  53  a supplier that was never verified cannot be switched on -> ERROR: This supplier has not been verified for automatic buying in the last 7 days
+PASS  54  a check older than 7 days does not count -> ERROR: This supplier has not been verified for automatic buying in the last 7 days
+PASS  55  the server records a check: this supplier takes orders but payment is not proven -> true
+PASS  56  automatic paying is refused while payment is not proven -> ERROR: This supplier has not been verified for automatic paying in the last 7 days
+PASS  57  automatic paying needs automatic buying -> ERROR: Automatic paying needs automatic buying
+PASS  58  a demo supplier can never be switched on -> ERROR: This supplier is not connected
+PASS  59  the Owner switches on automatic buying only, for the verified supplier -> true/false
+PASS  60  a limit outside the allowed range is refused -> ERROR: new row for relation "bazaar_fulfillment_control" violates check constraint "bazaar_fulfillment_control_per_order_limit_cents_check"
+PASS  61  the Owner switches automatic buying on with limits: $30 an order, $50 in 24 hours, 5% increase, $1 minimum profit -> true
+PASS  62  both changes are kept with their notes -> 2/supplier,settings
+PASS  63  a test order is never sent to a supplier -> test_order
+PASS  64  an unpaid order is never taken -> not_waiting
+PASS  65  an order from a supplier that is not switched on is left for manual approval -> supplier_not_automatic
+PASS  66  asking again gives the same answer -> supplier_not_automatic
+PASS  67  staff are told once, and the order still waits for manual approval -> 1/awaiting_fulfillment_approval
+PASS  68  an order with items from two suppliers is left for manual approval -> mixed_suppliers
+PASS  69  a paid real order from the switched-on supplier is taken -> claimed
+PASS  70  taking it again does nothing -> already_claimed
+PASS  71  exactly one supplier order exists, with our reference, and the order is approved for fulfillment -> 1/PB-BZR-BZ-REH0000001/claimed/fulfillment_authorized/authorized
+PASS  72  a second supplier order for the same order cannot exist, whoever writes it -> ERROR: duplicate key value violates unique constraint "bazaar_supplier_orders_order_id_supplier_id_key"
+PASS  73  money cannot be asked for before the supplier accepted the order -> order_not_open
+PASS  74  the supplier accepted the order -> placed
+PASS  75  recording that again is harmless -> placed
+PASS  76  a different supplier order cannot replace the recorded one -> ERROR: SUPPLIER_REF_MISMATCH: a different supplier order is already recorded
+PASS  77  while automatic paying is off for the supplier, nothing is paid -> pay_not_enabled
+PASS  78  the order is held, staff are told once, and no payment exists -> pay_not_enabled/1/0
+PASS  79  a held order asks for no money -> order_not_open
+PASS  80  the server proves the supplier can be paid -> true
+PASS  81  the Owner switches automatic paying on for it -> true/true
+PASS  82  an Admin cannot resolve an exception -> ERROR: Only the Owner can resolve a fulfillment exception
+PASS  83  (rehearsal: the exception to resolve) -> ok
+PASS  84  the Owner resolves it and lets the automation continue -> resolved_retry
+PASS  85  an Owner pauses in one step, without the staff code -> true
+PASS  86  while paused, no money is asked for -> off
+PASS  87  while paused, no new order is taken -> off
+PASS  88  resuming needs the staff code -> ERROR: Enter your staff authorization code to continue
+PASS  89  the Owner resumes -> false
+PASS  90  a charge above the per-order limit is refused -> over_order_limit
+PASS  91  (the Owner lets it continue) -> resolved_retry
+PASS  92  a charge more than 5% above the checkout cost is refused as a price increase -> price_increase
+PASS  93  (the Owner lets it continue) -> resolved_retry
+PASS  94  a charge within every rule is reserved -> reserved
+PASS  95  asking again never reserves or pays twice -> already_reserved
+PASS  96  a different amount for a payment already started is never paid: it is held for a person -> amount_changed
+PASS  97  (the Owner lets it continue with the original amount) -> resolved_retry
+PASS  98  the server can say "look again in an hour" -> waiting
+PASS  99  waiting is not a failure and holds nothing -> 0/true/not held
+PASS 100  one payment line, for the exact amount -> 1/1050/reserved
+PASS 101  the supplier confirms it was paid -> paid
+PASS 102  confirming again changes nothing -> already_paid
+PASS 103  a paid order can never be paid again -> already_paid
+PASS 104  a second payment line for the same supplier order cannot exist, whoever writes it -> ERROR: duplicate key value violates unique constraint "bazaar_supplier_payments_pkey"
+PASS 105  (order 06 is taken and accepted by the supplier) -> claimed/placed
+PASS 106  a charge that would leave less than the minimum profit is refused -> unprofitable
+PASS 107  a payment that was never reserved cannot be confirmed -> ERROR: NO_RESERVED_PAYMENT: nothing was reserved for this supplier order
+PASS 108  the Owner closes that exception and keeps the order with staff -> resolved
+PASS 109  the order stays held for staff -> unprofitable
+PASS 110  (orders 07, 09 and 10 are taken and accepted) -> claimedplacedclaimedplacedclaimedplaced
+PASS 111  $29.00 fits under the limit after the $10.50 already spent -> reserved
+PASS 112  $10.50 more reaches the limit exactly and is allowed -> reserved
+PASS 113  the next order would pass the limit and waits -> over_daily_limit
+PASS 114  asking again gives the same answer -> over_daily_limit
+PASS 115  it is not held (it will be tried later), staff are told once, and it has no payment -> not held/1/0
+PASS 116  the supplier definitely refused order 10's payment (balance too low): staff are told -> true
+PASS 117  its reservation is given back and the order is held -> released/insufficient_funds
+PASS 118  the money given back makes room for the waiting order -> reserved
+PASS 119  the Owner tops up the supplier and lets order 10 continue -> resolved_retry
+PASS 120  order 10 now passes the limit again and waits -> over_daily_limit
+PASS 121  the Owner raises the 24-hour limit to $200 -> true
+PASS 122  order 10 is reserved again -> reserved
+PASS 123  still exactly one payment line for order 10 -> 1/reserved
+PASS 124  (order 08 is taken and accepted) -> claimedplaced
+PASS 125  a cancelled order is never paid for -> order_not_open
+PASS 126  it is held and has no payment -> order_not_open/0
+PASS 127  an unpaid supplier order cannot ship -> ERROR: NOT_PAID: only a paid supplier order can ship (it is payment_ready)
+PASS 128  the supplier shipped the paid order -> shipped
+PASS 129  the customer's order is shipped with the tracking number, marked as automatic -> shipped/USPS 9400111899223344 00000000-0000-0000-0000-000000000000/fulfilled
+PASS 130  the customer is told once, with a notice of an accepted type -> 1/order
+PASS 131  hearing about the shipment again changes nothing -> already_shipped
+PASS 132  and the customer is not told twice -> 1
+PASS 133  an order that has not shipped cannot be delivered -> ERROR: NOT_SHIPPED
+PASS 134  the carrier delivered it -> delivered
+PASS 135  hearing that again changes nothing -> already_delivered
+PASS 136  the customer's order is delivered and the customer was told -> delivered/true/1
+PASS 137  (rehearsal: the notifications table starts refusing everything) -> ok
+PASS 138  (order 07 is paid) -> paid
+PASS 139  a failed customer notice never blocks the shipment -> shipped
+PASS 140  seven failed tries tell no one and hold nothing -> false/not held
+PASS 141  the eighth failed try tells staff once -> true
+PASS 142  and the order is held for staff -> fulfillment_failed/8
+PASS 143  the server reports that the supplier has no stock for order 10: staff are told and it is held -> true
+PASS 144  reporting the same problem again tells no one -> false
+PASS 145  a new check finds payment is no longer possible -> true
+PASS 146  automatic paying is switched off at once; buying stays on -> true/false
+PASS 147  a new check finds the supplier takes no orders -> true
+PASS 148  automatic buying is switched off at once too -> false/false
+PASS 149  new orders from it go back to manual approval -> supplier_not_automatic
+PASS 150  a recorded check can never be altered or removed -> ERROR: PB Bazaar fulfillment history cannot be changed or removed
+PASS 151  the settings history can never be altered -> ERROR: PB Bazaar fulfillment history cannot be changed or removed
+PASS 152  revenue, tax and paid orders count the nine paid real orders, never the test or unpaid one -> 9/29500/900
+PASS 153  supplier money: $39.50 paid (orders 01 and 07), $20.50 reserved (09 and 10), all inside the last 24 hours -> 3950/2050/6000/8500
+PASS 154  fulfillment status: one delivered, one shipped, four held; three wait for manual approval -> 1/1/4/3
+PASS 155  open exceptions are listed with the order number -> 8/fulfillment_failed,inventory_unavailable,mixed_suppliers,order_not_open,over_daily_limit,supplier_not_automatic
+PASS 156  the dashboard shows the limits and each connected supplier with its latest check, never the demo supplier -> 20000/2/false
+PASS 157  a resolved exception cannot be resolved twice -> already_resolved
+PASS 158  two $20 payments asked for at the same moment under a $30 limit: one is reserved, one waits -> over_daily_limit reserved 
+PASS 159  three attempts to take the same order at the same moment create one supplier order -> already_claimed already_claimed claimed 
+PASS 160  members cannot ask whether an order may be sent to a supplier -> ERROR: permission denied for function bazaar_auto_begin_place
+PASS 161  the server cannot call the internal order check -> ERROR: permission denied for function bazaar_auto_order_open
+PASS 162  an open order that was taken may be sent to the supplier -> ok
+PASS 163  (a refund is started for order 31 before it is sent) -> requested
+PASS 164  an order with a refund under way is never sent to the supplier -> order_not_open
+PASS 165  asking again gives the same answer -> order_not_open
+PASS 166  it is held and staff are told once -> order_not_open/1
+PASS 167  a cancelled order is never sent to the supplier -> order_not_open
+PASS 168  (order 40 is sent and accepted) -> okplaced
+PASS 169  an order already sent is not sent again -> order_not_open
+PASS 170  (the customer of order 40 is refunded in full without cancelling the order) -> confirmed
+PASS 171  a refunded order is never paid for, although it is still approved for fulfillment -> fulfillment_authorized/order_not_open
+PASS 172  it is held and has no payment -> order_not_open/0
+PASS 173  (orders 41 and 42 are taken; 41 is sent and accepted) -> claimedclaimedokplaced
+PASS 174  (a refund for order 41 failed: the customer got nothing back) -> failed
+PASS 175  a failed refund does not stop the order -> reserved
+PASS 176  (now a refund for order 41 is under way) -> requested
+PASS 177  a payment already started is not sent again once the customer is being refunded -> order_not_open
+PASS 178  the started payment is kept as it is for a person to check, never given back blind -> reserved/order_not_open
+PASS 179  the Owner pauses -> true
+PASS 180  while paused, an order already taken is not sent to the supplier -> off
+PASS 181  while paused, a payment already started is not sent again -> off
+PASS 182  pausing holds nothing and tells no one -> not held/0
+PASS 183  the Owner resumes -> false
+PASS 184  after resuming, the order may be sent -> ok
+PASS 185  after resuming, the started payment continues for the same amount only -> already_reserved
+PASS 186  limits patch: replaced steps match the live bodies before replacement -> bazaar_auto_reserve_payment 19c5041dfaf8c942b0f0459b46087de4
+owner_bazaar_fulfillment fdac96045bea7c7b29e0ee17a3bb03fa
+owner_set_bazaar_fulfillment 96
+PASS 187  two added settings start without changing any decision or switching anything on -> 100000/0
+PASS 188  members cannot change the six rules -> ERROR: Only the Owner can change PB Bazaar fulfillment
+PASS 189  visitors cannot change the six rules -> ERROR: permission denied for function owner_set_bazaar_fulfillment_limits
+PASS 190  the six-rule change needs the Owner staff code -> ERROR: Enter your staff authorization code to continue
+PASS 191  a short note refuses the settings -> ERROR: Write a note of at least 10 characters
+PASS 192  negative cap refuses the settings -> ERROR: new row for relation "bazaar_fulfillment_control" violates check constraint "bazaar_fulfillment_control_max_cost_increase_cents_check"
+PASS 193  invalid percentage refuses the settings -> ERROR: new row for relation "bazaar_fulfillment_control" violates check constraint "bazaar_fulfillment_control_min_profit_bps_check"
+PASS 194  the Owner can save all six rules without switching buying on -> false
+PASS 195  dashboard shows all six exact limits -> 15000/200000/500/200/100/1000
+PASS 196  a permanent history snapshot keeps all six limits -> 200/1000
+PASS 197  a blank setting keeps its value -> false
+PASS 198  reversal restores the two live bodies exactly -> bazaar_auto_reserve_payment 19c5041dfaf8c942b0f0459b46087de4
+owner_bazaar_fulfillment fdac96045bea7c7b29e0ee17a3bb03fa
+owner_set_bazaar_fulfillment 96
+PASS 199  reversal keeps supplier orders exactly -> true
+PASS 200  reversal keeps the two settings and their values -> 200/1000
+PASS 201  initial data update switches nothing on -> false/false
+PASS 202  $150 per order allowed exactly -> price_increase
+PASS 203  exact $150 charge allowed when other rules pass -> reserved
+PASS 204  one cent over $150 refused -> over_order_limit
+PASS 205  5% increase allowed exactly ($10 to $10.50) -> reserved
+PASS 206  one cent over 5% refused -> price_increase
+PASS 207  $2 increase allowed exactly even when less than 5% -> reserved
+PASS 208  one cent over $2 refused even though below 5% -> price_increase
+PASS 209  exact $1 and exact 10% allowed together -> reserved
+PASS 210  more than 10% but below $1 refused -> unprofitable
+PASS 211  more than $1 but below 10% refused -> unprofitable
+PASS 212  sales tax never enters the profit margin denominator -> reserved
+PASS 213  rolling budget allows the remaining amount exactly -> reserved
+PASS 214  next payment cannot exceed the rolling budget -> over_daily_limit
+PASS 215  payment outside the rolling 24 hours frees budget without manual approval -> reserved
+PASS 216  repeating a reservation never buys or pays twice -> already_reserved
+PASS 217  unconfirmed fees refuse payment instead of estimating net profit -> costs_unverified
+PASS 218  browsers cannot forge a confirmed payment fee -> ERROR: permission denied for function bazaar_auto_confirm_costs
+PASS 219  a mismatched payment cannot confirm fees -> false
+PASS 220  trusted proof binds fees to the paid order and snapshots other costs -> true
+PASS 221  actual card fee can bring net margin below 10% -> unprofitable
+PASS 222  six-rule settings step also works with every value left unchanged -> false
+PASS 223  switch-off keeps every supplier order, payment, exception and check exactly as it was -> 26/5d32cb82f06acdff87d5d1c68bab8625/68500/28/7
+PASS 224  switch-off stops automatic buying, pauses it, switches every supplier off and records it -> falsetrue/0/1/Switched off by recovery.sql (production switch-off)
+PASS 225  after switch-off the server cannot take an order -> ERROR: permission denied for function bazaar_auto_claim
+PASS 226  after switch-off the server cannot ask for a supplier payment -> ERROR: permission denied for function bazaar_auto_reserve_payment
+PASS 227  after switch-off the Owner control cannot switch it back on -> ERROR: permission denied for function owner_set_bazaar_fulfillment
+PASS 228  after switch-off a supplier that already shipped can still be recorded, so customers get their tracking -> delivered
+PASS 229  after switch-off the Owner still sees the dashboard -> false/3950
+PASS 230  undoing the switch-off gives the controls back, with everything still off -> false/true
+PASS 231  the destructive rollback refuses to run once records exist -> psql:rollback.sql:10: ERROR:  Fulfillment records exist. Use recovery.sql; this rollback is for rehearsals only.
+PASS 232  after the refused rollback every record is still there -> 26/c222d45d52e9343ed5f43b93ff4384e7/68500/28/7
+ALL 232 CHECKS PASSED

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { PackageCheck } from "lucide-react";
@@ -63,7 +63,7 @@ function Dashboard({ d, reload }: { d: Live; reload: () => void }) {
   return <>
     <section className="pb-panel space-y-2 p-4"><Label htmlFor="bzf-note">Note for the record</Label>
       <Input id="bzf-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Why this is being changed (needed for every change on this page)" /></section>
-    <Control d={d} state={state} note={note} busy={busy} act={act} />
+    <Control d={d} state={state} note={note} busy={busy} act={act} reload={reload} />
     <Suppliers d={d} note={note} busy={busy} act={act} reload={reload} />
     <Money d={d} />
     <Exceptions d={d} note={note} busy={busy} act={act} />
@@ -73,35 +73,47 @@ function Dashboard({ d, reload }: { d: Live; reload: () => void }) {
 
 type Act = (label: string, run: () => Promise<{ ok: true } | { ok: false; message: string }>, confirmText?: string) => Promise<void>;
 
-function Control({ d, state, note, busy, act }: { d: Live; state: string; note: string; busy: boolean; act: Act }) {
+function Control({ d, state, note, busy, act, reload }: { d: Live; state: string; note: string; busy: boolean; act: Act; reload: () => void }) {
   const save = useServerFn(setBazaarFulfillment), pause = useServerFn(pauseBazaarFulfillment);
+  const saveMutation = useMutation({ mutationFn: save });
+  const pauseMutation = useMutation({ mutationFn: pause });
+  const pauseImmediately = () => pauseMutation.mutate({ data: { paused: true, note: "Owner emergency pause from the PB Bazaar dashboard" } }, {
+    onSuccess: (r) => { if (!r.ok) toast.error(r.message); else { toast.success("Paused. No new supplier orders or payments will start."); reload(); } },
+    onError: () => toast.error("The pause could not be confirmed. Please try again."),
+  });
+  const changing = busy || saveMutation.isPending || pauseMutation.isPending;
   const c = d.control;
   const [perOrder, setPerOrder] = useState(dollars(c.perOrderLimitCents));
   const [daily, setDaily] = useState(dollars(c.dailyLimitCents));
   const [increase, setIncrease] = useState(String(c.maxCostIncreaseBps / 100));
+  const [increaseCap, setIncreaseCap] = useState(dollars(c.maxCostIncreaseCents));
+  const [margin, setMargin] = useState(String(c.minProfitBps / 100));
   const [profit, setProfit] = useState(dollars(c.minProfitCents));
-  useEffect(() => { setPerOrder(dollars(c.perOrderLimitCents)); setDaily(dollars(c.dailyLimitCents)); setIncrease(String(c.maxCostIncreaseBps / 100)); setProfit(dollars(c.minProfitCents)); }, [c.perOrderLimitCents, c.dailyLimitCents, c.maxCostIncreaseBps, c.minProfitCents]);
-  const settings = (on: boolean) => ({ on, perOrderLimitCents: toCents(perOrder), dailyLimitCents: toCents(daily), maxCostIncreaseBps: Math.round(Number(increase) * 100), minProfitCents: toCents(profit), note });
-  const valid = [perOrder, daily, increase, profit].every((v) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0);
+  useEffect(() => { setPerOrder(dollars(c.perOrderLimitCents)); setDaily(dollars(c.dailyLimitCents)); setIncrease(String(c.maxCostIncreaseBps / 100)); setProfit(dollars(c.minProfitCents)); setIncreaseCap(dollars(c.maxCostIncreaseCents)); setMargin(String(c.minProfitBps / 100)); }, [c.perOrderLimitCents, c.dailyLimitCents, c.maxCostIncreaseBps, c.minProfitCents, c.maxCostIncreaseCents, c.minProfitBps]);
+  const settings = (on: boolean) => ({ on, perOrderLimitCents: toCents(perOrder), dailyLimitCents: toCents(daily), maxCostIncreaseBps: Math.round(Number(increase) * 100), minProfitCents: toCents(profit), maxCostIncreaseCents: toCents(increaseCap), minProfitBps: Math.round(Number(margin) * 100), note });
+  const valid = [perOrder, daily, increase, increaseCap, profit, margin].every((v) => v.trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0);
   const box = (id: string, label: string, value: string, set: (v: string) => void) => <div className="space-y-1"><Label htmlFor={id}>{label}</Label><Input id={id} inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} /></div>;
   return <section className="pb-panel space-y-4 p-4" data-testid="fulfillment-control">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Automatic buying</h2><span data-testid="fulfillment-state" className={`pb-chip ${state === "Running" ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{state}</span></div>
     <div className="flex flex-wrap gap-2">
       {c.paused
-        ? <Button variant="outline" disabled={busy} onClick={() => void act("Automatic buying resumed", () => pause({ data: { paused: false, note } }))}>Resume</Button>
-        : <Button variant="destructive" disabled={busy} onClick={() => void act("Paused. Nothing more will be ordered or paid.", () => pause({ data: { paused: true, note } }))}>Emergency pause</Button>}
+        ? <Button variant="outline" disabled={busy} onClick={() => void act("Automatic buying resumed", () => pauseMutation.mutateAsync({ data: { paused: false, note } }))}>Resume</Button>
+        : <Button variant="destructive" disabled={changing} onClick={pauseImmediately}>Emergency pause</Button>}
       {c.autoEnabled
-        ? <Button variant="outline" disabled={busy || !valid} onClick={() => void act("Automatic buying is off", () => save({ data: settings(false) }), "Switch automatic buying off? Paid orders go back to manual approval. Orders already paid to a supplier are still followed.")}>Switch off</Button>
-        : <Button disabled={busy || !valid} onClick={() => void act("Automatic buying is on", () => save({ data: settings(true) }), "Switch automatic buying on? From now on, paid real orders from switched-on suppliers are ordered, and paid for within the limits below, without anyone approving them first.")}>Switch on</Button>}
+        ? <Button variant="outline" disabled={changing || !valid} onClick={() => void act("Automatic buying is off", () => saveMutation.mutateAsync({ data: settings(false) }), "Switch automatic buying off? Paid orders go back to manual approval. Orders already paid to a supplier are still followed.")}>Switch off</Button>
+        : <Button disabled={changing || !valid} onClick={() => void act("Automatic buying is on", () => saveMutation.mutateAsync({ data: settings(true) }), "Switch automatic buying on? From now on, paid real orders from switched-on suppliers are ordered, and paid for within the limits below, without anyone approving them first.")}>Switch on</Button>}
     </div>
-    <p className="text-sm text-muted-foreground">The pause stops new orders and payments at once and needs no staff code. Resuming, switching on and changing limits need your staff code.</p>
+    <p className="text-sm text-muted-foreground">The pause stops new orders and payments immediately and needs no note or staff code. Resuming, switching on and changing limits need your staff code.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {box("bzf-per-order", "Most to pay a supplier for one order ($)", perOrder, setPerOrder)}
       {box("bzf-daily", "Most to pay suppliers in any 24 hours ($)", daily, setDaily)}
       {box("bzf-increase", "Allowed supplier price increase since checkout (%)", increase, setIncrease)}
-      {box("bzf-profit", "Least profit an order must keep ($)", profit, setProfit)}
+      {box("bzf-increase-cap", "Maximum supplier price increase ($)", increaseCap, setIncreaseCap)}
+      {box("bzf-profit", "Minimum net profit ($)", profit, setProfit)}
+      {box("bzf-margin", "Minimum net profit margin (%)", margin, setMargin)}
     </div>
-    <Button variant="outline" disabled={busy || !valid} onClick={() => void act("Limits saved", () => save({ data: settings(c.autoEnabled) }))}>Save limits</Button>
+    <p className="text-sm text-muted-foreground">Both price-increase limits must pass. Net profit must meet both the dollar minimum and the percentage of goods and shipping revenue, excluding sales tax. Supplier goods and shipping, confirmed card fees and other recorded costs are deducted. Missing cost details or insufficient supplier funds stop automatic purchasing and create an exception.</p>
+    <Button variant="outline" disabled={changing || !valid} onClick={() => void act("Limits saved", () => saveMutation.mutateAsync({ data: settings(c.autoEnabled) }))}>Save limits</Button>
     <p className="text-sm text-muted-foreground">Paid to suppliers in the last 24 hours: {formatCents(d.money.spent24hCents)} of {formatCents(c.dailyLimitCents)}.</p>
   </section>;
 }

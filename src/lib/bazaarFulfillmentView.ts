@@ -8,7 +8,7 @@ export type FulfillmentOrder = { id: string; orderNumber: string; supplier: stri
   revenueCents: number; carrier: string | null; trackingNumber: string | null; attempts: number; lastError: string | null; createdAt: string };
 export type FulfillmentView = { applied: false; reason: "not_ready" | "owner_only" } | {
   applied: true;
-  control: { autoEnabled: boolean; paused: boolean; perOrderLimitCents: number; dailyLimitCents: number; maxCostIncreaseBps: number; minProfitCents: number };
+  control: { autoEnabled: boolean; paused: boolean; perOrderLimitCents: number; dailyLimitCents: number; maxCostIncreaseBps: number; maxCostIncreaseCents: number; minProfitCents: number; minProfitBps: number };
   suppliers: FulfillmentSupplier[];
   money: { paidOrders: number; revenueCents: number; taxCents: number; refundedCents: number; supplierPaidCents: number; supplierReservedCents: number; spent24hCents: number; automaticRevenueCents: number };
   stages: Record<string, number>; waitingManual: number; exceptions: FulfillmentException[]; orders: FulfillmentOrder[];
@@ -25,7 +25,7 @@ export function fulfillmentView(data: unknown): FulfillmentView {
   const r = rec(data), c = rec(r["control"]), m = rec(r["money"]);
   return {
     applied: true,
-    control: { autoEnabled: c["auto_enabled"] === true, paused: c["paused"] === true, perOrderLimitCents: num(c["per_order_limit_cents"]), dailyLimitCents: num(c["daily_limit_cents"]), maxCostIncreaseBps: num(c["max_cost_increase_bps"]), minProfitCents: num(c["min_profit_cents"]) },
+    control: { autoEnabled: c["auto_enabled"] === true, paused: c["paused"] === true, perOrderLimitCents: num(c["per_order_limit_cents"]), dailyLimitCents: num(c["daily_limit_cents"]), maxCostIncreaseBps: num(c["max_cost_increase_bps"]), minProfitCents: num(c["min_profit_cents"]), maxCostIncreaseCents: num(c["max_cost_increase_cents"]), minProfitBps: num(c["min_profit_bps"]) },
     suppliers: list(r["suppliers"]).map((s) => {
       const k = s["check"] ? rec(s["check"]) : null;
       return { id: str(s["id"]), name: str(s["name"]), kind: str(s["kind"]), autoOrder: s["auto_order"] === true, autoPay: s["auto_pay"] === true,

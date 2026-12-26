@@ -17,9 +17,11 @@ exceptions) and twenty-two functions. It replaces no live function and changes n
   suppliers in one order, a supplier that is not switched on, no recorded cost) stay in manual approval.
 - Customers are told when their order ships and when it is delivered; a failed notice never blocks the shipment.
 
-## Starting values (the Owner sets the real ones)
-Per order $50, per 24 hours $200, allowed price increase 5%, minimum profit $0. These are placeholders chosen for
-the rehearsal, not approved limits.
+## Owner-approved values — Dec 26 2026
+Per order $150; rolling 24 hours $2,000; supplier increase at most 5% AND $2; net profit at least 10% AND $1.
+The additional rules and confirmed-cost fields are applied as 0293 (`../bazaar-fulfillment-limits`), and all six initial
+settings were saved separately with an Owner-attributed history line. Buying/paying still remain off.
+The original schema's $50/$200/5%/$0 defaults remain verbatim for historical rehearsal evidence.
 
 ## Rehearsal
 `bash run.sh` builds a throwaway local database (structure snapshot, the live real-payments package 0285 and its
@@ -43,4 +45,4 @@ refuses to run once any record exists.
   first real payment; a refusal is recorded as an exception and switches nothing else off.
 
 ## Activation verification — Dec 26 2026
-The two live dependency hashes still match live-hashes.txt. Desktop and phone-sized signed-in browser checks showed the Owner controls and money summary, with no pending-approval screen. Existing 195-check rehearsal reused; no SQL body changed. CJ diagnostic: connected, orders supported, balance $0.00, paying unavailable. Shopify diagnostic: catalog-only connection, ordering and payment unavailable. No supplier order or payment made. Real spending limits and the schedule still require the Owner; the starting limits are not approved.
+The two live dependency hashes still match live-hashes.txt. Desktop and phone-sized signed-in browser checks showed the Owner controls and money summary, with no pending-approval screen. Existing 195-check rehearsal reused; no SQL body changed. CJ diagnostic: connected, orders supported, balance $0.00, paying unavailable. Shopify diagnostic: catalog-only connection, ordering and payment unavailable. No supplier order or payment made. Dec 26 follow-up: all six Owner-approved spending limits are saved; the funded/verified supplier connection, publication and scheduled activation remain pending. See ../bazaar-fulfillment-limits.

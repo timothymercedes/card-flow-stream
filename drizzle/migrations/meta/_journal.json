@@ -2052,6 +2052,13 @@
       "when": 1798256925094,
       "tag": "0292_bazaar_auto_fulfillment_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1798279218071,
+      "tag": "0293_bazaar_fulfillment_limits",
+      "breakpoints": true
     }
   ]
 }

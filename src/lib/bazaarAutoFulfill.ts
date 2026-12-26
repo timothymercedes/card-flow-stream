@@ -8,7 +8,7 @@
  */
 
 export type Stage = "claimed" | "placed" | "payment_ready" | "paid" | "shipped";
-export type SupplierOrder = { id: string; orderId: string; supplierId: string; reference: string; stage: Stage; supplierOrderRef: string | null; chargeCents: number | null };
+export type SupplierOrder = { id: string; orderId: string; supplierId: string; reference: string; stage: Stage; supplierOrderRef: string | null; chargeCents: number | null; quotedCostCents: number };
 export type OrderForSupplier = {
   shippingMethod: string | null;
   recipient: { name: string; phone: string; address: string; address2?: string; city: string; province: string; zip: string; countryCode: string; country: string };
@@ -19,6 +19,7 @@ export type PayOutcome = "paid" | "insufficient_funds" | "restricted" | "not_unp
 
 /** What automatic fulfillment needs from a supplier. A supplier that cannot do all of it is not automatic. */
 export interface AutoSupplier {
+  balance(): Promise<number>;
   stock(vid: string): Promise<number>;
   /** Idempotent at the supplier by our reference: placing twice returns the same supplier order. */
   place(reference: string, order: OrderForSupplier): Promise<{ supplierOrderRef: string }>;
@@ -33,6 +34,7 @@ export interface AutoSupplier {
 /** The database steps (each one is a reviewed function; see the release candidate). */
 export interface FulfillStore {
   running(): Promise<boolean>;
+  confirmCosts(order: SupplierOrder): Promise<boolean>;
   waitingOrders(limit: number): Promise<string[]>;
   claim(orderId: string): Promise<string>;
   due(limit: number, stages: Stage[]): Promise<SupplierOrder[]>;
@@ -68,6 +70,8 @@ export const EXCEPTION_NOTICE: Record<string, string> = {
   supplier_blocked: "was blocked by the supplier before payment and needs a person to look at it.",
   supplier_cancelled: "was cancelled at the supplier and needs a person to look at it.",
   paid_outside: "shows as paid at the supplier, but not by the automation. Check it before anything else is paid.",
+  costs_unverified: "has no confirmed payment fee or cost breakdown and was not purchased automatically.",
+  funds_unverified: "has an unreadable supplier balance and was not purchased automatically.",
   insufficient_funds: "was not paid: the supplier balance is too low. Top up the balance, then let it continue.",
   payment_restricted: "was not paid: the supplier does not allow balance payment for this account.",
   pay_not_enabled: "is placed at the supplier and waits for payment: automatic paying is off or not verified for this supplier.",
@@ -92,6 +96,13 @@ async function hold(d: Deps, o: SupplierOrder, code: string, detail: string): Pr
 /** Moves one supplier order forward by as much as is safe right now. Returns what happened (for the run report). */
 export async function advance(d: Deps, o: SupplierOrder): Promise<string> {
   let ref = o.supplierOrderRef;
+  const balanceEnough = async (needed: number) => {
+    try {
+      const available = await d.supplier.balance();
+      if (!Number.isSafeInteger(available) || available < 0) return "funds_unverified";
+      return available >= needed ? null : "insufficient_funds";
+    } catch { return "funds_unverified"; }
+  };
   if (o.stage === "claimed") {
     // The database decides, at this moment, whether the customer's order may still be sent to a supplier.
     const go = await d.store.beginPlace(o.id);
@@ -99,12 +110,18 @@ export async function advance(d: Deps, o: SupplierOrder): Promise<string> {
       if (go !== "off" && await d.store.freshException(o.orderId, go)) await d.store.notifyStaff(o.orderId, go);
       return go;
     }
+    if (!await d.store.confirmCosts(o)) return hold(d, o, "costs_unverified", "The paid order's processing fee or cost breakdown could not be confirmed. Nothing was ordered.");
+    const funds = await balanceEnough(o.quotedCostCents);
+    if (funds) return hold(d, o, funds, "The supplier's available funds do not cover the recorded cost, or its balance could not be confirmed. Nothing was ordered.");
     const order = await d.store.orderFor(o);
     if (!order || !order.shippingMethod || !order.lines.length) return hold(d, o, "order_incomplete", "The order's shipping method, address or supplier item is missing.");
     // Re-check the supplier's stock now, not at checkout time.
     for (const line of order.lines) {
       if ((await d.supplier.stock(line.vid)) < line.quantity) return hold(d, o, "inventory_unavailable", "The supplier no longer has enough stock for this order.");
     }
+    // Stock and fee reads take time: recheck the emergency pause at the actual purchase boundary.
+    const beforePlace = await d.store.beginPlace(o.id);
+    if (beforePlace !== "ok") return beforePlace;
     ref = (await d.supplier.place(o.reference, order)).supplierOrderRef;
     if (!ref) throw new Error("The supplier returned no order number");
     await d.store.placed(o.id, ref, null);
@@ -127,6 +144,10 @@ export async function advance(d: Deps, o: SupplierOrder): Promise<string> {
     if (quote.result === 5 || quote.result === 9) throw new Error("The supplier is recalculating the payment");
     if (quote.result !== 0 || !quote.payRef || !quote.chargeCents) return hold(d, o, "supplier_blocked", `The supplier blocked this order before payment (answer ${quote.result}).`);
 
+    if (!await d.store.confirmCosts(o)) return hold(d, o, "costs_unverified", "The paid order's processing fee or cost breakdown could not be confirmed. Nothing was paid to the supplier.");
+    const funds = await balanceEnough(quote.chargeCents);
+    if (funds) return hold(d, o, funds, "The supplier's available funds do not cover its confirmed charge, or its balance could not be confirmed. Nothing was paid.");
+
     // The only way to a payment: the database reserves exactly this amount for exactly this supplier order.
     const answer = await d.store.reserve(o.id, quote.chargeCents, quote.payRef);
     if (answer === "already_paid") return "paid";
@@ -134,6 +155,7 @@ export async function advance(d: Deps, o: SupplierOrder): Promise<string> {
       if (answer !== "off" && await d.store.freshException(o.orderId, answer)) await d.store.notifyStaff(o.orderId, answer);
       return answer;
     }
+    if (!await d.store.running()) return "off";
     const outcome = await d.supplier.pay(state.paymentGroupRef, quote.payRef);
     if (outcome === "paid") { await d.store.confirmed(o.id); return "paid"; }
     if (outcome === "not_unpaid") {

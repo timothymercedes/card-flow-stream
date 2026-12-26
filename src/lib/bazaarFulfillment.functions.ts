@@ -34,9 +34,9 @@ export const getBazaarFulfillment = createServerFn({ method: "POST" }).middlewar
 
 export const setBazaarFulfillment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ on: z.boolean(), perOrderLimitCents: z.number().int().min(100).max(100_000), dailyLimitCents: z.number().int().min(100).max(1_000_000),
-    maxCostIncreaseBps: z.number().int().min(0).max(5000), minProfitCents: z.number().int().min(0).max(100_000), note }).parse(i))
-  .handler(async ({ data, context }) => rpc(context.supabase, "owner_set_bazaar_fulfillment", { _auto: data.on, _per_order_limit_cents: data.perOrderLimitCents, _daily_limit_cents: data.dailyLimitCents,
-    _max_cost_increase_bps: data.maxCostIncreaseBps, _min_profit_cents: data.minProfitCents, _note: data.note }));
+    maxCostIncreaseBps: z.number().int().min(0).max(5000), maxCostIncreaseCents: z.number().int().min(0).max(100_000), minProfitBps: z.number().int().min(0).max(9000), minProfitCents: z.number().int().min(0).max(100_000), note }).parse(i))
+  .handler(async ({ data, context }) => rpc(context.supabase, "owner_set_bazaar_fulfillment_limits", { _auto: data.on, _per_order_limit_cents: data.perOrderLimitCents, _daily_limit_cents: data.dailyLimitCents,
+    _max_cost_increase_bps: data.maxCostIncreaseBps, _max_cost_increase_cents: data.maxCostIncreaseCents, _min_profit_bps: data.minProfitBps, _min_profit_cents: data.minProfitCents, _note: data.note }));
 
 export const pauseBazaarFulfillment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ paused: z.boolean(), note }).parse(i))
