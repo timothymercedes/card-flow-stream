@@ -167,10 +167,20 @@ export async function purchaseEasyPost(db: Db, orderId: string, ep: { shipmentId
   };
 }
 /** Asks EasyPost to refund an unused label. The money counts as returned only when EasyPost later confirms it. */
-export async function refundEasyPost(shipmentId: string): Promise<{ status: "QUEUED" | "SUCCESS" | "ERROR"; refundId: string }> {
+export async function refundEasyPost(shipmentId: string): Promise<{ status: "QUEUED" | "SUCCESS" | "ERROR"; refundId: string; reason?: string; reasonCode?: string }> {
   const r = await refundShipment(shipmentId);
-  if (!r.ok || !r.body) return { status: "ERROR", refundId: shipmentId };
-  return { status: refundStatus(r.body.refund_status), refundId: shipmentId };
+  if (!r.ok || !r.body) return { status: "ERROR", refundId: shipmentId,
+    reason: r.status === null ? "EasyPost did not answer, so the refund outcome is not confirmed. Check again before buying replacement postage."
+      : `EasyPost refused the refund request (HTTP ${r.status}). No refund was confirmed.`,
+    reasonCode: r.status === null ? "no_answer" : `http_${r.status}` };
+  const status = refundStatus(r.body.refund_status);
+  if (status === "ERROR") {
+    const notApplicable = r.body.refund_status === "not_applicable";
+    return { status, refundId: shipmentId, reasonCode: notApplicable ? "not_applicable" : "rejected",
+      reason: notApplicable ? "EasyPost reports that a refund does not apply to this postage (not_applicable)."
+        : "EasyPost reports that the postage refund was rejected (rejected)." };
+  }
+  return { status, refundId: shipmentId };
 }
 export const easyPostEnvironment = (): LedgerEnvironment | null => easyPostKey(process.env)?.mode ?? null;
 
@@ -419,7 +429,13 @@ export async function refundEnvelopePostage(db: Db, userId: string, orderId: str
   const coveredIds = ((covered ?? []) as { id: string; envelope_mailed_at: string | null }[]);
   if (coveredIds.some((o) => o.envelope_mailed_at)) return { ok: false, error: "An order in this envelope was recorded as mailed, so its postage can't be refunded." };
   const r = await refundEasyPost(shipmentId);
-  if (r.status === "ERROR") return { ok: false, error: "USPS letter postage could not be refunded. The printed postage stays valid for this order." };
+  if (r.status === "ERROR") {
+    const reason = r.reason ?? "EasyPost did not confirm a refund.";
+    const saved = await db.from("shipment_events").insert(coveredIds.map((o) => ({ order_id: o.id,
+      source: "easypost_envelope_refund_failed", message: reason,
+      raw: { provider: "easypost", shipment_id: shipmentId, status: "ERROR", reason_code: r.reasonCode ?? "unknown" } })));
+    return { ok: false, error: `${reason} The existing postage record was kept; no replacement was bought.${saved.error ? " The failed attempt could not be saved to history." : ""}` };
+  }
   const allIds = coveredIds.map((o) => o.id);
   await db.from("shipment_events").insert(allIds.map((id) => ({ order_id: id, source: SRC.envelopeRefund, message: `Unused letter postage refund ${r.status === "SUCCESS" ? "confirmed" : "requested"}`, raw: { provider: "easypost", shipment_id: shipmentId, status: r.status } })));
   await db.from("orders").update({ label_purchase_started_at: null }).in("id", allIds).is("tracking_number", null);

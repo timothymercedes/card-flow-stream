@@ -177,6 +177,22 @@ describe("EasyPost purchases", () => {
   const ep = { shipmentId: "shp_test1", rateId: "rate_ga" };
   const quoted = { provider: "USPS", servicelevel: { name: "Ground Advantage" } };
 
+  it.each(["rejected", "not_applicable"])("retains refused envelope postage and records %s", async (refusal) => {
+    state.tables["orders"]![0].label_purchase_started_at = "2026-12-25T23:52:50Z";
+    state.tables["shipment_events"] = [{ order_id: ORDER, source: "easypost_envelope_postage", created_at: "2026-12-25", raw: { shipment_id: "shp_test1", orders: [ORDER] } }];
+    answer = () => ({ status: 200, body: shipment({ refund_status: refusal }) });
+    const result = await (await server()).refundEnvelopePostage(fakeDb(), SELLER, ORDER);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(refusal) });
+    expect(state.tables["orders"]![0].label_purchase_started_at).toBe("2026-12-25T23:52:50Z");
+    expect(state.tables["shipment_events"]!.find(e => e.source === "easypost_envelope_refund_failed")?.raw.reason_code).toBe(refusal);
+    expect(state.tables["shipment_events"]!.some(e => e.source === "easypost_envelope_refund")).toBe(false);
+    expect(calls.every(c => c.path.endsWith("/refund"))).toBe(true);
+  });
+  it("reports a missing refund answer without claiming refusal or buying replacement postage", async () => {
+    answer = () => "timeout";
+    expect(await (await server()).refundEasyPost("shp_test1")).toMatchObject({ status: "ERROR", reasonCode: "no_answer", reason: expect.stringContaining("not confirmed") });
+    expect(calls).toHaveLength(1);
+  });
   it("counts a purchase whose answer never arrived as bought when the shipment is read back with postage", async () => {
     answer = (c) => (c.method === "POST" ? "timeout" : { status: 200, body: boughtShipment() });
     const tx = await (await server()).purchaseEasyPost(fakeDb(), ORDER, ep, 0, quoted);

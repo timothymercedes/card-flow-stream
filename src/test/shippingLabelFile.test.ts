@@ -33,3 +33,42 @@ describe("only a real label file is passed on", () => {
     expect(labelFileName(null, "0f8fad5b-d9cb-469f-a165-70867728950e", "png")).toBe("PullBidLive-label-0f8fad5b.png");
   });
 });
+
+describe("safe label redirects never buy postage", () => {
+  it("follows an approved redirect and returns the unchanged PDF", async () => {
+    const { vi } = await import("vitest");
+    const { passOn } = await import("@/lib/shippingLabelFile.server");
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://easypost-files.s3.us-west-2.amazonaws.com/existing.pdf" } }))
+      .mockResolvedValueOnce(new Response("%PDF-1.4 original"));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const result = await passOn("https://easypost.com/label", "PB-001083", "order");
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(new TextDecoder().decode(result.bytes)).toBe("%PDF-1.4 original");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher.mock.calls.every(c => c[1].redirect === "manual" && !c[1].method)).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("refuses a redirect to an unapproved destination before fetching it", async () => {
+    const { vi } = await import("vitest");
+    const { passOn } = await import("@/lib/shippingLabelFile.server");
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 302, headers: { location: "https://169.254.169.254/private" } }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      expect(await passOn("https://easypost.com/label", null, "order")).toMatchObject({ ok: false, error: expect.stringContaining("safely") });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("reports HTTP failure and stops redirect loops", async () => {
+    const { vi } = await import("vitest");
+    const { passOn } = await import("@/lib/shippingLabelFile.server");
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      expect(await passOn("https://easypost.com/label", null, "order")).toMatchObject({ ok: false, error: expect.stringContaining("HTTP 403") });
+      fetcher.mockReset().mockImplementation(async () => new Response(null, { status: 302, headers: { location: "/label" } }));
+      expect((await passOn("https://easypost.com/label", null, "order")).ok).toBe(false);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

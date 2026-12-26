@@ -831,13 +831,13 @@ export const refundShippoLabel = createServerFn({ method: "POST" })
     // The refund goes to the provider that sold this label; labels bought before EasyPost stay with Shippo.
     const viaEasyPost = providerOfTransaction((order as any).label_transaction_id) === "easypost";
     const refund = viaEasyPost
-      ? await refundEasyPost(String((order as any).label_transaction_id)).then((r) => ({ status: r.status, object_id: r.refundId }))
+      ? await refundEasyPost(String((order as any).label_transaction_id)).then((r) => ({ status: r.status, object_id: r.refundId, reason: r.reason }))
       : await shippo<any>("/refunds/", {
         method: "POST",
         body: JSON.stringify({ transaction: (order as any).label_transaction_id, async: false }),
       });
     const status = String(refund?.status || "QUEUED").toUpperCase();
-    if (status === "ERROR") throw new Error("The carrier declined this refund.");
+    if (status === "ERROR") throw new Error(refund?.reason ?? "The carrier declined this refund.");
     // The label cost only comes back once the carrier confirms; until then it still counts.
     await recordLabelRefund(supabaseAdmin as any, {
       orderId: (order as any).id, transactionId: String((order as any).label_transaction_id),

@@ -18,17 +18,37 @@ async function callerId(request: Request): Promise<string | null> {
 }
 
 /** Fetches the label from a recognised carrier label store and passes it on unchanged. */
-async function passOn(source: string, reference: string | null, id: string): Promise<ReleasedLabel> {
-  const url = labelSourceUrl(source);
+export async function passOn(source: string, reference: string | null, id: string): Promise<ReleasedLabel> {
+  let url = labelSourceUrl(source);
   if (!url) return { ok: false, status: 502, error: "This label is stored somewhere this site does not recognise, so it was not opened." };
-  let response: Response;
-  try { response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(20_000) }); }
-  catch { return { ok: false, status: 502, error: "EasyPost did not send the label file. Nothing was bought. Please try again." }; }
-  if (!response.ok) return { ok: false, status: 502, error: `EasyPost did not send the label file (${response.status}). Nothing was bought. Please try again.` };
-  const bytes = await response.arrayBuffer();
-  const kind = bytes.byteLength <= LABEL_MAX_BYTES ? labelFileKind(new Uint8Array(bytes.slice(0, 8))) : null;
-  if (!kind) return { ok: false, status: 502, error: "The file EasyPost sent is not a label. Nothing was bought." };
-  return { ok: true, bytes, type: kind.type, name: labelFileName(reference, id, kind.ext) };
+  const signal = AbortSignal.timeout(20_000);
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    let response: Response;
+    try { response = await fetch(url, { redirect: "manual", signal }); }
+    catch (error) {
+      const timeout = signal.aborted || (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name));
+      return { ok: false, status: 502, error: timeout
+        ? "The label download timed out. Your existing postage was not changed or bought again. Please retry."
+        : "Could not connect to the carrier's label store. Your existing postage was not changed or bought again. Please retry." };
+    }
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      await response.body?.cancel();
+      let next: URL | null = null;
+      try { next = location ? labelSourceUrl(new URL(location, url).href) : null; } catch { /* invalid redirect */ }
+      if (!next || redirects === 3) return { ok: false, status: 502, error: "The carrier's label redirect could not be followed safely. Your existing postage was not changed. Please retry or contact support." };
+      url = next;
+      continue;
+    }
+    if (!response.ok) return { ok: false, status: 502, error: `The carrier's label store answered HTTP ${response.status}. Your existing postage was not changed or bought again. Please retry.` };
+    let bytes: ArrayBuffer;
+    try { bytes = await response.arrayBuffer(); }
+    catch { return { ok: false, status: 502, error: "The label download was interrupted. Your existing postage was not changed. Please retry." }; }
+    const kind = bytes.byteLength <= LABEL_MAX_BYTES ? labelFileKind(new Uint8Array(bytes.slice(0, 8))) : null;
+    if (!kind) return { ok: false, status: 502, error: "The carrier returned an invalid label file. Your existing postage was not changed. Please retry." };
+    return { ok: true, bytes, type: kind.type, name: labelFileName(reference, id, kind.ext) };
+  }
+  return { ok: false, status: 502, error: "The carrier redirected too many times. Your existing postage was not changed." };
 }
 
 export async function releaseSellerLabel(request: Request, orderId: string): Promise<ReleasedLabel> {

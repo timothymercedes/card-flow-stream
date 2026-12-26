@@ -1,3 +1,7 @@
+# EasyPost label retrieval and refund explanations — Dec 26 2026
+- [x] Follow only approved carrier label redirects; distinguish timeout, connection, HTTP and file errors without another purchase.
+- [x] Preserve refund refusal status in history and show it without changing postage. Dec 26 preview: 73 focused tests passed; PB-001083 existing PDF downloaded and Print opened; independent review clean, build OK. No postage bought, refund requested or order changed; not published.
+
 # Seller order label access and scanning — Dec 26 2026
 - [x] Keep original labels accessible in All, direct links and after mailing/shipment; expose existing Scan Package and order-based actions; remove conflicting seller tracker.
 - [x] PB-001083 direct link verified on desktop and 390px phone: existing PDF downloaded, envelope scanner opened, six stages only; no postage bought or fulfillment changed. Post-shipment/tracked eligibility covered by focused tests; real device camera capture not performed.
