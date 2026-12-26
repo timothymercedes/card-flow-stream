@@ -1209,6 +1209,123 @@ export type Database = {
           },
         ]
       }
+      bazaar_fulfillment_control: {
+        Row: {
+          auto_enabled: boolean
+          daily_limit_cents: number
+          id: boolean
+          max_cost_increase_bps: number
+          min_profit_cents: number
+          paused: boolean
+          per_order_limit_cents: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auto_enabled?: boolean
+          daily_limit_cents?: number
+          id?: boolean
+          max_cost_increase_bps?: number
+          min_profit_cents?: number
+          paused?: boolean
+          per_order_limit_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_enabled?: boolean
+          daily_limit_cents?: number
+          id?: boolean
+          max_cost_increase_bps?: number
+          min_profit_cents?: number
+          paused?: boolean
+          per_order_limit_cents?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      bazaar_fulfillment_control_history: {
+        Row: {
+          action: string
+          changed_at: string
+          changed_by: string
+          id: number
+          note: string
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          changed_at?: string
+          changed_by: string
+          id?: never
+          note: string
+          snapshot: NonNullable<Json>
+        }
+        Update: {
+          action?: string
+          changed_at?: string
+          changed_by?: string
+          id?: never
+          note?: string
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      bazaar_fulfillment_exceptions: {
+        Row: {
+          code: string
+          created_at: string
+          detail: string
+          id: number
+          order_id: string
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          supplier_order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          detail: string
+          id?: never
+          order_id: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          supplier_order_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          detail?: string
+          id?: never
+          order_id?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          supplier_order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_fulfillment_exceptions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bazaar_fulfillment_exceptions_supplier_order_id_fkey"
+            columns: ["supplier_order_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_supplier_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bazaar_inventory_reservations: {
         Row: {
           created_at: string
@@ -2109,6 +2226,78 @@ export type Database = {
         }
         Relationships: []
       }
+      bazaar_supplier_automation: {
+        Row: {
+          auto_order: boolean
+          auto_pay: boolean
+          supplier_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auto_order?: boolean
+          auto_pay?: boolean
+          supplier_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_order?: boolean
+          auto_pay?: boolean
+          supplier_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_supplier_automation_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: true
+            referencedRelation: "bazaar_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bazaar_supplier_capability_checks: {
+        Row: {
+          balance_cents: number | null
+          can_order: boolean
+          can_pay: boolean
+          checked_at: string
+          detail: string
+          id: number
+          supplier_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance_cents?: number | null
+          can_order: boolean
+          can_pay: boolean
+          checked_at?: string
+          detail: string
+          id?: never
+          supplier_id: string
+        }
+        Update: {
+          balance_cents?: number | null
+          can_order?: boolean
+          can_pay?: boolean
+          checked_at?: string
+          detail?: string
+          id?: never
+          supplier_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_supplier_capability_checks_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bazaar_supplier_credentials: {
         Row: {
           access_expires_at: string | null
@@ -2208,6 +2397,143 @@ export type Database = {
             columns: ["supplier_id"]
             isOneToOne: false
             referencedRelation: "bazaar_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bazaar_supplier_orders: {
+        Row: {
+          attempts: number
+          carrier: string | null
+          charge_cents: number | null
+          created_at: string
+          delivered_at: string | null
+          expected_profit_cents: number
+          held_reason: string | null
+          id: string
+          last_error: string | null
+          next_attempt_at: string
+          order_id: string
+          paid_at: string | null
+          payment_group_ref: string | null
+          payment_ref: string | null
+          quoted_cost_cents: number
+          reference: string
+          shipped_at: string | null
+          stage: string
+          supplier_id: string
+          supplier_order_ref: string | null
+          tracking_number: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          carrier?: string | null
+          charge_cents?: number | null
+          created_at?: string
+          delivered_at?: string | null
+          expected_profit_cents: number
+          held_reason?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id: string
+          paid_at?: string | null
+          payment_group_ref?: string | null
+          payment_ref?: string | null
+          quoted_cost_cents: number
+          reference: string
+          shipped_at?: string | null
+          stage?: string
+          supplier_id: string
+          supplier_order_ref?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          carrier?: string | null
+          charge_cents?: number | null
+          created_at?: string
+          delivered_at?: string | null
+          expected_profit_cents?: number
+          held_reason?: string | null
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id?: string
+          paid_at?: string | null
+          payment_group_ref?: string | null
+          payment_ref?: string | null
+          quoted_cost_cents?: number
+          reference?: string
+          shipped_at?: string | null
+          stage?: string
+          supplier_id?: string
+          supplier_order_ref?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_supplier_orders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bazaar_supplier_orders_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bazaar_supplier_payments: {
+        Row: {
+          amount_cents: number
+          note: string | null
+          reserved_at: string
+          settled_at: string | null
+          state: string
+          supplier_id: string
+          supplier_order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          note?: string | null
+          reserved_at?: string
+          settled_at?: string | null
+          state: string
+          supplier_id: string
+          supplier_order_id: string
+        }
+        Update: {
+          amount_cents?: number
+          note?: string | null
+          reserved_at?: string
+          settled_at?: string | null
+          state?: string
+          supplier_id?: string
+          supplier_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bazaar_supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "bazaar_suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bazaar_supplier_payments_supplier_order_id_fkey"
+            columns: ["supplier_order_id"]
+            isOneToOne: true
+            referencedRelation: "bazaar_supplier_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -22464,8 +22790,80 @@ export type Database = {
         Args: { _rows: Json; _supplier_id: string }
         Returns: Json
       }
+      bazaar_auto_attempt_failed: {
+        Args: {
+          _error: string
+          _retry_minutes: number
+          _supplier_order_id: string
+        }
+        Returns: boolean
+      }
+      bazaar_auto_begin_place: {
+        Args: { _supplier_order_id: string }
+        Returns: string
+      }
+      bazaar_auto_claim: { Args: { _order_id: string }; Returns: string }
+      bazaar_auto_delivered: {
+        Args: { _supplier_order_id: string }
+        Returns: string
+      }
+      bazaar_auto_exception: {
+        Args: { _code: string; _detail: string; _supplier_order_id: string }
+        Returns: boolean
+      }
+      bazaar_auto_order_open: { Args: { _order_id: string }; Returns: boolean }
+      bazaar_auto_payment_confirmed: {
+        Args: { _supplier_order_id: string }
+        Returns: string
+      }
+      bazaar_auto_payment_refused: {
+        Args: { _code: string; _detail: string; _supplier_order_id: string }
+        Returns: boolean
+      }
+      bazaar_auto_placed: {
+        Args: {
+          _payment_group_ref: string
+          _supplier_order_id: string
+          _supplier_order_ref: string
+        }
+        Returns: string
+      }
+      bazaar_auto_reserve_payment: {
+        Args: {
+          _charge_cents: number
+          _payment_ref: string
+          _supplier_order_id: string
+        }
+        Returns: string
+      }
+      bazaar_auto_shipped: {
+        Args: {
+          _carrier: string
+          _supplier_order_id: string
+          _tracking: string
+        }
+        Returns: string
+      }
+      bazaar_auto_wait: {
+        Args: { _minutes: number; _supplier_order_id: string }
+        Returns: undefined
+      }
       bazaar_claim_credential_refresh: {
         Args: { _owner: string; _supplier: string; _ttl_seconds?: number }
+        Returns: boolean
+      }
+      bazaar_fulfillment_note_exception: {
+        Args: {
+          _code: string
+          _detail: string
+          _hold: boolean
+          _order_id: string
+          _supplier_order_id: string
+        }
+        Returns: boolean
+      }
+      bazaar_fulfillment_running: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       bazaar_live_payments_enabled: {
@@ -22508,6 +22906,16 @@ export type Database = {
           reason: string
           sku: string
         }[]
+      }
+      bazaar_record_supplier_capability: {
+        Args: {
+          _balance_cents: number
+          _can_order: boolean
+          _can_pay: boolean
+          _detail: string
+          _supplier_id: string
+        }
+        Returns: number
       }
       bazaar_refund_begin: {
         Args: {
@@ -22589,6 +22997,24 @@ export type Database = {
       bazaar_store_role_in: {
         Args: { _roles: string[]; _store: string; _uid: string }
         Returns: boolean
+      }
+      bazaar_supplier_capability: {
+        Args: { _supplier_id: string }
+        Returns: {
+          balance_cents: number | null
+          can_order: boolean
+          can_pay: boolean
+          checked_at: string
+          detail: string
+          id: number
+          supplier_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "bazaar_supplier_capability_checks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       bazaar_vault_ownership_repair: {
         Args: { _order_id: string }
@@ -24394,6 +24820,10 @@ export type Database = {
         Args: { _order_id: string }
         Returns: string
       }
+      owner_bazaar_fulfillment: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       owner_bazaar_payment_release: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -24407,6 +24837,10 @@ export type Database = {
         Returns: Json
       }
       owner_idle_reviews: { Args: { _status?: string }; Returns: Json[] }
+      owner_pause_bazaar_fulfillment: {
+        Args: { _note: string; _paused: boolean }
+        Returns: boolean
+      }
       owner_pickup_payment_release: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -24504,10 +24938,34 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      owner_resolve_bazaar_exception: {
+        Args: { _exception_id: number; _note: string; _retry: boolean }
+        Returns: string
+      }
       owner_seller_eligibility_apply: { Args: { _user: string }; Returns: Json }
+      owner_set_bazaar_fulfillment: {
+        Args: {
+          _auto: boolean
+          _daily_limit_cents: number
+          _max_cost_increase_bps: number
+          _min_profit_cents: number
+          _note: string
+          _per_order_limit_cents: number
+        }
+        Returns: boolean
+      }
       owner_set_bazaar_live_payments: {
         Args: { _note: string; _on: boolean }
         Returns: boolean
+      }
+      owner_set_bazaar_supplier_automation: {
+        Args: {
+          _auto_order: boolean
+          _auto_pay: boolean
+          _note: string
+          _supplier_id: string
+        }
+        Returns: Json
       }
       owner_set_buyer_fee_label: {
         Args: { _compliance_note: string; _label: string }

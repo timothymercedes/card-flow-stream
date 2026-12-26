@@ -1,6 +1,6 @@
 # PB Bazaar automatic supplier fulfillment
 
-Owner direction, Dec 25 2026. PREPARED AND REHEARSED, NOT APPLIED. Applying it switches nothing on.
+Owner direction, Dec 25 2026. APPLIED LIVE Dec 26 2026 as migration 0291, Owner-approved and byte-identical to schema.sql. Migration 0292 adds three foreign-key lookup indexes. Applying it switches no buying or paying on.
 
 ## What it adds
 Seven tables (control, control history, supplier switches, supplier checks, supplier orders, supplier payments,
@@ -27,7 +27,7 @@ repair 0286), applies schema.sql and runs scenarios.sql. Result: ALL 195 CHECKS 
 including two simultaneous payments under one limit and three simultaneous attempts to take one order.
 
 ## Order to switch on (each step is the Owner's)
-1. Approve and apply schema.sql (nothing changes for anyone).
+1. DONE: Owner approved and schema.sql applied Dec 26 2026. The dashboard is now available; buying and paying remain off.
 2. Publish, then create the schedule for /api/public/hooks/bazaar-auto-fulfill and add it to EXPECTED_INTERVAL_MINUTES.
 3. On the Owner page: check the supplier, switch on buying, then paying, set the limits, switch automatic buying on.
 
@@ -41,3 +41,6 @@ refuses to run once any record exists.
 - Orders with items from two suppliers stay manual (one shipment record per order today).
 - No real CJ order or payment has been made. Whether the CJ account may pay from its balance is proven only by the
   first real payment; a refusal is recorded as an exception and switches nothing else off.
+
+## Activation verification — Dec 26 2026
+The two live dependency hashes still match live-hashes.txt. Desktop and phone-sized signed-in browser checks showed the Owner controls and money summary, with no pending-approval screen. Existing 195-check rehearsal reused; no SQL body changed. CJ diagnostic: connected, orders supported, balance $0.00, paying unavailable. Shopify diagnostic: catalog-only connection, ordering and payment unavailable. No supplier order or payment made. Real spending limits and the schedule still require the Owner; the starting limits are not approved.

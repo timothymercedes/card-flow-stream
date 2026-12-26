@@ -1,0 +1,3 @@
+CREATE INDEX bazaar_supplier_orders_supplier_idx ON public.bazaar_supplier_orders (supplier_id);
+CREATE INDEX bazaar_supplier_payments_supplier_idx ON public.bazaar_supplier_payments (supplier_id);
+CREATE INDEX bazaar_fulfillment_exceptions_supplier_order_idx ON public.bazaar_fulfillment_exceptions (supplier_order_id);
