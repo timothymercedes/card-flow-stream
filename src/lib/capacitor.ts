@@ -67,7 +67,7 @@ function paramsFromCallback(url: URL) {
  * Finish a browser sign-in that was handed back to the app. Only a return that matches this app's own pending
  * request is accepted (see nativeOAuthReturn.ts); anything else is ignored and nobody is signed in.
  */
-export async function completeOAuthCallback(url: URL, fallbackPath: string): Promise<string> {
+export async function completeOAuthCallback(url: URL, fallbackPath: string): Promise<string | null> {
   const params = paramsFromCallback(url);
   const { NATIVE_OAUTH_STATE_KEY, readPendingNativeOAuth, resolveNativeReturn } = await import("@/lib/nativeOAuthReturn");
   const outcome = await resolveNativeReturn(params, readPendingNativeOAuth(window.localStorage));
@@ -77,7 +77,9 @@ export async function completeOAuthCallback(url: URL, fallbackPath: string): Pro
     reason: outcome.status === "ignored" ? outcome.reason : undefined,
     sealed: params.has("p"),
   });
-  if (outcome.status === "ignored") return "/auth";
+  // A return that is not this app's own pending request changes nothing and moves nowhere. The phone replays the
+  // link that launched the app on later page loads, so navigating here would bounce a signed-in member around.
+  if (outcome.status === "ignored") return null;
   window.localStorage.removeItem(NATIVE_OAUTH_STATE_KEY);
   if (outcome.status === "failed") {
     authDiagnostic("auth-deeplink", "provider reported an error", { error: outcome.message }, "warn");
@@ -110,9 +112,12 @@ async function routeNativeUrl(rawUrl?: string | null) {
       ? `${url.hostname ? `/${url.hostname}` : ""}${url.pathname || ""}${url.search}${url.hash}`
       : `${url.pathname}${url.search}${url.hash}`;
     const callbackPath = isCustomScheme ? `${url.hostname ? `/${url.hostname}` : ""}${url.pathname || ""}` : url.pathname;
-    let next = callbackPath.startsWith("/auth/callback")
-      ? await completeOAuthCallback(url, callbackPath)
-      : target && target !== "" ? target : "/";
+    const completed = callbackPath.startsWith("/auth/callback") ? await completeOAuthCallback(url, callbackPath) : undefined;
+    if (completed === null) {
+      import("@capacitor/browser").then(({ Browser }) => Browser.close().catch(() => undefined)).catch(() => undefined);
+      return;
+    }
+    let next = completed ?? (target && target !== "" ? target : "/");
     // Only same-app paths may be opened; "//host" or "/\\host" would leave the app.
     const resolved = new URL(next, window.location.origin);
     if (resolved.origin !== window.location.origin) {

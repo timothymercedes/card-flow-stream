@@ -20,20 +20,26 @@ export const Route = createFileRoute("/auth_/callback")({
 
 type View = { step: "working" } | { step: "open-app"; link: string } | { step: "problem"; message: string; link?: string };
 
+/**
+ * The address this page was opened with, read before anything else runs: the session library clears a returned
+ * session out of the address as soon as it starts, and this page must work only from what THIS return delivered.
+ */
+const OPENED_WITH = typeof window === "undefined" ? null : { search: window.location.search, hash: window.location.hash };
+
 function readParams(): URLSearchParams {
-  const params = new URLSearchParams(window.location.search);
-  new URLSearchParams(window.location.hash.replace(/^#/, "")).forEach((value, key) => params.set(key, value));
+  const params = new URLSearchParams(OPENED_WITH?.search ?? "");
+  new URLSearchParams((OPENED_WITH?.hash ?? "").replace(/^#/, "")).forEach((value, key) => params.set(key, value));
   return params;
 }
 
-/** The session the sign-in service returned: from the address, or already taken from it by the session library. */
-async function returnedTokens(params: URLSearchParams): Promise<SessionTokens | null> {
+/**
+ * Only a session delivered in this return's own address is ever handed to the app. A session this browser already
+ * had is never touched: a link that merely names a key must not be able to take or end someone's website session.
+ */
+function returnedTokens(params: URLSearchParams): SessionTokens | null {
   const access_token = params.get("access_token");
   const refresh_token = params.get("refresh_token");
-  if (access_token && refresh_token) return { access_token, refresh_token };
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data } = await supabase.auth.getSession();
-  return data.session ? { access_token: data.session.access_token, refresh_token: data.session.refresh_token } : null;
+  return access_token && refresh_token ? { access_token, refresh_token } : null;
 }
 
 /** The app owns this session from here on. Keeping a second copy in the browser would make the two sign each other out. */
@@ -56,14 +62,14 @@ function AuthCallback() {
     let cancelled = false;
     (async () => {
       const params = readParams();
-      const here = new URL(window.location.href);
+      const here = new URL(`${window.location.origin}/auth/callback${OPENED_WITH?.search ?? ""}${OPENED_WITH?.hash ?? ""}`);
       // The address must not keep the session once it has been read.
       window.history.replaceState(null, "", "/auth/callback");
 
       if (isNative()) {
         const { completeOAuthCallback } = await import("@/lib/capacitor");
         const next = await completeOAuthCallback(here, "/auth/callback");
-        window.location.replace(next);
+        window.location.replace(next ?? "/");
         return;
       }
 
@@ -80,7 +86,7 @@ function AuthCallback() {
         window.location.replace("/");
         return;
       }
-      const tokens = await returnedTokens(params);
+      const tokens = returnedTokens(params);
       if (!tokens) {
         if (!cancelled) setView({ step: "problem", message: "Sign-in did not finish. Go back to the app and try again." });
         return;
