@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Gavel, Package, Megaphone, Paintbrush, Radio, TrendingDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ensurePushSubscribed, pushSupported } from "@/lib/push";
+import { ensurePushSubscribed, pushAvailable } from "@/lib/push";
 
 type Prefs = {
   notify_on_live: boolean;
@@ -41,7 +41,7 @@ export function FollowNotificationPrefs({
       toast.error("That alert choice could not be saved. Please try again.");
       return;
     }
-    if (next[key] && pushSupported()) {
+    if (next[key] && pushAvailable()) {
       const r = await ensurePushSubscribed(userId);
       if (!r.ok) toast.error(r.reason || "Couldn't enable push");
     }

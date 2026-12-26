@@ -28,6 +28,26 @@ export function nativePlatform(): "ios" | "android" | "web" {
   return p === "ios" || p === "android" ? p : "web";
 }
 
+/** Names of the phone features this app build really registered (empty on the website). */
+export function registeredNativePlugins(): string[] {
+  if (typeof window === "undefined") return [];
+  const headers = (window as any).Capacitor?.PluginHeaders;
+  return Array.isArray(headers) ? headers.map((h: { name?: unknown }) => String(h?.name ?? "")).filter(Boolean) : [];
+}
+
+/**
+ * True when this app build contains the named phone feature. Calling a feature the build does not contain fails
+ * with "plugin is not implemented", so callers check first and take the path that works instead.
+ */
+export function nativePluginAvailable(name: string): boolean {
+  if (!isNative()) return false;
+  const cap = (window as any).Capacitor;
+  try {
+    if (typeof cap?.isPluginAvailable === "function" && cap.isPluginAvailable(name)) return true;
+  } catch { /* fall through to the registered list */ }
+  return registeredNativePlugins().includes(name);
+}
+
 const APP_LINK_HOSTS = new Set([
   "pullbidlive.com",
   "www.pullbidlive.com",
@@ -43,47 +63,34 @@ function paramsFromCallback(url: URL) {
   return params;
 }
 
-function safeCallbackReturnTo(raw: string) {
-  try {
-    const url = new URL(raw, window.location.origin);
-    if (url.origin !== window.location.origin) return "/";
-    return url.pathname + url.search + url.hash;
-  } catch {
-    return raw.startsWith("/") ? raw : "/";
-  }
-}
-
-async function completeOAuthCallback(url: URL, fallbackPath: string) {
+/**
+ * Finish a browser sign-in that was handed back to the app. Only a return that matches this app's own pending
+ * request is accepted (see nativeOAuthReturn.ts); anything else is ignored and nobody is signed in.
+ */
+export async function completeOAuthCallback(url: URL, fallbackPath: string): Promise<string> {
   const params = paramsFromCallback(url);
-  const accessToken = params.get("access_token");
-  const refreshToken = params.get("refresh_token");
-  const returnTo = safeCallbackReturnTo(params.get("returnTo") || fallbackPath || "/");
+  const { NATIVE_OAUTH_STATE_KEY, readPendingNativeOAuth, resolveNativeReturn } = await import("@/lib/nativeOAuthReturn");
+  const outcome = await resolveNativeReturn(params, readPendingNativeOAuth(window.localStorage));
   authDiagnostic("auth-deeplink", "OAuth callback parsed", {
     path: fallbackPath,
-    returnTo,
-    hasAccessToken: !!accessToken,
-    hasRefreshToken: !!refreshToken,
-    error: params.get("error") || undefined,
-    state: params.get("state") || undefined,
+    outcome: outcome.status,
+    reason: outcome.status === "ignored" ? outcome.reason : undefined,
+    sealed: params.has("p"),
   });
-  if (accessToken && refreshToken) {
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { clearNativeOAuthState, readNativeOAuthState } = await import("@/lib/socialAuthFlow");
-    const expectedState = readNativeOAuthState()?.state;
-    const callbackState = params.get("state");
-    if (expectedState && callbackState && expectedState !== callbackState) {
-      authDiagnostic("auth-deeplink", "OAuth state mismatch", { expectedState, callbackState }, "error");
-      return returnTo;
-    }
-    const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-    if (error) {
-      authDiagnostic("auth-deeplink", "setSession failed", { error: error.message }, "error");
-      return returnTo;
-    }
-    clearNativeOAuthState();
-    authDiagnostic("auth-deeplink", "authentication completion confirmed", { returnTo });
+  if (outcome.status === "ignored") return "/auth";
+  window.localStorage.removeItem(NATIVE_OAUTH_STATE_KEY);
+  if (outcome.status === "failed") {
+    authDiagnostic("auth-deeplink", "provider reported an error", { error: outcome.message }, "warn");
+    return "/auth";
   }
-  return returnTo;
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { error } = await supabase.auth.setSession(outcome.tokens);
+  if (error) {
+    authDiagnostic("auth-deeplink", "setSession failed", { error: error.message }, "error");
+    return "/auth";
+  }
+  authDiagnostic("auth-deeplink", "authentication completion confirmed", { returnTo: outcome.returnTo });
+  return outcome.returnTo;
 }
 
 async function routeNativeUrl(rawUrl?: string | null) {
@@ -185,6 +192,14 @@ export async function initCapacitor(): Promise<void> {
     });
   } catch (e) {
     console.warn("[capacitor] app listener failed", e);
+  }
+
+  // Downloads and "save" buttons go to the phone's share sheet; the web view cannot download on its own.
+  try {
+    const [{ installNativeDownloads }, { toast }] = await Promise.all([import("@/lib/nativeFiles"), import("sonner")]);
+    installNativeDownloads((message) => toast.error(message));
+  } catch (e) {
+    console.warn("[capacitor] download handling failed", e);
   }
 
   // Deep-link when a native push notification is tapped. The payload's

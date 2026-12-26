@@ -2065,3 +2065,13 @@ Built in preview, not published. Real-device tests are still open.
 Evidence: Dec 26 2026, local disposable database 232/232; preview signed in as the Owner, desktop 1280×1800 and phone 390×844, six limits exactly read back after reload, editable controls and emergency pause enabled without note. Five focused test files, 83/83 passed (including actual card-fee identity, funding before placing/payment, and late pause). Independent review: clean, 0 critical/high. Shared database: 0293 applied identical to candidate, two controls/two private cost columns confirmed; initial limits saved with Owner-attributed history and verified. No supplier order/payment or publication. Existing old orders without other-cost snapshots fail closed into exceptions rather than estimate fees. Live end-to-end and actual supplier payment are blocked, not passed. External supplier spend: $0.
 
 Credit cost recorded during this request: 15.80 credits so far (not a final bill); 0.16 covered by daily free allowance. No supplier spending or external purchase was made by these checks.
+
+## Android app build (Dec 26 2026)
+- [x] Website no longer asks the app for a sign-in feature the installed build lacks; Google/Apple continue in the phone's browser and return to the app through a sealed handoff. In preview, not published.
+- [x] Apple offered on website, iPhone and Android (browser-based on Android); passkey wording follows the device.
+- [x] Codemagic Android recipe: feature check on the project and the built files, passkey support in the web view, signed .apk artifact, signing fingerprints printed.
+- [x] Downloads, exports and label printing inside the app go through the phone's share sheet (needs the new build); notification switches show inside the app.
+- [x] Live room (Auction and Flex, host and viewer) sits inside the status bar, cutout and side bars; Back and show-switch buttons are 44px. Checked with simulated insets, not on a physical phone.
+- [ ] Owner: run a new Codemagic Android build after publishing; then confirm on the BLU phone (Google, Apple, passkey, label print, Back button).
+- [ ] Owner: for a copy installed straight from Codemagic, send the SHA-1/SHA-256 the build log prints, or install through Google Play testing, so Google's built-in sheet, app links and passkeys can be trusted for that copy.
+- [ ] Not individually audited for screen-edge spacing: every remaining full-screen overlay outside live rooms, stories, calls and the phone-camera page.

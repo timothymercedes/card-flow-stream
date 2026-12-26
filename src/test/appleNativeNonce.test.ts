@@ -9,7 +9,7 @@ let platform: "ios" | "android" = "ios";
 vi.mock("@capgo/capacitor-social-login", () => ({ SocialLogin: { initialize, login } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signInWithIdToken } } }));
 vi.mock("@/lib/authDiagnostics", () => ({ authDiagnostic: vi.fn() }));
-vi.mock("@/lib/capacitor", () => ({ isNative: () => true, nativePlatform: () => platform }));
+vi.mock("@/lib/capacitor", () => ({ isNative: () => true, nativePlatform: () => platform, nativePluginAvailable: () => true, registeredNativePlugins: () => ["SocialLogin"] }));
 vi.mock("@/lib/nativeAuthConfig.functions", () => ({
   getNativeAuthRuntimeConfig: async () => ({
     googleWebClientId: "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com",
@@ -38,10 +38,11 @@ describe("native sign-in nonce", () => {
     });
   }
 
-  it("apple on Android also sends the raw nonce", async () => {
+  it("apple on Android never opens the built-in sheet; it runs in the browser instead", async () => {
     platform = "android";
     const { nativeSignIn } = await import("@/lib/nativeAuth");
-    await nativeSignIn("apple");
-    expect(sha256(signInWithIdToken.mock.calls[0]![0].nonce!)).toBe(login.mock.calls[0]![0].options.nonce);
+    expect(await nativeSignIn("apple")).toBe(false);
+    expect(login).not.toHaveBeenCalled();
+    expect(signInWithIdToken).not.toHaveBeenCalled();
   });
 });

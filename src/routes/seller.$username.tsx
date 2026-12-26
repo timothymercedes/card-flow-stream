@@ -14,7 +14,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyMessageRequestFn } from "@/lib/commNotify.functions";
-import { ensurePushSubscribed, pushSupported } from "@/lib/push";
+import { ensurePushSubscribed, pushAvailable } from "@/lib/push";
 import { getListingPriceDisplay, isPublicListingVisible } from "@/lib/listingDisplay";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { SellerTrustBadges } from "@/components/SellerTrustBadges";
@@ -158,7 +158,7 @@ function StoreContent() {
       setIsFollowing(true);
       setFollowPrefs({ notify_on_live: true, notify_new_listing: true, notify_auction_start: true, notify_promotions: true, notify_price_drop: true, notify_store_update: true });
       setFollowers((c) => c + 1);
-      if (pushSupported()) {
+      if (pushAvailable()) {
         ensurePushSubscribed(user.id).then((r) => {
           if (r.ok) toast.success(`You'll get a ping when @${seller.username} goes live`);
         }).catch(() => {});

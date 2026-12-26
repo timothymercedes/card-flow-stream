@@ -80,7 +80,7 @@ export function IncomingCalls({ rings, serverOffset, onExpire }: { rings: Ring[]
     return () => window.clearInterval(timer);
   }, [onExpire, rings, serverOffset]);
   if (!shown.length) return null;
-  return <div className="pointer-events-none fixed inset-x-0 top-0 z-[210] flex flex-col items-center gap-2 p-3" role="region" aria-label={tx('Incoming calls')}>
+  return <div className="pointer-events-none fixed inset-x-0 top-0 z-[210] flex flex-col items-center gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]" role="region" aria-label={tx('Incoming calls')}>
     {shown.map(ring => {
       const who = `@${ring.caller_username ?? 'member'}`;
       const kind = ring.my_status === 'joined' ? tx('You have a call in progress')

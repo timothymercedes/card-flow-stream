@@ -373,8 +373,16 @@ workflows:
 
       - name: Add Android platform & sync
         script: |
-          bunx cap add android || true
+          # A failed "add" must stop the build: continuing produced apps without their phone features.
+          if [ ! -d android ]; then bunx cap add android; fi
           bunx cap sync android
+          # Every phone feature the website calls must be wired into the app, or the site shows
+          # "<Feature> plugin is not implemented on android" on the phone.
+          node scripts/verify-android-plugins.mjs project android
+      - name: Enable passkeys in the app's web view
+        script: |
+          node scripts/patch-android-main-activity.mjs android
+          node scripts/patch-android-main-activity.mjs android --check
       - name: Generate launcher icons & splash from branding/native
         script: |
           bunx @capacitor/assets generate \
@@ -496,6 +504,11 @@ workflows:
           require_env CM_KEY_PASSWORD
           test -f "$CM_KEYSTORE_PATH"
           echo "Using Codemagic Android signing identity: $CM_KEY_ALIAS"
+          # Public fingerprints of the key that signs THIS build (not secret). An .apk installed straight from this
+          # build is signed with this key, not Google Play's. For such a copy, Google sign-in inside the app needs
+          # the SHA-1 on an Android client in Google Cloud, and returning from the browser plus passkeys need the
+          # SHA-256 in /.well-known/assetlinks.json. Copies installed from Google Play use Play's own key instead.
+          keytool -list -v -keystore "$CM_KEYSTORE_PATH" -storepass "$CM_KEYSTORE_PASSWORD" -alias "$CM_KEY_ALIAS" 2>/dev/null | grep -E "SHA1:|SHA256:" || echo "Could not read the signing fingerprints."
 
       - name: Set version code from build number
         script: |
@@ -505,14 +518,24 @@ workflows:
         script: |
           cd android
           chmod +x ./gradlew
-          ./gradlew bundleRelease \
+          # bundleRelease = the .aab for Google Play; assembleRelease = a signed .apk that installs directly on a
+          # phone for testing.
+          ./gradlew bundleRelease assembleRelease \
             --init-script ../android-config/java17.init.gradle \
             -Pandroid.injected.signing.store.file="$CM_KEYSTORE_PATH" \
             -Pandroid.injected.signing.store.password="$CM_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$CM_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$CM_KEY_PASSWORD"
+      - name: Verify the built app contains every phone feature
+        script: |
+          # Inspects the files that ship, so a build missing a feature is never handed out.
+          AAB="$(ls android/app/build/outputs/bundle/release/*.aab | head -1)"
+          node scripts/verify-android-plugins.mjs bundle "$AAB"
+          APK="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          node scripts/verify-android-plugins.mjs bundle "$APK"
     artifacts:
       - android/app/build/outputs/**/*.aab
+      - android/app/build/outputs/**/*.apk
       - android/app/build/outputs/**/mapping.txt
     # Publishing to Google Play is disabled until GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
     # is configured in the google_play_credentials group. Re-enable by adding:

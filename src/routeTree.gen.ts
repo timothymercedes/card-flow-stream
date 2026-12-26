@@ -101,6 +101,7 @@ import { Route as ApiPageWallpaperRouteImport } from './routes/api/page-wallpape
 import { Route as ApiPrivateFlexPlaybackRouteImport } from './routes/api/private-flex-playback'
 import { Route as ApiSecureMediaRouteImport } from './routes/api/secure-media'
 import { Route as ApiStorageMediaRouteImport } from './routes/api/storage-media'
+import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as BazaarIndexRouteImport } from './routes/bazaar.index'
 import { Route as BazaarApplyRouteImport } from './routes/bazaar.apply'
 import { Route as BazaarCartRouteImport } from './routes/bazaar.cart'
@@ -677,6 +678,11 @@ const ApiSecureMediaRoute = ApiSecureMediaRouteImport.update({
 const ApiStorageMediaRoute = ApiStorageMediaRouteImport.update({
   id: '/api/storage-media',
   path: '/api/storage-media',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth_/callback',
+  path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BazaarIndexRoute = BazaarIndexRouteImport.update({
@@ -1375,6 +1381,7 @@ export interface FileRoutesByFullPath {
   '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/api/storage-media': typeof ApiStorageMediaRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1581,6 +1588,7 @@ export interface FileRoutesByTo {
   '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/api/storage-media': typeof ApiStorageMediaRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -1790,6 +1798,7 @@ export interface FileRoutesById {
   '/api/private-flex-playback': typeof ApiPrivateFlexPlaybackRoute
   '/api/secure-media': typeof ApiSecureMediaRoute
   '/api/storage-media': typeof ApiStorageMediaRoute
+  '/auth_/callback': typeof AuthCallbackRoute
   '/bazaar/apply': typeof BazaarApplyRoute
   '/bazaar/cart': typeof BazaarCartRoute
   '/bazaar/checkout': typeof BazaarCheckoutRoute
@@ -2000,6 +2009,7 @@ export interface FileRouteTypes {
     | '/api/private-flex-playback'
     | '/api/secure-media'
     | '/api/storage-media'
+    | '/auth/callback'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -2206,6 +2216,7 @@ export interface FileRouteTypes {
     | '/api/private-flex-playback'
     | '/api/secure-media'
     | '/api/storage-media'
+    | '/auth/callback'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -2414,6 +2425,7 @@ export interface FileRouteTypes {
     | '/api/private-flex-playback'
     | '/api/secure-media'
     | '/api/storage-media'
+    | '/auth_/callback'
     | '/bazaar/apply'
     | '/bazaar/cart'
     | '/bazaar/checkout'
@@ -2600,6 +2612,7 @@ export interface RootRouteChildren {
   ApiPrivateFlexPlaybackRoute: typeof ApiPrivateFlexPlaybackRoute
   ApiSecureMediaRoute: typeof ApiSecureMediaRoute
   ApiStorageMediaRoute: typeof ApiStorageMediaRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   BazaarApplyRoute: typeof BazaarApplyRoute
   BazaarCartRoute: typeof BazaarCartRoute
   BazaarCheckoutRoute: typeof BazaarCheckoutRoute
@@ -3352,6 +3365,13 @@ declare module '@tanstack/react-router' {
       path: '/api/storage-media'
       fullPath: '/api/storage-media'
       preLoaderRoute: typeof ApiStorageMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth_/callback': {
+      id: '/auth_/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bazaar/': {
@@ -4332,6 +4352,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPrivateFlexPlaybackRoute: ApiPrivateFlexPlaybackRoute,
   ApiSecureMediaRoute: ApiSecureMediaRoute,
   ApiStorageMediaRoute: ApiStorageMediaRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   BazaarApplyRoute: BazaarApplyRoute,
   BazaarCartRoute: BazaarCartRoute,
   BazaarCheckoutRoute: BazaarCheckoutRoute,

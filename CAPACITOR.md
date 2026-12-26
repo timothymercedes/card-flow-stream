@@ -190,3 +190,29 @@ Wire the native FCM/APNs token into the same `push_subscriptions` table.
 - Stripe Connect onboarding uses an in-app browser (`@capacitor/browser`
   is **not** required — Stripe handles its own redirect).
 - Live streaming uses Cloudflare Calls (WebRTC) — works natively on iOS 14.5+ / Android 7+.
+
+## Android app: sign-in, files and build checks (Dec 26 2026)
+
+The app is a shell around https://pullbidlive.com, so most fixes reach phones when the website is published. A
+**new Codemagic build** is needed only when the shell itself changes (a feature is added, a permission or the
+Android project is patched).
+
+- **Feature check.** `scripts/verify-android-plugins.mjs` runs after `cap sync android` and again on the built
+  `.aab`/`.apk`. A build that lacks a feature the website calls (the cause of "SocialLogin plugin is not
+  implemented on android") stops instead of shipping. Add every new plugin to its `REQUIRED` list.
+- **Website side.** Code calls a phone feature only after `nativePluginAvailable(name)` (src/lib/capacitor.ts).
+  The sign-in screen's diagnostic panel inside the app lists the features the installed build really has.
+- **Google.** Built-in account sheet when the build has it; otherwise the phone's browser, returning to the app.
+  The sheet needs an **Android** OAuth client in the same Google Cloud project as the Web client, with package
+  `com.pullbidlive.app` and the SHA-1 of the key that signed the installed copy (Google Play's app-signing key
+  for Play installs; the upload key for an `.apk` installed straight from Codemagic).
+- **Apple.** Browser-based on Android: `/~oauth/initiate` → Apple → `https://pullbidlive.com/auth/callback`.
+- **Returning from the browser.** `/auth/callback` seals the session to the one-time key the app sent and reopens
+  the app with `intent://…;package=com.pullbidlive.app` (src/lib/nativeOAuthReturn.ts). App Links for
+  pullbidlive.com also work when the installed copy's SHA-256 is in `/.well-known/assetlinks.json`.
+- **Passkeys.** `scripts/patch-android-main-activity.mjs` switches passkeys on in the web view. They also need
+  the installed copy's SHA-256 in assetlinks.json (`get_login_creds`).
+- **Files.** Downloads, exports and label printing go through `@capacitor/filesystem` + `@capacitor/share`
+  (src/lib/nativeFiles.ts): the phone's share sheet offers Print and Save. The web view cannot download by itself.
+- **Signing fingerprints.** The "Verify Android signing identity" step prints the SHA-1 and SHA-256 of the build key.
+- **Direct install.** Each build now also produces a signed `.apk` artifact for installing on a test phone.

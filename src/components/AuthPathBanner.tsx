@@ -49,12 +49,12 @@ export function AuthPathBanner() {
       </div>
       <Row label="Google" native={info.google.native} path={info.google.path} />
       <Row label="Apple" native={info.apple.native} path={info.apple.path} />
-      {!(info.google.native && info.apple.native) && (
-        <p className="mt-1.5 text-amber-500">
-          Missing client IDs — IDs present: web {info.ids.googleWeb ? "✓" : "✗"} · ios{" "}
-          {info.ids.googleIos ? "✓" : "✗"} · apple {info.ids.appleServices ? "✓" : "✗"}
+      {info.native && (
+        <p className={info.signInFeatureInBuild ? "mt-1.5 text-muted-foreground" : "mt-1.5 text-amber-500"}>
+          Sign-in feature in this app build: {info.signInFeatureInBuild ? "yes" : "NO — Google and Apple continue in the browser; a new app build is needed for the built-in sheet"}
         </p>
       )}
+      {info.native && <p className="mt-1 break-words text-muted-foreground">App features found ({info.features.length}): {info.features.join(", ") || "none"}</p>}
       <p className="mt-1 text-muted-foreground">
         rev {info.rev} · sources: web {info.sources.googleWebClientId} · ios {info.sources.googleIosClientId} · apple {info.sources.appleServicesId}
       </p>

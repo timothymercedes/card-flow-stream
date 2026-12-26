@@ -22,6 +22,7 @@ export function LabelActions({ orderId, tradeId, compact = false }: { orderId?: 
     const r = await (kind === "print" ? openLabel(id, of) : downloadLabel(id, of)).catch(() => ({ ok: false as const, error: tx("Please try again.") }));
     setBusy(null);
     if (!r.ok) setNote({ bad: true, text: r.error });
+    else if (r.shared) setNote({ bad: false, text: tx("Choose Print or Save in the menu that opened.") });
     else if (kind === "print" && r.embedded) setNote({ bad: false, text: tx("This preview window cannot display a label, so it was sent to your downloads instead. To print it directly, open the site in its own tab.") });
     else if (kind === "print" && r.saved) setNote({ bad: false, text: tx("Your browser did not open a new tab, so the label was saved to this device instead.") });
     else if (kind === "download") setNote({ bad: false, text: tx("Label saved to this device.") });

@@ -1,6 +1,6 @@
 // Push subscribe/unsubscribe helpers — web (VAPID) + native (Capacitor APNs/FCM).
 import { supabase } from "@/integrations/supabase/client";
-import { isNative, nativePlatform } from "@/lib/capacitor";
+import { isNative, nativePlatform, nativePluginAvailable } from "@/lib/capacitor";
 import { NATIVE_PUSH_TIMEOUT_MS, nativePushEndpoint, resolveNativePushToken } from "@/lib/nativePushToken";
 import { registerIosPushToken } from "@/lib/push.functions";
 
@@ -19,6 +19,11 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export function pushSupported(): boolean {
   return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+/** Alerts can be switched on here: the phone app's own notifications, or web push in a browser that has it. */
+export function pushAvailable(): boolean {
+  return (isNative() && nativePluginAvailable("PushNotifications")) || pushSupported();
 }
 
 export type PushStatus = "granted" | "denied" | "default" | "unsupported";

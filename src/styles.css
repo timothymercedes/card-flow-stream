@@ -1557,6 +1557,19 @@ html.a11y-reduced-motion .promo-line:not(:first-child) { display: none; }
 }
 /* The live room is the whole visible screen; its bottom controls keep clear of the home indicator. */
 .live-room { height: var(--app-vvh, 100dvh); }
+/* Phones and tablets: the room sits inside the status bar, camera cutout and side system bars, so the Back button,
+   camera controls and menus are never under them (Auction Live and Flex Live, hosts and viewers, upright and
+   sideways). The bottom controls keep their own clearance from the gesture bar or three-button navigation. */
+@supports (padding: env(safe-area-inset-top)) {
+  .live-room {
+    margin-top: env(safe-area-inset-top);
+    margin-left: env(safe-area-inset-left);
+    height: calc(var(--app-vvh, 100dvh) - env(safe-area-inset-top));
+    width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  /* The top bar and bottom tab bar keep their contents out of the side cutout when the phone is sideways. */
+  .app-header, .pb-bottom-nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+}
 
 /* Sideways tab rows (ScrollStrip): the scrollbar stays visible and thin so the row is reachable without arrows too. */
 .scroll-strip-track { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 35%, transparent) transparent; }

@@ -241,7 +241,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
         </div>
 
         {/* progress */}
-        <div className="pointer-events-none absolute inset-x-2 top-2 z-20 flex gap-1">
+        <div className="pointer-events-none absolute inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex gap-1">
           {group.map((g, i) => (
             <div key={g.id} className="h-0.5 flex-1 overflow-hidden rounded bg-white/30">
               <div className="h-full bg-white" style={{ width: `${i < pos.index ? 100 : i === pos.index ? progress * 100 : 0}%` }} />
@@ -250,7 +250,7 @@ export function StoryViewer({ groups, start, onClose, onChanged, onSeen }: Props
         </div>
 
         {/* header */}
-        <div className="absolute inset-x-2 top-5 z-30 flex items-center gap-2">
+        <div className="absolute inset-x-2 top-[calc(max(0.5rem,env(safe-area-inset-top))+0.75rem)] z-30 flex items-center gap-2">
           <Link to="/@{$username}" params={{ username: s.username }} onClick={onClose} className={`flex items-center gap-2 p-1 pr-3 ${pill}`}>
             <span className="h-8 w-8 overflow-hidden rounded-full bg-muted">{s.avatar_url ? <StorageImage src={s.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs font-bold">{s.username[0]?.toUpperCase()}</span>}</span>
             <span className="text-left leading-tight"><span className="block text-sm font-bold">@{s.username}</span><span className="block text-[10px] opacity-75">{timeAgo(s.created_at)} · {pos.index + 1}/{group.length}{groups.length > 1 ? ` · ${groups.length - pos.group - 1} more` : ""}</span></span>

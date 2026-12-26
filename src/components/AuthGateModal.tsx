@@ -28,7 +28,6 @@ export function AuthGateModal({
 }) {
   // Lock body scroll while open
   const compact = typeof window !== "undefined" && /^\/(live|shows)\//.test(window.location.pathname);
-  // Apple is deferred for the web launch (Owner, Dec 17 2026); the iPhone app keeps it.
   const [appleOffered, setAppleOffered] = useState(false);
   useEffect(() => { setAppleOffered(appleSignInOffered(isNative() && nativePlatform() === "ios")); }, []);
   useEffect(() => {

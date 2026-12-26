@@ -32,7 +32,7 @@ const page = (to: string): SettingsTarget => ({ kind: "page", to });
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "personal", group: "account", label: "Personal information", summary: "Name, username, picture and bio.", words: ["profile", "name", "avatar", "email", "bio"], target: page("/profile") },
-  { key: "password", group: "account", label: "Password and authentication", summary: "Password, Face ID and passkey sign-in.", words: ["passkey", "face id", "login", "sign in", "touch id"], target: page("/profile") },
+  { key: "password", group: "account", label: "Password and authentication", summary: "Password and passkey sign-in (Face ID, fingerprint or screen lock).", words: ["passkey", "face id", "login", "sign in", "touch id", "fingerprint", "biometric"], target: page("/profile") },
   { key: "security", group: "account", label: "Account security", summary: "Account limits, holds and appeals.", words: ["limits", "appeal", "restriction", "hold"], target: page("/appeals") },
   { key: "privacy", group: "account", label: "Privacy", summary: "Who can see your lists and how your name appears.", words: ["visibility", "followers", "username", "lists", "hide"], target: section("privacy") },
   { key: "devices", group: "account", label: "Devices and active sessions", summary: "See where your account is signed in.", words: ["device", "session", "logged in", "phone", "computer"], target: section("sessions") },

@@ -2840,6 +2840,9 @@ function LiveDetail() {
   const focusTile = view.mode === "seller" ? null : viewerCameras.find((t) => t.key === view.main) ?? null;
   const secondTile = view.mode === "split" || view.mode === "pip" ? viewerCameras.find((t) => t.key === view.second) ?? null : null;
   const videoAreaRef = useRef<HTMLDivElement>(null);
+  // The room's own frame: it sits inside the status bar, camera cutout and system navigation, so every section is
+  // sized from this frame instead of the whole screen.
+  const roomRef = useRef<HTMLDivElement>(null);
   const [videoArea, setVideoArea] = useState({ w: 0, h: 0 });
   const [pictureSize, setPictureSize] = useState({ w: 1280, h: 720 });
   const [viewportH, setViewportH] = useState(800);
@@ -2859,11 +2862,19 @@ function LiveDetail() {
   }, []);
   useEffect(() => { if (chatWidthPref) { try { window.localStorage.setItem("pb:live:chat-width", String(chatWidthPref)); } catch { /* private browsing */ } } }, [chatWidthPref]);
   useEffect(() => {
-    const measure = () => { setViewportH(window.innerHeight); setViewportW(window.innerWidth); };
+    const measure = () => {
+      const room = roomRef.current;
+      setViewportH(room && room.clientHeight > 0 ? room.clientHeight : window.innerHeight);
+      setViewportW(room && room.clientWidth > 0 ? room.clientWidth : window.innerWidth);
+    };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
+    window.addEventListener("orientationchange", measure);
+    const room = roomRef.current;
+    const observer = room && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (room && observer) observer.observe(room);
+    return () => { window.removeEventListener("resize", measure); window.removeEventListener("orientationchange", measure); observer?.disconnect(); };
+  }, [!!stream]);
   useEffect(() => {
     const el = videoAreaRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -4743,6 +4754,7 @@ function LiveDetail() {
   return (
     <div
       data-mobile-host={mobileHost ? "true" : undefined}
+      ref={roomRef}
       className="live-room relative h-dvh w-full overflow-hidden bg-black text-white"
       onTouchStart={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchStart}
       onTouchEnd={showHostCameraEditor && !hostCameraPanelCollapsed ? undefined : onTouchEnd}
@@ -5574,8 +5586,8 @@ function LiveDetail() {
       <div className={`absolute left-0 right-0 top-0 ${mobileHost ? "z-50" : "z-10"} flex items-center justify-between gap-1.5 p-2 sm:p-3`}>
 
         <div className="flex min-w-0 items-center gap-1.5">
-          <Link to="/live" onClick={() => liveSession.close()} className="shrink-0 rounded-full bg-black/50 p-2 backdrop-blur" aria-label="Back to live">
-            <ArrowLeft className="h-4 w-4" />
+          <Link to="/live" onClick={() => liveSession.close()} data-testid="live-back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/50 backdrop-blur" aria-label="Back to live">
+            <ArrowLeft className="h-5 w-5" />
           </Link>
           {isStaff && !hostFocus && stream.mode !== "show_off" && (
             <button
@@ -6134,13 +6146,13 @@ function LiveDetail() {
         <>
           <button
             onClick={() => swipeStream(-1)}
-            className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 p-2 backdrop-blur"
+            aria-label="Previous show" className="absolute left-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 backdrop-blur"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
           <button
             onClick={() => swipeStream(1)}
-            className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/40 p-2 backdrop-blur"
+            aria-label="Next show" className="absolute right-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 backdrop-blur"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

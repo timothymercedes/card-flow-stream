@@ -15,7 +15,7 @@
  *   VITE_APPLE_SERVICES_ID      – Apple "Services ID" (e.g. com.pullbidlive.signin)
  */
 import { supabase } from "@/integrations/supabase/client";
-import { isNative, nativePlatform } from "@/lib/capacitor";
+import { isNative, nativePlatform, nativePluginAvailable, registeredNativePlugins } from "@/lib/capacitor";
 import { authDiagnostic } from "@/lib/authDiagnostics";
 import { getNativeAuthRuntimeConfig } from "@/lib/nativeAuthConfig.functions";
 import { isValidGoogleClientId, validGoogleClientId } from "@/lib/googleClientId";
@@ -23,7 +23,7 @@ import { isValidGoogleClientId, validGoogleClientId } from "@/lib/googleClientId
 const BUILD_GOOGLE_WEB_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined;
 const BUILD_GOOGLE_IOS_CLIENT_ID = import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID as string | undefined;
 const BUILD_APPLE_SERVICES_ID = import.meta.env.VITE_APPLE_SERVICES_ID as string | undefined;
-const AUTH_DIAGNOSTIC_REV = "native-auth-runtime-config-2026-06-02";
+const AUTH_DIAGNOSTIC_REV = "native-auth-browser-return-2026-12-26";
 
 type NativeAuthRuntimeConfig = Awaited<ReturnType<typeof getNativeAuthRuntimeConfig>>;
 
@@ -64,7 +64,8 @@ function providerConfigured(provider: "google" | "apple", cfg = resolvedConfig()
       ? isValidGoogleClientId(cfg.googleWebClientId) && isValidGoogleClientId(cfg.googleIosClientId)
       : isValidGoogleClientId(cfg.googleWebClientId);
   }
-  if (provider === "apple") return platform === "ios" || present(cfg.appleServicesId);
+  // Apple's own sheet exists only on iPhone. On Android, Apple sign-in runs in the phone's browser.
+  if (provider === "apple") return platform === "ios";
   return false;
 }
 
@@ -100,20 +101,23 @@ export function describeAuthPaths() {
   const native = isNative();
   const platform = nativePlatform();
   const cfg = resolvedConfig();
-  const google = native && providerConfigured("google", cfg);
-  const apple = native && providerConfigured("apple", cfg);
+  const inBuild = nativePluginAvailable("SocialLogin");
+  const google = native && inBuild && providerConfigured("google", cfg);
+  const apple = native && inBuild && providerConfigured("apple", cfg);
   return {
     rev: AUTH_DIAGNOSTIC_REV,
     native,
     platform,
-    google: { native: google, path: google ? "native sheet" : native ? "browser fallback" : "browser OAuth" },
-    apple: { native: apple, path: apple ? "native sheet" : native ? "browser fallback" : "browser OAuth" },
+    google: { native: google, path: google ? "native sheet" : native ? "phone browser, then back to the app" : "browser OAuth" },
+    apple: { native: apple, path: apple ? "native sheet" : native ? "phone browser, then back to the app" : "browser OAuth" },
     ids: {
       googleWeb: present(cfg.googleWebClientId),
       googleIos: present(cfg.googleIosClientId),
       appleServices: present(cfg.appleServicesId),
     },
     sources: cfg.sources,
+    signInFeatureInBuild: inBuild,
+    features: registeredNativePlugins(),
   };
 }
 
@@ -132,11 +136,11 @@ async function ensureInit() {
           mode: "online",
         }
       : undefined,
-    apple: {
-      clientId: cfg.appleServicesId || "com.pullbidlive.app",
-      redirectUrl: cfg.appleServicesId ? "https://pullbidlive.com/auth" : "",
-      useBroadcastChannel: nativePlatform() === "android",
-    },
+    // Android rejects the whole start-up when given an Apple entry without a return address, which would
+    // also take Google down; Apple is handed over only on iPhone, where its sheet lives.
+    apple: nativePlatform() === "ios"
+      ? { clientId: cfg.appleServicesId || "com.pullbidlive.app", redirectUrl: cfg.appleServicesId ? "https://pullbidlive.com/auth" : "" }
+      : undefined,
   });
   initialized = true;
 }
@@ -206,7 +210,7 @@ export async function nativeSignIn(provider: "google" | "apple"): Promise<boolea
     options:
       provider === "google"
         ? { scopes: ["email", "profile"], nonce: hashedNonce, style: "bottom", filterByAuthorizedAccounts: false, autoSelectEnabled: false, forcePrompt: true }
-        : { scopes: ["email", "name"], nonce: hashedNonce, useBroadcastChannel: nativePlatform() === "android" },
+        : { scopes: ["email", "name"], nonce: hashedNonce },
   } as any);
 
 

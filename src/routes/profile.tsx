@@ -6,6 +6,8 @@ import { managedStorageUpload, queueProfilePicture } from "@/lib/uploadTasks";
 import { prepareProfileImage } from "@/lib/profileImagePrepare";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { isNative, nativePlatform } from "@/lib/capacitor";
+import { deviceKind, passkeyUnavailableMessage, passkeyWording, type DeviceKind } from "@/lib/passkeyWording";
 import { AppShell } from "@/components/AppShell";
 import { Paintbrush, LogOut, Radio, Tag, Package, Store as StoreIcon, ShieldCheck, Upload, Fingerprint, Phone, CheckCircle2, Bell, BellOff, Banknote, Star, ExternalLink, MessageSquare, LifeBuoy, User, Lock } from "lucide-react";
 import { SignOutDialog } from "@/components/SignOutDialog";
@@ -13,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { startRegistration } from "@simplewebauthn/browser";
 import { startPasskeyRegistration, finishPasskeyRegistration } from "@/lib/passkeys.functions";
-import { ensurePushSubscribed, disablePush, pushSupported } from "@/lib/push";
+import { ensurePushSubscribed, disablePush, getPushStatus, pushAvailable, pushSupported } from "@/lib/push";
 import { AgreementModal } from "@/components/AgreementModal";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
 import { LiveNowPill } from "@/components/ReturnToLiveBadge";
@@ -56,6 +58,9 @@ function Badge({ status, label }: { status: string; label: string }) {
 
 function AccountProfile() {
   const [acct, setAcct] = useState<"overview" | "profile" | "selling" | "purchases" | "security" | "help">("overview");
+  const [passkeyDevice, setPasskeyDevice] = useState<DeviceKind>("other");
+  useEffect(() => { setPasskeyDevice(deviceKind(navigator.userAgent, nativePlatform(), navigator.maxTouchPoints)); }, []);
+  const passkeyText = passkeyWording(passkeyDevice);
   const { user, profile, signOut } = useAuth();
   const nav = useNavigate();
   const [p, setP] = useState<any>(null);
@@ -519,10 +524,11 @@ function AccountProfile() {
 
         {acct === "security" && (
         <section className="pb-panel p-5 ring-1 ring-border space-y-2">
-          <p className="flex items-center gap-2 text-sm font-bold"><Fingerprint className="h-4 w-4" /> Face ID / Passkey Login</p>
-          <p className="text-[11px] text-muted-foreground">Add a passkey on this device so you can sign in with Face ID, Touch ID, or Windows Hello — no password.</p>
+          <p className="flex items-center gap-2 text-sm font-bold"><Fingerprint className="h-4 w-4" /> {passkeyText.title}</p>
+          <p className="text-[11px] text-muted-foreground">{passkeyText.explain}</p>
           <button onClick={async () => {
             try {
+              if (!window.PublicKeyCredential) throw new Error(passkeyUnavailableMessage(passkeyDevice, isNative()));
               const { options, challengeKey } = await startPasskeyRegistration({ data: { username: p.username } });
               const att = await startRegistration({ optionsJSON: options });
               await finishPasskeyRegistration({ data: { response: att, challengeKey, label: navigator.userAgent.slice(0, 40) } });
@@ -746,6 +752,8 @@ function PushToggle({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
+    // Inside the phone app the phone's own permission decides; the website asks the browser.
+    if (isNative()) { void getPushStatus().then((status) => setEnabled(status === "granted")); return; }
     if (!pushSupported()) return;
     navigator.serviceWorker.getRegistration().then(async (reg) => {
       const sub = await reg?.pushManager.getSubscription();
@@ -767,7 +775,7 @@ function PushToggle({ userId }: { userId: string }) {
       }
     } finally { setBusy(false); }
   }
-  if (!pushSupported()) return null;
+  if (!pushAvailable()) return null;
   return (
     <button onClick={toggle} disabled={busy} className="flex w-full items-center gap-3 pb-panel p-4 text-left disabled:opacity-60">
       {enabled ? <Bell className="h-5 w-5 text-primary" /> : <BellOff className="h-5 w-5 text-muted-foreground" />}
