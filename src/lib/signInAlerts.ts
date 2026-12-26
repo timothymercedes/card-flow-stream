@@ -9,6 +9,7 @@ const ORDER = ["low", "medium", "high", "critical"];
 export const riskRank = (level: string) => Math.max(0, ORDER.indexOf(level));
 export const EVENT_LABEL: Record<string, string> = {
   new_device: "Sign-in from a device not seen before", new_device_new_country: "Sign-in from a new device in a new country", impossible_travel: "Sign-ins too far apart to travel between",
+  recognised_browser: "Known browser with a new device ID (recognised, no alert sent)",
 };
 export const eventLabel = (event: string) => EVENT_LABEL[event] ?? event.replace(/_/g, " ");
 

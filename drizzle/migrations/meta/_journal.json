@@ -2059,6 +2059,13 @@
       "when": 1798279218071,
       "tag": "0293_bazaar_fulfillment_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1798314244847,
+      "tag": "0294_test_order_notices",
+      "breakpoints": true
     }
   ]
 }

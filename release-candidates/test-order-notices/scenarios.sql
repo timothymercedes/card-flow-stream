@@ -1,0 +1,25 @@
+\set N 'select count(*)::text from notifications where body like '
+select t('a genuine order that is cancelled tells its buyer', $$update orders set status = 'cancelled' where id = '00000000-0000-0000-0000-000000000101' returning status$$, 'cancelled');
+select t('... exactly once, in the usual wording', $$select count(*)::text from notifications where user_id = '00000000-0000-0000-0000-0000000000b1' and body = 'Your order "Real 101" was cancelled'$$, '1');
+select t('a test fixture order is still cancelled', $$update orders set status = 'cancelled' where id = '00000000-0000-0000-0000-000000000201' returning status$$, 'cancelled');
+select t('... and sends nobody a notice', $$select count(*)::text from notifications where body like '%Sandbox regression 201%'$$, '0');
+select t('a genuine order that ships tells its buyer', $$update orders set status = 'shipped' where id = '00000000-0000-0000-0000-000000000102' returning status$$, 'shipped');
+select t('... once', $$select count(*)::text from notifications where type = 'order_shipped' and body like '%Real 102%'$$, '1');
+select t('a genuine order that is delivered tells its buyer', $$update orders set status = 'delivered' where id = '00000000-0000-0000-0000-000000000102' returning status$$, 'delivered');
+select t('... once', $$select count(*)::text from notifications where type = 'order_delivered' and body like '%Real 102%'$$, '1');
+select t('a test fixture that ships or is delivered sends nothing', $$update orders set status = 'shipped' where id = '00000000-0000-0000-0000-000000000202' returning (select count(*)::text from notifications where body like '%Sandbox regression 202%')$$, '0');
+select t('... after delivery too', $$update orders set status = 'delivered' where id = '00000000-0000-0000-0000-000000000202' returning status$$, 'delivered');
+select t('... still nothing', $$select count(*)::text from notifications where body like '%Sandbox regression 202%'$$, '0');
+select t('a genuine order that is packed tells its buyer', $$update orders set prep_status = 'packed' where id = '00000000-0000-0000-0000-000000000103' returning prep_status$$, 'packed');
+select t('... once', $$select count(*)::text from notifications where type = 'order_packed' and body like '%Real 103%'$$, '1');
+select t('a test fixture that is packed sends nothing', $$update orders set prep_status = 'packed' where id = '00000000-0000-0000-0000-000000000203' returning prep_status$$, 'packed');
+select t('... nothing', $$select count(*)::text from notifications where body like '%Sandbox regression 203%'$$, '0');
+select t('the unpaid check closes both old unpaid orders', $$select public.reconcile_stale_payments()::text$$, '2');
+select t('... the test fixture is marked unpaid like any order', $$select payment_status from orders where id = '00000000-0000-0000-0000-000000000204'$$, 'failed');
+select t('... the genuine buyer is told once', $$select count(*)::text from notifications where type = 'payment_failed' and body like '%Real 104%'$$, '1');
+select t('... the test fixture tells nobody', $$select count(*)::text from notifications where body like '%Sandbox regression 204%'$$, '0');
+select t('running the unpaid check again repeats nothing', $$select public.reconcile_stale_payments()::text || '/' || (select count(*) from notifications where type = 'payment_failed')$$, '0/1');
+select t('an order on a show is never treated as a fixture, even on one account', $$update orders set status = 'cancelled' where id = '00000000-0000-0000-0000-000000000301' returning (select count(*)::text from notifications where body like '%Show item 301%')$$, '0');
+select t('... its notice is sent', $$select count(*)::text from notifications where body = 'Your order "Show item 301" was cancelled'$$, '1');
+select t('no notice of any kind names a test fixture', $$select count(*)::text from notifications where body like '%Sandbox regression%'$$, '0');
+select t('every order record is still there', $$select count(*)::text from orders$$, '9');

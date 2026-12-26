@@ -3,7 +3,8 @@
 Requires a managed browser session (lovable auth-session --json --self),
 the linked sandbox gateway credentials, webhook secret, and BETA_PASSWORD
 when beta access is enabled. Uses localhost only, never live credentials.
-Temporary unpaid orders are deleted in finally; no payout requests are created.
+Temporary unpaid orders are deleted in finally, and fixtures left by an interrupted run are removed at the
+start of the next one; the database sends no notices for them (migration 0294). No payout requests are created.
 Evidence stays under /tmp/browser/marketplace-payment-e2e.
 """
 import asyncio
@@ -228,6 +229,17 @@ async def main():
             }""")
             assert blocked and await balances(page, user_id) == before, "Preview withdrawal was not blocked"
             print("PASS preview withdrawal: rejected, no payout request or balance changes")
+            # A run that stopped early must never leave a fixture on the account: remove this account's own
+            # unpaid fixtures (own buyer and seller, fixture title) before creating new ones.
+            swept = await page.evaluate("""async user => {
+              const {supabase}=await import('/src/integrations/supabase/client.ts');
+              const r=await supabase.from('orders').delete().eq('buyer_id',user).eq('seller_id',user)
+                .like('title','Sandbox regression %').is('listing_id',null).is('stream_id',null)
+                .in('payment_status',['awaiting_payment','failed']).is('paid_at',null).select('id');
+              if(r.error) throw new Error(r.error.message); return r.data.length;
+            }""", user_id)
+            if swept:
+                print(f"Removed {swept} fixture(s) left by an earlier run")
             for outcome in ["decline", "success"]:
                 await run_case(page, user_id, outcome)
         finally:

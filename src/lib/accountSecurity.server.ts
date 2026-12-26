@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
 import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
-import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, isRelatedSession, isUnfamiliarDevice, loginAlertBody, shouldAnnounce } from "./loginAlert";
+import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, RECOGNISED_EVENT, RECOGNISED_NOTE, SIGNAL_INTERVAL_MS, browserFamily, loginAlertBody, signInVerdict } from "./loginAlert";
 import { promoDeliveryProgress, promoDisplayStatus, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
 const db = supabaseAdmin as any;
@@ -51,40 +51,55 @@ async function alertOwnersOfStaffLogin(userId: string, what: string) {
 /** Record one session signal (at most every 6h per device) and raise review flags. Never restricts anyone. */
 export async function recordSessionSignal(s: SignalInput) {
   const device_hash = protectId("device", s.deviceId);
-  const since6h = new Date(Date.now() - 6 * 3_600_000).toISOString();
-  const [{ data: recent }, { data: prior }] = await Promise.all([
-    db.from("account_security_signals").select("id").eq("user_id", s.userId).eq("device_hash", device_hash).gte("created_at", since6h).limit(1),
-    db.from("account_security_signals").select("device_hash,ua_hash,network_hash,country,lat,lon,created_at").eq("user_id", s.userId).order("created_at", { ascending: false }).limit(200),
-  ]);
-  if (recent?.length) return { recorded: false };
-
+  const since6h = new Date(Date.now() - SIGNAL_INTERVAL_MS).toISOString();
   const ip_hash = s.ip ? protectId("ip", s.ip) : null;
   const network_hash = s.ip ? protectId("net", networkOf(s.ip)) : null;
-  const now = new Date().toISOString();
-  const ua_hash = s.userAgent ? protectId("ua", s.userAgent) : null;
-  await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon });
+  const family = browserFamily(s.userAgent);
+  // Records written before browsers were grouped by kind hold the full browser description; both are looked up.
+  const legacyUa = s.userAgent ? protectId("ua", s.userAgent) : null;
+  const ua_hash = family ? protectId("uaf", family) : legacyUa;
+  const uaKeys = [ua_hash, legacyUa].filter((k): k is string => !!k);
+  const signals = () => db.from("account_security_signals").select("id").eq("user_id", s.userId);
+  const onNetwork = (q: any) => (network_hash ? q.eq("network_hash", network_hash) : q.is("network_hash", null));
+  // Each question is asked of the account's whole history, never of a recent window: a busy account's older
+  // devices used to fall outside the last 200 records and were announced as new again.
+  const [recent, any, device, browser, country, located] = await Promise.all([
+    signals().eq("device_hash", device_hash).gte("created_at", since6h).limit(1),
+    signals().limit(1),
+    signals().eq("device_hash", device_hash).limit(1),
+    uaKeys.length ? onNetwork(signals().in("ua_hash", uaKeys)).limit(1) : Promise.resolve({ data: [], error: null }),
+    s.country ? signals().eq("country", s.country).limit(1) : Promise.resolve({ data: [], error: null }),
+    db.from("account_security_signals").select("country,lat,lon,created_at").eq("user_id", s.userId).not("lat", "is", null).not("lon", "is", null).order("created_at", { ascending: false }).limit(1),
+  ]);
+  if (recent.error) throw new Error("signal_history_unreadable");
+  if (recent.data?.length) return { recorded: false };
 
-  const history = (prior ?? []) as { device_hash: string | null; ua_hash: string | null; network_hash: string | null; country: string | null; lat: number | null; lon: number | null; created_at: string }[];
-  if (isUnfamiliarDevice(history, device_hash)) {
-    const newCountry = !!s.country && !history.some((h) => h.country === s.country);
-    // The same kind of browser on the same network as before (a private window, cleared storage, a test browser).
-    // The alert is always recorded with its own time; only the repeated announcement is held to once a day.
-    const related = isRelatedSession(history, ua_hash, network_hash);
+  const now = new Date().toISOString();
+  const added = await db.from("account_security_signals").insert({ user_id: s.userId, device_hash, ua_hash, ip_hash, network_hash, country: s.country, lat: s.lat, lon: s.lon }).select("id").single();
+  if (added.error) throw new Error("signal_not_recorded");
+  // Two tabs opening together both get here; only the first record of this device in the window is judged.
+  const first = await db.from("account_security_signals").select("id").eq("user_id", s.userId).eq("device_hash", device_hash).gte("created_at", since6h).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1);
+  if (first.error || first.data?.[0]?.id !== added.data.id) return { recorded: true };
+
+  // A history that could not be read is "unknown": the sign-in is recorded, and nobody is told a device is new on a guess.
+  if (any.error || device.error || browser.error || country.error) {
+    console.error("sign-in history unreadable; no alert decided", s.userId);
+  } else {
+    const newCountry = !!s.country && !country.data?.length;
+    const verdict = signInVerdict({ hasHistory: !!any.data?.length, deviceKnown: !!device.data?.length, browserKnownOnNetwork: !!browser.data?.length, newCountry });
     const session = sessionKey(ua_hash, network_hash);
-    let announcedInLastDay = false;
-    if (related && session) {
-      const { data: told } = await db.from("security_events").select("id").eq("user_id", s.userId).gte("created_at", new Date(Date.now() - 86_400_000).toISOString())
-        .contains("details", { session, announced: true }).limit(1);
-      announcedInLastDay = !!told?.length;
+    if (verdict === "unfamiliar") {
+      // Tell the member themselves; a failed notice never blocks the sign-in.
+      await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
+      await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country, session, related: false, announced: true });
+      await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
+    } else if (verdict === "recognised") {
+      // Kept in the history with its own time, already closed: it is not an alert and needs no review.
+      await db.from("security_events").insert({ user_id: s.userId, event: RECOGNISED_EVENT, risk_level: "low", status: "resolved", resolved_at: now, resolution_note: RECOGNISED_NOTE, details: { country: s.country, session, related: true, announced: false } });
     }
-    const announce = shouldAnnounce({ newCountry, related, announcedInLastDay });
-    // Tell the member themselves; a failed notice never blocks the sign-in.
-    if (announce) await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
-    await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country, session, related, announced: announce });
-    if (announce) await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
   }
-  const lastLocated = history.find((h) => h.lat != null && h.lon != null);
-  if (lastLocated && s.lat != null && s.lon != null && isImpossibleTravel({ lat: lastLocated.lat!, lon: lastLocated.lon!, at: lastLocated.created_at }, { lat: s.lat, lon: s.lon, at: now })) {
+  const lastLocated = (located.data ?? [])[0] as { country: string | null; lat: number; lon: number; created_at: string } | undefined;
+  if (lastLocated && s.lat != null && s.lon != null && isImpossibleTravel({ lat: lastLocated.lat, lon: lastLocated.lon, at: lastLocated.created_at }, { lat: s.lat, lon: s.lon, at: now })) {
     await event(s.userId, "impossible_travel", "high", { from: lastLocated.country, to: s.country });
   }
   // Other accounts on the same device in the last 90 days → review only when evidence is strong enough.

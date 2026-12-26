@@ -1,0 +1,34 @@
+PASS   1  before the package: notify_order_status is exactly what runs on the shared database
+PASS   2  before the package: notify_buyer_on_prep_change is exactly what runs on the shared database
+PASS   3  before the package: reconcile_stale_payments is exactly what runs on the shared database
+PASS   4  a genuine order that is cancelled tells its buyer
+PASS   5  ... exactly once, in the usual wording
+PASS   6  a test fixture order is still cancelled
+PASS   7  ... and sends nobody a notice
+PASS   8  a genuine order that ships tells its buyer
+PASS   9  ... once
+PASS  10  a genuine order that is delivered tells its buyer
+PASS  11  ... once
+PASS  12  a test fixture that ships or is delivered sends nothing
+PASS  13  ... after delivery too
+PASS  14  ... still nothing
+PASS  15  a genuine order that is packed tells its buyer
+PASS  16  ... once
+PASS  17  a test fixture that is packed sends nothing
+PASS  18  ... nothing
+PASS  19  the unpaid check closes both old unpaid orders
+PASS  20  ... the test fixture is marked unpaid like any order
+PASS  21  ... the genuine buyer is told once
+PASS  22  ... the test fixture tells nobody
+PASS  23  running the unpaid check again repeats nothing
+PASS  24  an order on a show is never treated as a fixture, even on one account
+PASS  25  ... its notice is sent
+PASS  26  no notice of any kind names a test fixture
+PASS  27  every order record is still there
+PASS  28  after the undo: notify_order_status is exactly what runs on the shared database
+PASS  29  after the undo: notify_buyer_on_prep_change is exactly what runs on the shared database
+PASS  30  after the undo: reconcile_stale_payments is exactly what runs on the shared database
+PASS  31  after the undo a fixture can be reopened
+PASS  32  ... and cancelling it sends the notice again, so the undo really restores the old rule
+PASS  33  ... one notice
+ALL 33 CHECKS PASSED

@@ -1,0 +1,4 @@
+# md5(pg_get_functiondef(oid)) read from the shared database on Dec 26 2026 (read only).
+notify_order_status=c957f8defb18e99eedd21fb6c9007958
+notify_buyer_on_prep_change=f859730c258f685330449f550a0298a6
+reconcile_stale_payments=113b5050b6e4620917bf25b3cc97c13f
