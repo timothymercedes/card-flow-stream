@@ -3543,5 +3543,10 @@
   "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Genera la etiqueta de franqueo abajo. Si no se ofrece franqueo prepagado para este pedido, usa tu propio sello de USPS.",
   "Generating…": "Generando…",
   "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Este sobre es rígido o grueso, por lo que USPS añade su recargo por no ser mecanizable. Está incluido en este precio.",
-  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "Los datos de abajo se han rellenado con un sobre típico para este pedido. Corrige lo que no coincida con tu sobre terminado y cerrado."
+  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "Los datos de abajo se han rellenado con un sobre típico para este pedido. Corrige lo que no coincida con tu sobre terminado y cerrado.",
+  "Print label": "Imprimir etiqueta",
+  "Download label": "Descargar etiqueta",
+  "Opening the label…": "Abriendo la etiqueta…",
+  "Your browser did not open a new tab, so the label was saved to this device instead.": "Tu navegador no abrió una pestaña nueva, así que la etiqueta se guardó en este dispositivo.",
+  "Label saved to this device.": "Etiqueta guardada en este dispositivo."
 }

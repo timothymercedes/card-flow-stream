@@ -3934,5 +3934,10 @@
   "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "请在下方生成邮资标签。如果此订单不提供预付邮资，请使用您自己的 USPS 邮票。",
   "Generating…": "正在生成…",
   "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "此信封较硬或较厚，因此 USPS 会加收不可机器处理附加费。该费用已包含在此价格中。",
-  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "以下信息已按此订单的常见信封填写。如与您封好的信封不符，请更正。"
+  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "以下信息已按此订单的常见信封填写。如与您封好的信封不符，请更正。",
+  "Print label": "打印标签",
+  "Download label": "下载标签",
+  "Opening the label…": "正在打开标签…",
+  "Your browser did not open a new tab, so the label was saved to this device instead.": "您的浏览器没有打开新标签页，因此标签已保存到此设备。",
+  "Label saved to this device.": "标签已保存到此设备。"
 }

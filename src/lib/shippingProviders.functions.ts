@@ -54,6 +54,15 @@ export const buyEnvelopePostageFn = createServerFn({ method: "POST" }).middlewar
     return buyEnvelopePostage(supabaseAdmin, context.userId, data);
   });
 
+/** Which of the caller's own orders already have envelope postage printed, so the order's shipping steps show it. Reads only. */
+export const envelopePostagePrintedFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderIds: z.array(z.string().uuid()).max(100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { envelopePostagePrinted } = await import("./shippingProviders.server");
+    return envelopePostagePrinted(supabaseAdmin, context.userId, data.orderIds);
+  });
+
 export const reprintEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(orderInput)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

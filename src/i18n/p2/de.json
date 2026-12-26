@@ -3539,5 +3539,10 @@
   "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "Erstelle unten das Portoetikett. Wird für diese Bestellung kein vorausbezahltes Porto angeboten, verwende deine eigene USPS-Briefmarke.",
   "Generating…": "Wird erstellt…",
   "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "Dieser Umschlag ist steif oder dick, daher erhebt USPS den Zuschlag für nicht maschinenfähige Sendungen. Er ist in diesem Preis enthalten.",
-  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "Die Angaben unten sind mit einem typischen Umschlag für diese Bestellung vorausgefüllt. Korrigiere alles, was von deinem fertigen, verschlossenen Umschlag abweicht."
+  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "Die Angaben unten sind mit einem typischen Umschlag für diese Bestellung vorausgefüllt. Korrigiere alles, was von deinem fertigen, verschlossenen Umschlag abweicht.",
+  "Print label": "Etikett drucken",
+  "Download label": "Etikett herunterladen",
+  "Opening the label…": "Etikett wird geöffnet…",
+  "Your browser did not open a new tab, so the label was saved to this device instead.": "Ihr Browser hat keinen neuen Tab geöffnet, daher wurde das Etikett auf diesem Gerät gespeichert.",
+  "Label saved to this device.": "Etikett auf diesem Gerät gespeichert."
 }

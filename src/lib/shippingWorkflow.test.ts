@@ -58,6 +58,15 @@ describe("six shipping stages", () => {
     expect(keys({ payment_status: "paid", label_url: "u", dropoff_scanned_at: "2026-12-25T00:00:00Z" })[5]).toBe("dropoff:current");
     expect(keys({ payment_status: "paid", label_url: "u", first_scan_at: "2026-12-25T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
   });
+  it("printed envelope postage moves the order to Print & Attach Label, and confirming it was mailed completes every step", () => {
+    expect(keys({ payment_status: "paid" }, { postagePrinted: true })).toEqual(["received:done", "prepare:done", "label:done", "print:current", "scan:todo", "dropoff:todo"]);
+    expect(keys({ payment_status: "paid", envelope_mailed_at: "2026-12-25T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
+  });
+  it("follows the package's recorded status: ready for drop-off waits on the carrier, delivered completes it", () => {
+    expect(keys({ payment_status: "paid", label_url: "u", prep_status: "ready_for_dropoff" })).toEqual(["received:done", "prepare:done", "label:done", "print:done", "scan:done", "dropoff:current"]);
+    expect(keys({ payment_status: "paid", label_url: "u", carrier_delivered_at: "2026-12-26T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
+    expect(keys({ payment_status: "paid", label_url: "u", shipping_status: "delivered" }).every((k) => k.endsWith(":done"))).toBe(true);
+  });
   it("shows nothing for an unpaid, cancelled or refunded order", () => {
     expect(sellerShippingStages({ payment_status: "pending" })).toEqual([]);
     expect(sellerShippingStages({ payment_status: "paid", status: "refunded" })).toEqual([]);

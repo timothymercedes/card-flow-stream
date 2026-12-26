@@ -75,6 +75,8 @@ import { OtherSourceOrders } from "@/components/OtherSourceOrders";
 import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
 import { EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
 import { EnvelopeLabelReprint } from "@/components/seller/EnvelopePostage";
+import { LabelActions } from "@/components/seller/LabelActions";
+import { envelopePostagePrintedFn } from "@/lib/shippingProviders.functions";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
 import { hasShippingLabel } from "@/lib/shippingStages";
@@ -419,6 +421,9 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [protectionInfo, setProtectionInfo] = useState<Record<string, { insuredUsd: number; signature: boolean; required: boolean; addressVerified: boolean }>>({});
   const [ratesLoading, setRatesLoading] = useState<Record<string, boolean>>({});
   const [labelUrls, setLabelUrls] = useState<Record<string, string>>({});
+  // Orders whose envelope postage is already printed. That fact lives in the order's shipping history, so it is asked for here.
+  const [envelopePrinted, setEnvelopePrinted] = useState<Record<string, boolean>>({});
+  const loadEnvelopePrinted = useServerFn(envelopePostagePrintedFn);
   // Packaging: the package the seller picked per order, and what is known about each ordered product.
   const [pkg, setPkg] = useState<Record<string, LabelPackageKey>>({});
   const [listingFacts, setListingFacts] = useState<Record<string, any>>({});
@@ -743,6 +748,19 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders]);
 
+  useEffect(() => {
+    const ids = orders.filter((o) => o.payment_status === "paid" && o.status !== "cancelled" && !hasShippingLabel(o) && !o.envelope_mailed_at && !o.shipped_at).map((o) => o.id as string).slice(0, 100);
+    if (ids.length === 0) return;
+    let live = true;
+    loadEnvelopePrinted({ data: { orderIds: ids } }).then((printed) => {
+      if (!live) return;
+      const has = new Set(printed);
+      setEnvelopePrinted((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, has.has(id)])) }));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
   // A label panel opened before the product's details arrived is priced again with them, so the suggested package and its price always agree.
   useEffect(() => {
     for (const o of orders) if (labelOpen[o.id] && !pkg[o.id] && !customDims[o.id] && !o.label_url && o.listing_id && listingFacts[o.listing_id]) void fetchRates(o);
@@ -1046,20 +1064,21 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
                       </div>
                     </div>
-                    {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} />}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && !labelOpen[o.id] && (
+                    {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} postagePrinted={!!envelopePrinted[o.id]} />}
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && !labelOpen[o.id] && !envelopePrinted[o.id] && (
                       <button type="button" data-testid="generate-label" onClick={() => { setExpandedSellerOrders((p) => ({ ...p, [o.id]: true })); setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
                     {!isPickup(o) && (o.label_url || labelUrls[o.id]) && (
                       <div data-testid="label-ready" className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2">
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <button type="button" data-testid="print-label" onClick={() => { const w = window.open(o.label_url || labelUrls[o.id], "_blank", "noopener,noreferrer"); if (!w) toast.error("Your browser blocked the new window. Use Download Label."); try { w?.addEventListener?.("load", () => w?.print?.()); } catch {} }}
-                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground">🖨️ Print / Reprint Label</button>
-                          <a data-testid="download-label" href={o.label_url || labelUrls[o.id]} target="_blank" rel="noreferrer" download className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border px-3 text-sm font-bold hover:bg-muted">Download Label</a>
-                        </div>
+                        <LabelActions orderId={o.id} />
                         <p className="mt-1 text-[10px] text-muted-foreground">The label is already paid for. Printing or downloading it again never buys postage again.</p>
                       </div>
+                    )}
+                    {/* Envelope postage already printed: the label and the mailing confirmation stay on the order itself, so nothing has to be chosen again. */}
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !hasShippingLabel(o) && !o.envelope_mailed_at && envelopePrinted[o.id] && (
+                      <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)} onUseTracked={() => undefined}
+                        onPostage={(printed) => setEnvelopePrinted((m) => ({ ...m, [o.id]: printed }))} />
                     )}
                     <button type="button" aria-expanded={expandedSellerOrders[o.id] ?? focusOrder === o.id} onClick={() => setExpandedSellerOrders(p => ({...p,[o.id]: !(p[o.id] ?? focusOrder === o.id)}))} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border text-xs font-semibold">{(expandedSellerOrders[o.id] ?? focusOrder === o.id) ? 'Hide order details' : 'Order details & fulfillment'}</button>
                     {(expandedSellerOrders[o.id] ?? focusOrder === o.id) && <>
@@ -1076,18 +1095,6 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     )}
                     {o.tracking_number && <p className="text-[11px] text-primary">Tracking: {o.tracking_number}{o.carrier && ` · ${o.carrier}`}</p>}
                     {o.tracking_number && <OrderTrackingHistory orderId={o.id} />}
-                    {o.label_url && (
-                      <button
-                        onClick={() => {
-                          const w = window.open(o.label_url, "_blank", "noopener,noreferrer");
-                          // best-effort auto-print once the PDF loads
-                          try { w?.addEventListener?.("load", () => w?.print?.()); } catch {}
-                        }}
-                        className="mt-2 inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground"
-                      >
-                        🖨️ Print / Reprint Label
-                      </button>
-                    )}
                     {labelRefundable(o) && (
                       <button
                         onClick={async () => {
@@ -1147,11 +1154,11 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         ✅ Item checked{o.shipment_verification_code && o.shipment_verification_code !== MANUAL_ITEM_CHECK ? ` · code ${String(o.shipment_verification_code).slice(0, 12)}` : " by hand"}
                       </p>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !labelOpen[o.id] && !o.label_url && (
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && !labelOpen[o.id] && !o.label_url && !envelopePrinted[o.id] && (
                       <button data-testid="create-label" onClick={() => { setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>
                     )}
-                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && !o.label_url && !labelUrls[o.id] && (
+                    {ordersTab === "to_ship" && !isPickup(o) && o.payment_status === "paid" && labelOpen[o.id] && !o.label_url && !labelUrls[o.id] && !envelopePrinted[o.id] && (
                       <div className="mt-2 space-y-2">
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-2">
                           <div className="flex items-center justify-between">
@@ -1253,7 +1260,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                             );
                           })()}
                           {envelopeOpen[o.id] && (
-                            <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)}
+                            <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)} onPostage={(printed) => setEnvelopePrinted((m) => ({ ...m, [o.id]: printed }))}
                               onUseTracked={() => { setEnvelopeOpen((m) => ({ ...m, [o.id]: false })); setPkg((m) => ({ ...m, [o.id]: "padded_mailer" })); setCustomDims((m) => { const { [o.id]: _gone, ...rest } = m; return rest; }); setRates((m) => ({ ...m, [o.id]: [] })); void fetchRates(o, "padded_mailer"); }} />
                           )}
                         </div>

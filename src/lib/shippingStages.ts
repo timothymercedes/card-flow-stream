@@ -16,6 +16,7 @@ export type ShippingStageFacts = {
   payment_status?: string | null; status?: string | null; shipping_status?: string | null;
   label_url?: string | null; label_transaction_id?: string | null; tracking_number?: string | null; label_purchased_at?: string | null;
   dropoff_scanned_at?: string | null; first_scan_at?: string | null; shipped_at?: string | null; envelope_mailed_at?: string | null;
+  prep_status?: string | null; carrier_delivered_at?: string | null;
 };
 
 const ACCEPTED = new Set(["shipped", "in_transit", "delivered"]);
@@ -24,11 +25,16 @@ export function hasShippingLabel(o: ShippingStageFacts): boolean {
   return !!(o.label_url || o.label_transaction_id || o.tracking_number || o.label_purchased_at);
 }
 
-/** Empty for an order that is unpaid, cancelled or refunded: there is nothing to ship. */
+/**
+ * Empty for an order that is unpaid, cancelled or refunded: there is nothing to ship.
+ * postagePrinted: envelope postage exists for the order. It is kept in the order's shipping history, not on the order,
+ * so the caller passes it; without it an envelope with printed postage would still read "Generate Shipping Label".
+ */
 export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean } = {}): ShippingStage[] {
   if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
-  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || ACCEPTED.has(String(o.shipping_status ?? "")));
-  const scanned = accepted || !!o.dropoff_scanned_at;
+  const prep = String(o.prep_status ?? "");
+  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || o.carrier_delivered_at || ACCEPTED.has(String(o.shipping_status ?? "")) || prep === "shipped" || prep === "delivered");
+  const scanned = accepted || !!o.dropoff_scanned_at || prep === "ready_for_dropoff";
   const label = scanned || hasShippingLabel(o) || !!ui.postagePrinted;
   const done: Record<ShippingStageKey, boolean> = { received: true, prepare: label || !!ui.preparing, label, print: scanned, scan: scanned, dropoff: accepted };
   let seenCurrent = false;

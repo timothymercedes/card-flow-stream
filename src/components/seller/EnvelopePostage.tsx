@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { buyEnvelopePostageFn, quoteEnvelopePostageFn, envelopeBundleMatesFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn } from "@/lib/shippingProviders.functions";
 import { tx } from "@/lib/phase2Text";
 import { envelopeEstimate } from "@/lib/shippingRules";
+import { LabelActions } from "./LabelActions";
 
 type Field = "weightOz" | "lengthIn" | "heightIn" | "thicknessIn";
 const FIELDS: { key: Field; label: string; step: string }[] = [
@@ -59,7 +60,6 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
       {state.reason === "test_mode" ? tx("Prepaid envelope postage is being tested and is not open to sellers yet. Use your own stamp for now.") : tx("Prepaid envelope postage is not available right now. Use your own USPS stamp, or choose tracked shipping.")}
     </p>
   );
-  const open = (url: string) => { if (!window.open(url, "_blank", "noopener")) toast.error(tx("Your browser blocked the new window. Use Open postage.")); };
   const details = () => {
     const n = Object.fromEntries(FIELDS.map((f) => [f.key, Number(v[f.key])])) as Record<Field, number>;
     const missing = [...FIELDS.filter((f) => !(n[f.key] > 0)).map((f) => tx(f.label)), ...(bends === null ? [tx("whether the envelope bends")] : [])];
@@ -83,7 +83,7 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
     try {
       const r = await buy({ data: d });
       if (!r.ok) { setProblem(r.error); return; }
-      setLabelUrl(r.labelUrl); onPrinted(true); open(r.labelUrl);
+      setLabelUrl(r.labelUrl); onPrinted(true);
     } catch { setProblem(tx("Please try again.")); } finally { setBusy(false); }
   };
   const cancel = async () => {
@@ -102,11 +102,9 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
       {labelUrl ? (
         <>
           <p className="text-[11px] leading-snug text-muted-foreground">{tx("Postage printed. Attach it to the envelope, then confirm when it is mailed.")}</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <a data-testid="envelope-postage-open" href={labelUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground">{tx("Print / Download label")}</a>
-            <button type="button" data-testid="envelope-postage-cancel" disabled={busy} onClick={cancel} className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50">{tx("Cancel unused postage")}</button>
-          </div>
+          <LabelActions orderId={orderId} />
           <p className="text-[11px] text-muted-foreground">{tx("Reprinting never buys postage again.")}</p>
+          <button type="button" data-testid="envelope-postage-cancel" disabled={busy} onClick={cancel} className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted disabled:opacity-50">{tx("Cancel unused postage")}</button>
         </>
       ) : (
         <>
@@ -166,5 +164,5 @@ export function EnvelopeLabelReprint({ orderId }: { orderId: string }) {
   }, [orderId]);
   if (problem) return <p role="alert" className="mt-1 text-[11px] font-semibold text-destructive">{problem}</p>;
   if (!url) return null;
-  return <a data-testid="envelope-label-reprint" href={url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary">{tx("Print / Download label")}</a>;
+  return <div data-testid="envelope-label-reprint" className="mt-2"><LabelActions orderId={orderId} compact /></div>;
 }

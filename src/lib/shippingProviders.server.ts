@@ -376,6 +376,35 @@ export async function reprintEnvelopePostage(db: Db, userId: string, orderId: st
   return { ok: true, labelUrl: url, test: s.body?.mode === "test", nonmachinable: s.body?.options?.["machinable"] === false };
 }
 
+/**
+ * Where the original label of the seller's own order is kept: the tracked label saved on the order, else the EasyPost
+ * postage printed for its envelope. Only for the order's seller. Reads only; buys nothing.
+ */
+export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null } | { ok: false; missing: boolean; error: string }> {
+  const { data: order, error } = await db.from("orders").select("id,seller_id,label_url,order_number").eq("id", orderId).maybeSingle();
+  if (error) return { ok: false, missing: false, error: "The order could not be read right now. Nothing was bought. Please try again." };
+  if (!order || order.seller_id !== userId) return { ok: false, missing: true, error: "Label not found." };
+  if (order.label_url) return { ok: true, url: order.label_url, orderNumber: order.order_number ?? null };
+  const shipmentId = await findEnvelopeShipment(db, orderId);
+  if (!shipmentId) return { ok: false, missing: true, error: "This order has no label yet." };
+  const s = await getShipment(shipmentId);
+  const url = s.body?.postage_label?.label_url;
+  if (!s.ok || !url) return { ok: false, missing: false, error: `EasyPost could not return this label: ${s.error ?? "no label on the shipment"}. Nothing was bought. Please try again.` };
+  return { ok: true, url, orderNumber: order.order_number ?? null };
+}
+
+/** Which of the seller's own orders have envelope postage printed and not cancelled. Reads only. */
+export async function envelopePostagePrinted(db: Db, userId: string, orderIds: string[]): Promise<string[]> {
+  if (orderIds.length === 0) return [];
+  const { data: own } = await db.from("orders").select("id").eq("seller_id", userId).in("id", orderIds);
+  const mine = ((own ?? []) as { id: string }[]).map((o) => o.id);
+  if (mine.length === 0) return [];
+  const { data } = await db.from("shipment_events").select("order_id,source,created_at").in("order_id", mine).in("source", [SRC.envelope, SRC.envelopeRefund]).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
+  const last = new Map<string, string>();
+  for (const row of (data ?? []) as { order_id: string; source: string }[]) last.set(row.order_id, row.source);
+  return mine.filter((id) => last.get(id) === SRC.envelope);
+}
+
 /** Unused letter postage: asks for the refund and frees the order for other postage only when EasyPost accepts the request. */
 export async function refundEnvelopePostage(db: Db, userId: string, orderId: string): Promise<{ ok: true; status: string } | { ok: false; error: string }> {
   const { data: order } = await db.from("orders").select("id,seller_id,envelope_mailed_at,paid_at,shipping_amount,payment_status").eq("id", orderId).maybeSingle();

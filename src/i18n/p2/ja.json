@@ -3568,5 +3568,10 @@
   "Generate the postage label below. If prepaid postage is not offered for this order, use your own USPS stamp.": "下で送料ラベルを作成してください。この注文で前払い送料が提供されない場合は、ご自身のUSPS切手をお使いください。",
   "Generating…": "作成中…",
   "This envelope is stiff or thick, so USPS adds its non-machinable surcharge. It is included in this price.": "この封筒は硬いか厚いため、USPSの機械処理不可の追加料金がかかります。この料金に含まれています。",
-  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "以下の内容は、この注文の一般的な封筒の値で入力されています。封をした実際の封筒と異なる点は修正してください。"
+  "The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.": "以下の内容は、この注文の一般的な封筒の値で入力されています。封をした実際の封筒と異なる点は修正してください。",
+  "Print label": "ラベルを印刷",
+  "Download label": "ラベルをダウンロード",
+  "Opening the label…": "ラベルを開いています…",
+  "Your browser did not open a new tab, so the label was saved to this device instead.": "ブラウザーが新しいタブを開かなかったため、ラベルはこの端末に保存されました。",
+  "Label saved to this device.": "ラベルをこの端末に保存しました。"
 }

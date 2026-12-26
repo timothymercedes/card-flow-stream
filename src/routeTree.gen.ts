@@ -172,6 +172,7 @@ import { Route as ApiPublicBetaStatusRouteImport } from './routes/api/public/bet
 import { Route as ApiPublicBetaVerifyRouteImport } from './routes/api/public/beta-verify'
 import { Route as ApiSaleEvidenceIdRouteImport } from './routes/api/sale-evidence.$id'
 import { Route as ApiSaleEvidenceUploadRouteImport } from './routes/api/sale-evidence.upload'
+import { Route as ApiShippingLabelOrderIdRouteImport } from './routes/api/shipping-label.$orderId'
 import { Route as ApiSmartScanMediaIdRouteImport } from './routes/api/smart-scan-media.$id'
 import { Route as BazaarOrdersIndexRouteImport } from './routes/bazaar.orders.index'
 import { Route as BazaarOrdersIdRouteImport } from './routes/bazaar.orders.$id'
@@ -1040,6 +1041,11 @@ const ApiSaleEvidenceUploadRoute = ApiSaleEvidenceUploadRouteImport.update({
   path: '/api/sale-evidence/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiShippingLabelOrderIdRoute = ApiShippingLabelOrderIdRouteImport.update({
+  id: '/api/shipping-label/$orderId',
+  path: '/api/shipping-label/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSmartScanMediaIdRoute = ApiSmartScanMediaIdRouteImport.update({
   id: '/api/smart-scan-media/$id',
   path: '/api/smart-scan-media/$id',
@@ -1434,6 +1440,7 @@ export interface FileRoutesByFullPath {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
@@ -1638,6 +1645,7 @@ export interface FileRoutesByTo {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
@@ -1845,6 +1853,7 @@ export interface FileRoutesById {
   '/api/public/beta-verify': typeof ApiPublicBetaVerifyRoute
   '/api/sale-evidence/$id': typeof ApiSaleEvidenceIdRoute
   '/api/sale-evidence/upload': typeof ApiSaleEvidenceUploadRoute
+  '/api/shipping-label/$orderId': typeof ApiShippingLabelOrderIdRoute
   '/api/smart-scan-media/$id': typeof ApiSmartScanMediaIdRoute
   '/bazaar/orders/$id': typeof BazaarOrdersIdRoute
   '/bazaar/products/$id': typeof BazaarProductsIdRoute
@@ -2053,6 +2062,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
@@ -2257,6 +2267,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
@@ -2463,6 +2474,7 @@ export interface FileRouteTypes {
     | '/api/public/beta-verify'
     | '/api/sale-evidence/$id'
     | '/api/sale-evidence/upload'
+    | '/api/shipping-label/$orderId'
     | '/api/smart-scan-media/$id'
     | '/bazaar/orders/$id'
     | '/bazaar/products/$id'
@@ -2640,6 +2652,7 @@ export interface RootRouteChildren {
   ApiPublicBetaVerifyRoute: typeof ApiPublicBetaVerifyRoute
   ApiSaleEvidenceIdRoute: typeof ApiSaleEvidenceIdRoute
   ApiSaleEvidenceUploadRoute: typeof ApiSaleEvidenceUploadRoute
+  ApiShippingLabelOrderIdRoute: typeof ApiShippingLabelOrderIdRoute
   ApiSmartScanMediaIdRoute: typeof ApiSmartScanMediaIdRoute
   BazaarOrdersIdRoute: typeof BazaarOrdersIdRoute
   BazaarProductsIdRoute: typeof BazaarProductsIdRoute
@@ -3825,6 +3838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSaleEvidenceUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/shipping-label/$orderId': {
+      id: '/api/shipping-label/$orderId'
+      path: '/api/shipping-label/$orderId'
+      fullPath: '/api/shipping-label/$orderId'
+      preLoaderRoute: typeof ApiShippingLabelOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/smart-scan-media/$id': {
       id: '/api/smart-scan-media/$id'
       path: '/api/smart-scan-media/$id'
@@ -4356,6 +4376,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBetaVerifyRoute: ApiPublicBetaVerifyRoute,
   ApiSaleEvidenceIdRoute: ApiSaleEvidenceIdRoute,
   ApiSaleEvidenceUploadRoute: ApiSaleEvidenceUploadRoute,
+  ApiShippingLabelOrderIdRoute: ApiShippingLabelOrderIdRoute,
   ApiSmartScanMediaIdRoute: ApiSmartScanMediaIdRoute,
   BazaarOrdersIdRoute: BazaarOrdersIdRoute,
   BazaarProductsIdRoute: BazaarProductsIdRoute,
