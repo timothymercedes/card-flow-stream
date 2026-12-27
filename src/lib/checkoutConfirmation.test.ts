@@ -59,6 +59,26 @@ beforeEach(() => {
 });
 
 describe("checkout confirmation ownership preflight", () => {
+  it("confirms a purchase using the buyer's legacy saved-card Customer", async () => {
+    state.owned = true;
+    state.retrieve.mockResolvedValue({
+      payment_status: "paid", livemode: true,
+      metadata: { buyer_id: context.userId, order_ids: ORDER },
+      customer: { metadata: { user_id: context.userId } },
+    });
+    expect(await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "live" }, context }))
+      .toEqual({ status: "paid", test: false });
+  });
+  it("refuses conflicting current and legacy Customer ownership", async () => {
+    state.owned = true;
+    state.retrieve.mockResolvedValue({
+      payment_status: "paid", livemode: true,
+      metadata: { buyer_id: context.userId, order_ids: ORDER },
+      customer: { metadata: { user_id: context.userId, userId: "other" } },
+    });
+    expect(await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_owned", environment: "live" }, context }))
+      .toEqual({ error: "This payment does not belong to your account." });
+  });
   it("does not ask Stripe about an unrecorded caller-selected session", async () => {
     const result = await (getCheckoutConfirmation as any)({ data: { sessionId: "cs_test_other", environment: "sandbox" }, context });
     expect(result).toEqual({ error: "This payment does not belong to your account." });

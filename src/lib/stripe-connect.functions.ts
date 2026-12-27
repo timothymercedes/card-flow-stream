@@ -13,7 +13,7 @@ import { z } from "zod";
 import { liveSalesAccess, mayPersistMarketplacePayment } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
 import { isPromotionPackage } from "./promotionPackages";
-import { assertCurrentPaymentActor, ownedCustomers, verifyConnectOwner } from "./stripeOwnership";
+import { assertCurrentPaymentActor, verifyConnectOwner } from "./stripeOwnership";
 import { teamTestBackend } from "./teamTestEnvironment";
 import { assertActiveBearer, requestReadClient } from "./securityAccount.server";
 import { deliverySelectionSchema } from "./buyerDelivery";
@@ -21,6 +21,7 @@ import { connectTable, isStripeTestKey, saveConnectSnapshot } from "./connectSta
 import { connectStripe, currentConnectEnv } from "./connectEnv.server";
 import { sellerRequirementLabels } from "./sellerRequirements";
 import { sellerPrefill, type SellingAs } from "./sellerOnboardingPrefill";
+import { marketplaceCheckoutOptions } from "./marketplaceCheckoutOptions";
 
 /** Stripe onboarding links may only send sellers back to this app's own pages. */
 function assertAppReturnUrls(data: { returnUrl: string; refreshUrl: string }, previewAllowed = false) {
@@ -613,24 +614,24 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     // A payment service that does not answer is given up on quickly and reported, so the buyer can try again.
     const quick = { timeout: 20_000 };
 
-    // Resolve one stable Customer: retried checkouts must send identical
-    // params to reuse their idempotency key, so always pick the oldest match
-    // and make creation itself idempotent (concurrent opens cannot fork it).
-    const oldest = <T extends { created: number }>(rows: T[]) => [...rows].sort((a, b) => a.created - b.created || ((a as any).id < (b as any).id ? -1 : 1))[0];
-    const [found, { data: userInfo }] = await Promise.all([
-      stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 20 }, quick),
-      context.supabase.auth.getUser(),
-    ]);
-    const email = userInfo.user?.email;
-    const emailMatches = email ? (await stripe.customers.list({ email, limit: 20 }, quick)).data.filter((c) => c.metadata?.userId === userId) : [];
-    let customer: import("stripe").default.Customer | undefined = oldest(ownedCustomers([...found.data, ...emailMatches], userId));
-    if (!customer) {
-      // Email is not an ownership boundary; never adopt or relabel another Customer.
-      customer = await stripe.customers.create({ ...(email && { email }), metadata: { userId } }, { idempotencyKey: `customer:${data.environment}:${userId}`, ...quick });
+    // Reuse the buyer's saved-card account only on real checkout. Stripe independently
+    // checks ownership; test checkout never reads a production card identifier.
+    let savedCustomerId: string | null = null;
+    if (data.environment === "live") {
+      const saved = await context.supabase.from("buyer_payment_methods")
+        .select("stripe_customer_id").eq("user_id", userId)
+        .order("is_default", { ascending: false }).order("created_at", { ascending: true }).order("id", { ascending: true })
+        .limit(1).maybeSingle();
+      if (saved.error) throw new Error("Saved cards could not be checked. Please try again.");
+      savedCustomerId = saved.data?.stripe_customer_id ?? null;
     }
+    const { data: userInfo } = await context.supabase.auth.getUser();
+    const { marketplaceCustomer } = await import("./marketplaceCustomer.server");
+    const customerId = await marketplaceCustomer(stripe, userId, userInfo.user?.email, data.environment, savedCustomerId);
     mark("customer");
     const sessionParams: import("stripe").default.Checkout.SessionCreateParams = {
-      ui_mode: "embedded_page", mode: "payment", customer: customer.id,
+      ui_mode: "embedded_page", mode: "payment", customer: customerId,
+      ...marketplaceCheckoutOptions(),
       // Live pages expire after 30 minutes; retries below retain the FIRST page's expiry and key.
       // Coordinated win recovery remains off pending processor verification and Owner approval.
       ...((orderRows as any[]).some((o) => o.stream_id) ? { expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30 } : {}),
@@ -668,7 +669,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       },
       metadata: { userId, buyer_id: userId, order_ids: orderIds.join(","), verification_only: String(data.environment === "sandbox"), ...(controlledLive ? { controlled_live_test: "true" } : {}) },
     };
-    const sessionKey = `checkout:v2:${data.environment}:${idemKey}`;
+    const sessionKey = `checkout:v3:${data.environment}:${idemKey}`;
     const { createLiveWinCheckout } = await import("./liveWinCheckoutRetry.server");
     const session = liveRows.length > 0
       ? await createLiveWinCheckout(stripe.checkout.sessions, sessionParams, sessionKey)

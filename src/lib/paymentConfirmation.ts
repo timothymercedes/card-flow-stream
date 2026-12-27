@@ -46,7 +46,9 @@ export function checkoutSessionOwnedBy(
   if (md["userId"] !== userId && md["buyer_id"] !== userId) return false;
   const c = session.customer as { deleted?: unknown; metadata?: Record<string, string> | null } | string | null | undefined;
   if (!c || typeof c === "string" || c.deleted) return false;
-  return c.metadata?.["userId"] === userId;
+  const current = c.metadata?.["userId"], legacy = c.metadata?.["user_id"];
+  return (current === userId || legacy === userId)
+    && (!current || current === userId) && (!legacy || legacy === userId);
 }
 
 /**

@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { checkoutSessionOwnedBy, paymentState, purchaseOrderIds } from "./paymentConfirmation";
 import { validatePaymentReturnUrl } from "./checkoutReturnOrigin";
+import { marketplaceCheckoutOptions } from "./marketplaceCheckoutOptions";
 
 export const getCheckoutConfirmation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -60,6 +61,7 @@ export const createSafeCheckoutTest = createServerFn({ method: "POST" })
       const customer = found.data[0] ?? await stripe.customers.create({ metadata: { userId: context.userId } });
       const session = await stripe.checkout.sessions.create({
         ui_mode: "embedded_page", mode: "payment", customer: customer.id,
+        ...marketplaceCheckoutOptions(),
         line_items: [{ price_data: { currency: "usd", product_data: { name: "PullBid checkout verification (test only)" }, unit_amount: 100 }, quantity: 1 }],
         return_url: data.returnUrl, metadata: { userId: context.userId, verification_only: "true" },
         payment_intent_data: { description: "PullBid checkout verification (test only)" },

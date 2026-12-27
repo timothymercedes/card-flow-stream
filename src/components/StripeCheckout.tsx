@@ -94,7 +94,9 @@ export function StripeCheckout(props: Props) {
       {!/expired/i.test(error ?? "") && <p className="text-xs text-muted-foreground">{tx("Your order is saved in your cart and you were not charged.")}</p>}
       <Button variant="outline" size="sm" onClick={() => setVersion((v) => v + 1)}>{tx("Try again")}</Button>
     </div> : secret ?
-      <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider> :
+      <div className="overflow-hidden rounded-xl border border-border bg-card" data-testid="marketplace-payment-form">
+        <EmbeddedCheckoutProvider key={secret} stripe={stripePromise} options={{ clientSecret: secret }}><EmbeddedCheckout /></EmbeddedCheckoutProvider>
+      </div> :
       <div role="status" data-testid="checkout-preparing" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
         <p className="text-sm font-medium">{tx("Preparing your secure payment…")}</p>

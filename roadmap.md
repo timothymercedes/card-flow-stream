@@ -2089,3 +2089,9 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Trade label step shows the carrier price on its own (package from the trader's items).
 - [ ] Trade label step not yet tried on a real accepted trade (none exists); check on the first one.
 - [ ] Database-side refusal of listings from members without store setup: needs Owner approval for a database change.
+
+## Marketplace saved cards and mobile wallets — Dec 27 2026
+- [x] Secure embedded Marketplace checkout limited to cards (eligible wallets remain), Link disabled, optional card saving enabled and gold button/dark surrounding brand settings applied. Stripe retains its light inner card panel; no custom card fields. Taxes and settlement unchanged.
+- [x] Reuse the buyer's verified saved-card Customer where available; never attach another person's Customer or use production card records in sandbox. Only consented redisplay is shown; legacy auction-only consent is not widened.
+- [x] Dec 27 2026: 54/54 focused tests, clean build, independent review 0 critical/high; genuine Owner-only sandbox checkout on desktop and phone: opt-in/out saving, completed $1 sandbox card payment, return confirmation inside PullBid Live, saved Visa shown on the next checkout. No real charge or customer order changed.
+- [ ] Not published. Physical Apple Pay/Google Pay (including native app support/domain readiness) and real Marketplace checkout/saved-card reuse need Owner verification; headless Chromium has no phone wallet. Stripe controls button placement/eligibility, not a guaranteed mobile-only single button.
