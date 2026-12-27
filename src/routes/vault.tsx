@@ -11,10 +11,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getPickupPlacesFn, setListingPickupFn } from "@/lib/pickupSelling.functions";
 import { FULFILLMENT_LABEL, type Fulfillment } from "@/lib/listingEditor";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { AutoLoadMore } from "@/components/AutoLoadMore";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
+import { linkPhotos, photoForForm, vaultPhotoUploader } from "@/lib/vaultPhoto";
 import { VaultIncoming } from "@/components/VaultIncoming";
 import { searchTcgCatalog } from "@/lib/catalogReads.functions";
 import { propagateIdentityPrice, resolveMasterIdentity } from "@/lib/cardIdentity.functions";
@@ -133,6 +134,10 @@ function Vault() {
     }
   }
   const [cards, setCards] = useState<Card[]>([]);
+  // "failed" keeps whatever was already on screen; an unread Vault is never shown as an empty one.
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showAddItem, setShowAddItem] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -706,12 +711,14 @@ function Vault() {
 
   async function load() {
     if (!user) return;
-    const [{ data }, { data: vs }] = await Promise.all([
+    const [{ data, error: loadError }, { data: vs }] = await Promise.all([
       readOwnVault<any[]>(supabase, (src) => src.select("*").eq("user_id", user.id).not("status", "in", "(sold,reversed)").order("created_at", { ascending: false })),
       supabase.from("vault_settings").select("visibility").eq("user_id", user.id).maybeSingle(),
     ]);
-    const list = (data || []) as Card[];
+    if (loadError || !data) { setLoadState("failed"); return; }
+    const list = data as Card[];
     setCards(list);
+    setLoadState("ready");
     if (vs?.visibility) setVaultVisibility(vs.visibility as Visibility);
     // Background backfill: replace missing/generated/uploaded placeholders with official card images when we can match them.
     backfillMissingImages(list);
@@ -1414,9 +1421,15 @@ function Vault() {
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>, setter: (v: string) => void) {
     const f = e.target.files?.[0];
     if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => setter(String(reader.result));
-    reader.readAsDataURL(f);
+    // Shrunk before it is shown; the picture file itself is stored when the item is saved.
+    try { setter(await photoForForm(f)); } catch { toast.error("That photo could not be read. Please choose another."); }
+    e.target.value = "";
+  }
+
+  /** Stores any photo still held in the form as a picture file and returns links only. */
+  async function photoLinks<K extends string>(places: Record<K, string | null | undefined>): Promise<Record<K, string | null> | null> {
+    try { return await linkPhotos(places, vaultPhotoUploader(user!.id)); }
+    catch { toast.error("Your photo could not be uploaded. Check your connection and try again."); return null; }
   }
 
   function priceFor(cond: Condition, base: number, cp: ConditionPrices | null | undefined): number {
@@ -1486,7 +1499,14 @@ function Vault() {
     finally { setIdentifying(false); }
   }
 
+  // One save at a time: a second tap while the first is still saving must not create a second item.
   async function add() {
+    if (addingRef.current) return;
+    addingRef.current = true; setAdding(true);
+    try { await addNow(); } finally { addingRef.current = false; setAdding(false); }
+  }
+
+  async function addNow() {
     if (!name.trim()) return toast.error("Card name required");
     let finalName = name.trim();
     let value = Number(estValue) || 0;
@@ -1541,17 +1561,20 @@ function Vault() {
     const fullDesc = [description?.trim(), `Variant: ${variantLabel}`].filter(Boolean).join("\n");
     const completeIdentity = !!(finalName && setName2 && num2 && year2 && (matches[0]?.category || cat));
     if (!completeIdentity) value = 0;
+    const links = await photoLinks({ front: finalImage || null, back: backImageUrl || null, original: originalUpload });
+    if (!links) return;
+    finalImage = links.front ?? "";
     const { data: created, error } = await supabase.from("vault_cards").insert({
       visibility: "public", // follows the Vault setting: shown only to the people the Vault itself is open to
       user_id: user!.id, name: finalName, category: cat || "Trading Card",
-      image_url: finalImage || null, back_image_url: backImageUrl || null,
-      original_image_url: originalUpload,
+      image_url: links.front, back_image_url: links.back,
+      original_image_url: links.original,
       ai_image_url: generatedImage,
       image_source: generatedImage ? "ai_generated" : matches[0]?.image ? "catalog" : null,
       image_gallery: [
         finalImage ? { url: finalImage, type: generatedImage ? "ai_generated" : "catalog", primary: true } : null,
-        originalUpload ? { url: originalUpload, type: "user_upload", primary: false } : null,
-        backImageUrl ? { url: backImageUrl, type: "user_back", primary: false } : null,
+        links.original ? { url: links.original, type: "user_upload", primary: false } : null,
+        links.back ? { url: links.back, type: "user_back", primary: false } : null,
       ].filter(Boolean),
       description: fullDesc || null,
       estimated_value: value,
@@ -1857,9 +1880,11 @@ function Vault() {
     if (editing.condition_prices) {
       newValue = priceFor((editing.condition || "NM") as Condition, Number(editing.condition_prices.NM || editing.estimated_value || 0), editing.condition_prices);
     }
+    const links = await photoLinks({ front: editing.image_url, back: editing.back_image_url });
+    if (!links) return;
     const patch = {
-      name: editing.name, category: editing.category, image_url: editing.image_url,
-      back_image_url: editing.back_image_url || null,
+      name: editing.name, category: editing.category, image_url: links.front as string,
+      back_image_url: links.back,
       description: editing.description,
       price: editing.price != null ? Number(editing.price) : null,
       tcg_number: editing.tcg_number || null, tcg_set: editing.tcg_set || null, tcg_year: editing.tcg_year || null,
@@ -1885,7 +1910,7 @@ function Vault() {
       category: editing.category, name: editing.name, tcg_set: editing.tcg_set,
       tcg_number: editing.tcg_number, tcg_year: editing.tcg_year, variant: editing.variant,
       language: editing.language || parseLanguage(editing.description), rarity: editing.rarity,
-      image_url: editing.image_url, card_identity_id: editing.card_identity_id,
+      image_url: links.front, card_identity_id: editing.card_identity_id,
     });
     toast.success("Saved");
     setEditing(null);
@@ -1928,10 +1953,12 @@ function Vault() {
       const newValue = cp
         ? priceFor((editing.condition || "NM") as Condition, Number(cp.NM) || Number(variantPrice) || 0, cp)
         : Number(variantPrice) || editing.estimated_value;
+      const links = await photoLinks({ front: editing.image_url });
+      if (!links) { toast.dismiss(t); return; }
       const patch: any = {
         estimated_value: newValue,
         condition_prices: cp,
-        image_url: editing.image_url || best.image || null,
+        image_url: links.front || best.image || null,
         tcg_set: editing.tcg_set || best.set || null,
         tcg_number: editing.tcg_number || best.number || null,
         tcg_year: editing.tcg_year || best.year || null,
@@ -2339,7 +2366,7 @@ function Vault() {
               Sell this item right after saving
             </label>
             <div className="flex gap-2">
-              <button onClick={add} className="flex-1 rounded-lg bg-primary py-2 text-sm font-bold text-primary-foreground">{sellAfterSave ? "Save & List" : "Save"}</button>
+              <button onClick={add} disabled={adding} aria-busy={adding} className="flex-1 rounded-lg bg-primary py-2 text-sm font-bold text-primary-foreground disabled:opacity-60">{adding ? "Saving…" : sellAfterSave ? "Save & List" : "Save"}</button>
               <button onClick={() => { setShowAdd(false); resetForm(); }} className="rounded-lg bg-muted px-3 py-2 text-sm">Cancel</button>
             </div>
           </div>
@@ -2422,7 +2449,14 @@ function Vault() {
         )}
 
         {lockQ.error && <p role="alert" className="text-destructive">Card lock status unavailable. Selling and removal are paused.</p>}
-        {cards.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">Your vault is empty</p>}
+        {loadState === "failed" && (
+          <div role="alert" data-testid="vault-load-failed" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm ring-1 ring-destructive/30">
+            <span>Your Vault could not be loaded. Your items are safe.</span>
+            <button type="button" onClick={() => { setLoadState("loading"); void load(); }} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Try again</button>
+          </div>
+        )}
+        {cards.length === 0 && loadState === "loading" && <p className="py-12 text-center text-sm text-muted-foreground">Loading your Vault…</p>}
+        {cards.length === 0 && loadState === "ready" && <p className="py-12 text-center text-sm text-muted-foreground">Your vault is empty</p>}
         {cards.length > 0 && filteredCards.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">Nothing matches{query ? ` "${query}"` : " in this section"}</p>
         )}

@@ -231,7 +231,8 @@ describe("EasyPost purchases", () => {
     expect(tx?.status).toBe("ERROR");
     const ev = state.tables["shipment_events"]?.[0];
     expect(ev).toMatchObject({ order_id: ORDER, source: "easypost_label_declined", raw: { provider: "easypost", shipment_id: "shp_test1" } });
-    expect(JSON.stringify(ev)).not.toMatch(/7\.05|amount|cost/);
+    // The time of the record is left out: a clock reading such as 17.053 is not a price.
+    expect(JSON.stringify({ ...ev, created_at: undefined })).not.toMatch(/7\.05|amount|cost/);
     // The refused shipment is read back without postage, so the backup may now serve this order.
     expect(await (await server()).orderLabelPlan(fakeDb(), ORDER)).toEqual(["easypost"]);
   });

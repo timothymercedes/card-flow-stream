@@ -102,6 +102,7 @@ import {
   SwitchCamera,
 } from "lucide-react";
 import { toast } from "sonner";
+import { linkPhotos, vaultPhotoUploader } from "@/lib/vaultPhoto";
 import { confirmOffPlatform } from "@/lib/offPlatformGuard";
 import { CardScanner } from "@/components/CardScanner";
 import { CardSpotlight } from "@/components/CardSpotlight";
@@ -4351,11 +4352,13 @@ function LiveDetail() {
     // finalize_auction_round() can flip it to 'sold' + sync any matching
     // market listing once the auction ends.
     try {
+      // A camera frame is stored as a picture file first; the Vault item keeps only its link.
+      const scanPhoto = (await linkPhotos({ image: r.image || null }, vaultPhotoUploader(user!.id)).catch(() => ({ image: null }))).image;
       await supabase.from("vault_cards").insert({
         user_id: user!.id,
         name: hypeName,
         category: hypeCategory || "Trading Card",
-        image_url: r.image || null,
+        image_url: scanPhoto,
         estimated_value: Number((r as any).estimated_value) || 0,
         tcg_number: (r as any).tcg_number || null,
         tcg_set: (r as any).set || hypeSet || null,

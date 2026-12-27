@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { identifyVaultItem, VAULT_ITEM_CATEGORIES, type VaultItemGuess } from "@/lib/vaultItemIdentify.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { readOwnVault } from "@/lib/ownVault";
+import { linkPhotos, vaultPhotoUploader } from "@/lib/vaultPhoto";
 import { Button } from "@/components/ui/button";
 
 const CATEGORIES = [...VAULT_ITEM_CATEGORIES] as string[];
@@ -76,13 +77,18 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
     if (!name.trim()) return toast.error("Give your item a name");
     const v = Number(value);
     if (!(v > 0)) return toast.error("Enter what the item is worth today");
+    if (busy) return;
     setBusy(true);
+    // The picture is stored as a file first; the item keeps only its link.
+    let stored: string | null;
+    try { stored = (await linkPhotos({ photo }, vaultPhotoUploader(userId))).photo; }
+    catch { setBusy(false); return toast.error("Your photo could not be uploaded. Check your connection and try again."); }
     const { data, error } = await supabase.from("vault_cards").insert({
       visibility: "public", // follows the Vault setting: shown only to the people the Vault itself is open to
       user_id: userId, name: name.trim(), category, condition,
-      description: desc.trim() || null, image_url: photo, original_image_url: photo,
-      image_source: photo ? "user_upload" : null,
-      image_gallery: photo ? [{ url: photo, type: "user_upload", primary: true }] : [],
+      description: desc.trim() || null, image_url: stored, original_image_url: stored,
+      image_source: stored ? "user_upload" : null,
+      image_gallery: stored ? [{ url: stored, type: "user_upload", primary: true }] : [],
       estimated_value: v, custom_price: v, custom_price_source: "owner",
       purchase_price: Number(paid) > 0 ? Number(paid) : null,
       accept_trades: intents.includes("trade"), accept_offers: intents.includes("offers"),
