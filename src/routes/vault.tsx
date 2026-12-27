@@ -21,6 +21,7 @@ import { searchTcgCatalog } from "@/lib/catalogReads.functions";
 import { propagateIdentityPrice, resolveMasterIdentity } from "@/lib/cardIdentity.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { VaultAddItemDialog } from "@/components/VaultAddItemDialog";
+import { useSellingSetup } from "@/components/SellingSetup";
 import { AppShell } from "@/components/AppShell";
 import { VaultItemAudience } from "@/components/VaultItemAudience";
 import { Trash2, Plus, Camera, Tag, Pencil, X, DollarSign, Lock, Users, UserCheck, Globe, Search, Mic, MicOff, ArrowLeft, LayoutGrid, Grid3x3, List, Rows, AlertTriangle, Layers, History, ShieldCheck, Flag, Image as ImageIcon, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
@@ -154,6 +155,8 @@ function Vault() {
   }, [user?.id,scannerIntent]);
   const [editing, setEditing] = useState<Card | null>(null);
   const [selling, setSelling] = useState<Card | null>(null);
+  // Keeping an item needs no store; selling, offers and trading ask for the agreement and Stripe setup first.
+  const { requireSelling, element: sellingSetup } = useSellingSetup();
   const [actionFor, setActionFor] = useState<Card | null>(null);
   const [matchingCard, setMatchingCard] = useState<Card | null>(null);
   const [reviewOnly, setReviewOnly] = useState(false);
@@ -1605,8 +1608,8 @@ function Vault() {
     resetForm(); setShowAdd(false);
     load();
     if (wantSell && inserted) {
-      setSelling(inserted as Card);
       toast.success("Saved to vault — now add your sale photos");
+      requireSelling(() => setSelling(inserted as Card));
     }
   }
   async function remove(id: string) {
@@ -2554,7 +2557,7 @@ function Vault() {
       </div>
 
       {showAddItem && user && (
-        <VaultAddItemDialog userId={user.id} onClose={() => setShowAddItem(false)} onSaved={(item, sell) => { setShowAddItem(false); load(); if (sell && item) setSelling(item as Card); }} />
+        <VaultAddItemDialog userId={user.id} onClose={() => setShowAddItem(false)} onSaved={(item, sell) => { setShowAddItem(false); load(); if (sell && item) requireSelling(() => setSelling(item as Card)); }} requireSelling={requireSelling} />
       )}
 
       {/* Card expanded view */}
@@ -2949,7 +2952,7 @@ function Vault() {
                     type="checkbox"
                     disabled={cardLocked(actionFor.id)}
                     checked={!!actionFor[key]}
-                    onChange={(e) => toggleTradeFlag(actionFor, key, e.target.checked)}
+                    onChange={(e) => { const on = e.target.checked, card = actionFor; if (on) requireSelling(() => { void toggleTradeFlag(card, key, true); }); else void toggleTradeFlag(card, key, false); }}
                     className="h-5 w-5 accent-primary"
                   />
                 </label>
@@ -2959,7 +2962,7 @@ function Vault() {
 
 
 
-            <button disabled={cardLocked(actionFor.id)} onClick={() => { setSelling(actionFor); setActionFor(null); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
+            <button disabled={cardLocked(actionFor.id)} onClick={() => { const card = actionFor; requireSelling(() => { setSelling(card); setActionFor(null); }); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
               <Tag className="h-4 w-4" /> Sell this item
             </button>
             <button onClick={() => { openMatchPicker(actionFor); }} className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500/15 py-2.5 text-sm font-bold text-amber-500">
@@ -3056,7 +3059,9 @@ function Vault() {
                           (key === "accept_offers" ? false : !!editing.accept_offers);
                         if (!remaining) upd.collection_only = true;
                       }
-                      setEditing({ ...editing, ...upd });
+                      // Switching one on is the start of selling or trading: the store setup comes first.
+                      if (val) requireSelling(() => setEditing((prev) => (prev ? { ...prev, ...upd } : prev)));
+                      else setEditing({ ...editing, ...upd });
                     }}
                     className="h-5 w-5 accent-primary"
                   />
@@ -3072,6 +3077,7 @@ function Vault() {
       )}
 
       {/* Sell modal */}
+      {sellingSetup}
       {selling && <SellModal card={selling} onClose={() => setSelling(null)} onSubmit={(opts) => listForSale(selling, opts)} />}
 
       {scanning && (

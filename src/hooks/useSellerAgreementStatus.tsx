@@ -3,6 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { sellerAgreementState, type SellerAgreementState } from "@/lib/legal";
 import { useTutorialMode } from "@/lib/tutorialMode";
+import { sellerAgreementCurrent } from "@/lib/sellingSetup";
 
 /**
  * Tracks whether the current user (only if seller/host status is approved or pending)
@@ -16,15 +17,18 @@ export function useSellerAgreementStatus() {
   const [needsAcceptance, setNeedsAcceptance] = useState(false);
   const [isSellerOrHost, setIsSellerOrHost] = useState(false);
   const [state, setState] = useState<SellerAgreementState>("not_seller");
+  const [acceptedCurrent, setAcceptedCurrent] = useState(false);
 
   const refresh = useCallback(async () => {
     if (tutorial) {
       setIsSellerOrHost(true);
       setNeedsAcceptance(false);
+      setAcceptedCurrent(true);
       setChecking(false);
       return;
     }
     if (!user) {
+      setAcceptedCurrent(false);
       setNeedsAcceptance(false);
       setIsSellerOrHost(false);
       setChecking(false);
@@ -39,6 +43,7 @@ export function useSellerAgreementStatus() {
 
     const st = sellerAgreementState(data as any);
     setState(st);
+    setAcceptedCurrent(sellerAgreementCurrent(data as any));
     setIsSellerOrHost(st !== "not_seller");
     setNeedsAcceptance(st === "first_time" || st === "update");
     setChecking(false);
@@ -49,5 +54,5 @@ export function useSellerAgreementStatus() {
     refresh();
   }, [loading, refresh]);
 
-  return { loading: loading || checking, needsAcceptance, isSellerOrHost, state, refresh };
+  return { loading: loading || checking, needsAcceptance, isSellerOrHost, state, acceptedCurrent, refresh };
 }

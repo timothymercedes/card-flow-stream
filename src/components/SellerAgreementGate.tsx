@@ -17,10 +17,12 @@ import { useTutorialMode } from "@/lib/tutorialMode";
  * "block" (default) covers selling pages (sell, list, go live) until accepted.
  * "notice" never covers the page: orders, withdrawals and support stay usable while acceptance is pending.
  * Renders nothing extra for buyers.
+ * `force` asks a member who is not a seller yet (starting to sell, take offers or trade from My Vault) and
+ * `onDismiss` turns the way out into a plain "Not now" that stays on the page.
  */
-export function SellerAgreementGate({ children, mode = "block" }: { children: React.ReactNode; mode?: "block" | "notice" }) {
+export function SellerAgreementGate({ children, mode = "block", force = false, onDismiss }: { children: React.ReactNode; mode?: "block" | "notice"; force?: boolean; onDismiss?: () => void }) {
   useTxLanguage();
-  const { loading, needsAcceptance, isSellerOrHost, state, refresh } = useSellerAgreementStatus();
+  const { loading, needsAcceptance, isSellerOrHost, state, acceptedCurrent, refresh } = useSellerAgreementStatus();
   const tutorial = useTutorialMode();
   const [agree, setAgree] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,7 +30,7 @@ export function SellerAgreementGate({ children, mode = "block" }: { children: Re
 
   if (tutorial) return <>{children}</>;
   if (loading) return mode === "notice" ? <>{children}</> : null;
-  if (!isSellerOrHost || !needsAcceptance) return <>{children}</>;
+  if (force ? acceptedCurrent : !isSellerOrHost || !needsAcceptance) return <>{children}</>;
   const update = state === "update";
 
   async function accept() {
@@ -58,7 +60,7 @@ export function SellerAgreementGate({ children, mode = "block" }: { children: Re
           <div className="min-w-0">
             <h2 id="seller-agreement-title" className="text-base font-bold">{tx(update ? "Updated Seller Agreement" : "Seller & Live Host Agreement")}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {tx(update ? "Please accept the updated agreements before your next sale. You only need to do this once for this version." : "Required before selling, going live or hosting auctions.")}
+              {tx(update ? "Please accept the updated agreements before your next sale. You only need to do this once for this version." : force ? "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it." : "Required before selling, going live or hosting auctions.")}
             </p>
           </div>
         </div>
@@ -99,6 +101,8 @@ export function SellerAgreementGate({ children, mode = "block" }: { children: Re
           </button>
           {mode === "notice" ? (
             <button onClick={() => setOpen(false)} className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Close")}</button>
+          ) : onDismiss ? (
+            <button onClick={onDismiss} data-testid="seller-agreement-not-now" className="block min-h-11 w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Not now")}</button>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Link to="/orders" className="rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("My orders")}</Link>

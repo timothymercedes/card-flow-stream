@@ -2083,3 +2083,9 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Settings → Security & Sign-In: quick sign-in, passkeys, remembered username, keep signed in, recognised devices (remove), active sessions; old sessions links open it.
 - [ ] Owner: confirm on a physical Android phone and iPhone after publishing and new builds (quick sign-in inside the app, Keep me signed in ending when the app is closed).
 - [ ] Google sign-in in the Android app showing a Lovable address and not finishing; missing launcher logo: re-test on the BLU phone after publishing and a new Codemagic build, then fix what remains.
+
+## My Vault selling setup and automatic trade shipping price (Dec 27 2026)
+- [x] Agreement + Stripe setup asked when selling, offers or trading is switched on from My Vault, Add item and Post a trade; collecting stays open.
+- [x] Trade label step shows the carrier price on its own (package from the trader's items).
+- [ ] Trade label step not yet tried on a real accepted trade (none exists); check on the first one.
+- [ ] Database-side refusal of listings from members without store setup: needs Owner approval for a database change.

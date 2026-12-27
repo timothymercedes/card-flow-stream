@@ -3630,5 +3630,6 @@
   "First seen {{date}}": "Visto por primera vez el {{date}}",
   "Last seen {{date}}": "Visto por última vez el {{date}}",
   "Security & Sign-In": "Seguridad e inicio de sesión",
-  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Inicio rápido, llaves de acceso, nombre de usuario recordado, dispositivos reconocidos y sesiones activas."
+  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Inicio rápido, llaves de acceso, nombre de usuario recordado, dispositivos reconocidos y sesiones activas.",
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Se requiere una sola vez antes de vender, aceptar ofertas o intercambiar. Guardar artículos en tu Vault nunca lo requiere."
 }

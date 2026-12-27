@@ -33,7 +33,7 @@ async function shrink(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: string; onClose: () => void; onSaved: (item: any, sell: boolean) => void }) {
+export function VaultAddItemDialog({ userId, onClose, onSaved, requireSelling }: { userId: string; onClose: () => void; onSaved: (item: any, sell: boolean) => void; requireSelling?: (run: () => void) => void }) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [condition, setCondition] = useState("Used - Good");
@@ -142,7 +142,7 @@ export function VaultAddItemDialog({ userId, onClose, onSaved }: { userId: strin
             <button type="button" onClick={discard} disabled={busy} className="font-semibold text-foreground underline underline-offset-2">{tx("Discard draft")}</button>
           </p>
         )}
-        <Button className="w-full" disabled={busy} onClick={save}>{busy ? "Saving…" : "Add to Vault"}</Button>
+        <Button className="w-full" disabled={busy} onClick={() => { if (requireSelling && (intents.includes("trade") || intents.includes("offers"))) requireSelling(() => { void save(); }); else void save(); }}>{busy ? "Saving…" : "Add to Vault"}</Button>
       </div>
     </div>
   );

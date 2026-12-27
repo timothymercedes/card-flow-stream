@@ -3655,5 +3655,6 @@
   "First seen {{date}}": "初回確認 {{date}}",
   "Last seen {{date}}": "最終確認 {{date}}",
   "Security & Sign-In": "セキュリティとサインイン",
-  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "クイックサインイン、パスキー、記憶されたユーザー名、認識済みのデバイス、アクティブなセッション。"
+  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "クイックサインイン、パスキー、記憶されたユーザー名、認識済みのデバイス、アクティブなセッション。",
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "販売、オファーの受け付け、トレードを始める前に一度だけ必要です。Vault にアイテムを保管するだけなら不要です。"
 }

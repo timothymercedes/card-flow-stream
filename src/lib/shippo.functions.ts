@@ -11,6 +11,8 @@ import { sortRatesCheapestFirst, pickRecommendedRate } from "@/lib/shippingPrese
 import { getStripe } from "@/lib/paymentClients.server";
 import { z } from "zod";
 import { rateBoundToOrder } from "@/lib/shippoRateBinding";
+import { tradeParcel } from "./tradeParcel";
+import { LABEL_PACKAGES } from "./labelPackaging";
 import { packageProtection, shippoExtra, labelRefundable, transactionRateDetails } from "@/lib/shippingProtection";
 import { verifyBuyerPayment } from "./stripeOwnership";
 import { labelChoiceAllowed, buyerServiceRate, liveBuyerService, sellerLabelOptions } from "./shippingMargin";
@@ -726,10 +728,11 @@ async function tradeSideFor(tradeId: string, userId: string) {
 
 const TradeQuoteInput = z.object({
   tradeId: z.string().uuid(),
-  weightOz: z.number().min(0.1).max(1500),
-  lengthIn: z.number().min(1).max(108),
-  widthIn: z.number().min(1).max(108),
-  heightIn: z.number().min(0.1).max(108),
+  // Left out, the package is worked out from the trader's own items (tradeParcel).
+  weightOz: z.number().min(0.1).max(1500).optional(),
+  lengthIn: z.number().min(1).max(108).optional(),
+  widthIn: z.number().min(1).max(108).optional(),
+  heightIn: z.number().min(0.1).max(108).optional(),
 });
 
 export const quoteTradeLabel = createServerFn({ method: "POST" })
@@ -737,6 +740,19 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
   .inputValidator((d) => TradeQuoteInput.parse(d))
   .handler(async ({ data, context }) => {
     const { side, recipientId } = await tradeSideFor(data.tradeId, context.userId);
+    // The size the trader typed wins; otherwise the package comes from the items they are sending. Items that are
+    // not cards have no typical weight, so the answer asks for it instead of pricing a guess.
+    const { data: sending } = await supabaseAdmin.from("trade_items").select("vault_card_id").eq("trade_id", data.tradeId).eq("owner_id", context.userId);
+    const cardIds = (sending ?? []).map((i: any) => i.vault_card_id).filter(Boolean);
+    const { data: sent } = cardIds.length ? await supabaseAdmin.from("vault_cards").select("name, category, is_graded, grader, is_sealed").in("id", cardIds) : { data: [] as any[] };
+    const suggested = tradeParcel((sent ?? []).map((c: any) => ({ name: c.name, category: c.category, isGraded: c.is_graded, grader: c.grader, isSealed: c.is_sealed })));
+    const parcel = {
+      weightOz: data.weightOz ?? suggested?.measure.weightOz ?? null, lengthIn: data.lengthIn ?? suggested?.measure.lengthIn ?? null,
+      widthIn: data.widthIn ?? suggested?.measure.widthIn ?? null, heightIn: data.heightIn ?? suggested?.measure.heightIn ?? null,
+    };
+    const packageLabel = suggested ? LABEL_PACKAGES[suggested.packageKey].label : null;
+    if (!(Number(parcel.weightOz) > 0 && Number(parcel.lengthIn) > 0 && Number(parcel.widthIn) > 0 && Number(parcel.heightIn) > 0)) return { rates: [] as never[], parcel, packageLabel, needsSize: true };
+    const sized = parcel as { weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
     const cols = "full_name, address_line1, address_city, address_state, address_zip, address_country, phone";
     const [{ data: me }, { data: them }] = await Promise.all([
       supabaseAdmin.from("profiles").select(cols).eq("id", context.userId).single(),
@@ -755,8 +771,8 @@ export const quoteTradeLabel = createServerFn({ method: "POST" })
     const plan = await tradeLabelPlan(supabaseAdmin, data.tradeId, side);
     if (!plan.length) throw new Error(NO_PROVIDER_MESSAGE);
     if (plan[0] === "easypost") {
-      const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...mine, email: meAuth?.user?.email || "" }, to: addr(them), parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn } });
-      if (ep) return { rates: sortRatesCheapestFirst(ep) };
+      const ep = await quoteEasyPostTrade({ tradeId: data.tradeId, side, from: { ...mine, email: meAuth?.user?.email || "" }, to: addr(them), parcel: sized });
+      if (ep) return { rates: sortRatesCheapestFirst(ep), parcel, packageLabel, needsSize: false };
       throw new Error("EasyPost returned no rates for this package. Check both addresses, the weight and the size, then try again. Nothing was bought.");
     }
     throw new Error("EasyPost returned no rates for this package. Nothing was bought.");

@@ -3663,5 +3663,6 @@
   "First seen {{date}}": "Vu pour la première fois le {{date}}",
   "Last seen {{date}}": "Vu pour la dernière fois le {{date}}",
   "Security & Sign-In": "Sécurité et connexion",
-  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Connexion rapide, clés d'accès, nom d'utilisateur mémorisé, appareils reconnus et sessions actives."
+  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Connexion rapide, clés d'accès, nom d'utilisateur mémorisé, appareils reconnus et sessions actives.",
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Requis une seule fois avant de vendre, d'accepter des offres ou d'échanger. Conserver des articles dans votre Vault ne l'exige jamais."
 }

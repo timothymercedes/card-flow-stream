@@ -13,6 +13,7 @@ import {
 } from "@/lib/trades.functions";
 import { TradeProgress } from "@/components/TradeProgress";
 import { CreateTradeDialog } from "@/components/CreateTradeDialog";
+import { useSellingSetup } from "@/components/SellingSetup";
 import { OpenTradeCards } from "@/components/OpenTradeCards";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -74,6 +75,8 @@ function TradesPage() {
   const [counterTrade, setCounterTrade] = useState<Trade | null>(null);
   const [rating, setRating] = useState<Trade | null>(null);
   const [creating, setCreating] = useState(false);
+  // Posting an item for trade starts with the store setup; answering or following a trade never asks.
+  const { requireSelling, element: sellingSetup } = useSellingSetup();
 
   const listFn = useServerFn(listMyTrades);
   const respondFn = useServerFn(respondToTrade);
@@ -82,15 +85,16 @@ function TradesPage() {
     setBuilderUser(user ? search.to ?? null : null);
     setCounterTrade(null);
     setRating(null);
-    setCreating(Boolean(user && search.create));
-  }, [user?.id, search.to, search.create]);
+    setCreating(false);
+    if (user && search.create) requireSelling(() => setCreating(true));
+  }, [user?.id, search.to, search.create, requireSelling]);
 
   function startCreating() {
     if (!user) {
       navigate({ to: "/auth", search: { returnTo: "/trades?create=true" } });
       return;
     }
-    setCreating(true);
+    requireSelling(() => setCreating(true));
   }
 
   function changeCreating(open: boolean) {
@@ -135,6 +139,7 @@ function TradesPage() {
           </Button>
         </div>
         <Button className="w-full" size="lg" onClick={startCreating}><Plus className="mr-1 h-4 w-4" /> Create Trade</Button>
+        {sellingSetup}
         {user && <CreateTradeDialog key={user.id} userId={user.id} open={creating} onOpenChange={changeCreating} />}
         <OpenTradeCards {...(user ? { viewerId: user.id } : {})} />
 

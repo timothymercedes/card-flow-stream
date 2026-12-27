@@ -4021,5 +4021,6 @@
   "First seen {{date}}": "首次出现 {{date}}",
   "Last seen {{date}}": "最近出现 {{date}}",
   "Security & Sign-In": "安全与登录",
-  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "快速登录、通行密钥、已记住的用户名、已识别的设备和活动会话。"
+  "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "快速登录、通行密钥、已记住的用户名、已识别的设备和活动会话。",
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "在出售、接受报价或交易之前只需完成一次。仅在 Vault 中保存物品则无需完成。"
 }

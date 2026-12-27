@@ -25,7 +25,7 @@ import { toast } from "sonner";
  * Pairs with SellerAgreementGate (legal acceptance).
  */
 /** Pages that can show this step (kept in step with the server's approved return pages). */
-const VERIFICATION_RETURN_PAGES = /^\/(?:payouts|sell(?:\/bulk)?|seller(?:\/[^/]+)?|hub|store|listings\/new)$/;
+const VERIFICATION_RETURN_PAGES = /^\/(?:payouts|sell(?:\/bulk)?|seller(?:\/[^/]+)?|hub|store|listings\/new|vault)$/;
 const VERIFICATION_PROBLEMS: Record<"return_page" | "sign_in" | "account_mismatch" | "records" | "stripe_setup" | "stripe_unavailable", string> = {
   return_page: "Verification could not start from this page. Open Sell from the menu and start verification there.",
   sign_in: "Your sign-in has expired or your account is restricted. Sign out, sign in again, then start verification.",
@@ -35,7 +35,7 @@ const VERIFICATION_PROBLEMS: Record<"return_page" | "sign_in" | "account_mismatc
   stripe_unavailable: "Stripe did not answer just now. Your progress is saved. Try again in a minute to continue where you left off.",
 };
 
-export function SellerVerificationGate({ children, setupPage = false }: { children: React.ReactNode; setupPage?: boolean }) {
+export function SellerVerificationGate({ children, setupPage = false, onDismiss }: { children: React.ReactNode; setupPage?: boolean; onDismiss?: () => void }) {
   useTxLanguage();
   const { user, loading } = useAuth();
   const tutorial = useTutorialMode();
@@ -134,7 +134,7 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
   }
 
   return (
-    <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div data-testid="seller-verification-gate" className="fixed inset-0 z-[280] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="flex w-full max-w-lg flex-col rounded-2xl bg-card border border-border shadow-2xl max-h-[95dvh]">
         <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div className="grid h-10 w-10 place-content-center rounded-full bg-primary/15 text-primary">
@@ -223,12 +223,16 @@ export function SellerVerificationGate({ children, setupPage = false }: { childr
               {tx("Refresh status")}
             </button>
           )}
-          <Link
-            to="/"
-            className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted"
-          >
-            {tx("Not now — back to home")}
-          </Link>
+          {onDismiss ? (
+            <button onClick={onDismiss} data-testid="seller-verification-not-now" className="block min-h-11 w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted">{tx("Not now")}</button>
+          ) : (
+            <Link
+              to="/"
+              className="block w-full rounded-xl border border-border py-2 text-center text-xs text-muted-foreground hover:bg-muted"
+            >
+              {tx("Not now — back to home")}
+            </Link>
+          )}
         </div>
       </div>
     </div>
