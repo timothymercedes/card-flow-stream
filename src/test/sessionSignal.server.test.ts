@@ -9,7 +9,7 @@ function query(table: string) {
   const rows = () => (table === "account_security_signals" ? state.signals : table === "security_events" ? state.events : table === "user_roles" ? state.roles : []);
   const q: any = {
     select: () => q, order: () => q, limit: () => q, maybeSingle: () => Promise.resolve({ data: null, error: null }),
-    eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return q; },
+    eq: (c: string, v: unknown) => { const [col, key] = c.split("->>"); filters.push((r) => (key ? r[col!]?.[key] : r[c]) === v); return q; },
     neq: (c: string, v: unknown) => { filters.push((r) => r[c] !== v); return q; },
     is: (c: string, v: unknown) => { filters.push((r) => (r[c] ?? null) === v); return q; },
     in: (c: string, v: unknown[]) => { filters.push((r) => v.includes(r[c])); return q; },
@@ -106,5 +106,20 @@ describe("new-device sign-in alerts", () => {
     state.failRead = true;
     await sign("d2", { userAgent: SAFARI });
     expect(alerts()).toBe(0); expect(state.signals).toHaveLength(2);
+  });
+  it("announces a device again after the member removed it, once, and keeps the history", async () => {
+    await sign("d1"); await sign("d2", { userAgent: SAFARI });
+    expect(alerts()).toBe(1);
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    for (const r of state.signals) r["created_at"] = hoursAgo(30);
+    state.events.push({ id: "forget1", user_id: "u1", event: "device_forgotten", status: "resolved", details: { device: state.signals[1]!["device_hash"] }, created_at: hoursAgo(20) });
+    await sign("d2", { userAgent: SAFARI });
+    expect(alerts()).toBe(2);
+    for (const r of state.signals) if (r["created_at"] > hoursAgo(10)) r["created_at"] = hoursAgo(8);
+    await sign("d2", { userAgent: SAFARI });
+    expect(alerts()).toBe(2); // signed in since it was removed: recognised again
+    await sign("d1");
+    expect(alerts()).toBe(2); // removing one device never affects another
+    expect(state.signals).toHaveLength(5);
   });
 });

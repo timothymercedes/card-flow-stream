@@ -32,12 +32,9 @@ const page = (to: string): SettingsTarget => ({ kind: "page", to });
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "personal", group: "account", label: "Personal information", summary: "Name, username, picture and bio.", words: ["profile", "name", "avatar", "email", "bio"], target: page("/profile") },
-  { key: "password", group: "account", label: "Password and authentication", summary: "Password and passkey sign-in (Face ID, fingerprint or screen lock).", words: ["passkey", "face id", "login", "sign in", "touch id", "fingerprint", "biometric"], target: page("/profile") },
+  { key: "security-signin", group: "account", label: "Security & Sign-In", summary: "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.", words: ["password", "passkey", "face id", "touch id", "fingerprint", "biometric", "login", "sign in", "remember", "username", "keep me signed in", "trusted", "device", "session", "logged in", "phone", "computer", "log out", "logout", "sign out everywhere", "new device", "suspicious", "alert", "security"], target: section("security") },
   { key: "security", group: "account", label: "Account security", summary: "Account limits, holds and appeals.", words: ["limits", "appeal", "restriction", "hold"], target: page("/appeals") },
   { key: "privacy", group: "account", label: "Privacy", summary: "Who can see your lists and how your name appears.", words: ["visibility", "followers", "username", "lists", "hide"], target: section("privacy") },
-  { key: "devices", group: "account", label: "Devices and active sessions", summary: "See where your account is signed in.", words: ["device", "session", "logged in", "phone", "computer"], target: section("sessions") },
-  { key: "remote-signout", group: "account", label: "Remote sign-out", summary: "Sign out of other devices.", words: ["log out", "logout", "sign out everywhere"], target: section("sessions") },
-  { key: "login-alerts", group: "account", label: "Unfamiliar login alerts", summary: "Be told when a new device signs in.", words: ["new device", "suspicious", "alert", "login"], target: section("sessions") },
 
   { key: "appearance", group: "experience", label: "Appearance and Layout", summary: "Home sections, navigation bars and the More menu.", words: ["home", "layout", "navigation", "theme", "order", "customize", "pinned"], target: page("/appearance") },
   { key: "interests", group: "experience", label: "Content and Interests", summary: "The departments and topics you want to see.", words: ["topics", "categories", "recommend", "personalize", "departments"], target: section("interests") },

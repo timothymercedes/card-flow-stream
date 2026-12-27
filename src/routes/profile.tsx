@@ -7,14 +7,12 @@ import { prepareProfileImage } from "@/lib/profileImagePrepare";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { isNative, nativePlatform } from "@/lib/capacitor";
-import { deviceKind, passkeyUnavailableMessage, passkeyWording, type DeviceKind } from "@/lib/passkeyWording";
+import { deviceKind, passkeyWording, type DeviceKind } from "@/lib/passkeyWording";
 import { AppShell } from "@/components/AppShell";
 import { Paintbrush, LogOut, Radio, Tag, Package, Store as StoreIcon, ShieldCheck, Upload, Fingerprint, Phone, CheckCircle2, Bell, BellOff, Banknote, Star, ExternalLink, MessageSquare, LifeBuoy, User, Lock } from "lucide-react";
 import { SignOutDialog } from "@/components/SignOutDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { startRegistration } from "@simplewebauthn/browser";
-import { startPasskeyRegistration, finishPasskeyRegistration } from "@/lib/passkeys.functions";
 import { ensurePushSubscribed, disablePush, getPushStatus, pushAvailable, pushSupported } from "@/lib/push";
 import { AgreementModal } from "@/components/AgreementModal";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/legal";
@@ -524,17 +522,9 @@ function AccountProfile() {
 
         {acct === "security" && (
         <section className="pb-panel p-5 ring-1 ring-border space-y-2">
-          <p className="flex items-center gap-2 text-sm font-bold"><Fingerprint className="h-4 w-4" /> {passkeyText.title}</p>
-          <p className="text-[11px] text-muted-foreground">{passkeyText.explain}</p>
-          <button onClick={async () => {
-            try {
-              if (!window.PublicKeyCredential) throw new Error(passkeyUnavailableMessage(passkeyDevice, isNative()));
-              const { options, challengeKey } = await startPasskeyRegistration({ data: { username: p.username } });
-              const att = await startRegistration({ optionsJSON: options });
-              await finishPasskeyRegistration({ data: { response: att, challengeKey, label: navigator.userAgent.slice(0, 40) } });
-              toast.success("Passkey added — try it next time you sign in");
-            } catch (e: any) { toast.error(e?.message || "Couldn't add passkey"); }
-          }} className="w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">Add Passkey on this device</button>
+          <p className="flex items-center gap-2 text-sm font-bold"><Fingerprint className="h-4 w-4" /> Security & Sign-In</p>
+          <p className="text-[11px] text-muted-foreground">Quick sign-in with {passkeyText.unlock}, passkeys, remembered username, recognised devices and active sessions are managed in one place.</p>
+          <Link to="/settings" search={{ section: "security" }} className="flex min-h-11 w-full items-center justify-center rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">Open Security & Sign-In</Link>
         </section>
         )}
 

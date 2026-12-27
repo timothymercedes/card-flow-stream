@@ -39,10 +39,13 @@ export type SignInFacts = {
   browserKnownOnNetwork: boolean;
   /** The sign-in comes from a country the account never signed in from. */
   newCountry: boolean;
+  /** The member removed this device from their recognised devices and it has not signed in since. */
+  deviceForgotten?: boolean;
 };
 export type SignInVerdict = "first" | "known" | "recognised" | "unfamiliar";
 /**
  * Whether a sign-in is from an unfamiliar device. Only "unfamiliar" tells the member (and the Owner for staff).
+ * - A device the member removed from their list is unfamiliar again, whatever else matches.
  * - A known device ID is always known.
  * - A new country always alerts, even from a browser that looks familiar.
  * - A new device ID from the same kind of browser on a network the account already used is the same browser seen
@@ -51,6 +54,7 @@ export type SignInVerdict = "first" | "known" | "recognised" | "unfamiliar";
  */
 export function signInVerdict(f: SignInFacts): SignInVerdict {
   if (!f.hasHistory) return "first";
+  if (f.deviceForgotten) return "unfamiliar";
   if (f.deviceKnown) return "known";
   if (f.newCountry) return "unfamiliar";
   return f.browserKnownOnNetwork ? "recognised" : "unfamiliar";

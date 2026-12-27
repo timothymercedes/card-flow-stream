@@ -22,6 +22,7 @@ import { captchaGate, captchaServerVerdict, captchaSubmission, isCaptchaRefusal,
 import { Button } from "@/components/ui/button";
 import { AdministrationBrand, AdministrationFavicon } from '@/components/admin/AdministrationBrand';
 import { signInWithIdentifier, resetPasswordForIdentifier } from '@/lib/authIdentifier.functions';
+import { applySignInChoices, keepSignedIn, markOpen, quickSignInOnThisDevice, rememberedUsername, setQuickSignInCredential } from "@/lib/signInPreferences";
 
 export const Route = createFileRoute("/auth")({
   component: Auth,
@@ -86,6 +87,17 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
   // Decided after mount so the server and browser agree.
   const [appleOffered, setAppleOffered] = useState(false);
   const [device, setDevice] = useState<DeviceKind>("other");
+  // Choices kept on this device only; read after mount so the server and browser agree.
+  const [remember, setRemember] = useState(false);
+  const [keep, setKeep] = useState(true);
+  const [keepUnavailable, setKeepUnavailable] = useState(false);
+  const [quickHere, setQuickHere] = useState(false);
+  useEffect(() => {
+    const saved = rememberedUsername();
+    if (saved) { setRemember(true); setEmail((now) => now || saved); }
+    setKeep(keepSignedIn());
+    setQuickHere(quickSignInOnThisDevice());
+  }, []);
   useEffect(() => {
     setAppleOffered(appleSignInOffered(isNative() && nativePlatform() === "ios"));
     setDevice(deviceKind(navigator.userAgent, nativePlatform(), navigator.maxTouchPoints));
@@ -144,6 +156,8 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
 
   async function oauth(provider: "google" | "apple") {
     setLoading(true);
+    // Saved before leaving for Google or Apple, so the choice still holds when the sign-in comes back.
+    applySignInChoices({ keep, offerQuick: true });
     try {
       const result = await beginSocialSignIn(provider, returnTo);
       setLoading(false);
@@ -161,10 +175,13 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       const { options, challengeKey } = await startPasskeyLogin({ data: { username: mode === 'signin' && !email.includes('@') ? email.replace(/^@/, '') || undefined : username || undefined } });
       const cred = await startAuthentication({ optionsJSON: options as any });
       const res = await finishPasskeyLogin({ data: { response: cred, challengeKey } });
-      const { error } = await supabase.auth.verifyOtp({
+      const { data: signedIn, error } = await supabase.auth.verifyOtp({
         type: "magiclink", token_hash: res.hashed_token,
       });
       if (error) throw error;
+      applySignInChoices({ keep, offerQuick: false, ...(remember ? (email.trim() ? { remember: true, identifier: email } : {}) : { remember: false }) });
+      // A passkey held by this device itself is this device's quick sign-in.
+      if (signedIn.user && (cred as { authenticatorAttachment?: string }).authenticatorAttachment === "platform") setQuickSignInCredential(signedIn.user.id, cred.id);
       toast.success("Welcome back");
       window.location.replace(returnTo);
     } catch (e: any) {
@@ -209,6 +226,7 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       refreshCaptcha();
       const { error } = await supabase.auth.setSession({ access_token: result.accessToken, refresh_token: result.refreshToken });
       if (error) throw error;
+      applySignInChoices({ keep, remember, identifier: email, offerQuick: true });
       window.location.replace(returnTo);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
@@ -288,6 +306,11 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
           <Button onClick={() => { setConfirmationSent(false); setMode("signin"); }}>Back to sign in</Button>
         </section>
       ) : <form onSubmit={submit} className="space-y-3">
+        {mode === "signin" && quickHere && (
+          <Button type="button" data-testid="quick-signin" disabled={loading} onClick={passkeyLogin} className="h-auto min-h-12 w-full py-3 text-sm font-bold">
+            <Fingerprint className="h-4 w-4" /> {passkeyWording(device).quickSignIn}
+          </Button>
+        )}
         {mode === "signup" && (
           <div>
             <input className="w-full rounded-xl bg-input px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" placeholder="Username (unique)" value={username} onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ""))} required minLength={3} />
@@ -298,9 +321,29 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
             )}
           </div>
         )}
-        <input type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} aria-label={mode === 'signup' ? 'Email' : 'Email or username'} autoComplete={mode === 'signup' ? 'email' : 'username'} enterKeyHint="next" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder={mode === 'signup' ? 'Email' : mode === 'forgot' ? 'Email or @username' : 'Email or @username'} value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input name={mode === 'signup' ? 'email' : 'username'} type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} aria-label={mode === 'signup' ? 'Email' : 'Email or username'} autoComplete={mode === 'signup' ? 'email' : 'username'} enterKeyHint="next" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder={mode === 'signup' ? 'Email' : mode === 'forgot' ? 'Email or @username' : 'Email or @username'} value={email} onChange={(e) => setEmail(e.target.value)} required />
         {mode !== "forgot" && (
-          <input type="password" aria-label="Password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} enterKeyHint="go" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+          <input name="password" type="password" aria-label="Password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} enterKeyHint="go" className="min-h-12 w-full rounded-xl border border-border/70 bg-input px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring md:text-sm" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
+        )}
+        {mode === "signin" && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-primary" />
+                Remember username
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={keep} onChange={(e) => {
+                  // Ending the sign-in on close needs a mark that disappears on close; some browsers refuse one.
+                  if (!e.target.checked && !markOpen()) { setKeepUnavailable(true); return; }
+                  setKeepUnavailable(false); setKeep(e.target.checked);
+                }} className="h-4 w-4 accent-primary" />
+                Keep me signed in
+              </label>
+            </div>
+            {!keep && <p className="text-[11px] text-muted-foreground">You'll be signed out on this device when you close the {isNative() ? "app" : "browser"}.</p>}
+            {keepUnavailable && <p role="status" className="text-[11px] text-muted-foreground">This browser can't end your sign-in when it closes, so you stay signed in until you sign out.</p>}
+          </div>
         )}
         {mode === "signup" && (
           <label className="flex items-center gap-2 text-sm text-muted-foreground">

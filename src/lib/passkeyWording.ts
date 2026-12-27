@@ -22,6 +22,9 @@ export function passkeyWording(kind: DeviceKind) {
   return {
     signIn: kind === "ios" ? "Sign in with Face ID / Passkey" : kind === "android" ? "Sign in with fingerprint / Passkey" : "Sign in with a passkey",
     title: kind === "ios" ? "Face ID / Passkey Login" : kind === "android" ? "Fingerprint / Passkey Login" : "Passkey Login",
+    quickTitle: kind === "ios" ? "Face ID quick sign-in" : kind === "android" ? "Fingerprint quick sign-in" : kind === "mac" ? "Touch ID quick sign-in" : kind === "windows" ? "Windows Hello quick sign-in" : "Quick sign-in",
+    quickSignIn: kind === "ios" ? "Sign in with Face ID" : kind === "android" ? "Sign in with fingerprint" : kind === "mac" ? "Sign in with Touch ID" : kind === "windows" ? "Sign in with Windows Hello" : "Quick sign-in",
+    unlock: UNLOCK[kind],
     explain: `Add a passkey on this device so you can sign in with ${UNLOCK[kind]} — no password.`,
   };
 }

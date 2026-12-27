@@ -19,7 +19,8 @@ import { NotificationSettings } from "@/components/NotificationSettings";
 import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { useTour } from "@/components/MascotGuide";
-import { DataRequestSection, MutedSection, PrivacyDashboardSection, SessionsSection } from "@/components/settings/SafetySections";
+import { DataRequestSection, MutedSection, PrivacyDashboardSection } from "@/components/settings/SafetySections";
+import { SecuritySignInSection } from "@/components/settings/SecuritySignInSection";
 import { TestingProgramCard } from "@/components/TestingProgramCard";
 import { PrivacyIdentitySettings } from '@/components/identity/PrivacyIdentitySettings';
 import { DiscoveryPreferencesSection } from '@/components/settings/DiscoveryPreferencesSection';
@@ -31,7 +32,7 @@ import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { BACKGROUND_AUDIO_KEY, backgroundAudioAllowed } from "@/lib/liveSession";
 import { EmailChangeCard } from "@/components/settings/EmailChangeCard";
 
-const SECTION_KEYS = ["messaging", "account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate"] as const;
+const SECTION_KEYS = ["messaging", "account", "shipping", "notifications", "language", "privacy", "payment", "accessibility", "seller", "tutorials", "interests", "community-activity", "blocked", "policies", "sessions", "muted", "privacy-dashboard", "data-requests", "flex", "deactivate", "security"] as const;
 
 export const Route = createFileRoute("/settings")({
   // Optional: lets other screens open a specific section (e.g. messaging privacy) without changing existing links.
@@ -66,7 +67,9 @@ function SettingsPage() {
   const isSeller = !!profile?.is_seller;
   const entries = visibleSettings({ isSeller });
   const groups = groupSettings(searchSettings(entries, query));
-  const current = section ? entries.find((e) => e.target.kind === "section" && e.target.section === section) : undefined;
+  // Older links and sign-in alerts open "sessions"; it is part of Security & Sign-In now.
+  const shown = section === "sessions" ? "security" : section;
+  const current = shown ? entries.find((e) => e.target.kind === "section" && e.target.section === shown) : undefined;
 
   return (
     <AppShell>
@@ -113,7 +116,7 @@ function SettingsPage() {
         {section === "tutorials" && <TutorialsSection />}
         {section === "blocked" && <BlockedSection userId={user.id} />}
         {section === "policies" && <PoliciesSection />}
-        {section === "sessions" && <SessionsSection lastSignIn={user.last_sign_in_at ?? null} />}
+        {shown === "security" && <SecuritySignInSection userId={user.id} username={profile?.username || user.email || "member"} lastSignIn={user.last_sign_in_at ?? null} />}
         {section === "muted" && <MutedSection userId={user.id} />}
         {section === "privacy-dashboard" && <PrivacyDashboardSection userId={user.id} />}
         {section === "data-requests" && <DataRequestSection userId={user.id} />}

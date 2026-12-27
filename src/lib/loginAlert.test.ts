@@ -69,4 +69,10 @@ describe("one report per browser", () => {
     expect(deviceCookieDomain("evilpullbidlive.com")).toBeNull();
     expect(deviceCookieDomain("localhost")).toBeNull();
   });
+  it("treats a device the member removed as unfamiliar again, whatever else matches", () => {
+    const familiar = { hasHistory: true, deviceKnown: true, browserKnownOnNetwork: true, newCountry: false };
+    expect(signInVerdict({ ...familiar, deviceForgotten: true })).toBe("unfamiliar");
+    expect(signInVerdict({ ...familiar, deviceForgotten: false })).toBe("known");
+    expect(signInVerdict({ ...familiar, hasHistory: false, deviceForgotten: true })).toBe("first");
+  });
 });

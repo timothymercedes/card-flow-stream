@@ -24,6 +24,7 @@ import { NavPreloader } from "@/components/NavPreloader";
 import { RealtimeStatusBadge } from "@/components/RealtimeStatusBadge";
 import { BetaGate, BETA_MODE_ENABLED } from "@/components/BetaGate";
 import { SessionSignalRecorder } from "@/components/SessionSignalRecorder";
+import { KeepSignedInGuard, QuickSignInPrompt } from "@/components/SignInExtras";
 import { BidAnnouncer } from "@/components/BidAnnouncer";
 import { AuthGateProvider } from "@/hooks/useAuthGate";
 import { CapacitorBootstrap } from "@/components/CapacitorBootstrap";
@@ -153,6 +154,8 @@ function RootComponent() {
             <ViewportVars />
             <EarlyMemberClaim />
             <SessionSignalRecorder />
+            <KeepSignedInGuard />
+            <QuickSignInPrompt />
             <BetaGate>
               <div data-navigation-root className="contents">
                 <NavigationBack />

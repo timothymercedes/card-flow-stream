@@ -2075,3 +2075,11 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] Owner: run a new Codemagic Android build after publishing; then confirm on the BLU phone (Google, Apple, passkey, label print, Back button).
 - [ ] Owner: for a copy installed straight from Codemagic, send the SHA-1/SHA-256 the build log prints, or install through Google Play testing, so Google's built-in sheet, app links and passkeys can be trusted for that copy.
 - [x] Every full-screen layer and every screen without the top bar now starts inside the status bar, cutout and system navigation (one shared rule); checked with simulated insets.
+
+
+## Security & Sign-In (Dec 27 2026)
+- [x] Sign-in screen: optional Remember username and Keep me signed in (website, Android, iPhone share one screen).
+- [x] Quick sign-in by fingerprint/face/screen lock offered once after sign-in, only with consent; device passkey, nothing biometric or password stored.
+- [x] Settings → Security & Sign-In: quick sign-in, passkeys, remembered username, keep signed in, recognised devices (remove), active sessions; old sessions links open it.
+- [ ] Owner: confirm on a physical Android phone and iPhone after publishing and new builds (quick sign-in inside the app, Keep me signed in ending when the app is closed).
+- [ ] Google sign-in in the Android app showing a Lovable address and not finishing; missing launcher logo: re-test on the BLU phone after publishing and a new Codemagic build, then fix what remains.

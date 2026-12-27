@@ -8,7 +8,7 @@ describe("Settings & Privacy Center", () => {
     expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(["Account", "Experience", "Shopping and Selling", "Safety and Support", "Account and Data Management"]);
   });
   it("lists every approved Account and Safety entry", () => {
-    expect(labels("account")).toEqual(["Personal information", "Password and authentication", "Account security", "Privacy", "Devices and active sessions", "Remote sign-out", "Unfamiliar login alerts"]);
+    expect(labels("account")).toEqual(["Personal information", "Security & Sign-In", "Account security", "Privacy"]);
     expect(labels("safety")).toEqual(["Blocked accounts", "Muted accounts", "Privacy dashboard", "Buyer & Seller Protection", "Policies and agreements", "Help and Support"]);
     expect(labels("data")).toEqual(["Personal data requests", "Account deactivation", "Account deletion"]);
   });
@@ -35,5 +35,11 @@ describe("Settings & Privacy Center", () => {
   it("leaves out groups with no match", () => {
     const hit = groupSettings(searchSettings(visibleSettings({ isSeller: false }), "shipping"));
     expect(hit.map((g) => g.key)).toEqual(["shopping"]);
+  });
+  it("finds Security & Sign-In by any of the words for what it now holds", () => {
+    const all = visibleSettings({ isSeller: false });
+    for (const q of ["passkey", "fingerprint", "face id", "remember username", "keep me signed in", "trusted device", "active sessions", "sign out everywhere", "new device alert", "password"]) {
+      expect(searchSettings(all, q).map((e) => e.key), q).toContain("security-signin");
+    }
   });
 });
