@@ -1,12 +1,13 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { ShippingAddress, saveShippingAddress, validateAddress } from "@/lib/address";
+import { ShippingAddress, validateAddress } from "@/lib/address";
 import { AlertTriangle, CheckCircle2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { checkDeliveryAddress } from "@/lib/addressCheck.functions";
-import { carrierCheckApplies, type CarrierCheck } from "@/lib/addressCheck";
+import { checkDeliveryAddress, saveVerifiedShippingAddress } from "@/lib/addressCheck.functions";
+import { carrierCheckApplies, addressCheckProblem, type CarrierCheck } from "@/lib/addressCheck";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 
 /**
@@ -28,7 +29,6 @@ export function ShippingAddressForm({
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [prev, setPrev] = useState<ShippingAddress | null>(null);
   const [a, setA] = useState<ShippingAddress>({
     full_name: "", address_line1: "", address_city: "",
     address_state: "", address_zip: "", address_country: "US", phone: "",
@@ -52,7 +52,6 @@ export function ShippingAddressForm({
             phone: (data as any).phone ?? "",
           };
           setA(next);
-          setPrev(next);
         }
         setLoading(false);
       });
@@ -61,7 +60,10 @@ export function ShippingAddressForm({
 
   useTxLanguage();
   const askCarrier = useServerFn(checkDeliveryAddress);
-  // The carrier's answer for one exact address; saving again with the same address means the member confirmed it.
+  const saveAddressFn = useServerFn(saveVerifiedShippingAddress);
+  const queryClient = useQueryClient();
+  const addressMutation = useMutation({ mutationFn: saveAddressFn, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["profiles"] }); } });
+  // A second tap never overrides an unconfirmed carrier answer.
   const [carrier, setCarrier] = useState<{ key: string; result: CarrierCheck } | null>(null);
   const [checking, setChecking] = useState(false);
   const addressKey = [a.address_line1, a.address_city, a.address_state, a.address_zip, a.address_country].map((x) => (x ?? "").trim().toUpperCase()).join("|");
@@ -84,17 +86,18 @@ export function ShippingAddressForm({
           state: (a.address_state ?? "").trim(), zip: (a.address_zip ?? "").trim(), country: "US",
         } });
       } catch { result = null; } finally { setChecking(false); }
-      if (result) {
-        setCarrier({ key: addressKey, result });
-        if (result.status === "unconfirmed" || result.suggestion) return;
-      }
+      result = result ?? { status: "unavailable", reasons: [], suggestion: null };
+      setCarrier({ key: addressKey, result });
+      const problem = addressCheckProblem(a.address_country, result);
+      if (problem) { toast.error(tx(problem)); return; }
+      if (result.suggestion) return;
     }
     setSaving(true);
     try {
-      await saveShippingAddress(user.id, prev, a);
-      setPrev(a);
+      const saved = await addressMutation.mutateAsync({ data: { name: a.full_name ?? "", street: a.address_line1 ?? "", city: a.address_city ?? "", state: a.address_state ?? "", zip: a.address_zip ?? "", country: a.address_country ?? "US", phone: a.phone ?? "" } });
+      setA(saved);
       toast.success("Shipping address saved");
-      onSaved?.(a);
+      onSaved?.(saved);
     } catch (e: any) {
       toast.error(e.message || "Couldn't save");
     } finally {
@@ -110,7 +113,7 @@ export function ShippingAddressForm({
         <div className="flex items-center gap-2 pb-1">
           <MapPin className="h-4 w-4 text-primary" />
           <p className="text-sm font-bold">Shipping address</p>
-          {v.ok && <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-500" aria-label="Valid" />}
+          {carrierNote?.status === "verified" && <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-500" aria-label="Carrier verified" />}
         </div>
       )}
 
@@ -142,7 +145,7 @@ export function ShippingAddressForm({
         <div data-testid="address-unconfirmed" role="alert" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/30">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 break-words">
-            {tx("The carrier couldn’t confirm this address. Please check it, or save it as it is.")}
+            {tx("The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.")}
             {carrierNote.reasons.length > 0 && <span className="mt-1 block opacity-80">{carrierNote.reasons.join(" ")}</span>}
           </span>
         </div>
@@ -169,10 +172,10 @@ export function ShippingAddressForm({
 
       <button
         onClick={save}
-        disabled={saving || checking || !v.ok}
+        disabled={saving || checking || !v.ok || (carrierCheckApplies(a.address_country) && carrierNote?.status === "unconfirmed")}
         className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
       >
-        {checking ? tx("Checking address…") : saving ? "Saving…" : carrierNote?.status === "unconfirmed" ? tx("Save anyway") : carrierNote?.suggestion ? tx("Keep my address") : "Save shipping address"}
+        {checking ? tx("Checking address…") : saving ? "Saving…" : "Save shipping address"}
       </button>
     </div>
   );

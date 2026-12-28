@@ -1,3 +1,9 @@
+# Address verification and easier seller postage — Dec 28 2026
+- [x] Strict US address save in profile/settings and shared pre-payment verification; no save-anyway bypass.
+- [x] Shipping addresses near the top of Settings; address change inline in cart.
+- [x] Compact envelope details, known packaging defaults and automatic postage quote without buying postage.
+- [x] Focused tests (161 passed), independent review (0 critical/high) and desktop/phone browser checks passed with isolated fixtures; no real address save, payment or postage purchase. Not published.
+
 # Comprehensive platform-wide correction — Dec 28 2026
 Full work order preserved verbatim: docs/development/comprehensive-platform-work-order-2026-12-28.md. Every requirement tracked with permanent references in docs/development/comprehensive-platform-checklist-2026-12-28.md.
 - [x] Shared finance first batch: paged/fail-closed withdrawal reads and actual future commission-rate snapshots; 217 targeted tests and 25 isolated SQL checks passed.

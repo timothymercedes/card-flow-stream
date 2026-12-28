@@ -3656,5 +3656,16 @@
   "Last seen {{date}}": "最終確認 {{date}}",
   "Security & Sign-In": "セキュリティとサインイン",
   "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "クイックサインイン、パスキー、記憶されたユーザー名、認識済みのデバイス、アクティブなセッション。",
-  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "販売、オファーの受け付け、トレードを始める前に一度だけ必要です。Vault にアイテムを保管するだけなら不要です。"
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "販売、オファーの受け付け、トレードを始める前に一度だけ必要です。Vault にアイテムを保管するだけなら不要です。",
+  "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.": "配送業者がこの配送先住所を確認できませんでした。続行する前に番地、部屋番号、市区町村、郵便番号を確認してください。",
+  "Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.": "提案された情報が梱包済みの封筒と一致することを確認してください。梱包情報に誤りがある場合、追加の郵送料はお客様の負担となります。",
+  "thick": "の厚さ",
+  "Done adjusting": "調整を完了",
+  "Adjust size / weight": "サイズ・重量を調整",
+  "These details match my finished envelope": "この情報は梱包済みの封筒と一致しています",
+  "Confirm your package details to see the postage cost automatically.": "梱包情報を確認すると郵送料が自動的に表示されます。",
+  "Carrier tracking confirms delivery for this shipment.": "配送業者の追跡情報により、この荷物の配達が確認されています。",
+  "I received it": "受け取りました",
+  "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "現在、住所を確認できません。再度お試しください。住所は保存されておらず、支払いも行われていません。",
+  "Add a complete shipping address before continuing.": "続行する前に完全な配送先住所を追加してください。"
 }

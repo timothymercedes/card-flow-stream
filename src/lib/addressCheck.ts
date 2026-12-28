@@ -1,6 +1,5 @@
 // Reading the carrier's answer about a delivery address before a member saves it.
-// The check advises only: a member can always keep the address they typed, because carrier
-// records miss new buildings and most addresses outside the United States.
+// US saves and shipped payments require a positive carrier answer. An outage is not verification.
 
 export type AddressInput = { street: string; city: string; state: string; zip: string; country: string };
 export type SuggestedAddress = { street: string; city: string; state: string; zip: string };
@@ -11,6 +10,13 @@ export type CarrierCheck = {
 };
 
 export const UNAVAILABLE: CarrierCheck = { status: "unavailable", reasons: [], suggestion: null };
+
+export function addressCheckProblem(country: string | null | undefined, check: CarrierCheck): string | null {
+  if (!carrierCheckApplies(country)) return null;
+  if (check.status === "unavailable") return "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.";
+  if (check.status !== "verified") return "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.";
+  return null;
+}
 
 /** Only United States addresses are checked; elsewhere the carrier answer is unreliable. */
 export function carrierCheckApplies(country: string | null | undefined): boolean {

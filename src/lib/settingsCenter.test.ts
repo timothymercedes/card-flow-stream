@@ -8,7 +8,7 @@ describe("Settings & Privacy Center", () => {
     expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(["Account", "Experience", "Shopping and Selling", "Safety and Support", "Account and Data Management"]);
   });
   it("lists every approved Account and Safety entry", () => {
-    expect(labels("account")).toEqual(["Personal information", "Security & Sign-In", "Account security", "Privacy"]);
+    expect(labels("account")).toEqual(["Shipping addresses", "Personal information", "Security & Sign-In", "Account security", "Privacy"]);
     expect(labels("safety")).toEqual(["Blocked accounts", "Muted accounts", "Privacy dashboard", "Buyer & Seller Protection", "Policies and agreements", "Help and Support"]);
     expect(labels("data")).toEqual(["Personal data requests", "Account deactivation", "Account deletion"]);
   });
@@ -34,7 +34,7 @@ describe("Settings & Privacy Center", () => {
   });
   it("leaves out groups with no match", () => {
     const hit = groupSettings(searchSettings(visibleSettings({ isSeller: false }), "shipping"));
-    expect(hit.map((g) => g.key)).toEqual(["shopping"]);
+    expect(hit.map((g) => g.key)).toEqual(["account"]);
   });
   it("finds Security & Sign-In by any of the words for what it now holds", () => {
     const all = visibleSettings({ isSeller: false });

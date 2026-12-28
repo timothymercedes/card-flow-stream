@@ -36,6 +36,22 @@ const envelopeInput = (d: unknown) => z.object({
   withOrderIds: z.array(z.string().uuid()).max(19).optional(), returnAddressId: z.string().uuid().optional(),
 }).parse(d);
 
+/** Only the seller's own order and recorded packaging choice, never guessed flexibility. */
+export const envelopePackageDefaultsFn = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator(orderInput)
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order, error } = await supabaseAdmin.from("orders").select("listing_id,shipping_settings_snapshot").eq("id", data.orderId).eq("seller_id", context.userId).maybeSingle();
+    if (error || !order) return { stiff: null as boolean | null };
+    if (order.listing_id) {
+      const { data: listing } = await supabaseAdmin.from("listings").select("product_details").eq("id", order.listing_id).maybeSingle();
+      const v = (listing?.product_details as Record<string, unknown> | null)?.["envelope_stiff"];
+      return { stiff: typeof v === "boolean" ? v : null };
+    }
+    const method = (order.shipping_settings_snapshot as Record<string, unknown> | null)?.["shipping_method"];
+    return { stiff: method === "Stiff envelope" ? true : null };
+  });
+
 /** Seller: the real letter postage price for this envelope before anything is bought. */
 export const quoteEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator(envelopeInput)

@@ -318,9 +318,11 @@ function Cart() {
               <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
               <span className="truncate"><span className="font-bold">{tx("Ship to:")}</span> {buyerAddress.full_name}, {buyerAddress.address_line1}, {buyerAddress.address_city} {buyerAddress.address_state} {buyerAddress.address_zip} {buyerAddress.address_country}</span>
             </div>
-            <Link to="/settings" className="shrink-0 font-bold text-primary">{tx("Change")}</Link>
+            <button type="button" onClick={() => setShowAddressForm(s => !s)} className="min-h-11 shrink-0 font-bold text-primary">{tx("Change")}</button>
           </div>
         )}
+
+        {addressOk && showAddressForm && <ShippingAddressForm compact onSaved={a => { setBuyerAddress(a); setShowAddressForm(false); void load(); }} />}
 
         {vaultOffers.needAddress.map((w) => (
           <div key={w.offerId} data-testid="cart-vault-offer-needs-address" className="pb-panel mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3">

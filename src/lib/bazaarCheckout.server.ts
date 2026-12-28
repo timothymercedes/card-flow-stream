@@ -50,6 +50,10 @@ export async function startBazaarCheckout(input: StartInput): Promise<StartResul
   let lines: CheckoutLine[]; let address: ShippingAddress;
   try { lines = normalizeCheckoutLines(input.source, input.items); address = validateShippingAddress(input.address); }
   catch (e) { return { error: (e as Error).message }; }
+  try {
+    const { requireVerifiedDelivery } = await import("./addressCheck.server");
+    await requireVerifiedDelivery({ name: address.name, street: [address.line1, address.line2].filter(Boolean).join(", "), city: address.city, state: address.state, zip: address.postalCode, country: address.country });
+  } catch (e) { return { error: e instanceof Error ? e.message : "Delivery address verification is unavailable. No payment was taken." }; }
   const ids = lines.map((l) => l.variantId);
   const environment = input.environment;
   // Hidden test products can only ever be bought with a test payment.

@@ -3664,5 +3664,16 @@
   "Last seen {{date}}": "Vu pour la dernière fois le {{date}}",
   "Security & Sign-In": "Sécurité et connexion",
   "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Connexion rapide, clés d'accès, nom d'utilisateur mémorisé, appareils reconnus et sessions actives.",
-  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Requis une seule fois avant de vendre, d'accepter des offres ou d'échanger. Conserver des articles dans votre Vault ne l'exige jamais."
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Requis une seule fois avant de vendre, d'accepter des offres ou d'échanger. Conserver des articles dans votre Vault ne l'exige jamais.",
+  "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.": "Le transporteur n’a pas pu vérifier cette adresse de livraison. Vérifiez la rue, l’appartement, la ville et le code postal avant de continuer.",
+  "Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.": "Confirmez que les détails proposés correspondent à votre enveloppe prête à envoyer. Un emballage incorrect peut entraîner des frais postaux supplémentaires à votre charge.",
+  "thick": "d’épaisseur",
+  "Done adjusting": "Terminer les ajustements",
+  "Adjust size / weight": "Ajuster les dimensions / le poids",
+  "These details match my finished envelope": "Ces détails correspondent à mon enveloppe prête à envoyer",
+  "Confirm your package details to see the postage cost automatically.": "Confirmez les détails du colis pour afficher automatiquement le coût postal.",
+  "Carrier tracking confirms delivery for this shipment.": "Le suivi du transporteur confirme la livraison de cet envoi.",
+  "I received it": "Je l’ai reçu",
+  "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "La vérification des adresses est indisponible pour le moment. Réessayez ; aucune adresse n’a été enregistrée et aucun paiement n’a été effectué.",
+  "Add a complete shipping address before continuing.": "Ajoutez une adresse de livraison complète avant de continuer."
 }

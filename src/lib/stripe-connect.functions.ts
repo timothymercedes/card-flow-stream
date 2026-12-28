@@ -508,6 +508,8 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
       const orderTotalCents = Math.round(Number(o.amount) * 100);
       const orderShippingCents = Math.round(Number(o.shipping_amount || 0) * 100);
       const orderItemCents = Math.max(0, orderTotalCents - orderShippingCents);
+      const { requireVerifiedOrderDelivery } = await import("./addressCheck.server");
+      await requireVerifiedOrderDelivery(shipById.get(String(o.id)), buyerProfile as any);
       const q = await quoteTax({
         itemCents: orderItemCents,
         shippingCents: orderShippingCents,

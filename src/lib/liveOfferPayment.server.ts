@@ -68,6 +68,10 @@ export async function quoteLivePayment(admin: any, p: {
     : await liveShippingCentsForBuyer(admin, { buyerId: p.buyerId, sellerId: p.sellerId, streamId: p.streamId, buyerCountry });
   const feeIndex = await liveTransactionIndex(admin, p.buyerId, p.streamId);
   const rules = liveFeeRules({ card: { funding: p.cardFunding ?? null, buyerCountry, buyerState } });
+  if (!p.preview) {
+    const { requireVerifiedOrderDelivery } = await import("./addressCheck.server");
+    await requireVerifiedOrderDelivery(p.shipTo, buyer);
+  }
   let taxPending = false;
   const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(p.shipTo ?? null, buyer as any), sellerId: p.sellerId, preview: !!p.preview, ...(p.orderRef && !p.preview ? { orderRef: p.orderRef } : {}) }).catch((e) => {
     if (!p.preview) throw e;

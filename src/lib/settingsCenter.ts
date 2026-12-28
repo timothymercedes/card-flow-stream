@@ -31,6 +31,7 @@ const section = (s: string): SettingsTarget => ({ kind: "section", section: s })
 const page = (to: string): SettingsTarget => ({ kind: "page", to });
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
+  { key: "shipping", group: "account", label: "Shipping addresses", summary: "Where your orders are delivered.", words: ["address", "delivery", "ship", "zip", "postcode"], target: section("shipping") },
   { key: "personal", group: "account", label: "Personal information", summary: "Name, username, picture and bio.", words: ["profile", "name", "avatar", "email", "bio"], target: page("/profile") },
   { key: "security-signin", group: "account", label: "Security & Sign-In", summary: "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.", words: ["password", "passkey", "face id", "touch id", "fingerprint", "biometric", "login", "sign in", "remember", "username", "keep me signed in", "trusted", "device", "session", "logged in", "phone", "computer", "log out", "logout", "sign out everywhere", "new device", "suspicious", "alert", "security"], target: section("security") },
   { key: "security", group: "account", label: "Account security", summary: "Account limits, holds and appeals.", words: ["limits", "appeal", "restriction", "hold"], target: page("/appeals") },
@@ -47,7 +48,6 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { key: "tutorials", group: "experience", label: "Tutorials and guided tours", summary: "Replay walkthroughs you dismissed.", words: ["tour", "guide", "help", "onboarding", "mascot"], target: section("tutorials") },
 
   { key: "payment", group: "shopping", label: "Payment methods", summary: "Cards are managed safely at checkout.", words: ["card", "pay", "stripe", "wallet", "payout"], target: section("payment") },
-  { key: "shipping", group: "shopping", label: "Shipping addresses", summary: "Where your orders are delivered.", words: ["address", "delivery", "ship", "zip", "postcode"], target: section("shipping") },
   { key: "shopping-prefs", group: "shopping", label: "Shopping preferences", summary: "The departments you shop most.", words: ["departments", "shopping", "buy", "interests"], target: section("interests") },
   { key: "seller", group: "shopping", label: "Seller settings", summary: "Shop name and storefront branding.", words: ["shop name", "store", "branding", "logo", "storefront"], target: section("seller"), sellerOnly: true },
 

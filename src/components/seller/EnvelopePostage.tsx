@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Stamp } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
-import { buyEnvelopePostageFn, quoteEnvelopePostageFn, envelopeBundleMatesFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn } from "@/lib/shippingProviders.functions";
+import { buyEnvelopePostageFn, quoteEnvelopePostageFn, envelopeBundleMatesFn, envelopePostageAccessFn, refundEnvelopePostageFn, reprintEnvelopePostageFn, envelopePackageDefaultsFn } from "@/lib/shippingProviders.functions";
 import { tx } from "@/lib/phase2Text";
 import { envelopeEstimate } from "@/lib/shippingRules";
 import { LabelActions } from "./LabelActions";
@@ -32,6 +32,10 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
     return { weightOz: String(e.weightOz), lengthIn: String(e.lengthIn), heightIn: String(e.heightIn), thicknessIn: String(e.thicknessIn) };
   });
   const [bends, setBends] = useState<boolean | null>(null);
+  const defaults = useServerFn(envelopePackageDefaultsFn);
+  const [adjusting, setAdjusting] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   // The same buyer's other envelope orders: the seller chooses which ones go in this envelope on the same postage.
   const [mates, setMates] = useState<{ id: string; title: string | null; orderNumber: string | null }[]>([]);
@@ -43,6 +47,8 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
       if (!live) return;
       setState({ available: a.available, test: a.test, reason: a.reason });
       if (!a.available) return;
+      const preset = await defaults({ data: { orderId } }).catch(() => null);
+      if (live && preset?.stiff != null) setBends(!preset.stiff);
       // Postage already printed for this order is shown again; this buys nothing.
       const r = await reprint({ data: { orderId } }).catch(() => null);
       if (live && r?.ok && r.labelUrl) { setLabelUrl(r.labelUrl); onPrinted(true); return; }
@@ -52,7 +58,21 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
-  useEffect(() => { setPrice(null); setProblem(null); }, [returnAddressId, picked]);
+  useEffect(() => { setPrice(null); setProblem(null); setConfirmed(false); setBusy(false); }, [returnAddressId, picked]);
+
+  // Confirmed package details trigger the read-only price check; late answers cannot replace a newer package.
+  useEffect(() => {
+    if (!confirmed || adjusting || bends === null || !state?.available || labelUrl) return;
+    let live = true;
+    const n = Object.fromEntries(FIELDS.map(f => [f.key, Number(v[f.key])])) as Record<Field, number>;
+    setBusy(true); setPrice(null); setProblem(null);
+    quote({ data: { orderId, ...n, rigid: !bends, ...(picked.length ? { withOrderIds: picked } : {}), ...(returnAddressId ? { returnAddressId } : {}) } }).then(r => {
+      if (!live) return;
+      if (r.ok) setPrice({ amountUsd: r.amountUsd, nonmachinable: r.nonmachinable });
+      else setProblem(r.error);
+    }).catch(() => { if (live) setProblem(tx("Please try again.")); }).finally(() => { if (live) setBusy(false); });
+    return () => { live = false; };
+  }, [confirmed, adjusting, bends, state?.available, labelUrl, orderId, v, picked, returnAddressId, quote, retry]);
 
   if (!state) return <p data-testid="envelope-postage-checking" className="rounded-lg border border-border p-3 text-[11px] text-muted-foreground">{tx("Checking postage…")}</p>;
   if (!state.available) return (
@@ -67,18 +87,9 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
     return { orderId, ...n, rigid: !bends, ...(picked.length ? { withOrderIds: picked } : {}), ...(returnAddressId ? { returnAddressId } : {}) };
   };
   /** The real USPS price for these details. Buys nothing. */
-  const check = async () => {
-    const d = details(); if (!d) return;
-    setBusy(true); setProblem(null);
-    try {
-      const r = await quote({ data: d });
-      if (!r.ok) { setPrice(null); setProblem(r.error); return; }
-      setPrice({ amountUsd: r.amountUsd, nonmachinable: r.nonmachinable });
-    } catch { setProblem(tx("Please try again.")); } finally { setBusy(false); }
-  };
+  const check = () => { setRetry(n => n + 1); };
   const print = async () => {
-    const d = details(); if (!d || !price) return;
-    if (!window.confirm(tx("Generate this label for ${{amount}}? This buys real USPS postage.", { amount: price.amountUsd }))) return;
+    const d = details(); if (!d || !price || !confirmed || adjusting || busy) return;
     setBusy(true); setProblem(null);
     try {
       const r = await buy({ data: d });
@@ -109,7 +120,7 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
         </>
       ) : (
         <>
-          <p className="text-[11px] leading-snug text-muted-foreground">{tx("Print USPS letter postage for this envelope. No stamp is needed.")} {tx("The details below are filled in with a typical envelope for this order. Correct anything that differs from your finished, sealed envelope.")} {tx("Measure the finished, sealed envelope. If the details are wrong and USPS charges more, the extra postage is yours to pay.")}</p>
+          <p className="text-[11px] leading-snug text-muted-foreground">{tx("Print USPS letter postage for this envelope. No stamp is needed.")} {tx("Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.")}</p>
           {mates.length > 0 && (
             <div data-testid="envelope-bundle" className="space-y-1 rounded-md bg-background/60 p-2 text-xs">
               <p className="font-semibold">{tx("This buyer has other envelope orders going to the same address. Tick the ones you are putting in this envelope: one postage covers them all.")}</p>
@@ -122,18 +133,26 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
               <p className="text-[11px] text-muted-foreground">{tx("Weigh and measure the envelope with every ticked order inside. Each order still needs your mailing confirmation.")}</p>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-md bg-background/60 p-2 text-xs">
+            <p>{v.weightOz} oz · {v.lengthIn} × {v.heightIn} in · {v.thicknessIn} in {tx("thick")}</p>
+            <button type="button" aria-expanded={adjusting} onClick={() => { setAdjusting(s => !s); setConfirmed(false); setPrice(null); setBusy(false); }} className="min-h-11 font-bold text-primary">{adjusting ? tx("Done adjusting") : tx("Adjust size / weight")}</button>
+          </div>
+          {adjusting && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FIELDS.map((f) => (
               <label key={f.key} className="space-y-1 text-[11px] text-muted-foreground">
                 <span>{tx(f.label)}</span>
                 <input data-testid={`envelope-${f.key}`} type="number" inputMode="decimal" min="0" step={f.step} value={v[f.key]} onChange={(e) => { setV((s) => ({ ...s, [f.key]: e.target.value })); setPrice(null); setProblem(null); }} className={input} />
               </label>
             ))}
-          </div>
+          </div>}
           <div className="grid gap-1 text-xs">
-            <label className="flex items-center gap-2"><input type="radio" name={`bend-${orderId}`} data-testid="envelope-bends" checked={bends === true} onChange={() => { setBends(true); setPrice(null); setProblem(null); }} className="accent-primary" /> {tx("The packed envelope bends easily")}</label>
-            <label className="flex items-center gap-2"><input type="radio" name={`bend-${orderId}`} data-testid="envelope-stiff" checked={bends === false} onChange={() => { setBends(false); setPrice(null); setProblem(null); }} className="accent-primary" /> {tx("The packed envelope is stiff and does not bend")}</label>
+            <label className="flex items-center gap-2"><input type="radio" name={`bend-${orderId}`} data-testid="envelope-bends" checked={bends === true} onChange={() => { setBends(true); setConfirmed(false); setPrice(null); setProblem(null); setBusy(false); }} className="accent-primary" /> {tx("The packed envelope bends easily")}</label>
+            <label className="flex items-center gap-2"><input type="radio" name={`bend-${orderId}`} data-testid="envelope-stiff" checked={bends === false} onChange={() => { setBends(false); setConfirmed(false); setPrice(null); setProblem(null); setBusy(false); }} className="accent-primary" /> {tx("The packed envelope is stiff and does not bend")}</label>
           </div>
+          <label className="flex min-h-11 items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" checked={confirmed} disabled={adjusting || bends === null || busy} onChange={e => { setConfirmed(e.target.checked); setPrice(null); }} className="h-4 w-4 accent-primary" />
+            {tx("These details match my finished envelope")}
+          </label>
           {problem && <p data-testid="envelope-postage-problem" role="alert" className="rounded-md bg-destructive/15 px-2 py-1.5 text-[11px] font-semibold leading-snug text-destructive">{problem}</p>}
           {price ? (
             <>
@@ -144,7 +163,7 @@ export function EnvelopePostage({ orderId, onPrinted, returnAddressId = null, qu
               <button type="button" data-testid="envelope-postage-print" disabled={busy} onClick={print} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? tx("Generating…") : tx("Generate Shipping Label · ${{amount}}", { amount: price.amountUsd })}</button>
             </>
           ) : (
-            <button type="button" data-testid="envelope-postage-quote" disabled={busy} onClick={check} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? tx("Checking the price…") : tx("Show postage cost")}</button>
+            problem ? <button type="button" data-testid="envelope-postage-quote" disabled={busy || !confirmed} onClick={check} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{tx("Try again")}</button> : <p role="status" className="text-xs text-muted-foreground">{busy ? tx("Checking the price…") : tx("Confirm your package details to see the postage cost automatically.")}</p>
           )}
         </>
       )}

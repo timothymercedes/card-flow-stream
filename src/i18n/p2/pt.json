@@ -3667,5 +3667,16 @@
   "Last seen {{date}}": "Visto pela última vez em {{date}}",
   "Security & Sign-In": "Segurança e login",
   "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Login rápido, chaves de acesso, nome de usuário lembrado, dispositivos reconhecidos e sessões ativas.",
-  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Necessário uma única vez antes de vender, aceitar ofertas ou trocar. Guardar itens no seu Vault nunca exige isso."
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Necessário uma única vez antes de vender, aceitar ofertas ou trocar. Guardar itens no seu Vault nunca exige isso.",
+  "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.": "A transportadora não conseguiu verificar esta morada de entrega. Verifique a rua, o apartamento, a cidade e o código postal antes de continuar.",
+  "Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.": "Confirme que os dados sugeridos correspondem ao seu envelope preparado. Uma embalagem incorreta pode gerar custos de envio adicionais a seu cargo.",
+  "thick": "de espessura",
+  "Done adjusting": "Concluir ajustes",
+  "Adjust size / weight": "Ajustar tamanho / peso",
+  "These details match my finished envelope": "Estes dados correspondem ao meu envelope preparado",
+  "Confirm your package details to see the postage cost automatically.": "Confirme os dados da embalagem para ver automaticamente o custo do envio.",
+  "Carrier tracking confirms delivery for this shipment.": "O rastreio da transportadora confirma a entrega deste envio.",
+  "I received it": "Recebi",
+  "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "A verificação de moradas está indisponível neste momento. Tente novamente; nenhuma morada foi guardada e nenhum pagamento foi efetuado.",
+  "Add a complete shipping address before continuing.": "Adicione uma morada de entrega completa antes de continuar."
 }

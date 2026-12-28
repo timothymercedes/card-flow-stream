@@ -1,3 +1,4 @@
+import { ShippingAddressForm } from "@/components/ShippingAddressForm";
 import { sellingFeeTerms } from "@/lib/approvedFeeSchedule";
 import { blobToDataUrl } from '@/lib/reelPoster';
 import { StorageImage } from '@/components/StorageMedia';
@@ -172,9 +173,6 @@ function AccountProfile() {
     setSaving(true);
     const { error } = await supabase.from("profiles").update({
       full_name: p.full_name, phone: p.phone,
-      address_line1: p.address_line1, address_city: p.address_city,
-      address_state: p.address_state, address_zip: p.address_zip,
-      address_country: p.address_country || "US",
       shipping_cap: p.shipping_cap === "" || p.shipping_cap == null ? null : Number(p.shipping_cap),
     }).eq("id", user.id);
     setSaving(false);
@@ -499,12 +497,7 @@ function AccountProfile() {
               <p className="text-[10px] text-muted-foreground">🔒 Safe mode: real SMS isn't sent yet. Any 6-digit code works for now.</p>
             )}
           </div>
-          <input value={p.address_line1 || ""} onChange={(e) => setP({ ...p, address_line1: e.target.value })} placeholder="Street address" className="w-full rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-          <div className="grid grid-cols-3 gap-2">
-            <input value={p.address_city || ""} onChange={(e) => setP({ ...p, address_city: e.target.value })} placeholder="City" className="rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-            <input value={p.address_state || ""} onChange={(e) => setP({ ...p, address_state: e.target.value })} placeholder="State" className="rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-            <input value={p.address_zip || ""} onChange={(e) => setP({ ...p, address_zip: e.target.value })} placeholder="ZIP" className="rounded-lg bg-input px-3 py-2 text-xs outline-none" />
-          </div>
+          <ShippingAddressForm compact onSaved={a => setP((x: any) => ({ ...x, ...a }))} />
           <button onClick={save} disabled={saving} className="w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground disabled:opacity-60">
             {saving ? "Saving…" : "Save Profile"}
           </button>

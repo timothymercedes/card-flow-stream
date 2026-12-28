@@ -3631,5 +3631,16 @@
   "Last seen {{date}}": "Visto por última vez el {{date}}",
   "Security & Sign-In": "Seguridad e inicio de sesión",
   "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "Inicio rápido, llaves de acceso, nombre de usuario recordado, dispositivos reconocidos y sesiones activas.",
-  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Se requiere una sola vez antes de vender, aceptar ofertas o intercambiar. Guardar artículos en tu Vault nunca lo requiere."
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "Se requiere una sola vez antes de vender, aceptar ofertas o intercambiar. Guardar artículos en tu Vault nunca lo requiere.",
+  "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.": "El transportista no pudo verificar esta dirección de entrega. Revisa la calle, el apartamento, la ciudad y el código postal antes de continuar.",
+  "Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.": "Confirma que los datos sugeridos coinciden con tu sobre preparado. Un embalaje incorrecto puede generar gastos de envío adicionales a tu cargo.",
+  "thick": "de grosor",
+  "Done adjusting": "Terminar ajustes",
+  "Adjust size / weight": "Ajustar tamaño / peso",
+  "These details match my finished envelope": "Estos datos coinciden con mi sobre preparado",
+  "Confirm your package details to see the postage cost automatically.": "Confirma los datos del paquete para ver automáticamente el coste del envío.",
+  "Carrier tracking confirms delivery for this shipment.": "El seguimiento del transportista confirma la entrega de este envío.",
+  "I received it": "Lo recibí",
+  "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "La verificación de direcciones no está disponible ahora. Inténtalo de nuevo; no se guardó ninguna dirección ni se realizó ningún pago.",
+  "Add a complete shipping address before continuing.": "Añade una dirección de envío completa antes de continuar."
 }

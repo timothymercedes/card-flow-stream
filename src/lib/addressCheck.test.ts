@@ -9,7 +9,7 @@ describe("carrier address check", () => {
     expect(carrierCheckApplies("CA")).toBe(false);
     expect(carrierCheckApplies(null)).toBe(false);
   });
-  it("never blocks when the carrier gives no clear answer", () => {
+  it("marks an unclear carrier answer unavailable", () => {
     expect(interpretCarrierCheck(typed, null).status).toBe("unavailable");
     expect(interpretCarrierCheck(typed, { validation_results: {} }).status).toBe("unavailable");
   });

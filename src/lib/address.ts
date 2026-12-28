@@ -1,4 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Shipping address utilities.
@@ -9,8 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
  * (`ship_*`) already read from.
  *
  * Validation is pragmatic: enough to catch obviously broken/stale addresses
- * before checkout or label generation, without blocking on a paid carrier
- * verification (Shippo lookups can still run server-side at label time).
+ * before the strict server-side US carrier verification at save and payment.
  */
 
 export type ShippingAddress = {
@@ -75,40 +73,4 @@ export function validateAddress(a: ShippingAddress | null | undefined): AddressV
 
 export function isValidShippingAddress(a: ShippingAddress | null | undefined): boolean {
   return validateAddress(a).ok;
-}
-
-/** Save updated shipping address on the user's profile + audit log it. */
-export async function saveShippingAddress(userId: string, prev: ShippingAddress | null, next: ShippingAddress): Promise<void> {
-  const payload = {
-    full_name: next.full_name?.trim() || null,
-    address_line1: next.address_line1?.trim() || null,
-    address_city: next.address_city?.trim() || null,
-    address_state: next.address_state?.trim() || null,
-    address_zip: next.address_zip?.trim() || null,
-    address_country: (next.address_country?.trim() || "").toUpperCase() || null,
-    phone: next.phone?.trim() || null,
-  };
-
-  const { error } = await supabase.from("profiles").update(payload).eq("id", userId);
-  if (error) throw error;
-
-  // Best-effort audit log via the existing log_audit_event RPC.
-  try {
-    const diff: Record<string, { from: string | null; to: string | null }> = {};
-    for (const k of Object.keys(payload) as (keyof typeof payload)[]) {
-      const before = ((prev as any)?.[k] ?? null) as string | null;
-      const after = (payload as any)[k] as string | null;
-      if (before !== after) diff[k] = { from: before, to: after };
-    }
-    if (Object.keys(diff).length > 0) {
-      await (supabase.rpc as any)("log_audit_event", {
-        _action: "shipping_address.update",
-        _meta: diff,
-        _target_id: userId,
-        _target_type: "profile",
-      });
-    }
-  } catch {
-    /* audit logging is best-effort */
-  }
 }

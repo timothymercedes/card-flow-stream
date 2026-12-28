@@ -270,6 +270,8 @@ async function performCharge(opts: {
 
   // Tax: Stripe Tax's answer for this order's delivery address, or the charge does not start.
   const { data: shipTo } = await supabaseAdmin.from("orders").select("ship_address, ship_city, ship_state, ship_zip, ship_country").eq("id", order.id).maybeSingle();
+  const { requireVerifiedOrderDelivery } = await import("./addressCheck.server");
+  await requireVerifiedOrderDelivery(shipTo as any, buyerProfile as any);
   const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(shipTo as any, buyerProfile as any), sellerId: order.seller_id, orderRef: String(order.id) });
   const taxCents = tax.taxCents;
 

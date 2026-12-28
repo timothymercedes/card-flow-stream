@@ -4022,5 +4022,16 @@
   "Last seen {{date}}": "最近出现 {{date}}",
   "Security & Sign-In": "安全与登录",
   "Quick sign-in, passkeys, remembered username, recognised devices and active sessions.": "快速登录、通行密钥、已记住的用户名、已识别的设备和活动会话。",
-  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "在出售、接受报价或交易之前只需完成一次。仅在 Vault 中保存物品则无需完成。"
+  "Required once before you sell, take offers or trade. Keeping items in your Vault never needs it.": "在出售、接受报价或交易之前只需完成一次。仅在 Vault 中保存物品则无需完成。",
+  "The carrier could not verify this delivery address. Check the street, apartment, city and ZIP before continuing.": "承运商无法验证此收货地址。请先检查街道、房间号、城市和邮政编码，然后继续。",
+  "Confirm the suggested details match your finished envelope. Incorrect packaging can cause extra postage charged to you.": "请确认建议的信息与您封装好的信封一致。包装信息不正确可能产生由您承担的额外邮费。",
+  "thick": "厚",
+  "Done adjusting": "完成调整",
+  "Adjust size / weight": "调整尺寸 / 重量",
+  "These details match my finished envelope": "这些信息与我封装好的信封一致",
+  "Confirm your package details to see the postage cost automatically.": "确认包裹信息后将自动显示邮费。",
+  "Carrier tracking confirms delivery for this shipment.": "承运商的物流信息确认此包裹已送达。",
+  "I received it": "我已收到",
+  "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "地址验证暂时不可用。请重试；地址未保存，也未扣款。",
+  "Add a complete shipping address before continuing.": "请先添加完整的收货地址，然后继续。"
 }
