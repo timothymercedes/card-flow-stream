@@ -99,7 +99,8 @@ export async function invokeProvisionedInput(
       // Only fixed application setup messages may cross this error boundary.
       if (typeof payload?.error === 'string' &&
           (payload.error === 'Private Flex is unavailable until Cloudflare Stream signed playback is configured. No private input was created.' ||
-           payload.error === 'Private broadcast storage is not ready. Stream creation is disabled until the approved storage rollout.')) message = payload.error;
+           payload.error === 'Private broadcast storage is not ready. Stream creation is disabled until the approved storage rollout.' ||
+           payload.error === 'Account verification is required before hosting live. Nothing was created.')) message = payload.error;
     } catch { /* Do not forward transport errors or upstream bodies. */ }
     throw new Error(message);
   }

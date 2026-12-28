@@ -4,6 +4,7 @@ import { verifyUser } from "../_shared/auth.ts";
 import { confirmedPrivateRecording, liveInputRecording, PRIVATE_FLEX_SIGNING_SETUP_ERROR } from "./privacy.ts";
 import { privateWhipStorageReady } from './storage-contract.ts';
 import { playbackHlsUrl } from './playback.ts';
+import { callerMayProvision, HOST_VERIFICATION_REQUIRED } from './eligibility.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -63,6 +64,15 @@ Deno.serve(async (req) => {
     )))) {
       // Current shared schema lacks this field. Never provision and then fall back to public storage.
       return json({ error: 'Private broadcast storage is not ready. Stream creation is disabled until the approved storage rollout.', setup_code: 'PRIVATE_WHIP_STORAGE_REQUIRED' }, 503);
+    }
+
+    // The Flex page asks for verification too, but only this server check decides: an unverified
+    // account never gets a broadcast input, whatever the browser sends.
+    if (!(await callerMayProvision(auth.userId, projection => fetch(`${databaseUrl}/rest/v1/${projection}`, {
+      headers: { apikey: databaseKey, Authorization: `Bearer ${databaseKey}` },
+      signal: AbortSignal.timeout(8000),
+    })))) {
+      return json({ error: HOST_VERIFICATION_REQUIRED, setup_code: 'HOST_VERIFICATION_REQUIRED' }, 403);
     }
 
     const isPrivate = body?.is_private === true;
