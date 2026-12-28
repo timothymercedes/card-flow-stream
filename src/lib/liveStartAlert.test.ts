@@ -8,6 +8,10 @@ describe("live-start alerts cannot be replayed as spam", () => {
   it("allows the owner of a show that is really live", () => {
     expect(liveStartAlertEligibility(live)).toBeNull();
   });
+  it("private broadcasts never announce themselves to followers or bookmarkers", () => {
+    expect(liveStartAlertEligibility({ ...live, isPrivate: true })).toBe("private-show");
+    expect(liveStartAlertEligibility({ ...live, isPrivate: false })).toBeNull();
+  });
   it("refuses someone else's show", () => {
     expect(liveStartAlertEligibility({ ...live, callerId: "other" })).toBe("not-owner");
     expect(liveStartAlertEligibility({ ...live, sellerId: null })).toBe("not-owner");

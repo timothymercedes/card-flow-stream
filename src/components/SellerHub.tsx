@@ -1082,7 +1082,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     )}
                     {/* Envelope postage already printed: the label and the mailing confirmation stay on the order itself, so nothing has to be chosen again. */}
                     {shipping.canMail && (
-                      <EnvelopeMailing order={o} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)} onUseTracked={() => undefined}
+                      <EnvelopeMailing order={o} labelLocked={!shipping.labelReady} returnAddressId={returnAddr[o.id] ?? null} onConfirmMailed={() => confirmEnvelopeMailed(o)} onUseTracked={() => undefined}
                         onPostage={(printed) => setEnvelopePrinted((m) => ({ ...m, [o.id]: printed }))} />
                     )}
                     {shipping.canScan && <button type="button" data-testid="scan-package" onClick={() => setPackageScanner({ orderId: o.id, captureMode: o.tracking_number ? "tracked" : "untracked" })}

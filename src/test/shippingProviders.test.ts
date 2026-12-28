@@ -50,6 +50,28 @@ const SELLER = "11111111-1111-4111-8111-111111111111", ORDER = "22222222-2222-42
 const letter: EnvelopeFacts = { weightOz: 1, lengthIn: 6.5, heightIn: 3.6, thicknessIn: 0.2, rigid: false, valueCents: 500, onlyRawCards: true, domestic: true };
 const on = { easypost: true, shippo: true };
 
+describe("seller label retrieval after verification", () => {
+  beforeEach(() => { state.tables = {}; state.missing.clear(); });
+  it("refuses both the byte-source and legacy reprint path before any provider request", async () => {
+    const s = await import("@/lib/shippingProviders.server");
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
+    try {
+      for (const proof of [{ dropoff_scanned_at: "2026-12-26" }, { envelope_mailed_at: "2026-12-26" }, { status: "delivered" }, { first_scan_at: "2026-12-26" }]) {
+        state.tables.orders = [{ id: ORDER, seller_id: SELLER, payment_status: "paid", label_url: "https://easypost.com/label", ...proof }];
+        expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
+        expect(await s.reprintEnvelopePostage(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, error: expect.stringContaining("authorized label reprint") });
+      }
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it("allows an unverified seller's own original label but not another account's", async () => {
+    const s = await import("@/lib/shippingProviders.server");
+    state.tables.orders = [{ id: ORDER, seller_id: SELLER, payment_status: "paid", shipment_verified_at: "2026-12-26", label_url: "https://easypost.com/label" }];
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: true, url: "https://easypost.com/label" });
+    expect(await s.sellerLabelSource(fakeDb(), "other", ORDER)).toMatchObject({ ok: false, missing: true });
+  });
+});
+
 describe("which provider is asked", () => {
   it("issues every label through EasyPost only, with no backup provider (Owner rule, Dec 25 2026)", () => {
     expect(providerPlan("package", on, on)).toEqual(["easypost"]);
@@ -62,7 +84,7 @@ describe("which provider is asked", () => {
     expect(providerPlan("package", on, on, ["easypost"])).toEqual(["easypost"]);
     expect(providerPlan("letter", on, on, ["easypost"])).toEqual(["easypost"]);
   });
-  it("keeps both providers on until switches are stored, and ignores unknown rows", () => {
+  it("keeps EasyPost only until switches are stored, and ignores unknown rows", () => {
     expect(normalizeProviderSettings(null)).toEqual(DEFAULT_PROVIDER_SETTINGS);
     expect(normalizeProviderSettings([{ provider: "shippo", enabled: false }, { provider: "stamps", enabled: false }, { provider: "easypost", enabled: "no" }])).toEqual({ easypost: true, shippo: false });
   });

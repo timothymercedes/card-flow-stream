@@ -30,3 +30,10 @@ export function categoryToGameId(category: string | null | undefined): ScannerGa
 export function isPokemonCategory(category: string | null | undefined) {
   return categoryToGameId(category) === "pokemon";
 }
+
+/** Card catalogues never receive general merchandise or an unknown category. Missing categories are not Pokémon. */
+export function supportsCardCatalog(category: string | null | undefined): boolean {
+  if (!category?.trim()) return false;
+  const name = category.trim().toLowerCase().replace(/\s+(?:tcg|trading cards|cards)$/, "");
+  return /^(?:pok[eé]mon|yu[- ]?gi[- ]?oh!?|yugioh|ygo|magic(?::? the gathering)?|mtg|one ?piece|lorcana|disney lorcana|dragon ball(?: super| fusion world)?|dbs|dbs_fusion|star wars unlimited|swu|flesh and blood|fab|sports|sports_cards)$/.test(name);
+}

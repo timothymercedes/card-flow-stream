@@ -28,7 +28,7 @@ import { Trash2, Plus, Camera, Tag, Pencil, X, DollarSign, Lock, Users, UserChec
 import { toast } from "sonner";
 import { readsAsVehicle, vehicleLockMessage, VEHICLE_COMING_SOON } from "@/lib/vehicleLock";
 import { readVehicleSalesOpen } from "@/hooks/useVehicleSales";
-import { categoryToGameId } from "@/lib/scannerGame";
+import { categoryToGameId, supportsCardCatalog } from "@/lib/scannerGame";
 const CardScanner = lazy(() => import("@/components/CardScanner").then(m => ({ default: m.CardScanner })));
 import { WatchTutorial } from "@/components/WatchTutorial";
 import { CardPriceChart } from "@/components/CardPriceChart";
@@ -492,6 +492,7 @@ function Vault() {
   // (including brand-new sets not yet in the public pokemontcg.io API, e.g.
   // "Mega Evolution Promo") shows up in the correction search.
   async function fetchCatalogMatches(opts: { name?: string; set?: string; number?: string; category?: string }): Promise<Alt[]> {
+    if (!supportsCardCatalog(opts.category)) return [];
     const name = cleanSearchText(opts.name);
     const set = cleanSearchText(opts.set);
     const number = cardNumberBase(opts.number);
@@ -520,6 +521,7 @@ function Vault() {
   }
 
   async function fetchRealCardMatches(opts: { name?: string; set?: string; number?: string; category?: string }) {
+    if (!supportsCardCatalog(opts.category)) return [];
     // Always search the internal system catalog first — it covers the full
     // database, including newly-scanned/promo sets the public APIs lack.
     const catalog = await fetchCatalogMatches(opts);
@@ -530,29 +532,14 @@ function Vault() {
       const merged = mergeMatches(catalog, csv);
       if (merged.length) return merged;
     }
-    const game = detectGame(opts.category, opts.name, opts.set);
+    const game = categoryToGameId(opts.category);
     if (game === "mtg") return mergeMatches(catalog, await fetchMtgMatches(opts));
     if (game === "yugioh") return mergeMatches(catalog, await fetchYugiohMatches(opts));
     const safeName = cleanSearchText(opts.name).replace(/"/g, "");
     const safeSet = cleanSearchText(opts.set).replace(/"/g, "");
     const safeNumber = cardNumberBase(opts.number).replace(/"/g, "");
     if (!safeName && !safeSet && !safeNumber) return catalog;
-    if (game === "unknown" && safeName) {
-      const pkmn = await fetchPokemonMatches(safeName, safeSet, safeNumber);
-      const mergedPkmn = mergeMatches(catalog, pkmn);
-      if (mergedPkmn.length) return mergedPkmn;
-      const mtg = await fetchMtgMatches(opts);
-      if (mtg.length) return mergeMatches(catalog, mtg);
-      const ygo = await fetchYugiohMatches(opts);
-      if (ygo.length) return mergeMatches(catalog, ygo);
-      // Last resort: try every TCGCSV game by name
-      for (const g of ["One Piece", "Lorcana", "Dragon Ball Super Fusion", "Star Wars Unlimited", "Flesh and Blood"]) {
-        const r = await fetchTcgCsvMatches(g, opts);
-        if (r.length) return mergeMatches(catalog, r);
-      }
-      return catalog;
-    }
-    return mergeMatches(catalog, await fetchPokemonMatches(safeName, safeSet, safeNumber));
+    return game === "pokemon" ? mergeMatches(catalog, await fetchPokemonMatches(safeName, safeSet, safeNumber)) : catalog;
   }
 
   async function fetchPokemonMatches(safeName: string, safeSet: string, safeNumber: string): Promise<Alt[]> {
@@ -775,6 +762,7 @@ function Vault() {
   // original upload as secondary proof/sale media.
   async function backfillMissingImages(list: Card[], force = false) {
     const missing = list.filter((c) => {
+      if (!supportsCardCatalog(c.category)) return false;
       // A user-confirmed card owns its image, identity and price. Never re-match
       // it against the live recommendation list — that re-introduces suggestion
       // data (wrong image/set/number) onto a card the collector already locked.
@@ -847,6 +835,7 @@ function Vault() {
   // exact structured identity is known; otherwise cards are flagged for review.
   async function enrichPrices(list: Card[], force = false) {
     const targets = list.filter((c) => {
+      if (!supportsCardCatalog(c.category)) return false;
       // Never re-price or re-flag a card the user has explicitly confirmed.
       if (c.price_locked || isUserVerified(c)) return false;
       if (force) return !!(c.name || c.tcg_number || c.tcg_set);
@@ -958,6 +947,7 @@ function Vault() {
   // Apply a user-confirmed visual match: update metadata, re-price, refresh the
   // card image, clear the Needs-Review flag and recalculate the vault total.
   async function applyMatch(card: Card, m: MatchOption) {
+    if (!supportsCardCatalog(m.category || card.category)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
     const tId = toast.loading("Updating card…");
     try {
       const original = card.original_image_url || (looksLikeUserUpload(card.image_url) ? card.image_url : null);
@@ -1084,6 +1074,7 @@ function Vault() {
   // Re-fetch a live market value for a single confirmed card on demand. Used by
   // the "Retry pricing" button so a card is never silently left without a value.
   async function retryPricing(card: Card) {
+    if (!supportsCardCatalog(card.category)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
     const tId = toast.loading("Fetching market value…");
     try {
       const v = parseVariant(card.description);
@@ -1166,6 +1157,7 @@ function Vault() {
   // (official image, metadata, pricing). Otherwise fall back to saving exactly
   // what they entered.
   async function applyManual(card: Card, f: ManualCardEntry) {
+    if (!supportsCardCatalog(f.category || card.category)) { toast.info("Use Edit item to update this item's own photo and value; it does not use a trading-card catalog."); return; }
     const tId = toast.loading("Searching card databases…");
     try {
       // 1) Try to identify the card from the entered details.

@@ -30,8 +30,8 @@ import { MyListingOffers } from "@/components/MyListingOffers";
 import { VaultOffersPanel } from "@/components/VaultOffersPanel";
 import { StripeCheckout } from "@/components/StripeCheckout";
 import { ListControls } from "@/components/ListControls";
-import { ORDER_SORTS, ORDER_SORT_LABEL, asOrderSort, isUnpaidWin } from "@/lib/orderList";
-import { PURCHASE_DATES, PURCHASE_DATE_LABEL, PURCHASE_DIVISIONS, PURCHASE_DIVISION_LABEL, PURCHASE_TABS, PURCHASE_TAB_LABEL, asPurchaseDate, asPurchaseDivision, asPurchaseTab, orderDivision, purchaseInTab, purchaseMatches, sortPurchases, type Purchase, type PurchaseTab } from "@/lib/unifiedOrders";
+import { ORDER_SORTS, ORDER_SORT_LABEL, asOrderSort, isUnpaidWin, canConfirmUntrackedReceipt } from "@/lib/orderList";
+import { PURCHASE_DATES, PURCHASE_DATE_LABEL, PURCHASE_DIVISIONS, PURCHASE_DIVISION_LABEL, PURCHASE_TABS, PURCHASE_TAB_LABEL, asPurchaseDate, asPurchaseDivision, asPurchaseTab, orderDivision, purchaseInTab, purchaseMatches, purchaseInSection, visiblePurchases, sortPurchases, type Purchase, type PurchaseTab } from "@/lib/unifiedOrders";
 import { OtherPurchaseCard, useOtherPurchases, type OtherPurchase } from "@/components/UnifiedPurchaseCards";
 import { OrderProgress } from "@/components/OrderProgress";
 import { FixPaymentModal, type FailedOrder } from "@/components/FixPaymentModal";
@@ -231,13 +231,9 @@ function Orders() {
     if (o.envelope_mailed_at && !o.buyer_received_at) {
       const r = await confirmEnvelopeReceived({ data: { orderId: o.id } }).catch(() => ({ ok: false as const, unavailable: false as const, error: "Couldn't confirm. Please try again." }));
       if (r.ok) { toast.success(tx("Thanks — marked as received")); load(); return; }
-      if (!r.unavailable) return toast.error(memberErrorText(r.error));
+      return toast.error(memberErrorText(r.unavailable ? "Receipt confirmation is temporarily unavailable. Please try again." : r.error));
     }
-    const { error } = await supabase.from("orders").update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", o.id);
-    if (error) return toast.error(memberErrorText(error));
-    void notifyActivity({ data: { event: "order_delivered", orderId: o.id } }).catch(() => {});
-    toast.success(tx("Marked delivered"));
-    load();
+    toast.error(tx("Carrier tracking confirms delivery for this shipment."));
   }
 
   if (!user) return (
@@ -260,13 +256,12 @@ function Orders() {
   // Counts use the same division, date and search test as the list, so a number on a status always matches what opening it shows.
   const extra = (p: Entry) => (p.kind === "order" ? [p.order.carrier, shownTitle(p.order)] : []);
   const scoped = entries.filter((p) => purchaseMatches(p, { division, tab: "all", date: when, query, nowMs }, extra(p)));
-  const counts = Object.fromEntries(PURCHASE_TABS.map((t) => [t, scoped.filter((p) => purchaseInTab(p, t)).length])) as Record<PurchaseTab, number>;
-  const terminal = (p: Entry) => purchaseInTab(p, 'delivered') || purchaseInTab(p, 'cancelled') || purchaseInTab(p, 'refunded') || (p.kind === 'order' && isUnpaidWin(p.order) && !!showEnded[p.order.stream_id]);
-  const inSection = (p: Entry, section: string) => section === 'history' ? terminal(p) : section === 'payment' ? !terminal(p) && (purchaseInTab(p,'awaiting') || purchaseInTab(p,'payment')) : section === 'tracking' ? !terminal(p) && purchaseInTab(p,'shipped') : section === 'pickup' ? !terminal(p) && p.division === 'pickup' : !terminal(p);
-  const sectionMatches = (p: Entry) => inSection(p, section);
+  const endedWin = (p: Entry) => p.kind === 'order' && isUnpaidWin(p.order) && !!showEnded[p.order.stream_id];
+  const inSection = (p: Entry, key: string) => purchaseInSection(p, key, endedWin(p));
+  const counts = Object.fromEntries(PURCHASE_TABS.map((t) => [t, visiblePurchases(scoped, section, t, endedWin).length])) as Record<PurchaseTab, number>;
   // Each card states how many of the member's own purchases it opens; offers are counted inside their own lists.
   const sectionCount = (key: string) => (key === 'offers' ? undefined : loadFailed ? null : scoped.filter((p) => inSection(p, key)).length);
-  const filtered = sortPurchases(scoped.filter((p) => sectionMatches(p) && purchaseInTab(p, tab)), sort);
+  const filtered = sortPurchases(visiblePurchases(scoped, section, tab, endedWin), sort);
   const page = managementPage(filtered, Number(search.page) || 1);
   const loadFailed = ordersFailed || other.bazaarFailed || other.tradesFailed;
   const filtering = tab !== "all" || sort !== "newest" || !!query || division !== "all" || when !== "any";
@@ -328,8 +323,8 @@ function Orders() {
         {filtered.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
             <Package className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-semibold">{other.loading && entries.length === 0 ? tx("Loading…") : division === "pb_hub" ? tx("PB Hub is not open yet") : entries.length === 0 ? (loadFailed ? tx("Some orders could not be loaded") : tx("No orders yet")) : tx("No orders match")}</p>
-            <p className="mt-1 px-4 text-xs text-muted-foreground">{division === "pb_hub" ? tx("PB Hub purchases will appear here as soon as PB Hub opens.") : entries.length === 0 ? (loadFailed ? tx("Please try again in a moment.") : tx("Browse the marketplace to find your next pull.")) : tx("Try another word, or clear the filters.")}</p>
+            <p className="text-sm font-semibold">{other.loading && entries.length === 0 ? tx("Loading…") : entries.length === 0 ? (loadFailed ? tx("Some orders could not be loaded") : tx("No orders yet")) : tx("No orders match")}</p>
+            <p className="mt-1 px-4 text-xs text-muted-foreground">{entries.length === 0 ? (loadFailed ? tx("Please try again in a moment.") : tx("Browse the marketplace to find your next pull.")) : tx("Try another word, or clear the filters.")}</p>
           </div>
         )}
         <ManagementPagination page={page.current} pages={page.pages} onPage={n => setList({ page: String(n) })} />
@@ -466,10 +461,10 @@ function Orders() {
                     {pay === "paid" ? "Request refund / cancel" : "Request cancellation"}
                   </button>
                 )}
-                {pay === "paid" && o.status === "shipped" && !isPickup(o) && (
+                {canConfirmUntrackedReceipt(o, isPickup(o)) && (
                   <>
                     {o.envelope_mailed_at && <p className="mt-2 text-[11px] text-muted-foreground">{tx("Mailed without tracking — allow 3–7 business days. Tell us when it arrives, or report a problem if it doesn't.")}</p>}
-                    <button onClick={() => deliver(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">{o.envelope_mailed_at ? "I received it" : "Mark Delivered"}</button>
+                    <button onClick={() => deliver(o)} className="mt-2 w-full rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground">{tx("I received it")}</button>
                   </>
                 )}
                 {o.status === "delivered" && (

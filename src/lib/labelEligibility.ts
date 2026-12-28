@@ -5,10 +5,14 @@
 export const LABEL_NOT_PAID_MESSAGE = "This order isn't paid yet, so a label can't be bought for it.";
 export const LABEL_ORDER_CLOSED_MESSAGE = "This order was cancelled or refunded, so a label can't be bought for it.";
 
-export function labelPurchaseProblem(order: { payment_status?: string | null; status?: string | null; is_giveaway?: boolean | null }): string | null {
+import { sellerLabelAccessProblem, type ShippingStageFacts } from "./shippingStages";
+
+export function labelPurchaseProblem(order: ShippingStageFacts & { is_giveaway?: boolean | null }): string | null {
   const status = order.status ?? "";
   const payment = order.payment_status ?? "";
   if (status === "cancelled" || status === "refunded" || payment === "refunded") return LABEL_ORDER_CLOSED_MESSAGE;
+  const locked = sellerLabelAccessProblem(order);
+  if (locked) return locked;
   if (order.is_giveaway) return null;
   return payment === "paid" ? null : LABEL_NOT_PAID_MESSAGE;
 }

@@ -11,6 +11,15 @@ const admin = (answers: Record<string, unknown>) => {
 };
 
 describe("which rule prices a real sale", () => {
+  it("records the allocator's actual rate, not the stale 5% stored on an order or a rate inferred from rounding", async () => {
+    const db = admin({ allocate_seller_tier_commission: { commission_cents: 16, rate_bps: 800 } });
+    const rates = new Map<string, number>();
+    expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 200 }], true, true, rates)).get("o1")).toBe(16);
+    expect(rates.get("o1")).toBe(0.08);
+    const tiny = admin({ allocate_seller_tier_commission: { commission_cents: 1, rate_bps: 800 } });
+    await allocateOrderCommissions(tiny, "seller", [{ id: "tiny", itemCents: 10 }], true, true, rates);
+    expect(rates.get("tiny")).toBe(0.08);
+  });
   it("a real sale is priced by the tier step unless told otherwise (tiers active since Dec 22 2026)", async () => {
     const db = admin({ allocate_seller_tier_commission: { commission_cents: 800, rate_bps: 800, tier: "standard", source: "tier" } });
     expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true)).get("o1")).toBe(800);
@@ -42,6 +51,18 @@ describe("which rule prices a real sale", () => {
 describe("new-seller promotion beside the tiers: the lower valid rate", () => {
   const released = async (run: () => Promise<void>) => { const before = process.env["INTRO_PROMO_RELEASED"]; process.env["INTRO_PROMO_RELEASED"] = "true"; try { await run(); } finally { if (before === undefined) delete process.env["INTRO_PROMO_RELEASED"]; else process.env["INTRO_PROMO_RELEASED"] = before; } };
   const names = (calls: { fn: string }[]) => calls.map((c) => c.fn);
+  it("records a partially covered promotion from its retained two-rate allocation", () => released(async () => {
+    const base = admin({ allocate_seller_tier_commission: { commission_cents: 800, rate_bps: 800 }, intro_promo_rate_bps: 500, apply_intro_promo_commission: 650 });
+    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { sale_cents: 10_000, promo_cents: 5_000, promotion_enrollments: { rate_bps: 500 } }, error: null }) };
+    const db = { ...base, from: () => query }, rates = new Map<string, number>();
+    expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true, true, rates)).get("o1")).toBe(650);
+    expect(rates.get("o1")).toBe(0.065);
+  }));
+  it("refuses a missing promotional snapshot instead of storing a guessed rate", () => released(async () => {
+    const base = admin({ allocate_seller_tier_commission: { commission_cents: 800, rate_bps: 800 }, intro_promo_rate_bps: 500, apply_intro_promo_commission: 500 });
+    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: null, error: new Error("offline") }) };
+    await expect(allocateOrderCommissions({ ...base, from: () => query }, "seller", [{ id: "o1", itemCents: 10_000 }], true, true, new Map())).rejects.toThrow("promotional fee rate");
+  }));
   it("a Standard seller (8%) in the 5% promotion is charged the promotional fee", () => released(async () => {
     const db = admin({ allocate_seller_tier_commission: { commission_cents: 800, rate_bps: 800 }, intro_promo_rate_bps: 500, apply_intro_promo_commission: 500 });
     expect((await allocateOrderCommissions(db, "seller", [{ id: "o1", itemCents: 10_000 }], true, true)).get("o1")).toBe(500);

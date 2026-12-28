@@ -542,10 +542,12 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
     const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
     const itemCentsOf = (o: any) => Math.max(0, Math.round(Number(o.amount) * 100) - Math.round(Number(o.shipping_amount || 0) * 100));
     // Company retail never touches a staff member's weekly commission allowance.
+    const rateByOrder = new Map<string, number>();
     const commissionByOrder = companyRetail ? new Map<string, number>() : await allocateOrderCommissions(
       supabaseAdmin, data.sellerId,
       [...(orderRows as any[])].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((o) => ({ id: o.id, itemCents: itemCentsOf(o) })),
       mayPersistMarketplacePayment(data.environment, teamTestBackend(process.env)),
+      undefined, rateByOrder,
     );
     const nextCommission = (orderId: string) => commissionByOrder.get(orderId) ?? 0;
     const fees = isLiveCheckout
@@ -568,7 +570,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
               feeAbsorbedBy: mode === "seller_absorbed" ? "seller" as const : "buyer" as const,
               fees: calculateFees(itemCents, {
                 isInternational,
-                commissionRate: trustedCommissionRate(o.commission_rate),
+                commissionRate: rateByOrder.get(o.id) ?? trustedCommissionRate(o.commission_rate),
                 commissionCentsOverride: nextCommission(o.id),
                 platformFeeCentsOverride: 0,
                 sellerAbsorbedFeeCentsOverride: 0,
@@ -736,7 +738,7 @@ export const createMarketplaceCheckout = createServerFn({ method: "POST" })
         const isFirstOrder = o.id === firstOrderId;
         const orderFees = calculateFees(orderItem, {
           isInternational,
-          commissionRate: trustedCommissionRate(o.commission_rate),
+          commissionRate: companyRetail ? 0 : rateByOrder.get(o.id) ?? trustedCommissionRate(o.commission_rate),
           commissionCentsOverride: nextCommission(o.id),
           platformFeeCentsOverride: o.id === firstOrderId ? fees.platformFee : 0,
           sellerAbsorbedFeeCentsOverride: 0,

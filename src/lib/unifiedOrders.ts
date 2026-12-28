@@ -4,11 +4,11 @@
 // group it belongs to and whether it matches the buyer's filters. Pure and client-safe; it never writes anything.
 import { orderInTab, orderMatchesSearch, orderSource, type OrderListRow } from "./orderList";
 
-export const PURCHASE_DIVISIONS = ["all", "marketplace", "live", "pb_store", "bazaar", "pb_hub", "trade", "pickup"] as const;
+export const PURCHASE_DIVISIONS = ["all", "marketplace", "live", "pb_store", "bazaar", "trade", "pickup"] as const;
 export type PurchaseDivision = (typeof PURCHASE_DIVISIONS)[number];
-export const PURCHASE_DIVISION_LABEL: Record<PurchaseDivision, string> = { all: "All Orders", marketplace: "Marketplace", live: "Live Auctions", pb_store: "PB Store", bazaar: "PB Bazaar", pb_hub: "PB Hub", trade: "PB Trade", pickup: "Local Pickup" };
+export const PURCHASE_DIVISION_LABEL: Record<PurchaseDivision, string> = { all: "All Orders", marketplace: "Marketplace", live: "Live Auctions", pb_store: "PB Store", bazaar: "PB Bazaar", trade: "PB Trade", pickup: "Local Pickup" };
 /** Older links used src=<source>; every former source is still a division. */
-export const asPurchaseDivision = (v: unknown): PurchaseDivision => (PURCHASE_DIVISIONS as readonly unknown[]).includes(v) ? (v as PurchaseDivision) : "all";
+export const asPurchaseDivision = (v: unknown): PurchaseDivision => v === "pb_hub" ? "pb_store" : (PURCHASE_DIVISIONS as readonly unknown[]).includes(v) ? (v as PurchaseDivision) : "all";
 
 export const PURCHASE_TABS = ["all", "payment", "awaiting", "processing", "shipped", "ready_pickup", "delivered", "cancelled", "refunded"] as const;
 export type PurchaseTab = (typeof PURCHASE_TABS)[number];
@@ -87,6 +87,18 @@ export type Purchase<O extends OrderListRow = OrderListRow, B = unknown, T = unk
 export function purchaseInTab(p: Purchase, tab: PurchaseTab): boolean {
   if (tab === "all") return true;
   return p.kind === "order" ? orderInPurchaseTab(p.order, tab, p.pickup) : p.tab === tab;
+}
+/** A chosen status always opens all of its matching records, never an unrelated active/history subset. */
+export function purchaseInSection(p: Purchase, section: string, endedUnpaidWin = false): boolean {
+  const terminal = purchaseInTab(p, "delivered") || purchaseInTab(p, "cancelled") || purchaseInTab(p, "refunded") || endedUnpaidWin;
+  if (section === "history") return terminal;
+  if (section === "payment") return !terminal && (purchaseInTab(p, "awaiting") || purchaseInTab(p, "payment"));
+  if (section === "tracking") return !terminal && purchaseInTab(p, "shipped");
+  if (section === "pickup") return !terminal && p.division === "pickup";
+  return !terminal;
+}
+export function visiblePurchases<P extends Purchase>(rows: P[], section: string, tab: PurchaseTab, ended: (p: P) => boolean = () => false): P[] {
+  return rows.filter(p => tab === "all" ? purchaseInSection(p, section, ended(p)) : purchaseInTab(p, tab));
 }
 export function purchaseMatches(p: Purchase, f: { division: PurchaseDivision; tab: PurchaseTab; date: PurchaseDate; query: string; nowMs: number }, extra: (string | null | undefined)[] = []): boolean {
   if (f.division !== "all" && p.division !== f.division) return false;

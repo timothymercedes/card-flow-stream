@@ -62,12 +62,13 @@ async function settings(): Promise<FounderSettings | null> {
 export async function founderProgramStatus() {
   const s = await settings();
   if (!s) return { installed: false as const };
-  const c = await db.from("founders").select("user_id,removed_at");
-  const rows = (c.data ?? []) as any[];
-  const enrolled = c.error ? n((await db.from("founders").select("user_id", { count: "exact", head: true })).count) : rows.filter((x) => !x.removed_at).length;
+  const c = await db.from("founders").select("user_id", { count: "exact", head: true }).is("removed_at", null);
+  if (c.error || c.count == null) throw new Error("Founder availability could not be read. Please retry.");
+  const enrolled = c.count;
   const limit = s.enrollment_limit === undefined ? 1000 : s.enrollment_limit === null ? null : n(s.enrollment_limit);
   const left = placesLeft(limit, enrolled);
   const v = await db.from("founder_agreement_versions").select("version,title,body,effective_at").lte("effective_at", new Date().toISOString()).order("version", { ascending: false }).limit(1);
+  if (v.error) throw new Error("The Founder agreement could not be read. Please retry.");
   const t = ((v.data ?? []) as any[])[0];
   return { installed: true as const, enrollmentOpen: s.enrollment_open === true, referralsEnabled: s.referrals_enabled === true, spotsTaken: enrolled, spotsLeft: left ?? 1_000_000, unlimited: left === null,
     terms: t ? { version: n(t.version), title: String(t.title), body: String(t.body) } : null };
@@ -100,7 +101,9 @@ export async function myFounder(userId: string) {
   const s = await settings();
   if (!s) return { installed: false as const };
   const status = await founderProgramStatus();
-  const f = (await db.from("founders").select("*").eq("user_id", userId).maybeSingle()).data as any;
+  const own = await db.from("founders").select("*").eq("user_id", userId).maybeSingle();
+  if (own.error) throw new Error("Your Founder status could not be read. Please retry.");
+  const f = own.data as any;
   const agreements = await agreementsFor(f ? userId : null);
   const application = await myApplication(userId);
   const program = { enrollmentOpen: s.enrollment_open === true, referralsEnabled: s.referrals_enabled === true, earningsEnabled: founderProgramReleased() && s.earnings_enabled, payoutsEnabled: false, spinsEnabled: false,

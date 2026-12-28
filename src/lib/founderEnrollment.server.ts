@@ -3,7 +3,7 @@
 // including staff who are Founders themselves. Nothing here touches the ledger or switches any money feature.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { personIdentity } from "./accountSecurity.server";
-import { budgetPosition, enrollMessage, founderTotals, placesLeft, type ApplicationStatus } from "./founderEnrollment";
+import { budgetPosition, enrollMessage, founderTotals, placesLeft, founderAgreementMatches, type ApplicationStatus } from "./founderEnrollment";
 import { founderMonth } from "./foundingMember";
 
 const db = supabaseAdmin as any;
@@ -32,19 +32,26 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Out> {
 /** The member's newest application or invitation, in their own words only: status and dates. Never the Owner's private reason for a rejection. */
 export async function myApplication(userId: string) {
   const r = await db.from("founder_applications").select("id,kind,status,classification,submitted_at,decided_at").eq("user_id", userId).order("submitted_at", { ascending: false }).limit(1);
-  if (r.error) return null;
+  if (r.error) throw new Error("Your Founder application could not be read. Please retry.");
   const a = ((r.data ?? []) as any[])[0];
   return a ? { kind: String(a.kind) as "application" | "invitation", status: String(a.status) as ApplicationStatus, legendary: a.classification === "legendary", submittedAt: String(a.submitted_at), decidedAt: a.decided_at ?? null } : null;
 }
 export async function applyFounder(userId: string, message: string, agreementVersion: number | null, evidence: Record<string, unknown>) {
+  if (!await agreementCurrent(agreementVersion)) return { ok: false as const, reason: "agreement_required", message: enrollMessage("agreement_required") };
   const id = await personIdentity(userId);
   const r = await call("founder_apply", { _user: userId, _keys: id.keys, _linked: id.linked, _message: message, _agreement_version: agreementVersion, _evidence: evidence });
   return r.ok ? { ok: true as const, status: String(r.data["status"]) as ApplicationStatus } : r;
 }
 export async function answerInvite(userId: string, accept: boolean, agreementVersion: number | null, evidence: Record<string, unknown>) {
+  if (accept && !await agreementCurrent(agreementVersion)) return { ok: false as const, reason: "agreement_required", message: enrollMessage("agreement_required") };
   const id = await personIdentity(userId);
   const r = await call("founder_answer_invite", { _user: userId, _keys: id.keys, _linked: id.linked, _accept: accept, _agreement_version: agreementVersion, _evidence: evidence });
   return r.ok ? { ok: true as const, declined: r.data["declined"] === true, number: n(r.data["founder_no"]) } : r;
+}
+async function agreementCurrent(version: number | null): Promise<boolean> {
+  const r = await db.from("founder_agreement_versions").select("version").lte("effective_at", new Date().toISOString()).order("version", { ascending: false }).limit(1);
+  if (r.error) throw new Error("The Founder agreement could not be read. Please retry.");
+  return founderAgreementMatches(r.data?.[0]?.version ?? null, version);
 }
 export async function withdrawApplication(userId: string) {
   const r = await call("founder_withdraw_application", { _user: userId });

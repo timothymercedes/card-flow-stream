@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addressSnapshot, pickReturnAddress, profileToReturnAddress, returnAddressProblem, NO_RETURN_ADDRESS, RETURN_ADDRESS_GONE, type SavedReturnAddressRow } from "./returnAddresses";
-import { deliveryAddressLocked, sellerShippingActions, sellerShippingStages, SHIPPING_STAGES } from "./shippingStages";
+import { deliveryAddressLocked, sellerShippingActions, sellerShippingStages, sellerLabelAccessProblem, SHIPPING_STAGES } from "./shippingStages";
 import { addressCorrectionProblem } from "./orderAddressCorrection";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 
@@ -52,20 +52,25 @@ describe("six shipping stages", () => {
     expect(keys({ payment_status: "paid" }, { preparing: true })[2]).toBe("label:current");
   });
   it("a generated label moves the order to Print & Attach Label", () => {
-    expect(keys({ payment_status: "paid", label_url: "https://x/label.pdf" })).toEqual(["received:done", "prepare:done", "label:done", "print:current", "scan:todo", "dropoff:todo"]);
+    expect(keys({ payment_status: "paid", packed_at: "2026-12-25T00:00:00Z", label_url: "https://x/label.pdf" })).toEqual(["received:done", "prepare:done", "label:done", "print:current", "scan:todo", "dropoff:todo"]);
   });
-  it("a scanned package waits for drop-off, and a carrier scan completes it", () => {
-    expect(keys({ payment_status: "paid", label_url: "u", dropoff_scanned_at: "2026-12-25T00:00:00Z" })[5]).toBe("dropoff:current");
-    expect(keys({ payment_status: "paid", label_url: "u", first_scan_at: "2026-12-25T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
+  it("keeps scan and carrier acceptance as independent events", () => {
+    const scanned = sellerShippingStages({ payment_status: "paid", dropoff_scanned_at: "2026-12-25T00:00:00Z" });
+    expect(scanned.find(s => s.key === "scan")?.state).toBe("done");
+    expect(scanned.find(s => s.key === "dropoff")?.state).not.toBe("done");
+    expect(scanned.find(s => s.key === "print")?.state).not.toBe("done");
+    const accepted = sellerShippingStages({ payment_status: "paid", first_scan_at: "2026-12-25T00:00:00Z" });
+    expect(accepted.find(s => s.key === "dropoff")?.state).toBe("done");
+    expect(accepted.find(s => s.key === "scan")?.state).not.toBe("done");
   });
-  it("printed envelope postage moves the order to Print & Attach Label, and confirming it was mailed completes every step", () => {
-    expect(keys({ payment_status: "paid" }, { postagePrinted: true })).toEqual(["received:done", "prepare:done", "label:done", "print:current", "scan:todo", "dropoff:todo"]);
-    expect(keys({ payment_status: "paid", envelope_mailed_at: "2026-12-25T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
+  it("envelope mailing never invents printing, scanning or carrier delivery", () => {
+    const steps = sellerShippingStages({ payment_status: "paid", envelope_mailed_at: "2026-12-25T00:00:00Z" });
+    expect(steps.find(s => s.key === "dropoff")?.state).toBe("done");
+    for (const key of ["prepare", "label", "print", "scan"]) expect(steps.find(s => s.key === key)?.state).not.toBe("done");
   });
-  it("follows the package's recorded status: ready for drop-off waits on the carrier, delivered completes it", () => {
-    expect(keys({ payment_status: "paid", label_url: "u", prep_status: "ready_for_dropoff" })).toEqual(["received:done", "prepare:done", "label:done", "print:done", "scan:done", "dropoff:current"]);
-    expect(keys({ payment_status: "paid", label_url: "u", carrier_delivered_at: "2026-12-26T00:00:00Z" }).every((k) => k.endsWith(":done"))).toBe(true);
-    expect(keys({ payment_status: "paid", label_url: "u", shipping_status: "delivered" }).every((k) => k.endsWith(":done"))).toBe(true);
+  it("a delivered status does not complete missing preparation events", () => {
+    const steps = sellerShippingStages({ payment_status: "paid", status: "delivered", carrier_delivered_at: "2026-12-26T00:00:00Z" });
+    expect(steps.filter(s => s.state === "done").map(s => s.key)).toEqual(["received"]);
   });
   it("shows nothing for an unpaid, cancelled or refunded order", () => {
     expect(sellerShippingStages({ payment_status: "pending" })).toEqual([]);
@@ -75,10 +80,17 @@ describe("six shipping stages", () => {
 
 describe("seller shipping actions follow the order, not the list tab", () => {
   const paid = { payment_status: "paid", status: "pending" };
-  it("keeps envelope labels accessible after mailing, shipment and delivery without another purchase", () => {
+  it("keeps item checking separate from package scanning and never blocks label generation", () => {
+    const checked = { ...paid, shipment_verified_at: "2026-12-26" };
+    expect(sellerLabelAccessProblem(checked)).toBeNull();
+    expect(sellerShippingActions(checked)).toMatchObject({ canPrepare: true, canGenerate: true });
+    expect(sellerShippingActions({ ...checked, label_url: "label.pdf" })).toMatchObject({ labelReady: true, canScan: true });
+    expect(sellerShippingStages(checked).find(s => s.key === "scan")?.state).not.toBe("done");
+  });
+  it("locks envelope labels after mailing, shipment and delivery without another purchase", () => {
     for (const status of ["pending", "shipped", "delivered"]) {
       const actions = sellerShippingActions({ ...paid, status, envelope_mailed_at: "2026-12-26" }, { postagePrinted: true });
-      expect(actions.labelReady).toBe(true);
+      expect(actions.labelReady).toBe(false);
       expect(actions.canGenerate).toBe(false);
       expect(actions.canMail).toBe(false);
     }
@@ -87,8 +99,8 @@ describe("seller shipping actions follow the order, not the list tab", () => {
     expect(sellerShippingActions(paid, { postagePrinted: true })).toMatchObject({ canScan: true, canMail: true, canGenerate: false });
     expect(sellerShippingActions({ ...paid, label_url: "label.pdf", tracking_number: "9400" })).toMatchObject({ canScan: true, labelReady: true, canGenerate: false });
   });
-  it("keeps tracked labels readable after delivery but offers no further preparation", () => {
-    expect(sellerShippingActions({ ...paid, status: "delivered", label_url: "label.pdf" })).toMatchObject({ labelReady: true, canPrepare: false, canScan: false, canGenerate: false });
+  it("locks tracked labels after delivery and offers no further preparation", () => {
+    expect(sellerShippingActions({ ...paid, status: "delivered", label_url: "label.pdf" })).toMatchObject({ labelReady: false, canPrepare: false, canScan: false, canGenerate: false });
   });
   it("stops offering Scan Package once the package is scanned", () => {
     expect(sellerShippingActions({ ...paid, label_url: "label.pdf", prep_status: "ready_for_dropoff" }).canScan).toBe(false);
@@ -101,8 +113,11 @@ describe("seller shipping actions follow the order, not the list tab", () => {
     expect(sellerShippingActions(paid, { pickup: true })).toMatchObject({ labelReady: false, canPrepare: false, canScan: false });
     expect(sellerShippingActions(paid)).toMatchObject({ canGenerate: true, canScan: false });
   });
-  it("the six-stage tracker completes from recorded shipment or delivery status", () => {
-    for (const status of ["shipped", "delivered"]) expect(sellerShippingStages({ ...paid, status }).every((s) => s.state === "done")).toBe(true);
+  it("locks ordinary labels immediately after package verification", () => {
+    for (const proof of [{ dropoff_scanned_at: "2026-12-26" }, { prep_status: "ready_for_dropoff" }]) {
+      expect(sellerLabelAccessProblem({ ...paid, ...proof })).toContain("authorized label reprint");
+      expect(sellerShippingActions({ ...paid, label_url: "label.pdf", ...proof })).toMatchObject({ labelReady: false, canGenerate: false, canScan: false });
+    }
   });
 });
 

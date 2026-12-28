@@ -17,6 +17,7 @@ export type ShippingStageFacts = {
   label_url?: string | null; label_transaction_id?: string | null; tracking_number?: string | null; label_purchased_at?: string | null;
   dropoff_scanned_at?: string | null; first_scan_at?: string | null; shipped_at?: string | null; envelope_mailed_at?: string | null;
   prep_status?: string | null; carrier_delivered_at?: string | null;
+  shipment_verified_at?: string | null; packed_at?: string | null; label_printed_at?: string | null;
 };
 
 const ACCEPTED = new Set(["shipped", "in_transit", "delivered"]);
@@ -25,13 +26,22 @@ export function hasShippingLabel(o: ShippingStageFacts): boolean {
   return !!(o.label_url || o.label_transaction_id || o.tracking_number || o.label_purchased_at);
 }
 
-/** Order actions are independent of list filters. Existing postage is readable even after fulfillment. */
+/** Ordinary label access ends at verified preparation or fulfillment. A reprint needs separate staff authorization. */
+export function sellerLabelAccessProblem(o: ShippingStageFacts): string | null {
+  if (o.dropoff_scanned_at || o.prep_status === "ready_for_dropoff" || o.prep_status === "shipped" || o.prep_status === "delivered" || o.envelope_mailed_at || o.first_scan_at || o.shipped_at || o.carrier_delivered_at || ACCEPTED.has(String(o.status ?? "")) || ACCEPTED.has(String(o.shipping_status ?? "")) || o.status === "completed") return "This package is already verified or fulfilled. Ask support for an authorized label reprint.";
+  if (["cancelled", "canceled", "refunded"].includes(String(o.status ?? "")) || o.payment_status === "refunded") return "This order is closed. Its label cannot be opened.";
+  return null;
+}
+
+/** Order actions are independent of list filters and use the server's label restriction. */
 export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: boolean; postagePrinted?: boolean; labelUrl?: string | null } = {}) {
-  const labelReady = !ui.pickup && (hasShippingLabel(o) || !!ui.postagePrinted || !!ui.labelUrl);
+  const hasLabel = !ui.pickup && (hasShippingLabel(o) || !!ui.postagePrinted || !!ui.labelUrl);
+  const restricted = !!sellerLabelAccessProblem(o);
+  const labelReady = hasLabel && !restricted;
   const accepted = !!(o.envelope_mailed_at || o.shipped_at || o.first_scan_at || o.carrier_delivered_at || ACCEPTED.has(String(o.status ?? "")) || ACCEPTED.has(String(o.shipping_status ?? "")) || o.prep_status === "shipped" || o.prep_status === "delivered");
-  const canPrepare = !ui.pickup && o.payment_status === "paid" && !accepted && !["cancelled", "canceled", "refunded"].includes(String(o.status ?? ""));
+  const canPrepare = !ui.pickup && o.payment_status === "paid" && !accepted && !restricted;
   const scanned = !!o.dropoff_scanned_at || o.prep_status === "ready_for_dropoff";
-  return { labelReady, canPrepare, canGenerate: canPrepare && !labelReady, canScan: canPrepare && labelReady && !scanned, canMail: canPrepare && !!ui.postagePrinted && !hasShippingLabel(o), scanned };
+  return { labelReady, canPrepare, canGenerate: canPrepare && !hasLabel, canScan: canPrepare && hasLabel && !scanned, canMail: !ui.pickup && o.payment_status === "paid" && !accepted && !!ui.postagePrinted && !hasShippingLabel(o), scanned };
 }
 
 /**
@@ -42,10 +52,10 @@ export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: bool
 export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean } = {}): ShippingStage[] {
   if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
   const prep = String(o.prep_status ?? "");
-  const accepted = !!(o.first_scan_at || o.shipped_at || o.envelope_mailed_at || o.carrier_delivered_at || ACCEPTED.has(String(o.status ?? "")) || ACCEPTED.has(String(o.shipping_status ?? "")) || prep === "shipped" || prep === "delivered");
-  const scanned = accepted || !!o.dropoff_scanned_at || prep === "ready_for_dropoff";
-  const label = scanned || hasShippingLabel(o) || !!ui.postagePrinted;
-  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: label || !!ui.preparing, label, print: scanned, scan: scanned, dropoff: accepted };
+  const accepted = !!(o.first_scan_at || o.envelope_mailed_at);
+  const scanned = !!o.dropoff_scanned_at;
+  const label = hasShippingLabel(o) || !!ui.postagePrinted;
+  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing, label, print: !!o.label_printed_at, scan: scanned, dropoff: accepted };
   let seenCurrent = false;
   return SHIPPING_STAGES.map((s) => {
     if (done[s.key]) return { ...s, state: "done" as const };

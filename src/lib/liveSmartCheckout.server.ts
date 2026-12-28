@@ -179,7 +179,8 @@ export async function authorizeWin(p: { orderId: string; userId: string; payment
       const { quoteLivePayment } = await import("./liveOfferPayment.server");
       const q = await quoteLivePayment(supabaseAdmin, { buyerId: p.userId, sellerId: order.seller_id, streamId: order.stream_id, itemCents, shippingCents, cardFunding: funding, shipTo: order, orderRef: String(order.id) });
       const { allocateOrderCommissions } = await import("./feePolicy.server");
-      const commissionCents = (await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true)).get(order.id) ?? 0;
+      const rateByOrder = new Map<string, number>();
+      const commissionCents = (await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true, undefined, rateByOrder)).get(order.id) ?? 0;
       const appFee = (x: { commission: number; sellerProc: number; proc: number; ship: number; tax: number }) => x.commission + x.sellerProc + x.proc + x.ship + x.tax;
       const thisFee = q.platformFeeCents + q.intlFeeCents + appFee({ commission: commissionCents, sellerProc: q.sellerProcessingFeeCents, proc: q.buyerProcessingFeeCents, ship: q.shippingCents, tax: q.taxCents });
 
@@ -189,6 +190,7 @@ export async function authorizeWin(p: { orderId: string; userId: string; payment
       };
       const orderFields = {
         seller_stripe_account_id: seller.stripe_account_id,
+        ...(rateByOrder.has(order.id) ? { commission_rate: rateByOrder.get(order.id) } : {}),
         commission_amount: commissionCents / 100, seller_payout_amount: Math.max(0, itemCents - commissionCents - q.sellerProcessingFeeCents) / 100,
         final_charged_total_cents: q.totalCents, platform_fee_cents: 0, processing_fee_cents: q.processingFeeCents, buyer_processing_fee_cents: q.buyerProcessingFeeCents,
         seller_processing_fee_cents: q.sellerProcessingFeeCents, fee_split_mode: q.feeSplitMode, fee_index: null, fee_absorbed_by: q.buyerProcessingFeeCents > 0 ? "buyer" : "seller",

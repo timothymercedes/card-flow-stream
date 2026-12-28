@@ -5,12 +5,16 @@ const mailedAtMs = Date.parse("2026-12-01T00:00:00Z");
 const fourteenDaysLater = Date.parse("2026-12-15T00:00:00Z");
 
 describe("approved untracked envelope payout timing", () => {
-  it("allows buyer-confirmed receipt before fourteen days", () => {
-    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: mailedAtMs + 86400000, nowMs: mailedAtMs + 86400000, blocked: false })).toBe(true);
+  it("waits four hours after buyer-confirmed receipt even before fourteen days", () => {
+    const receipt = mailedAtMs + 86400000;
+    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: receipt, nowMs: receipt + 4 * 3600000 - 1, blocked: false })).toBe(false);
+    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: receipt, nowMs: receipt + 4 * 3600000, blocked: false })).toBe(true);
   });
-  it("allows exactly fourteen problem-free days after mailing, not a millisecond earlier", () => {
+  it("waits fourteen problem-free days plus four hours, not a millisecond earlier", () => {
     expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater - 1, blocked: false })).toBe(false);
-    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater, blocked: false })).toBe(true);
+    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater, blocked: false })).toBe(false);
+    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater + 4 * 3600000 - 1, blocked: false })).toBe(false);
+    expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater + 4 * 3600000, blocked: false })).toBe(true);
   });
   it("keeps reported problems and mandatory holds blocking both release paths", () => {
     expect(envelopePayoutEligible({ mailedAtMs, buyerConfirmedAtMs: null, nowMs: fourteenDaysLater, blocked: true })).toBe(false);

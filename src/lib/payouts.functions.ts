@@ -11,21 +11,21 @@ export const getAvailableBalance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    // Postage this seller owes is kept from earnings already released, so the balance shown is what can be withdrawn.
-    await (await import("./sellerPostage.server")).collectSellerPostage(supabaseAdmin, userId, `balance:${userId}:${crypto.randomUUID()}`);
-
-    const { data: bal } = await supabaseAdmin
+    // Reading a balance must never collect a debt or change a seller's earnings.
+    const { data: bal, error: balanceError } = await supabaseAdmin
       .from("v_seller_available_balance" as any)
       .select("available_cents, eligible_orders")
       .eq("seller_id", userId)
       .maybeSingle();
 
     // Pending/held figures come from the same database rules that gate withdrawals.
-    const { data: bd } = await supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId });
+    const { data: bd, error: breakdownError } = await supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId });
     const pendingCents = Number((bd as any)?.pending_cents ?? 0) + Number((bd as any)?.on_hold_cents ?? 0);
 
-    const { data: holds } = await supabaseAdmin
+    const { data: holds, error: holdsError } = await supabaseAdmin
       .from("account_holds").select("id, reason").eq("user_id", userId).eq("status", "active");
+
+    if (balanceError || breakdownError || holdsError || !bd) throw new Error("Withdrawal figures could not be read. Please try again.");
 
     return {
       availableCents: Number((bal as any)?.available_cents ?? 0),
@@ -142,11 +142,12 @@ export const getSellerTrustFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("seller_trust" as any)
       .select("completed_deliveries, tier, instant_release_pct, manual_override_pct, frozen")
       .eq("user_id", userId)
       .maybeSingle();
+    if (error) throw new Error("Seller trust figures could not be read. Please try again.");
     return {
       completed_deliveries: Number((data as any)?.completed_deliveries ?? 0),
       tier: ((data as any)?.tier ?? "new") as string,
@@ -162,7 +163,7 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-
+    const { readPayoutAmountTotal } = await import("./payoutFigures.server");
     const results =
       await Promise.all([
         supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId }),
@@ -171,33 +172,30 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
           .select("tier, completed_deliveries, instant_release_pct, manual_override_pct, frozen")
           .eq("user_id", userId)
           .maybeSingle(),
-        supabaseAdmin
+        readPayoutAmountTotal((from, to) => supabaseAdmin
           .from("payout_locks" as any)
-          .select("amount_cents")
+          .select("amount_cents", { count: "exact" })
           .eq("user_id", userId)
-          .is("released_at", null),
-        supabaseAdmin
+          .is("released_at", null).order("id").range(from, to), "amount_cents"),
+        readPayoutAmountTotal((from, to) => supabaseAdmin
           .from("payout_requests" as any)
-          .select("amount_cents, status")
+          .select("amount_cents", { count: "exact" })
           .eq("user_id", userId)
-          .in("status", ["requested", "processing"]),
-        supabaseAdmin
+          .in("status", ["requested", "processing"]).order("id").range(from, to), "amount_cents"),
+        readPayoutAmountTotal((from, to) => supabaseAdmin
           .from("account_holds" as any)
-          .select("balance_owed_cents")
+          .select("balance_owed_cents", { count: "exact" })
           .eq("user_id", userId)
           .eq("status", "active")
-          .maybeSingle(),
+          .order("id").range(from, to), "balance_owed_cents"),
       ]);
 
-    if (results.some(r => r.error)) throw new Error("Withdrawal figures could not be read. Please try again.");
-    const [{ data: bd }, { data: trust }, { data: locks }, { data: inflight }, { data: hold }] = results;
+    if (results[0].error || results[1].error || !results[0].data) throw new Error("Withdrawal figures could not be read. Please try again.");
+    const [{ data: bd }, { data: trust }, locked_cents, in_flight_cents, owed_cents] = results;
     const b = (bd ?? {}) as any;
     const available_cents = Number(b.available_cents ?? 0);
     const pending_cents = Number(b.pending_cents ?? 0);
     const on_hold_cents = Number(b.on_hold_cents ?? 0);
-    const locked_cents = ((locks as any[]) ?? []).reduce((s, l) => s + Number(l.amount_cents ?? 0), 0);
-    const in_flight_cents = ((inflight as any[]) ?? []).reduce((s, p) => s + Number(p.amount_cents ?? 0), 0);
-    const owed_cents = Number((hold as any)?.balance_owed_cents ?? 0);
 
     const frozen = !!(trust as any)?.frozen;
     const instant_pct = Number(b.release_pct ?? 10);
@@ -206,7 +204,8 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
       : Math.max(0, available_cents - locked_cents - in_flight_cents - owed_cents);
 
     // Which release rule the database is running: 100 for a seller with no deliveries means every seller gets the whole order.
-    const { data: baseShare } = await supabaseAdmin.rpc("payout_tier_pct" as any, { _deliveries: 0 });
+    const { data: baseShare, error: shareError } = await supabaseAdmin.rpc("payout_tier_pct" as any, { _deliveries: 0 });
+    if (shareError || baseShare == null) throw new Error("The seller release rule could not be read. Please try again.");
     const { currentPaymentMode } = await import("./paymentClients.server");
     const { withdrawalRequestsOpen } = await import("./withdrawalExecution");
     let mode: "test" | "live" | null;

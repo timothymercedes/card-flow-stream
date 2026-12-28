@@ -8,11 +8,12 @@ export const PROVIDERS = ["easypost", "shippo"] as const;
 export type ProviderKey = (typeof PROVIDERS)[number];
 export const PROVIDER_NAME: Record<ProviderKey, string> = { easypost: "EasyPost", shippo: "Shippo" };
 export type ProviderSettings = Record<ProviderKey, boolean>;
-/** Until the Owner's switches are stored, both providers are on. */
-export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = { easypost: true, shippo: true };
+/** Only EasyPost may serve new postage, including before provider settings are installed. */
+export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = { easypost: true, shippo: false };
 export function normalizeProviderSettings(rows: readonly { provider?: unknown; enabled?: unknown }[] | null | undefined): ProviderSettings {
   const out = { ...DEFAULT_PROVIDER_SETTINGS };
   for (const r of rows ?? []) if ((PROVIDERS as readonly unknown[]).includes(r.provider) && typeof r.enabled === "boolean") out[r.provider as ProviderKey] = r.enabled;
+  out.shippo = false;
   return out;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asPurchaseDivision, bazaarTab, isTestPurchase, orderDivision, orderInPurchaseTab, purchaseInDate, purchaseMatches, sortPurchases, tradeTab, type Purchase } from "@/lib/unifiedOrders";
+import { asPurchaseDivision, bazaarTab, isTestPurchase, orderDivision, orderInPurchaseTab, purchaseInDate, purchaseMatches, visiblePurchases, sortPurchases, tradeTab, type Purchase } from "@/lib/unifiedOrders";
 
 const NOW = Date.parse("2026-12-20T02:00:00Z");
 const order = (p: Record<string, unknown> = {}) => ({ id: "1", title: "Charizard Holo", order_number: "PB-001079", amount: 2, created_at: "2026-12-16T10:00:00Z", status: "pending", payment_status: "paid", ...p });
@@ -13,6 +13,18 @@ describe("My Purchases & Orders", () => {
     expect(orderDivision(order(), true)).toBe("pickup");
     expect(asPurchaseDivision("bazaar")).toBe("bazaar");
     expect(asPurchaseDivision("nonsense")).toBe("all");
+    expect(asPurchaseDivision("pb_hub")).toBe("pb_store");
+  });
+  it("opens the exact delivered/refunded status records even from an active-order section", () => {
+    const rows: Purchase[] = [
+      { kind: "order", key: "delivered", division: "marketplace", at: null, amount: 2.8, order: order({ status: "delivered" }), pickup: false },
+      { kind: "order", key: "refunded", division: "marketplace", at: null, amount: 9, order: order({ payment_status: "refunded", status: "cancelled" }), pickup: false },
+      { kind: "order", key: "active", division: "marketplace", at: null, amount: 1, order: order(), pickup: false },
+    ];
+    expect(visiblePurchases(rows, "orders", "delivered").map(p => p.key)).toEqual(["delivered"]);
+    expect(visiblePurchases(rows, "orders", "refunded").map(p => p.key)).toEqual(["refunded"]);
+    expect(visiblePurchases(rows, "orders", "all").map(p => p.key)).toEqual(["active"]);
+    expect(visiblePurchases(rows, "history", "all").map(p => p.key)).toEqual(["delivered", "refunded"]);
   });
   it("keeps each order in one status group", () => {
     expect(orderInPurchaseTab(order(), "processing", false)).toBe(true);

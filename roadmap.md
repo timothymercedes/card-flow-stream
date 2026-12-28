@@ -1,3 +1,16 @@
+# Comprehensive platform-wide correction — Dec 28 2026
+Full work order preserved verbatim: docs/development/comprehensive-platform-work-order-2026-12-28.md. Every requirement tracked with permanent references in docs/development/comprehensive-platform-checklist-2026-12-28.md.
+- [x] Shared finance first batch: paged/fail-closed withdrawal reads and actual future commission-rate snapshots; 217 targeted tests and 25 isolated SQL checks passed.
+- [ ] Finance adoption/reconciliation: separately approve the unapplied full-refund/untracked/trust package; obtain original provider evidence for both historical locks, including the orphaned $23.75 order; verify actual payout execution.
+- [ ] EasyPost-only shipping: label authorization, evidence-specific milestones, untracked completion/reminders and eligibility.
+- [ ] Unified order filters/counts/actions, categories, seller eligibility, listings and media.
+- [ ] Notification/task badges, compact management and verified test isolation.
+- [ ] Founder preparation with disabled switches, timesheets, role/security review.
+- [ ] Browser/native auth, safe areas and physical-device acceptance.
+- [x] Purchase-filter browser regression: isolated fixtures at desktop/phone sizes, matching refund/delivery counts, tracked-action refusal and one PB Store filter.
+- [ ] Validate and remediate the 15 fresh deep-security findings; do not report scan or platform clean.
+- [ ] Isolated end-to-end acceptance for all divisions and roles; provider-backed test environment, staff-code sessions and physical-device proof are still required. No publishing or financial activation.
+
 # Coordinated platform-wide correction — Dec 26 2026
 Original directive: docs/development/platform-wide-correction-2026-12-26.md (verbatim). Main preview only; not published. Consolidated evidence: docs/verification/platform-wide-correction-2026-12-26.md.
 - [x] Share seller financial display calculations, recognize both partial-refund statuses, use payable/held amounts correctly and report failed reads instead of fabricated zeroes. No money or payout policy changed.

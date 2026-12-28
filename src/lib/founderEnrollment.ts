@@ -52,3 +52,8 @@ export function budgetPosition(budgetCents: number | null, earnedCents: number) 
 
 /** A founder's monthly limit: their own when the Owner set one, otherwise the program's. */
 export const effectiveCapCents = (ownCents: number | null | undefined, programCents: number) => (ownCents === null || ownCents === undefined ? programCents : ownCents);
+
+/** An application or accepted invitation must carry the current published agreement, even before money opens. */
+export function founderAgreementMatches(currentVersion: number | null, acceptedVersion: number | null): boolean {
+  return currentVersion !== null && Number.isInteger(currentVersion) && currentVersion > 0 && acceptedVersion === currentVersion;
+}

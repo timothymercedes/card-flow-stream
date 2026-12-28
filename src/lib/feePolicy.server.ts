@@ -40,6 +40,7 @@ export async function allocateOrderCommissions(
   orders: { id: string; itemCents: number }[],
   persist: boolean,
   tiers: boolean = SELLER_TIERS_ACTIVE,
+  rateSnapshots?: Map<string, number>,
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   // Rolling selling fee tiers (prepared Dec 17 2026; off until the Owner approves activation). The seller's protected
@@ -48,7 +49,7 @@ export async function allocateOrderCommissions(
   if (tiers && !persist) {
     const { previewTierRateBps } = await import("./sellerRate.server");
     const rateBps = await previewTierRateBps(sellerId);
-    for (const o of orders) out.set(o.id, sellingFeeCents(o.itemCents, rateBps));
+    for (const o of orders) { out.set(o.id, sellingFeeCents(o.itemCents, rateBps)); rateSnapshots?.set(o.id, rateBps / 10_000); }
     return out;
   }
   if (!persist) {
@@ -68,6 +69,7 @@ export async function allocateOrderCommissions(
     const row = Array.isArray(data) ? data[0] : data;
     if (tiers && !(Number.isFinite(Number(row?.commission_cents)) && row?.commission_cents != null && Number.isFinite(Number(row?.rate_bps)) && row?.rate_bps != null)) throw new Error("Commission allocation failed: no selling fee returned");
     let commission = Number(row?.commission_cents ?? 0);
+    const standardCommission = commission;
     // New-seller promotion (owner-approved Nov 30, 2026): idempotent per order, capped and time-boxed in the DB.
     if (process.env.INTRO_PROMO_RELEASED === "true") {
       // Under the tiers a seller in the promotion pays whichever valid rate is lower. When the seller's own rate is
@@ -85,6 +87,20 @@ export async function allocateOrderCommissions(
         if (promo.error) console.error("intro promo commission failed; standard commission kept", promo.error.message);
         else if (promo.data != null) commission = tiers ? Math.min(commission, Number(promo.data)) : Number(promo.data);
       }
+    }
+    if (rateSnapshots && tiers) {
+      let rate = Number(row.rate_bps) / 10_000;
+      if (commission < standardCommission) {
+        // A promotion can cover only part of the sale. Use its retained allocation, never reverse-engineer a
+        // percentage from rounded cents (one cent on a tiny item is not its contractual fee rate).
+        const usage = await admin.from("promotion_order_usage").select("sale_cents,promo_cents,promotion_enrollments(rate_bps)").eq("order_id", o.id).eq("seller_id", sellerId).maybeSingle();
+        const u = usage.data;
+        const enrollment = Array.isArray(u?.promotion_enrollments) ? u.promotion_enrollments[0] : u?.promotion_enrollments;
+        const sale = Number(u?.sale_cents), promotional = Number(u?.promo_cents), promoRate = Number(enrollment?.rate_bps);
+        if (usage.error || !u || !enrollment || !Number.isFinite(sale) || sale <= 0 || !Number.isFinite(promotional) || promotional < 0 || promotional > sale || !Number.isFinite(promoRate)) throw new Error("The recorded promotional fee rate could not be read. Please retry.");
+        rate = (promotional * promoRate + (sale - promotional) * Number(row.rate_bps)) / sale / 10_000;
+      }
+      rateSnapshots.set(o.id, rate);
     }
     out.set(o.id, commission);
   }

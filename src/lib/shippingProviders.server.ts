@@ -10,6 +10,7 @@ import { classifyShipItem, methodSaysStiff, resolveEnvelopeStiff } from "./shipp
 import { bundleKey, bundleable } from "./smartBundles";
 import { isBulkLot } from "./bulkLots";
 import { labelPurchaseProblem } from "./labelEligibility";
+import { sellerLabelAccessProblem } from "./shippingStages";
 import { appendShippingLine } from "./shippingLedger.server";
 import { postageLine, postageRefundLine, SHIPPING_LEDGER_SINCE, type LedgerEnvironment } from "./shippingLedger";
 import { createShipment, getShipment, buyShipment, refundShipment, easyPost, easyPostKey, shipmentCostCents, refundStatus, type EasyPostAddress, type EasyPostShipment } from "./easypost.server";
@@ -389,8 +390,11 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
 
 /** The seller's reprint of postage already bought for an envelope order. Buys nothing. */
 export async function reprintEnvelopePostage(db: Db, userId: string, orderId: string): Promise<EnvelopeResult | { ok: true; labelUrl: null }> {
-  const { data: order } = await db.from("orders").select("id,seller_id").eq("id", orderId).maybeSingle();
+  const { data: order, error } = await db.from("orders").select(LABEL_ACCESS_COLUMNS).eq("id", orderId).maybeSingle();
+  if (error) return { ok: false, error: "The order could not be read. Please try again." };
   if (!order || order.seller_id !== userId) return { ok: false, error: "Order not found." };
+  const restricted = sellerLabelAccessProblem(order);
+  if (restricted) return { ok: false, error: restricted };
   const shipmentId = await findEnvelopeShipment(db, orderId);
   if (!shipmentId) return { ok: true, labelUrl: null };
   const s = await getShipment(shipmentId);
@@ -403,10 +407,13 @@ export async function reprintEnvelopePostage(db: Db, userId: string, orderId: st
  * Where the original label of the seller's own order is kept: the tracked label saved on the order, else the EasyPost
  * postage printed for its envelope. Only for the order's seller. Reads only; buys nothing.
  */
-export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null } | { ok: false; missing: boolean; error: string }> {
-  const { data: order, error } = await db.from("orders").select("id,seller_id,label_url,order_number").eq("id", orderId).maybeSingle();
+const LABEL_ACCESS_COLUMNS = "id,seller_id,label_url,order_number,payment_status,status,shipping_status,prep_status,shipment_verified_at,dropoff_scanned_at,envelope_mailed_at,first_scan_at,shipped_at,carrier_delivered_at";
+export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null } | { ok: false; missing: boolean; forbidden?: boolean; error: string }> {
+  const { data: order, error } = await db.from("orders").select(LABEL_ACCESS_COLUMNS).eq("id", orderId).maybeSingle();
   if (error) return { ok: false, missing: false, error: "The order could not be read right now. Nothing was bought. Please try again." };
   if (!order || order.seller_id !== userId) return { ok: false, missing: true, error: "Label not found." };
+  const restricted = sellerLabelAccessProblem(order);
+  if (restricted) return { ok: false, missing: false, forbidden: true, error: restricted };
   if (order.label_url) return { ok: true, url: order.label_url, orderNumber: order.order_number ?? null };
   const shipmentId = await findEnvelopeShipment(db, orderId);
   if (!shipmentId) return { ok: false, missing: true, error: "This order has no label yet." };

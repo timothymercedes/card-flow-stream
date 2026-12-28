@@ -20,7 +20,7 @@ export function FounderJoin() {
   const qc = useQueryClient();
   const status = useServerFn(getFounderProgramStatusFn), mine = useServerFn(getMyFounderFn), apply = useServerFn(applyFounderFn), answer = useServerFn(answerFounderInviteFn), withdraw = useServerFn(withdrawFounderApplicationFn);
   const s = useQuery({ queryKey: ["founder-status"], queryFn: () => status() });
-  const me = useQuery({ queryKey: ["founder-me", user?.id], queryFn: () => mine(), enabled: !!user?.id });
+  const me = useQuery({ queryKey: ["founder-me", user?.id], queryFn: () => mine(), enabled: !loading && !!user?.id });
   const [agree, setAgree] = useState(false), [message, setMessage] = useState("");
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["founder-me", user?.id] }); void qc.invalidateQueries({ queryKey: ["founder-status"] }); };
   const fail = (e: Error) => toast.error(e.message);
@@ -29,6 +29,7 @@ export function FounderJoin() {
   const withdrawM = useMutation({ mutationFn: () => withdraw(), onSuccess: (r) => { if (r.ok) toast.success("Application withdrawn"); else toast.error(r.message); refresh(); }, onError: fail });
 
   if (s.isLoading) return <p className="py-10 text-center text-sm text-muted-foreground">Loading the Founder Program…</p>;
+  if (s.isError) return <div role="alert" className="py-6 text-center"><p>The Founder Program could not be loaded.</p><Button variant="outline" onClick={() => void s.refetch()}>Try again</Button></div>;
   const st = s.data;
   if (!st || !st.installed) return <Empty>The Founder Program is not available right now.</Empty>;
   const terms = st.terms, d = me.data && me.data.installed ? me.data : null, app = d?.application ?? null, founder = d?.founder ?? null;
@@ -64,7 +65,7 @@ export function FounderJoin() {
           </div>
           {Terms}
         </Section>
-      ) : me.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Checking your status…</p> : founder ? (
+      ) : me.isError ? <div role="alert"><p>Your Founder status could not be loaded. Your records are still saved.</p><Button variant="outline" onClick={() => void me.refetch()}>Try again</Button></div> : me.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Checking your status…</p> : founder ? (
         <Section title={founder.removed ? "You are no longer in the Founder Program" : `You are Founder #${founder.number}`} about={founder.removed ? "Your history is kept. You can ask a question from your dashboard." : "Your dashboard has your referral link, referrals and earnings."}>
           <Button asChild><Link to="/founders"><Gem />Open my Founder dashboard</Link></Button>
         </Section>
@@ -72,7 +73,7 @@ export function FounderJoin() {
         <Section title={app?.legendary ? "You are invited as a Legendary Founder" : "You are invited to the Founder Program"} about="The Owner invited you personally. Accept to become a Founder now, or decline.">
           {Terms}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={answerM.isPending || (!!terms && !agree)} onClick={() => answerM.mutate({ accept: true, version: terms?.version ?? null })}>{answerM.isPending ? <Loader2 className="animate-spin" /> : <Gem />}Accept the invitation</Button>
+            <Button disabled={answerM.isPending || !terms || !agree} onClick={() => answerM.mutate({ accept: true, version: terms?.version ?? null })}>{answerM.isPending ? <Loader2 className="animate-spin" /> : <Gem />}Accept the invitation</Button>
             <Button variant="outline" disabled={answerM.isPending} onClick={() => answerM.mutate({ accept: false, version: null })}>Decline</Button>
           </div>
         </Section>
@@ -89,7 +90,7 @@ export function FounderJoin() {
             <>
               <Textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={4} placeholder="Why would you like to be a Founder? What do you collect, sell or stream? (optional)" aria-label="Message to the Owner" />
               {Terms}
-              <Button disabled={applyM.isPending || (!!terms && !agree)} onClick={() => applyM.mutate(terms?.version ?? null)}>{applyM.isPending ? <Loader2 className="animate-spin" /> : <Gem />}Send my application</Button>
+              <Button disabled={applyM.isPending || !terms || !agree} onClick={() => applyM.mutate(terms?.version ?? null)}>{applyM.isPending ? <Loader2 className="animate-spin" /> : <Gem />}Send my application</Button>
             </>
           ) : <Empty>Check back soon. If the Owner invites you, the invitation appears here.</Empty>}
         </Section>

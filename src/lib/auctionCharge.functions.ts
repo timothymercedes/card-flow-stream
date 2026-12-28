@@ -273,9 +273,10 @@ async function performCharge(opts: {
   const tax = await quoteTax({ itemCents, shippingCents, ...taxAddress(shipTo as any, buyerProfile as any), sellerId: order.seller_id, orderRef: String(order.id) });
   const taxCents = tax.taxCents;
 
-  const commissionRate = trustedCommissionRate(order.commission_rate);
   const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
-  const commissionByOrder = await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true);
+  const rateByOrder = new Map<string, number>();
+  const commissionByOrder = await allocateOrderCommissions(supabaseAdmin, order.seller_id, [{ id: order.id, itemCents }], true, undefined, rateByOrder);
+  const commissionRate = rateByOrder.get(order.id) ?? trustedCommissionRate(order.commission_rate);
   const fees = calculateFees(itemCents, {
     isInternational,
     platformFeeCentsOverride: platformFeeOverride,
@@ -376,6 +377,7 @@ async function performCharge(opts: {
         stripe_payment_intent_id: intent.id,
         seller_stripe_account_id: seller.stripe_account_id,
         commission_amount: commissionCents / 100,
+        commission_rate: commissionRate,
         seller_payout_amount: sellerPayoutCents / 100,
         final_charged_total_cents: buyerChargeTotal,
         platform_fee_cents: fees.platformFee,

@@ -35,6 +35,6 @@ async function call(db: SupabaseClient, fn: string, args: Record<string, string>
 export const markEnvelopeMailed = (db: SupabaseClient, sellerId: string, orderId: string) =>
   call(db, "mark_envelope_mailed", { _order_id: orderId, _seller: sellerId });
 
-/** Buyer confirms receipt of an untracked envelope: the seller's tier share becomes eligible now. */
+/** Buyer confirms receipt through the deployed rule. The four-hour correction is an isolated candidate until approved. */
 export const confirmEnvelopeReceived = (db: SupabaseClient, buyerId: string, orderId: string) =>
   call(db, "confirm_envelope_received", { _order_id: orderId, _buyer: buyerId });

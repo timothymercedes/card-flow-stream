@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { budgetPosition, effectiveCapCents, enrollMessage, founderBucket, founderReferralLink, founderTotals, placesLeft } from "./founderEnrollment";
+import { budgetPosition, effectiveCapCents, enrollMessage, founderBucket, founderReferralLink, founderTotals, placesLeft, founderAgreementMatches } from "./founderEnrollment";
 
 describe("Founder enrollment rules", () => {
+  it("requires the current published agreement before applying or accepting an invitation", () => {
+    expect(founderAgreementMatches(2, 2)).toBe(true);
+    expect(founderAgreementMatches(2, 1)).toBe(false);
+    expect(founderAgreementMatches(null, null)).toBe(false);
+    expect(founderAgreementMatches(2, null)).toBe(false);
+  });
   it("builds the referral link from the code only", () => {
     expect(founderReferralLink(" ab12cd34 ")).toBe("https://pullbidlive.com/?ref=AB12CD34");
   });

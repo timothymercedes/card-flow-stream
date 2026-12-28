@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { asOrderSort, asOrderTab, orderInTab, orderMatchesSearch, sortOrders } from "@/lib/orderList";
+import { asOrderSort, asOrderTab, orderInTab, orderMatchesSearch, sortOrders, orderProgress, canConfirmUntrackedReceipt } from "@/lib/orderList";
 
 const o = (p: Record<string, unknown>) => ({ id: "1", title: "Charizard Holo", order_number: "PB-001002", amount: 9.5, created_at: "2026-12-16T10:00:00Z", status: "pending", payment_status: "paid", ...p });
 
 describe("order list rules", () => {
+  it("only offers receipt confirmation for an untracked mailed purchase", () => {
+    const mailed = o({ status: "shipped", envelope_mailed_at: "2026-12-26T00:00:00Z" });
+    expect(canConfirmUntrackedReceipt(mailed)).toBe(true);
+    expect(canConfirmUntrackedReceipt({ ...mailed, tracking_number: "9400" })).toBe(false);
+    expect(canConfirmUntrackedReceipt({ ...mailed, buyer_received_at: "2026-12-27" })).toBe(false);
+    expect(canConfirmUntrackedReceipt(mailed, true)).toBe(false);
+  });
+  it("delivery does not invent preparation, label, acceptance or transit evidence", () => {
+    const steps = orderProgress(o({ status: "delivered", shipping_status: "delivered", carrier_delivered_at: "2026-12-26T00:00:00Z" }));
+    expect(steps.find(s => s.key === "delivered")?.state).toBe("done");
+    for (const key of ["prepared", "label", "accepted", "transit"]) expect(steps.find(s => s.key === key)?.state).not.toBe("done");
+  });
   it("puts refunded and cancelled orders only in their own tabs", () => {
     const refunded = o({ payment_status: "refunded", status: "cancelled" }), cancelled = o({ status: "cancelled", payment_status: "failed" });
     expect(orderInTab(refunded, "refunded")).toBe(true);

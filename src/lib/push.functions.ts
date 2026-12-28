@@ -20,11 +20,13 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     try {
+      const { outboundBlocked } = await import("./teamTestEnvironment");
+      if (outboundBlocked(process.env)) return { sent: 0, cleaned: 0, skipped: "test-environment" as const };
       const sellerId = context.userId;
 
       const { data: stream } = await supabaseAdmin
         .from("live_streams")
-        .select("id, seller_id, status, is_active, ended_at")
+        .select("id, seller_id, status, is_active, is_private, ended_at")
         .eq("id", data.streamId)
         .maybeSingle();
 
@@ -39,6 +41,7 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
         sellerId: stream?.seller_id,
         status: stream?.status,
         isActive: stream?.is_active,
+        isPrivate: stream?.is_private,
         endedAt: stream?.ended_at,
         alertsInLastDay: recent.error ? Number.POSITIVE_INFINITY : recent.count ?? 0,
       });

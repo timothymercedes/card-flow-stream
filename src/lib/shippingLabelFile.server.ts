@@ -58,7 +58,7 @@ export async function releaseSellerLabel(request: Request, orderId: string): Pro
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { sellerLabelSource } = await import("./shippingProviders.server");
   const source = await sellerLabelSource(supabaseAdmin, userId, orderId);
-  if (!source.ok) return { ok: false, status: source.missing ? 404 : 502, error: source.error };
+  if (!source.ok) return { ok: false, status: source.forbidden ? 403 : source.missing ? 404 : 502, error: source.error };
   return passOn(source.url, source.orderNumber, orderId);
 }
 
