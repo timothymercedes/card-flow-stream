@@ -1,3 +1,5 @@
+**APPLIED LIVE Dec 29 2026 (migration 0298, Owner-authorized, body identical to apply.sql; live preflight fingerprints matched immediately before).**
+
 # Security findings, Dec 29 2026 (13 database safeguards)
 
 **Status: prepared and rehearsed in isolation. NOT applied to the shared database.** Applying needs the Owner's separate approval.

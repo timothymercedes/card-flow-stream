@@ -2080,6 +2080,27 @@
       "when": 1798574270936,
       "tag": "0296_following_stores_sold_items",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1798576438172,
+      "tag": "0297_order_save_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1798576556165,
+      "tag": "0298_security_rules_dec29",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1798576690847,
+      "tag": "0299_staff_order_cases",
+      "breakpoints": true
     }
   ]
 }

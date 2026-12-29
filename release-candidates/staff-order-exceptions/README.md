@@ -1,3 +1,5 @@
+**APPLIED LIVE Dec 29 2026 (migration 0299, Owner-authorized, body identical to apply.sql; live preflight fingerprints matched immediately before).**
+
 # Overdue shipments, refunds due and staff notices — rehearsed, NOT applied
 
 Adds one table (`order_staff_exceptions`), six functions and two triggers. Replaces nothing that exists.

@@ -1,3 +1,5 @@
+**APPLIED LIVE Dec 29 2026 (migration 0297, Owner-authorized, body identical to apply.sql; live preflight fingerprints matched immediately before).**
+
 # Order save repair (shipping blocker) — rehearsed, NOT applied
 
 **Problem on the live site.** Every browser update of an order is refused with `infinite recursion detected in policy for relation "orders"` (confirmed again Dec 29 2026 20:22 UTC with a no-op update of an order id that does not exist; no record changed). Sellers cannot save shipment progress, and buyers cannot correct an unpaid order's address.

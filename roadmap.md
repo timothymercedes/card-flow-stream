@@ -2145,6 +2145,6 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] Waits on Owner approval: apply parts 1, 2, 3; then confirm on live and mark security findings fixed
 - [ ] Waits on Owner decision: should the Owner Portal Refund button send a real refund through the existing refund step?
 
-- [ ] Owner approval: apply order-save repair, 12 security rules, staff order cases (release-candidates/owner-approval-dec29)
+- [x] Applied live Dec 29: order-save repair (0297), 12 security rules (0298), staff order cases (0299)
 - [ ] Label link still browser-readable after package verification; staff-authorized reprint missing (needs database change + Owner decision)
 - [ ] Owner decision: 4-hour wait for untracked envelopes after buyer confirmation

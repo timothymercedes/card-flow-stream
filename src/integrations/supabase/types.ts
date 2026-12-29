@@ -11000,6 +11000,49 @@ export type Database = {
           },
         ]
       }
+      order_staff_exceptions: {
+        Row: {
+          buyer_id: string
+          due_at: string
+          id: string
+          kind: string
+          opened_at: string
+          order_id: string
+          resolution: string | null
+          resolution_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          seller_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          due_at: string
+          id?: string
+          kind: string
+          opened_at?: string
+          order_id: string
+          resolution?: string | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          seller_id: string
+        }
+        Update: {
+          buyer_id?: string
+          due_at?: string
+          id?: string
+          kind?: string
+          opened_at?: string
+          order_id?: string
+          resolution?: string | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          seller_id?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           amount: number
@@ -11115,8 +11158,12 @@ export type Database = {
           tracking_number: string | null
           tracking_url: string | null
           vault_offer_id: string | null
+          orders_buyer_update_keeps: boolean | null
+          orders_seller_update_keeps: boolean | null
         }
-        ComputedFields: never
+        ComputedFields:
+          | "orders_buyer_update_keeps"
+          | "orders_seller_update_keeps"
         Insert: {
           amount: number
           auction_number?: number | null
@@ -24855,6 +24902,21 @@ export type Database = {
           ship_zip: string
         }[]
       }
+      order_exception_outcome: {
+        Args: {
+          _due: string
+          _kind: string
+          o: Omit<
+            Database["public"]["Tables"]["orders"]["Row"],
+            Database["public"]["Tables"]["orders"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      order_exceptions_sweep: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       order_merch_cents: {
         Args: { _amount: number; _shipping: number }
         Returns: number
@@ -24862,6 +24924,24 @@ export type Database = {
       order_payout_block_reason: {
         Args: { _order_id: string }
         Returns: string
+      }
+      orders_buyer_update_keeps: {
+        Args: {
+          _new: Omit<
+            Database["public"]["Tables"]["orders"]["Row"],
+            Database["public"]["Tables"]["orders"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      orders_seller_update_keeps: {
+        Args: {
+          _new: Omit<
+            Database["public"]["Tables"]["orders"]["Row"],
+            Database["public"]["Tables"]["orders"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
       }
       owner_bazaar_fulfillment: {
         Args: Record<PropertyKey, never>
@@ -26593,6 +26673,12 @@ export type Database = {
         Args: { _stream_id: string }
         Returns: boolean
       }
+      security_queue_offer_party: { Args: { _item: string }; Returns: boolean }
+      security_queue_show_open: { Args: { _stream: string }; Returns: boolean }
+      security_queue_show_owned: {
+        Args: { _host: string; _show: string; _stream: string }
+        Returns: boolean
+      }
       security_review_current_collaborator: {
         Args: { _stream: string; _viewer: string }
         Returns: boolean
@@ -27106,6 +27192,15 @@ export type Database = {
         Args: { _id: number }
         Returns: undefined
       }
+      staff_notify: {
+        Args: {
+          _body: string
+          _exclude?: string[]
+          _link: string
+          _roles: string[]
+        }
+        Returns: number
+      }
       staff_presence_beat: {
         Args: { _interacted?: boolean; _session: string; _visible?: boolean }
         Returns: Json
@@ -27118,6 +27213,10 @@ export type Database = {
           _seller_id: string
         }
         Returns: Json
+      }
+      staff_resolve_order_exception: {
+        Args: { _id: string; _note: string }
+        Returns: boolean
       }
       staff_restrict_private_calls: {
         Args: { _hours: number; _reason: string; _user: string }
