@@ -186,7 +186,7 @@ describe("unpaid live wins: expire at official show end", () => {
 
 describe("order stages", () => {
   const row = (o: Partial<OrderListRow>): OrderListRow => ({ status: "pending", payment_status: "paid", ...o });
-  const now = (o: Partial<OrderListRow>) => orderProgress(row(o)).find((s) => s.state === "current")?.key ?? "done";
+  const now = (o: Partial<OrderListRow>) => orderProgress(row({ packed_at: "2026-12-19T00:00:00Z", ...o })).find((s) => s.state === "current")?.key ?? "done";
   it("an unpaid order never reads Payment confirmed", () => {
     const steps = orderProgress(row({ payment_status: "awaiting_payment" }));
     expect(steps[0]).toMatchObject({ label: "Awaiting payment", state: "current" });
@@ -194,16 +194,16 @@ describe("order stages", () => {
     expect(orderProgress(row({}))[0]?.label).toBe("Payment confirmed");
   });
   it("a label is not a shipment: the carrier's scan is", () => {
-    expect(now({})).toBe("prepared");
+    expect(now({ packed_at: null })).toBe("prepared");
     expect(now({ label_purchased_at: "2026-12-19T00:00:00Z", shipping_status: "label_created" })).toBe("accepted");
-    expect(now({ label_purchased_at: "2026-12-19T00:00:00Z", shipping_status: "shipped", status: "shipped" })).toBe("transit");
-    expect(now({ shipping_status: "in_transit", status: "shipped" })).toBe("delivered");
-    expect(now({ shipping_status: "delivered", status: "delivered" })).toBe("completed");
-    expect(now({ shipping_status: "delivered", status: "delivered", payout_paid_at: "2026-12-25T00:00:00Z" })).toBe("done");
+    expect(now({ label_purchased_at: "2026-12-19T00:00:00Z", shipping_status: "shipped", status: "shipped", first_scan_at: "2026-12-19T00:05:00Z" })).toBe("transit");
+    expect(now({ shipping_status: "in_transit", status: "shipped", label_purchased_at: "2026-12-19T00:01:00Z", first_scan_at: "2026-12-19T00:05:00Z" })).toBe("delivered");
+    expect(orderProgress(row({ shipping_status: "delivered", status: "delivered", carrier_delivered_at: "2026-12-20T00:00:00Z" })).find(s => s.key === "delivered")?.state).toBe("done");
+    expect(orderProgress(row({ shipping_status: "delivered", status: "delivered", payout_paid_at: "2026-12-25T00:00:00Z" })).find(s => s.key === "completed")?.state).toBe("done");
   });
   it("an untracked envelope moves only on the seller's and the buyer's confirmations", () => {
     expect(isUntrackedEnvelope(row({ carrier: "USPS (untracked)" }))).toBe(true);
-    const steps = orderProgress(row({ carrier: "USPS (untracked)", envelope_mailed_at: "2026-12-19T00:13:58Z", status: "shipped" }));
+    const steps = orderProgress(row({ carrier: "USPS (untracked)", packed_at: "2026-12-19T00:00:00Z", envelope_mailed_at: "2026-12-19T00:13:58Z", status: "shipped" }));
     expect(steps.map((s) => s.key)).toEqual(["paid", "prepared", "mailed", "delivered", "completed"]);
     expect(steps.find((s) => s.state === "current")?.label).toBe("Received");
     expect(steps.some((s) => s.key === "accepted" || s.key === "label")).toBe(false);

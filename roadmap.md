@@ -2119,3 +2119,11 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Email-change alert goes only to the server-recorded previous address; live-start alert ignores records planted by other members (app code, tests pass).
 - [x] 13 database safeguards prepared and rehearsed in isolation (release-candidates/security-findings-dec29, 64 checks + race + rollback) and the Flex host rule (flex-host-verification, 12 checks).
 - [ ] Apply both candidates to the shared database — waits on the Owner's explicit approval; then mark the 13 findings fixed.
+
+## Urgent operational shipping correction — Dec 29 2026
+- [x] Preserve Owner brief verbatim and save package-only fulfillment requirement.
+- [x] Remove merchandise-code UI from shared seller fulfillment; desktop/phone read-only fixture check passes (not transaction proof).
+- [ ] Order-policy candidate preserves guards in 22 local cases + rollback, but local baseline does not reproduce production REST recursion. NOT release-ready; needs faithful isolated REST reproduction before approval.
+- [x] Investigate 15 old failures: outdated milestone/carrier fixtures and translation index corrected; full suite 4,807 pass, 9 skipped.
+- [ ] Structural policy audit and separate security rehearsals complete; full dynamic/combined acceptance pending isolated runtime. Mark resolved and legacy admin refund controls conflict with trusted payment workflows.
+- [ ] Complete realistic shipping/payment/refund/pickup/trade/withdrawal acceptance — blocked on faithful isolated app/REST/provider environment; no actual transaction success claimed.

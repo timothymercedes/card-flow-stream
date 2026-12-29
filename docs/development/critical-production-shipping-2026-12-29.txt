@@ -1,0 +1,23 @@
+This is now a critical production issue affecting real sellers attempting to fulfill paid orders.
+
+I authorize you to prepare and test the necessary corrections in Build mode. However, do not limit this correction to the specific order, seller account, button or Seller Management page shown in my screenshot.
+
+Investigate every database policy, trigger, function, API endpoint and workflow throughout PullBid Live for recursive dependencies, conflicting permissions, rejected legitimate updates and similar architectural defects.
+
+Ensure that security protections prevent unauthorized activity without preventing authorized users from completing legitimate transactions.
+
+Audit every operation involving orders, shipping, package verification, payments, refunds, delivery, withdrawals, Local Pickup, PB Trade, PB Bazaar, Live Auctions, Flex Live, Marketplace and administrative responsibilities.
+
+Preserve protections against unauthorized changes to prices, payment statuses, buyer and seller identities, financial records and order statuses. Do not solve these problems by weakening security or granting excessive permissions.
+
+Also investigate the 15 failing automated tests you identified in shipping stages, PB Bazaar checkout and translations. Review the 13 prepared security corrections for conflicts with the proposed order-policy repair.
+
+Our previous comprehensive work order still applies. I expect platform-wide functional testing using realistic user roles and complete transaction workflows, not merely isolated component tests or simulated successful responses.
+
+Identify, correct and regression-test the underlying causes throughout the system. Implement permanent automated checks to prevent these failures from returning after future updates.
+
+Prepare the necessary database migrations, rollback procedures and verification evidence for my approval before applying them to production.
+
+Do not claim that this problem is resolved until legitimate sellers and buyers can successfully complete their respective workflows and unauthorized attempts remain blocked.
+
+This is an urgent platform-wide operational correction, not another individual page repair.

@@ -92,8 +92,6 @@ import { MoreHorizontal } from "lucide-react";
 import { Award } from "lucide-react";
 
 const COMMISSION = 0.05;
-/** Recorded as the check code when a seller confirms an item without a barcode. */
-const MANUAL_ITEM_CHECK = "checked-by-hand";
 /** What the buyer was charged for this order: the recorded charge, else the order amount (which already includes shipping). */
 const orderChargedDollars = (o: { final_charged_total_cents?: number | null; amount?: number | string | null }) => (Number(o.final_charged_total_cents) > 0 ? Number(o.final_charged_total_cents) / 100 : Number(o.amount || 0));
 
@@ -455,7 +453,6 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [pickedRate, setPickedRate] = useState<Record<string, string>>({});
   const [rateProblem, setRateProblem] = useState<Record<string, string | null>>({});
   const [buyingLabel, setBuyingLabel] = useState<string | null>(null);
-  const [scanCode, setScanCode] = useState<Record<string, string>>({});
 
   async function load() {
     if (!user) return;
@@ -534,20 +531,6 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
       () => load(),
     ),
   );
-
-  async function verifyShipment(o: any, byHand = false) {
-    refuseSellerInspectionWrite(inspection);
-    // Items without a barcode are confirmed by hand; the label never waits for this step.
-    const code = byHand ? MANUAL_ITEM_CHECK : (scanCode[o.id] || "").trim();
-    if (!code) return toast.error("Scan or enter the item barcode/QR, or confirm by hand");
-    const { error } = await supabase.from("orders").update({
-      shipment_verification_code: code,
-      shipment_verified_at: new Date().toISOString(),
-    }).eq("id", o.id);
-    if (error) return toast.error(error.message);
-    toast.success("Item checked");
-    load();
-  }
 
   async function markResolved(o: any) {
     refuseSellerInspectionWrite(inspection);
@@ -1139,27 +1122,6 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     {pickupCards.map[o.id] ? <ContinuePickup p={pickupCards.map[o.id]!} from="store" focus={focusOrder === o.id} onChanged={() => { pickupCards.reload(); load(); }} /> : <PickupHandoffPanel info={pickups[o.id]} paid={o.payment_status === "paid"} onDone={load} />}
                     {ordersTab === "awaiting" && (
                       <p className="mt-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">Awaiting buyer payment. Nothing to ship yet: the shipping deadline starts only once payment is confirmed.</p>
-                    )}
-                    {shipping.canPrepare && !o.shipment_verified_at && (
-                      <div data-testid="item-check" className="mt-2 rounded-lg border border-border bg-muted/40 p-2">
-                        <p className="text-[11px] font-bold">1 · Check the item <span className="font-normal text-muted-foreground">(separate from the label)</span></p>
-                        <p className="mb-2 text-[10px] text-muted-foreground">Confirm you are packing the right item. Scan or type its barcode if it has one, or confirm by hand. You can create the label either way.</p>
-                        <div className="flex gap-2">
-                          <input
-                            value={scanCode[o.id] || ""}
-                            onChange={(e) => setScanCode({ ...scanCode, [o.id]: e.target.value })}
-                            placeholder="Item code / barcode"
-                            className="flex-1 rounded-lg bg-input px-3 py-2 text-xs outline-none"
-                          />
-                          <button onClick={() => verifyShipment(o)} className="rounded-lg bg-muted px-3 py-2 text-xs font-bold">Verify code</button>
-                        </div>
-                        <button data-testid="item-check-manual" onClick={() => verifyShipment(o, true)} className="mt-2 w-full rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-muted">No barcode — I checked it by hand</button>
-                      </div>
-                    )}
-                    {shipping.canPrepare && o.shipment_verified_at && (
-                      <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                        ✅ Item checked{o.shipment_verification_code && o.shipment_verification_code !== MANUAL_ITEM_CHECK ? ` · code ${String(o.shipment_verification_code).slice(0, 12)}` : " by hand"}
-                      </p>
                     )}
                     {shipping.canGenerate && labelOpen[o.id] && (
                       <div className="mt-2 space-y-2">

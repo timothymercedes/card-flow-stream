@@ -120,7 +120,7 @@ describe("one orders list", () => {
   });
   it("shows no progress before payment and each stage after it", () => {
     expect(orderProgress(row({})).map((s) => s.state)).toEqual(["current", "todo", "todo", "todo", "todo", "todo", "todo"]);
-    expect(orderProgress(row({ payment_status: "paid", status: "shipped" })).map((s) => s.state)).toEqual(["done", "done", "done", "done", "current", "todo", "todo"]);
+    expect(orderProgress(row({ payment_status: "paid", status: "shipped", packed_at: "2026-12-18T10:00:00Z", label_purchased_at: "2026-12-18T10:10:00Z", first_scan_at: "2026-12-18T11:00:00Z" })).map((s) => s.state)).toEqual(["done", "done", "done", "done", "current", "todo", "todo"]);
     expect(orderProgress(row({ payment_status: "refunded" }))).toEqual([]);
   });
 });

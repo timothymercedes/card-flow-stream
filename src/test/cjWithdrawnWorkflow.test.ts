@@ -7,6 +7,8 @@ import { memoryDb } from "./helpers/memoryDb";
  * it -> off sale once, never asked about again; and a shopper who reaches checkout first is refused
  * before any order, stock hold or payment exists.
  */
+const verifyAddress = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/easypost.server", () => ({ validateEasyPostAddress: verifyAddress }));
 const h = vi.hoisted(() => ({ db: null as any, cj: null as any, stripe: null as any, stripeCalls: 0, taxDecision: null as any, taxAsked: [] as any[] }));
 vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { return h.db; } }));
 vi.mock("@/lib/suppliers/cjAdapter.server", () => ({ createCJAdapterFromEnv: async () => h.cj }));
@@ -79,7 +81,7 @@ function world() {
   return { db, mode, made, quotes, state, frozen, tick, buy };
 }
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(T0); vi.spyOn(console, "error").mockImplementation(() => {}); });
+beforeEach(() => { verifyAddress.mockReset().mockResolvedValue({ validation_results: { is_valid: true } }); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(T0); vi.spyOn(console, "error").mockImplementation(() => {}); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("a published CJ product: outage, recovery and withdrawal", () => {
@@ -247,5 +249,21 @@ describe("Exact CJ freight before any payment — server rehearsal only", () => 
     const w = world(); h.cj.calculateShipping = async () => [{ method: "CJPacket", costCents: 2000 }];
     expect(await w.buy(2)).toMatchObject({ error: expect.stringContaining("price") }); expect(h.stripeCalls).toBe(0); expect(w.db.tables["bazaar_orders"]).toHaveLength(0);
     expect(w.db.tables["bazaar_product_variants"]![0]!["price_cents"]).toBe(PRICE);
+  });
+});
+
+// Address verification is a real prerequisite; provider stand-ins above cannot bypass it.
+describe("Bazaar refuses unverified delivery before any supplier/payment work", () => {
+  it("refuses a carrier rejection without an order or stock change", async () => {
+    const w = world(); const before = w.frozen();
+    verifyAddress.mockResolvedValue({ validation_results: { is_valid: false } });
+    expect(await w.buy()).toMatchObject({ error: expect.stringContaining("could not verify") });
+    expect(w.frozen()).toBe(before); expect(w.made).toEqual([]);
+    expect(w.db.tables["bazaar_orders"]).toHaveLength(0); expect(h.stripeCalls).toBe(0);
+  });
+  it("refuses an outage rather than attempting payment", async () => {
+    const w = world(); verifyAddress.mockRejectedValue(new Error("offline"));
+    expect(await w.buy()).toMatchObject({ error: expect.stringContaining("unavailable") });
+    expect(w.made).toEqual([]); expect(h.stripeCalls).toBe(0);
   });
 });
