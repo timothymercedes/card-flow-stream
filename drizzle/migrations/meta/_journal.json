@@ -2073,6 +2073,13 @@
       "when": 1798559299807,
       "tag": "0295_flex_host_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1798574270936,
+      "tag": "0296_following_stores_sold_items",
+      "breakpoints": true
     }
   ]
 }

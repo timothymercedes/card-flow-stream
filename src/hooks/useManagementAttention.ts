@@ -11,6 +11,7 @@ import { getSecurityAlertsFn } from '@/lib/trustSafety.functions';
 import { getBazaarExceptionCount } from '@/lib/bazaarFulfillment.functions';
 import { getStaffCodeStatus } from '@/lib/staffCode.functions';
 import { useRealtimeChannel } from '@/lib/realtime';
+import { ORDER_REQUEST_OPEN_STATUS } from '@/lib/orderRequests';
 
 /** Caller-scoped counts shared by all portal placements; failure is unknown, never a cleared queue. */
 export function useManagementAttention() {
@@ -32,7 +33,8 @@ export function useManagementAttention() {
         { key: 'support', label: 'Support tickets', read: () => supabase.from('support_tickets').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('status',['open','pending']) },
         { key: 'mod_disputes', label: 'Disputes', read: () => supabase.from('disputes').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).is('closed_at',null).is('resolved_at',null) },
         { key: 'verifications', label: 'Pending verifications', read: () => supabase.from('profiles').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('verification_status',['pending','reverify_required']) },
-        { key: 'orders', label: 'Orders needing attention', read: () => supabase.from('orders').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('status',['pending','disputed']) },
+        // Only a buyer's or seller's unresolved request for staff help; ordinary order activity is never a staff alert.
+        { key: 'orders', label: 'Order help requests', read: () => supabase.from('order_cancellations').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq('admin_requested', true).eq('status', ORDER_REQUEST_OPEN_STATUS) },
         { key: 'bazaar-fulfillment', label: 'PB Bazaar supplier exceptions', read: () => bazaarCount() },
       ];
       const items = await Promise.all(tasks.flatMap(task => {
@@ -41,7 +43,7 @@ export function useManagementAttention() {
         return [(async (): Promise<AttentionItem> => {
           let count: number | null = null;
           try { const r = await task.read(); count = r.error ? null : r.count; } catch { /* unreadable */ }
-          return { key: task.key, label: task.label, count, tool: task.key === 'orders' ? { ...tool, search: { filter: 'issues' } } : tool };
+          return { key: task.key, label: task.label, count, tool: task.key === 'orders' ? { ...tool, search: { filter: 'requests' } } : tool };
         })()];
       }));
       const tool = tools.get('fraud_security');

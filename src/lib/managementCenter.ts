@@ -59,7 +59,7 @@ export const MGMT_DEPARTMENTS: readonly MgmtDepartment[] = [
     { key: "vip", label: "VIP reviews", about: "VIP commission reviews.", tab: "vip" },
   ] },
   { key: "orders", label: "Orders", group: "commerce", about: "Orders, shipping and fulfillment.", tools: [
-    { key: "orders", label: "All orders", about: "Orders that need attention and every order.", tab: "orders" },
+    { key: "orders", label: "All orders", about: "Buyer and seller requests for staff help, and every order.", tab: "orders" },
     { key: "shipping-health", label: "Shipping health", about: "Late shipments and label problems.", to: "/admin/shipping-health", min: "admin" },
     { key: "bazaar-orders", label: "PB Bazaar orders", about: "Retail orders waiting for fulfillment approval.", to: "/admin/bazaar-orders", min: "admin" },
     { key: "refund-repayments", label: "Refund repayments", about: "Amounts sellers owe back after refunds.", to: "/admin/refund-repayments", min: "admin" },

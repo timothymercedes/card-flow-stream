@@ -2128,3 +2128,9 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Investigate 15 old failures: outdated milestone/carrier fixtures and translation index corrected; full suite 4,807 pass, 9 skipped.
 - [ ] Structural policy audit and separate security rehearsals complete; full dynamic/combined acceptance pending isolated runtime. Mark resolved and legacy admin refund controls conflict with trusted payment workflows.
 - [ ] Complete realistic shipping/payment/refund/pickup/trade/withdrawal acceptance — blocked on faithful isolated app/REST/provider environment; no actual transaction success claimed.
+
+## Dec 29 2026 — Staff attention correction and sold-item feed rule
+- [x] Apply the sold-item feed rule live (owner approved in chat Dec 29 19:53 UTC; migration 0296)
+- [x] Staff "Needs Your Attention": order alerts only for member requests needing staff; View Now opens unresolved requests with reason, member, order, time, urgency, status
+- [x] Security investigations and PB Bazaar supplier exceptions keep their own alerts (unchanged)
+- [ ] Not done: staff notice (bell/push) the moment a member asks for help; support tickets, disputes and reports keep their existing layouts

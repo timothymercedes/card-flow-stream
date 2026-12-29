@@ -8264,9 +8264,14 @@ export type Database = {
           visibility: string
           weight_oz: number | null
           width_in: number | null
+          community_listing_feed_visible: boolean | null
           community_listing_public: boolean | null
+          community_listing_sold: boolean | null
         }
-        ComputedFields: "community_listing_public"
+        ComputedFields:
+          | "community_listing_feed_visible"
+          | "community_listing_public"
+          | "community_listing_sold"
         Insert: {
           accepts_offers?: boolean
           accepts_trades?: boolean
@@ -23333,7 +23338,25 @@ export type Database = {
         Args: { _kind: string; _owner: string }
         Returns: boolean
       }
+      community_listing_feed_visible: {
+        Args: {
+          _row: Omit<
+            Database["public"]["Tables"]["listings"]["Row"],
+            Database["public"]["Tables"]["listings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       community_listing_public: {
+        Args: {
+          _row: Omit<
+            Database["public"]["Tables"]["listings"]["Row"],
+            Database["public"]["Tables"]["listings"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      community_listing_sold: {
         Args: {
           _row: Omit<
             Database["public"]["Tables"]["listings"]["Row"],

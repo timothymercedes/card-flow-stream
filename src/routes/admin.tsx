@@ -25,6 +25,8 @@ import { History, Users as UsersIcon, Sparkles, ShieldCheck, Ban, Pause, Flag, M
 import { SupportInbox } from "@/components/admin/SupportInbox";
 import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
+import { OrderRequestsQueue } from "@/components/admin/OrderRequestsQueue";
+import { ORDER_REQUEST_OPEN_STATUS } from "@/lib/orderRequests";
 import { AccessAuditCenter } from "@/components/admin/AccessAuditCenter";
 import { SellerBadgesAdmin } from "@/components/admin/SellerBadgesAdmin";
 import { VerificationInbox } from "@/components/admin/VerificationInbox";
@@ -123,7 +125,7 @@ function Admin() {
   const [profilesUnavailable, setProfilesUnavailable] = useState(false);
   const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
-  const [orderFilter, setOrderFilter] = useState<"all" | "issues">(search.filter === "all" ? "all" : "issues");
+  const [orderFilter, setOrderFilter] = useState<"all" | "requests">(search.filter === "all" ? "all" : "requests");
   const [orderSearch, setOrderSearch] = useState("");
   const orderPage = Math.max(1, Math.floor(search.page ?? 1));
   const [orderTotal, setOrderTotal] = useState<number | null>(null);
@@ -132,7 +134,8 @@ function Admin() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
-  useEffect(() => { if (search.filter === "all" || search.filter === "issues") setOrderFilter(search.filter); }, [search.filter]);
+  // Older links used "issues" for this view; they now open the unresolved help requests.
+  useEffect(() => { if (search.filter === "all") setOrderFilter("all"); else if (search.filter === "issues" || search.filter === "requests") setOrderFilter("requests"); }, [search.filter]);
 
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<any[]>([]);
@@ -206,7 +209,7 @@ function Admin() {
     const c = (q: any) => q.then((r: any) => r.count || 0);
     const [orders, issues, users, roles, susp, names, stores, modReports, tutorials, beta] = await Promise.all([
       c(supabase.from("orders").select("id", { head: true, count: "exact" })),
-      c(supabase.from("orders").select("id", { head: true, count: "exact" }).in("status", ["pending", "disputed"])),
+      c(supabase.from("order_cancellations").select("id", { head: true, count: "exact" }).eq("admin_requested", true).eq("status", ORDER_REQUEST_OPEN_STATUS)),
       c(supabase.from("profiles").select("id", { head: true, count: "exact" }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK)),
       c(supabase.from("user_roles").select("id", { head: true, count: "exact" })),
       c(supabase.from("user_suspensions").select("id", { head: true, count: "exact" }).eq("active", true)),
@@ -259,7 +262,7 @@ function Admin() {
   useRealtimeChannel({ name: "admin-verif-count", enabled: dataEnabled }, (ch) =>
     ch.on("postgres_changes" as any, { event: "*", schema: "public", table: "profiles" } as any, () => refreshVerif()));
   useEffect(() => { if (dataEnabled && isAdmin && tab === "roles") loadRoles(); }, [dataEnabled, isAdmin, tab]);
-  useEffect(() => { if (dataEnabled && tab === "orders") loadOrders(); }, [dataEnabled, tab, orderFilter, orderSearch, orderPage]);
+  useEffect(() => { if (dataEnabled && tab === "orders" && orderFilter === "all") loadOrders(); }, [dataEnabled, tab, orderFilter, orderSearch, orderPage]);
   useEffect(() => {
     if (!dataEnabled || !isAdmin) return;
     (supabase.rpc as any)("admin_get_signup_stats").then(({ data }: any) => {
@@ -276,7 +279,6 @@ function Admin() {
     try {
       const r = await readCountedPage<any>((from, to) => {
         let q = supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*", { count: "exact" }).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to);
-        if (orderFilter === "issues") q = q.in("status", ["pending", "disputed"]);
         if (orderSearch.trim()) {
           const term = orderSearch.trim().replace(/[%,().]/g, " ");
           q = q.or(`order_number.ilike.%${term}%,title.ilike.%${term}%`);
@@ -571,8 +573,9 @@ function Admin() {
         {can(tab) && tab === "orders" && (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <button onClick={() => { setOrderFilter("issues"); void navigate({ search: prev => ({ ...prev, filter: "issues", page: 1 }) }); }} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "issues" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Issues only</button>
-              <button onClick={() => { setOrderFilter("all"); void navigate({ search: prev => ({ ...prev, filter: "all", page: 1 }) }); }} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All recent</button>
+              <button onClick={() => { setOrderFilter("requests"); void navigate({ search: prev => ({ ...prev, filter: "requests", page: 1 }) }); }} aria-pressed={orderFilter === "requests"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "requests" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Help requests</button>
+              <button onClick={() => { setOrderFilter("all"); void navigate({ search: prev => ({ ...prev, filter: "all", page: 1 }) }); }} aria-pressed={orderFilter === "all"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All orders</button>
+              {orderFilter === "all" && <>
               <input
                 value={orderSearch}
                 onChange={(e) => { setOrderSearch(e.target.value); void navigate({ search: prev => ({ ...prev, page: 1 }) }); }}
@@ -580,7 +583,10 @@ function Admin() {
                 className="min-w-[180px] flex-1 rounded-full bg-muted px-3 py-1 text-[11px] outline-none"
               />
               <span className="ml-auto self-center text-[10px] text-muted-foreground">{orders.length} shown · {orderTotal ?? "—"} matching</span>
+              </>}
             </div>
+            {orderFilter === "requests" && <OrderRequestsQueue canDecide={isAdmin} />}
+            {orderFilter === "all" && <>
             {ordersLoading && <p role="status">Loading orders…</p>}
             {ordersError && <p role="alert" className="text-sm text-destructive">{ordersError}</p>}
             <ManagementPagination page={orderPage} pages={Math.max(1, Math.ceil((orderTotal ?? 0) / 150))} onPage={(page) => { void navigate({ search: prev => ({ ...prev, page }) }); }} />
@@ -617,7 +623,8 @@ function Admin() {
                 )}
               </div>
             ))}
-            {orders.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">No orders.</p>}
+            {orders.length === 0 && !ordersLoading && <p className="py-12 text-center text-sm text-muted-foreground">No orders.</p>}
+            </>}
           </div>
         )}
 
