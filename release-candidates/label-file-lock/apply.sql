@@ -45,18 +45,15 @@ LANGUAGE sql IMMUTABLE SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.order_label_locked(public.orders) FROM PUBLIC, anon, authenticated;
 
--- Runs last among the order's before-save steps. It can never stop an order from saving: if keeping the file address
--- fails for any reason, the order saves unchanged and the server's own check still refuses the label.
+-- Runs last among the order's before-save steps. Moving the address and recording the scan are atomic:
+-- if keeping the address fails, the save fails rather than exposing a verified package's file address.
 CREATE FUNCTION public.orders_lock_label_file() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   IF NEW.label_url IS NOT NULL AND public.order_label_locked(NEW) THEN
-    BEGIN
-      INSERT INTO public.order_label_files (order_id, label_url) VALUES (NEW.id, NEW.label_url)
+    INSERT INTO public.order_label_files (order_id, label_url) VALUES (NEW.id, NEW.label_url)
       ON CONFLICT (order_id) DO UPDATE SET label_url = EXCLUDED.label_url, locked_at = now();
-      NEW.label_url := NULL;
-    EXCEPTION WHEN OTHERS THEN NULL;
-    END;
+    NEW.label_url := NULL;
   END IF;
   RETURN NEW;
 END $$;

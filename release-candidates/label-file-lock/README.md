@@ -12,12 +12,12 @@ carrier's file address stayed on the order, where the seller's own browser could
   written reason, never on an order they bought or sold, not for closed orders, one open authorization per order,
   valid 30 minutes, used once by the server, recorded in `admin_action_log`, seller told once.
 
-The step runs last among the order's before-save steps and swallows its own failure, so it can never block an order save.
+The step runs last among the order's before-save steps; a failed file write rolls back the scan/save, so a verified package never retains an exposed address.
 A copy the seller already printed or saved before the lock cannot be recalled.
 
 ## Evidence
 `bash run.sh` (throwaway database, live order table and notice step): preflight, 30 checks, a forced keeping failure that
-does not block the order, switch-off (`recovery.sql`, keeps every record), switch back on, and rehearsal-only removal.
+rolls back the save, switch-off (`recovery.sql`, keeps every record), switch back on, and rehearsal-only removal.
 
 ## Apply
 1. `preflight.sql` on live: every row `ok` (the last row may be a note).

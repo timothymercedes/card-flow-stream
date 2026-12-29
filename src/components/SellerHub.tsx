@@ -348,7 +348,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [recordPage, setRecordPageState] = useState(1);
   const labelReprints = useOpenLabelReprints();
   const updateManageSearch = (patch: ManageSearchPatch) => {
-    void navigate({ to: '/store/manage/$section', params: { section }, replace: true, search: manageSearchAfter(new URLSearchParams(window.location.search), patch) as never });
+    void navigate({ to: '/store/manage/$section', params: { section }, replace: true, search: manageSearchAfter(new URLSearchParams(window.location.search), patch) });
   };
   const setRecordPage = (n: number) => { setRecordPageState(n); updateManageSearch({ page:n }); };
   const [ordersReadFailed, setOrdersReadFailed] = useState(false);

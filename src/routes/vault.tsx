@@ -492,6 +492,7 @@ function Vault() {
   // (including brand-new sets not yet in the public pokemontcg.io API, e.g.
   // "Mega Evolution Promo") shows up in the correction search.
   async function fetchCatalogMatches(opts: { name?: string; set?: string; number?: string; category?: string }): Promise<Alt[]> {
+    opts = { ...opts, category: cardMatchCategory(opts.category, opts) };
     if (!supportsCardCatalog(opts.category)) return [];
     const name = cleanSearchText(opts.name);
     const set = cleanSearchText(opts.set);
@@ -521,6 +522,7 @@ function Vault() {
   }
 
   async function fetchRealCardMatches(opts: { name?: string; set?: string; number?: string; category?: string }) {
+    opts = { ...opts, category: cardMatchCategory(opts.category, opts) };
     if (!supportsCardCatalog(opts.category)) return [];
     // Always search the internal system catalog first — it covers the full
     // database, including newly-scanned/promo sets the public APIs lack.
@@ -776,7 +778,7 @@ function Vault() {
   // original upload as secondary proof/sale media.
   async function backfillMissingImages(list: Card[], force = false) {
     const missing = list.filter((c) => {
-      if (!supportsCardCatalog(c.category)) return false;
+      if (!supportsCardCatalog(cardMatchCategory(c.category, { set: c.tcg_set, number: c.tcg_number }))) return false;
       // A user-confirmed card owns its image, identity and price. Never re-match
       // it against the live recommendation list — that re-introduces suggestion
       // data (wrong image/set/number) onto a card the collector already locked.
@@ -849,7 +851,7 @@ function Vault() {
   // exact structured identity is known; otherwise cards are flagged for review.
   async function enrichPrices(list: Card[], force = false) {
     const targets = list.filter((c) => {
-      if (!supportsCardCatalog(c.category)) return false;
+      if (!supportsCardCatalog(cardMatchCategory(c.category, { set: c.tcg_set, number: c.tcg_number }))) return false;
       // Never re-price or re-flag a card the user has explicitly confirmed.
       if (c.price_locked || isUserVerified(c)) return false;
       if (force) return !!(c.name || c.tcg_number || c.tcg_set);
@@ -863,11 +865,12 @@ function Vault() {
     if (force) { setEnriching(true); toast.info(`Refreshing ${targets.length} card${targets.length > 1 ? "s" : ""}…`); }
     let updated = 0;
     for (const c of targets.slice(0, force ? 200 : 25)) {
+      const cat = cardMatchCategory(c.category, { set: c.tcg_set, number: c.tcg_number });
       try {
         const { data, error } = await supabase.functions.invoke("card-price", {
           body: {
             name: c.name, set: c.tcg_set || undefined, number: c.tcg_number || undefined,
-            year: c.tcg_year || undefined, category: c.category || undefined, game: categoryToGameId(c.category),
+            year: c.tcg_year || undefined, category: cat, game: categoryToGameId(cat),
             language: c.language || parseLanguage(c.description),
             variant: c.variant || parseVariant(c.description).finish, skip_cache: true,
           },
@@ -961,7 +964,8 @@ function Vault() {
   // Apply a user-confirmed visual match: update metadata, re-price, refresh the
   // card image, clear the Needs-Review flag and recalculate the vault total.
   async function applyMatch(card: Card, m: MatchOption) {
-    if (!supportsCardCatalog(m.category || card.category)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
+    const cat = cardMatchCategory(m.category || card.category, { set: card.tcg_set, number: card.tcg_number });
+    if (!supportsCardCatalog(cat)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
     const tId = toast.loading("Updating card…");
     try {
       const original = card.original_image_url || (looksLikeUserUpload(card.image_url) ? card.image_url : null);
@@ -982,8 +986,8 @@ function Vault() {
             name: m.name || card.name, set: m.set || card.tcg_set || undefined,
             number: m.number || card.tcg_number || undefined,
             year: m.year || card.tcg_year || undefined,
-            category: m.category || card.category || undefined,
-            game: categoryToGameId(m.category || card.category),
+            category: cat,
+            game: categoryToGameId(cat),
             language: langCode,
             variant: card.variant || v.finish, skip_cache: true,
           },
@@ -1088,7 +1092,8 @@ function Vault() {
   // Re-fetch a live market value for a single confirmed card on demand. Used by
   // the "Retry pricing" button so a card is never silently left without a value.
   async function retryPricing(card: Card) {
-    if (!supportsCardCatalog(card.category)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
+    const cat = cardMatchCategory(card.category, { set: card.tcg_set, number: card.tcg_number });
+    if (!supportsCardCatalog(cat)) { toast.info("This item does not use a trading-card catalog. Keep its own photo and value."); return; }
     const tId = toast.loading("Fetching market value…");
     try {
       const v = parseVariant(card.description);
@@ -1096,8 +1101,8 @@ function Vault() {
       const { data } = await supabase.functions.invoke("card-price", {
         body: {
           name: card.name, set: card.tcg_set || undefined, number: card.tcg_number || undefined,
-          year: card.tcg_year || undefined, category: card.category || undefined,
-          game: categoryToGameId(card.category), language: langCode,
+          year: card.tcg_year || undefined, category: cat,
+          game: categoryToGameId(cat), language: langCode,
           variant: card.variant || v.finish, skip_cache: true,
         },
       });
@@ -1171,7 +1176,8 @@ function Vault() {
   // (official image, metadata, pricing). Otherwise fall back to saving exactly
   // what they entered.
   async function applyManual(card: Card, f: ManualCardEntry) {
-    if (!supportsCardCatalog(f.category || card.category)) { toast.info("Use Edit item to update this item's own photo and value; it does not use a trading-card catalog."); return; }
+    const cat = cardMatchCategory(f.category || card.category, { set: f.set || card.tcg_set, number: f.number || card.tcg_number });
+    if (!supportsCardCatalog(cat)) { toast.info("Use Edit item to update this item's own photo and value; it does not use a trading-card catalog."); return; }
     const tId = toast.loading("Searching card databases…");
     try {
       // 1) Try to identify the card from the entered details.
@@ -1181,7 +1187,7 @@ function Vault() {
           name: f.name || card.name || undefined,
           set: f.set || card.tcg_set || undefined,
           number: f.number || card.tcg_number || undefined,
-          category: f.category || card.category || undefined,
+          category: cat,
         })) as MatchOption[];
       } catch { matches = []; }
 
@@ -1220,8 +1226,8 @@ function Vault() {
             set: f.set || card.tcg_set || undefined,
             number: f.number || card.tcg_number || undefined,
             year: f.year || card.tcg_year || undefined,
-            category: f.category || card.category || undefined,
-            game: categoryToGameId(f.category || card.category),
+            category: cat,
+            game: categoryToGameId(cat),
             language: card.language || parseLanguage(card.description),
             variant: f.variant || card.variant || undefined,
             skip_cache: true,

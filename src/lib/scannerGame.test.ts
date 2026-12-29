@@ -24,6 +24,8 @@ describe("category-specific card catalog routing", () => {
   it("matches a card saved without a category only when card details were given", () => {
     expect(cardMatchCategory("", { set: "Base Set", number: "" })).toBe("Trading Card");
     expect(cardMatchCategory(null, { number: "4/102" })).toBe("Trading Card");
+    expect(categoryToGameId(cardMatchCategory("", { set: "Magic set", number: "1" }))).toBe("other");
+    expect(categoryToGameId(cardMatchCategory("Sports - Basketball", { number: "1" }))).toBe("sports");
     expect(cardMatchCategory("", { set: " ", number: "" })).toBeUndefined();
     expect(cardMatchCategory("Electronics", { set: "x" })).toBe("Electronics");
   });

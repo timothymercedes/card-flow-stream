@@ -4,16 +4,19 @@
 export type ManageSearchPatch = { q?: string; page?: number; src?: string; sort?: string; tab?: string };
 const KEPT = ["q", "tab", "src", "sort", "show", "order"] as const;
 
-export function manageSearchAfter(current: URLSearchParams, patch: ManageSearchPatch): Record<string, string | number> {
-  const next: Record<string, string | number> = {};
+export function manageSearchAfter(current: URLSearchParams, patch: ManageSearchPatch): { q?: string; tab?: string; src?: string; sort?: string; show?: string; order?: string; page?: number } {
+  const next: { q?: string; tab?: string; src?: string; sort?: string; show?: string; order?: string; page?: number } = {};
   const releaseOrder = "tab" in patch || "q" in patch;
   for (const key of KEPT) {
     const value = current.get(key);
     if (value && !(key === "order" && releaseOrder)) next[key] = value;
   }
   next["page"] = 1;
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === "" || value === undefined) delete next[key]; else next[key] = value;
+  for (const key of ["q", "tab", "src", "sort"] as const) {
+    if (!(key in patch)) continue;
+    const value = patch[key];
+    if (!value) delete next[key]; else next[key] = value;
   }
+  if (patch.page !== undefined) next.page = patch.page;
   return next;
 }

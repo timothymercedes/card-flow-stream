@@ -416,10 +416,10 @@ async function openLabelReprint(db: Db, orderId: string): Promise<string | null>
 }
 
 /** Closes a reprint authorization once its file was handed over, so it cannot be used again. */
-export async function closeLabelReprint(db: Db, reprintId: string): Promise<void> {
+export async function closeLabelReprint(db: Db, reprintId: string): Promise<boolean> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = await (db as any).from("order_label_reprints").update({ used_at: new Date().toISOString() }).eq("id", reprintId).is("used_at", null);
-  if (r.error) console.error("label reprint not closed", reprintId, r.error.message);
+  const r = await (db as any).from("order_label_reprints").update({ used_at: new Date().toISOString() }).eq("id", reprintId).is("used_at", null).gt("expires_at", new Date().toISOString()).select("id");
+  return !r.error && r.data?.length === 1;
 }
 
 export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null; reprintId?: string } | { ok: false; missing: boolean; forbidden?: boolean; error: string }> {

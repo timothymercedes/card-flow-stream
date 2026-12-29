@@ -61,7 +61,7 @@ export async function releaseSellerLabel(request: Request, orderId: string): Pro
   if (!source.ok) return { ok: false, status: source.forbidden ? 403 : source.missing ? 404 : 502, error: source.error };
   const file = await passOn(source.url, source.orderNumber, orderId);
   // A staff-authorized reprint is used up by the first file handed over.
-  if (file.ok && source.reprintId) await closeLabelReprint(supabaseAdmin, source.reprintId);
+  if (file.ok && source.reprintId && !await closeLabelReprint(supabaseAdmin, source.reprintId)) return { ok: false, status: 403, error: "This reprint authorization expired or was already used. Ask support for another authorization." };
   return file;
 }
 

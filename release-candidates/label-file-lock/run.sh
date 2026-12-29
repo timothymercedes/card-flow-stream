@@ -21,11 +21,12 @@ P=(psql -X -h "$D" -U postgres -q -v ON_ERROR_STOP=1 -d postgres)
 "${P[@]}" -f "$HERE/test.sql" > "$D/out" 2>&1 || { cat "$D/out"; exit 3; }
 sed -n 's/.*NOTICE:  //p' "$D/out"
 echo "after: $("${P[@]}" -Atc 'SELECT count(*) FROM results') checks pass"
-# A failure while keeping the file address never stops the order from saving.
+# A failed storage write rolls back the scan/status too: never leave a verified package with an exposed file address.
 "${P[@]}" -c "ALTER TABLE order_label_files ADD CONSTRAINT practice_fail CHECK (label_url NOT LIKE '%TEST-26%')" >/dev/null
-"${P[@]}" -c "UPDATE orders SET status='shipped', shipped_at=now() WHERE order_number='TEST-26'" >/dev/null
-[ "$("${P[@]}" -Atc "SELECT status||' '||(label_url IS NOT NULL) FROM orders WHERE order_number='TEST-26'")" = "shipped true" ] || { echo 'FAIL a keeping failure blocked or altered the order'; exit 4; }
-echo 'PASS a failure while keeping the address never blocks the order save'
+"${P[@]}" -c "UPDATE orders SET status='shipped', shipped_at=now() WHERE order_number='TEST-26'" >/dev/null 2>"$D/err" && { echo 'FAIL kept-file failure did not roll back the save'; exit 4; }
+grep -q 'practice_fail' "$D/err"
+[ "$("${P[@]}" -Atc "SELECT status||' '||(label_url IS NOT NULL) FROM orders WHERE order_number='TEST-26'")" = "pending true" ] || { echo 'FAIL the failed save changed the order'; exit 4; }
+echo 'PASS a failed kept-file write rolls back the save without exposing a verified label'
 "${P[@]}" -c "ALTER TABLE order_label_files DROP CONSTRAINT practice_fail" >/dev/null
 # Production switch-off keeps every record and lets orders save.
 BEFORE=$("${P[@]}" -Atc "SELECT md5(string_agg(f::text,'|' ORDER BY order_id)) FROM order_label_files f")
@@ -35,7 +36,7 @@ BEFORE=$("${P[@]}" -Atc "SELECT md5(string_agg(f::text,'|' ORDER BY order_id)) F
 "${P[@]}" -c "SET ROLE authenticated; SELECT me(11,'yes'); SELECT staff_authorize_label_reprint('00000000-0000-4000-8000-000000000123','x y z')" >/dev/null 2>"$D/err" && { echo 'FAIL switch-off left authorizing available'; exit 6; }
 grep -q 'permission denied' "$D/err"; echo 'PASS switch-off keeps every record, stops new authorizations and lets orders save'
 "${P[@]}" -f "$HERE/recovery-undo.sql" >/dev/null
-"${P[@]}" -c "UPDATE orders SET packed_at=now() WHERE order_number='TEST-26'" >/dev/null
+"${P[@]}" -c "UPDATE orders SET status='shipped', shipped_at=now() WHERE order_number='TEST-26'" >/dev/null
 [ "$("${P[@]}" -Atc "SELECT (label_url IS NULL) FROM orders WHERE order_number='TEST-26'")" = t ]; echo 'PASS switching back on resumes the lock'
 "${P[@]}" -f "$HERE/rollback.sql" >/dev/null 2>"$D/err" && { echo 'FAIL full removal ran with records present'; exit 7; }
 grep -q 'use recovery.sql' "$D/err"; echo 'PASS full removal refuses while records exist'

@@ -2148,3 +2148,12 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Applied live Dec 29: order-save repair (0297), 12 security rules (0298), staff order cases (0299)
 - [ ] Label link still browser-readable after package verification; staff-authorized reprint missing (needs database change + Owner decision)
 - [ ] Owner decision: 4-hour wait for untracked envelopes after buyer confirmation
+
+## Dec 29 — QA follow-up and locked-label release
+- [x] Correct both Project monitoring findings: generic card matching/pricing and seller View Order navigation; focused tests pass.
+- [x] Confirm actual published 946d0064 and persisted 21:00 UTC staff cases/bells; no customer notices or mutations.
+- [x] Repeat 55-case staff exception closure/deduplication and switch-off rehearsal.
+- [x] Prepare private locked-label files and audited staff-reprint exception; 30 isolated checks and safe recovery pass; no production application.
+- [ ] Owner approval: apply label-file-lock/apply.sql and approve proposed single-use 30-minute reprint limit, then publish compatible corrections.
+- [ ] Owner protected-screen check: Security alerts, matching investigation badge, help requests and exceptions after entering personal staff code.
+- [ ] Owner physical check: legitimate finished-package label print/scan and authorized reprint on desktop/phone; no purchases by automated checks.
