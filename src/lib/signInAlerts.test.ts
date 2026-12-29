@@ -54,3 +54,17 @@ describe("repeated new-device alerts from one browser", () => {
     expect(requestNetworkAddress("not an address", "")).toBeNull();
   });
 });
+
+import { isRoutineSignInAlert, isSignInEvent } from "./signInAlerts";
+describe("routine sign-in alerts and promotion review stay apart", () => {
+  it("only a low-risk new-device alert is routine", () => {
+    expect(isRoutineSignInAlert({ event: "new_device", risk_level: "low" })).toBe(true);
+    expect(isRoutineSignInAlert({ event: "new_device_new_country", risk_level: "medium" })).toBe(false);
+    expect(isRoutineSignInAlert({ event: "impossible_travel", risk_level: "high" })).toBe(false);
+    expect(isRoutineSignInAlert({ event: "new_device", risk_level: "medium" })).toBe(false);
+  });
+  it("sign-in alerts are not promotion alerts", () => {
+    expect(isSignInEvent("new_device")).toBe(true);
+    expect(isSignInEvent("duplicate_promotion_attempt")).toBe(false);
+  });
+});

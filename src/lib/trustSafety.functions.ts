@@ -99,11 +99,11 @@ export const getSecurityAlertsFn = createServerFn({ method: "POST" })
 /** Owner and Administrators: record that one account's open alerts were reviewed, with a written reason. */
 export const resolveSecurityAlertsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: z.string().uuid(), note: z.string().trim().min(10, "Write what you checked (at least 10 characters).").max(500) }).parse(d))
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), note: z.string().trim().min(10, "Write what you checked (at least 10 characters).").max(500), scope: z.enum(["all", "routine"]).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertStaffCodeUnlocked(context.supabase);
     const { resolveSecurityAlerts } = await import("./trustSafety.server");
-    return resolveSecurityAlerts(context.userId, data.userId, data.note);
+    return resolveSecurityAlerts(context.userId, data.userId, data.note, data.scope ?? "all");
   });
 
 /** Owner only: record a staff role change in the administration history and notify the member. */

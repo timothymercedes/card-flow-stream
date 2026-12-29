@@ -98,8 +98,9 @@ export function PromotionAbusePanel() {
           </ul>
         </div>
         <div>
-          <p className="text-[11px] font-bold">Sign-in & account alerts ({openEvents.length} open)</p>
-          {openEvents.length === 0 && <p className="py-2 text-[11px] text-muted-foreground">No open alerts.</p>}
+          <p className="text-[11px] font-bold">Promotion alerts ({openEvents.length} open)</p>
+          <p className="text-[11px] text-muted-foreground">Sign-in alerts are reviewed under Security alerts, not here.</p>
+          {openEvents.length === 0 && <p className="py-2 text-[11px] text-muted-foreground">No open promotion alerts.</p>}
           <ul className="space-y-2">
             <PagedRecords rows={openEvents} as="li" label="alerts">{(page) => page.map((ev) => (
               <li key={ev.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg bg-muted/40 p-2 text-[11px]">

@@ -27,7 +27,7 @@ export function SecurityAlertsPanel() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const review = useMutation({
-    mutationFn: (userId: string) => resolve({ data: { userId, note } }),
+    mutationFn: (v: { userId: string; scope: 'all' | 'routine' }) => resolve({ data: { userId: v.userId, note, scope: v.scope } }),
     onSuccess: (r) => { toast.success(`${r.resolved} ${r.resolved === 1 ? 'alert' : 'alerts'} marked reviewed`); setNote(''); void client.invalidateQueries({ queryKey: ['security-alerts'] }); void client.invalidateQueries({ queryKey: ['management-attention'] }); },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'The alerts could not be updated.'),
   });
@@ -84,7 +84,13 @@ export function SecurityAlertsPanel() {
                         <div className="space-y-2">
                           <label className="block"><span className="mb-1 block font-medium">What you checked (required)</span>
                             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className="w-full rounded-lg border border-border bg-background p-2 text-sm outline-hidden focus-visible:border-primary" /></label>
-                          <Button size="sm" disabled={note.trim().length < 10 || review.isPending || i.total > i.events.length || q.data?.bounded === true} onClick={() => review.mutate(i.userId)}>{review.isPending ? 'Saving…' : `Mark ${i.open} reviewed`}</Button>
+                          <Button size="sm" disabled={note.trim().length < 10 || review.isPending || i.total > i.events.length || q.data?.bounded === true} onClick={() => review.mutate({ userId: i.userId, scope: 'all' })}>{review.isPending ? 'Saving…' : `Mark ${i.open} reviewed`}</Button>
+                          {i.openRoutine > 0 && (
+                            <div className="space-y-1">
+                              <Button size="sm" variant="outline" data-testid="review-routine" disabled={note.trim().length < 10 || review.isPending} onClick={() => review.mutate({ userId: i.userId, scope: 'routine' })}>Mark routine new-device alerts reviewed ({q.data?.bounded ? 'all on record' : i.openRoutine})</Button>
+                              <p className="text-xs text-muted-foreground">Only low-risk alerts for a new device ID in a country this account already used. New-country and impossible-travel alerts stay open for their own review. Every alert is kept, and this review is recorded with your note.</p>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

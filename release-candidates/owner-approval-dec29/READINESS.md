@@ -31,3 +31,10 @@ See README.md in this folder: 1 order-save repair (shipping blocker), 2 twelve s
 
 ## Not verified (physical / outside provider)
 Real EasyPost label purchase and scan, carrier delivery notice timing, staff push delivery, native sign-in and screen-edge spacing on real devices.
+
+## Release record — Dec 29 2026 (Owner-authorized)
+- Applied live, each byte-identical to its rehearsed file after matching live fingerprints: 0297 order-save repair, 0298 twelve security rules, 0299 staff order cases.
+- Live no-change check after 0297: a signed-in member's save against a non-existent order returns normally (it returned the recursion error before). No order row changed (14 before, 14 after; guard fingerprints unchanged).
+- Earlier "reproduction failed" report reconciled: that rehearsal used a hand-simplified copy of the order read rule; the live rule (rewritten in 0232) is what loops. With the exact live rules the error reproduces (3 cases) and is gone after the repair (32 cases), and returns after the undo (3 cases).
+- Sign-in alerts: routine low-risk new-device alerts can be reviewed together per account with a recorded note; new-country and impossible-travel alerts always stay open; Promotion review no longer lists sign-in alerts.
+- Intro promotion: enrollment is not automatic (staff create and activate each one; none exist). For an active enrollment the first eligible paid sale starts 14 days, continues to the minimum sales count, capped at $3,000. Automatic enrollment is a fee decision awaiting the Owner.

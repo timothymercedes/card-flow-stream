@@ -73,7 +73,10 @@ describe("member screens never read the address from orders directly", () => {
   const types = readFileSync("src/integrations/supabase/types.ts", "utf8");
   const start = types.indexOf("      orders: {\n        Row: {");
   const row = types.slice(start, types.indexOf("        }", start));
-  const tableColumns = [...row.matchAll(/^ {10}(\w+)\??:/gm)].map((m) => m[1] as string);
+  // Values the database works out for a row (listed under ComputedFields) are not stored columns of the table.
+  const computedBlock = types.slice(types.indexOf("ComputedFields", start), types.indexOf("Insert: {", start));
+  const computed = new Set([...computedBlock.matchAll(/"(\w+)"/g)].map((m) => m[1] as string));
+  const tableColumns = [...row.matchAll(/^ {10}(\w+)\??:/gm)].map((m) => m[1] as string).filter((c) => !computed.has(c));
 
   it("lists every orders column except the four address fields and the server-only columns", () => {
     expect(tableColumns.length).toBeGreaterThan(100);

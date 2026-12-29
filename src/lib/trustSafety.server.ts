@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sessionForEvent, groupAlerts, type SecurityEvent } from "./signInAlerts";
+import { isRoutineSignInAlert, sessionForEvent, groupAlerts, type SecurityEvent } from "./signInAlerts";
 import { riskScore, SIGNAL_WEIGHTS, type RiskSignal, type RiskTier, classifySearch } from "./trustRisk";
 
 export type ScoredUser = { userId: string; username: string; avatarUrl: string | null; isSeller: boolean; joined: string; score: number; tier: RiskTier; factors: Record<string, number>; signalCount: number };
@@ -212,17 +212,22 @@ export async function securityAlerts(adminId: string) {
     const distinct = (pick: (r: (typeof list)[number]) => string | null) => new Set(list.map(pick).filter(Boolean)).size;
     context[id] = { devices: distinct((r) => r.device_hash), browsers: distinct((r) => r.ua_hash), networks: distinct((r) => r.network_hash) };
   }
-  const investigations = groupAlerts(events, names).map((g) => ({ ...g, events: g.events.slice(0, 200), context: context[g.userId] ?? null }));
+  const investigations = groupAlerts(events, names).map((g) => ({ ...g, events: g.events.slice(0, 200), context: context[g.userId] ?? null,
+    // Counted before the list is shortened for display.
+    openRoutine: g.events.filter((e) => e.status === "open" && isRoutineSignInAlert(e)).length }));
   return { investigations, openEvents: open.count ?? (open.data ?? []).length, openSerious: serious.count ?? null, bounded: open.count == null || recent.count == null || open.count > (open.data ?? []).length || recent.count > (recent.data ?? []).length };
 }
 
 /** Mark one account's open alerts reviewed, with the reviewer's written reason. Each event stays on record with its original time. */
-export async function resolveSecurityAlerts(adminId: string, userId: string, note: string) {
+export async function resolveSecurityAlerts(adminId: string, userId: string, note: string, scope: "all" | "routine" = "all") {
   await assertOwnerOrAdmin(adminId);
-  const { data, error } = await db.from("security_events").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminId, resolution_note: note })
-    .eq("user_id", userId).eq("status", "open").select("id");
+  let q = db.from("security_events").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminId, resolution_note: note })
+    .eq("user_id", userId).eq("status", "open");
+  // Routine: only low-risk new-device alerts. A new country, impossible travel and anything above low risk stay open.
+  if (scope === "routine") q = q.eq("event", "new_device").eq("risk_level", "low");
+  const { data, error } = await q.select("id");
   if (error) throw new Error("The alerts could not be updated.");
-  await db.from("admin_action_log").insert({ admin_id: adminId, action: "security_alerts_reviewed", target_table: "security_events", target_id: userId, subject_user_id: userId, reason: note }).then(() => undefined, () => undefined);
+  await db.from("admin_action_log").insert({ admin_id: adminId, action: scope === "routine" ? "security_routine_alerts_reviewed" : "security_alerts_reviewed", target_table: "security_events", target_id: userId, subject_user_id: userId, reason: `${note} (${(data ?? []).length} ${scope === "routine" ? "routine new-device alerts" : "alerts"})`.slice(0, 600) }).then(() => undefined, () => undefined);
   return { resolved: (data ?? []).length };
 }
 

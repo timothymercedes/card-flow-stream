@@ -1,3 +1,4 @@
+import { SIGN_IN_EVENTS } from "./signInAlerts";
 import { createHmac } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
@@ -296,7 +297,8 @@ export async function promotionOverview(adminId: string): Promise<PromotionOverv
   const [en, links, evs, hist] = await Promise.all([
     db.from("promotion_enrollments").select("*").order("created_at", { ascending: false }).limit(200),
     db.from("account_link_reviews").select("id,user_a,user_b,reasons,score,context,status,note,created_at").order("created_at", { ascending: false }).limit(100),
-    db.from("security_events").select("id,user_id,event,risk_level,details,status,resolution_note,created_at").order("created_at", { ascending: false }).limit(100),
+    // Sign-in alerts are reviewed in Security alerts; only promotion and linked-account alerts belong here.
+    db.from("security_events").select("id,user_id,event,risk_level,details,status,resolution_note,created_at").not("event", "in", `(${SIGN_IN_EVENTS.join(",")})`).order("created_at", { ascending: false }).limit(100),
     db.from("promotion_enrollment_events").select("id,enrollment_id,user_id,actor_id,action,note,created_at").order("created_at", { ascending: false }).limit(50),
   ]);
   const n = await names([...(en.data ?? []).map((e: any) => e.user_id), ...(links.data ?? []).flatMap((l: any) => [l.user_a, l.user_b]), ...(evs.data ?? []).map((e: any) => e.user_id), ...(hist.data ?? []).flatMap((h: any) => [h.user_id, h.actor_id])]);

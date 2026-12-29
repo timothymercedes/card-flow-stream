@@ -12,6 +12,15 @@ export const EVENT_LABEL: Record<string, string> = {
   device_forgotten: "Member removed a device from their recognised devices",
   recognised_browser: "Known browser with a new device ID (recognised, no alert sent)",
 };
+/** Alerts about how an account signed in. They belong to Security alerts, never to Promotion review. */
+export const SIGN_IN_EVENTS = ["new_device", "new_device_new_country", "impossible_travel", "recognised_browser", "device_forgotten"] as const;
+export const isSignInEvent = (event: string) => (SIGN_IN_EVENTS as readonly string[]).includes(event);
+/**
+ * A routine alert: a low-risk sign-in from a device ID not seen before, in a country the account already used.
+ * Only these may be reviewed together in bulk; a new country, impossible travel or anything above low risk is
+ * always left open for its own review, for every account including the Owner's.
+ */
+export const isRoutineSignInAlert = (e: { event: string; risk_level: string }) => e.event === "new_device" && e.risk_level === "low";
 export const eventLabel = (event: string) => EVENT_LABEL[event] ?? event.replace(/_/g, " ");
 
 /** One investigation per account, the most serious and most recent first. No event is dropped or merged. */
