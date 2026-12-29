@@ -10,7 +10,7 @@ import { classifyShipItem, methodSaysStiff, resolveEnvelopeStiff } from "./shipp
 import { bundleKey, bundleable } from "./smartBundles";
 import { isBulkLot } from "./bulkLots";
 import { labelPurchaseProblem } from "./labelEligibility";
-import { sellerLabelAccessProblem } from "./shippingStages";
+import { sellerLabelAccessProblem, labelReprintEligible } from "./shippingStages";
 import { appendShippingLine } from "./shippingLedger.server";
 import { postageLine, postageRefundLine, SHIPPING_LEDGER_SINCE, type LedgerEnvironment } from "./shippingLedger";
 import { createShipment, getShipment, buyShipment, refundShipment, easyPost, easyPostKey, shipmentCostCents, refundStatus, type EasyPostAddress, type EasyPostShipment } from "./easypost.server";
@@ -408,19 +408,43 @@ export async function reprintEnvelopePostage(db: Db, userId: string, orderId: st
  * postage printed for its envelope. Only for the order's seller. Reads only; buys nothing.
  */
 const LABEL_ACCESS_COLUMNS = "id,seller_id,label_url,order_number,payment_status,status,shipping_status,prep_status,shipment_verified_at,dropoff_scanned_at,envelope_mailed_at,first_scan_at,shipped_at,carrier_delivered_at";
-export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null } | { ok: false; missing: boolean; forbidden?: boolean; error: string }> {
+/** The open staff authorization for one reprint of a locked label, or null. A missing table reads as none. */
+async function openLabelReprint(db: Db, orderId: string): Promise<string | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = await (db as any).from("order_label_reprints").select("id").eq("order_id", orderId).is("used_at", null).gt("expires_at", new Date().toISOString()).order("authorized_at", { ascending: false }).limit(1).maybeSingle();
+  return r.error || !r.data ? null : String(r.data.id);
+}
+
+/** Closes a reprint authorization once its file was handed over, so it cannot be used again. */
+export async function closeLabelReprint(db: Db, reprintId: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = await (db as any).from("order_label_reprints").update({ used_at: new Date().toISOString() }).eq("id", reprintId).is("used_at", null);
+  if (r.error) console.error("label reprint not closed", reprintId, r.error.message);
+}
+
+export async function sellerLabelSource(db: Db, userId: string, orderId: string): Promise<{ ok: true; url: string; orderNumber: string | null; reprintId?: string } | { ok: false; missing: boolean; forbidden?: boolean; error: string }> {
   const { data: order, error } = await db.from("orders").select(LABEL_ACCESS_COLUMNS).eq("id", orderId).maybeSingle();
   if (error) return { ok: false, missing: false, error: "The order could not be read right now. Nothing was bought. Please try again." };
   if (!order || order.seller_id !== userId) return { ok: false, missing: true, error: "Label not found." };
   const restricted = sellerLabelAccessProblem(order);
-  if (restricted) return { ok: false, missing: false, forbidden: true, error: restricted };
-  if (order.label_url) return { ok: true, url: order.label_url, orderNumber: order.order_number ?? null };
+  // A locked label opens only under an unused, unexpired staff authorization, and never for a closed order.
+  const reprintId = restricted && labelReprintEligible(order) ? await openLabelReprint(db, orderId) : null;
+  if (restricted && !reprintId) return { ok: false, missing: false, forbidden: true, error: restricted };
+  const reprint = reprintId ? { reprintId } : {};
+  let stored = order.label_url;
+  if (!stored && restricted) {
+    // After the lock the file address is kept where only the server reads it.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const kept = await (db as any).from("order_label_files").select("label_url").eq("order_id", orderId).maybeSingle();
+    stored = kept.error || !kept.data ? null : String(kept.data.label_url);
+  }
+  if (stored) return { ok: true, url: stored, orderNumber: order.order_number ?? null, ...reprint };
   const shipmentId = await findEnvelopeShipment(db, orderId);
   if (!shipmentId) return { ok: false, missing: true, error: "This order has no label yet." };
   const s = await getShipment(shipmentId);
   const url = s.body?.postage_label?.label_url;
   if (!s.ok || !url) return { ok: false, missing: false, error: `EasyPost could not return this label: ${s.error ?? "no label on the shipment"}. Nothing was bought. Please try again.` };
-  return { ok: true, url, orderNumber: order.order_number ?? null };
+  return { ok: true, url, orderNumber: order.order_number ?? null, ...reprint };
 }
 
 /** Which of the seller's own orders have envelope postage printed and not cancelled. Reads only. */

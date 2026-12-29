@@ -78,6 +78,8 @@ import { SellerActionCenter } from "@/components/seller/SellerActionCenter";
 import { EnvelopeMailing } from "@/components/seller/EnvelopeMailing";
 import { PackageScanner } from "@/components/PackageScanner";
 import { LabelActions } from "@/components/seller/LabelActions";
+import { manageSearchAfter, type ManageSearchPatch } from "@/lib/sellerManageSearch";
+import { useOpenLabelReprints } from "@/hooks/useLabelReprints";
 import { envelopePostagePrintedFn } from "@/lib/shippingProviders.functions";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
@@ -344,9 +346,9 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [section, setSectionState] = useState<Section>("overview");
   const setSection = (next: Section) => { setSectionState(next); void navigate(next === 'overview' ? { to: '/store' } : { to: '/store/manage/$section', params: { section: next } }); };
   const [recordPage, setRecordPageState] = useState(1);
-  const updateManageSearch = (patch: { q?: string; page?: number; src?: string; sort?: string; tab?: string }) => {
-    const prev = new URLSearchParams(window.location.search);
-    void navigate({ to: '/store/manage/$section', params: { section }, replace: true, search: { ...(prev.get('q') ? { q: prev.get('q')! } : {}), ...(prev.get('tab') ? { tab: prev.get('tab')! } : {}), ...(prev.get('src') ? { src: prev.get('src')! } : {}), ...(prev.get('sort') ? { sort: prev.get('sort')! } : {}), ...(prev.get('show') ? { show: prev.get('show')! } : {}), ...(prev.get('order') ? { order: prev.get('order')! } : {}), page: 1, ...patch } });
+  const labelReprints = useOpenLabelReprints();
+  const updateManageSearch = (patch: ManageSearchPatch) => {
+    void navigate({ to: '/store/manage/$section', params: { section }, replace: true, search: manageSearchAfter(new URLSearchParams(window.location.search), patch) as never });
   };
   const setRecordPage = (n: number) => { setRecordPageState(n); updateManageSearch({ page:n }); };
   const [ordersReadFailed, setOrdersReadFailed] = useState(false);
@@ -720,7 +722,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
 
   // What is saved about each product waiting to ship (kind, size, weight), so its packaging is filled in for the seller.
   useEffect(() => {
-    const ids = Array.from(new Set(orders.filter((o) => o.listing_id && o.payment_status === "paid" && !o.label_url && o.status !== "cancelled").map((o) => o.listing_id as string))).filter((id) => !listingFacts[id]).slice(0, 100);
+    const ids = Array.from(new Set(orders.filter((o) => o.listing_id && o.payment_status === "paid" && !hasShippingLabel(o) && o.status !== "cancelled").map((o) => o.listing_id as string))).filter((id) => !listingFacts[id]).slice(0, 100);
     if (ids.length === 0) return;
     let live = true;
     supabase.from("listings").select("id,category,department,title,weight_oz,length_in,width_in,height_in,product_details").in("id", ids).then(({ data }) => {
@@ -751,7 +753,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
 
   // A label panel opened before the product's details arrived is priced again with them, so the suggested package and its price always agree.
   useEffect(() => {
-    for (const o of orders) if (labelOpen[o.id] && !pkg[o.id] && !customDims[o.id] && !o.label_url && o.listing_id && listingFacts[o.listing_id]) void fetchRates(o);
+    for (const o of orders) if (labelOpen[o.id] && !pkg[o.id] && !customDims[o.id] && !hasShippingLabel(o) && o.listing_id && listingFacts[o.listing_id]) void fetchRates(o);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listingFacts]);
 
@@ -1063,6 +1065,12 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       <div data-testid="label-ready" className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2">
                         <LabelActions orderId={o.id} />
                         <p className="mt-1 text-[10px] text-muted-foreground">The label is already paid for. Printing or downloading it again never buys postage again.</p>
+                      </div>
+                    )}
+                    {!shipping.labelReady && labelReprints.has(o.id) && (
+                      <div data-testid="label-reprint-authorized" className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2">
+                        <LabelActions orderId={o.id} />
+                        <p className="mt-1 text-[10px] text-muted-foreground">PullBid Live authorized one reprint of this label. It opens once and the authorization ends after 30 minutes. It never buys postage again.</p>
                       </div>
                     )}
                     {/* Envelope postage already printed: the label and the mailing confirmation stay on the order itself, so nothing has to be chosen again. */}

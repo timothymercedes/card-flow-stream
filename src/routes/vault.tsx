@@ -28,7 +28,7 @@ import { Trash2, Plus, Camera, Tag, Pencil, X, DollarSign, Lock, Users, UserChec
 import { toast } from "sonner";
 import { readsAsVehicle, vehicleLockMessage, VEHICLE_COMING_SOON } from "@/lib/vehicleLock";
 import { readVehicleSalesOpen } from "@/hooks/useVehicleSales";
-import { categoryToGameId, supportsCardCatalog } from "@/lib/scannerGame";
+import { categoryToGameId, supportsCardCatalog, isGenericCardCategory, cardMatchCategory } from "@/lib/scannerGame";
 const CardScanner = lazy(() => import("@/components/CardScanner").then(m => ({ default: m.CardScanner })));
 import { WatchTutorial } from "@/components/WatchTutorial";
 import { CardPriceChart } from "@/components/CardPriceChart";
@@ -539,6 +539,20 @@ function Vault() {
     const safeSet = cleanSearchText(opts.set).replace(/"/g, "");
     const safeNumber = cardNumberBase(opts.number).replace(/"/g, "");
     if (!safeName && !safeSet && !safeNumber) return catalog;
+    // A card saved under the app's default "Trading Card" has no known game: search each card game by name, as before.
+    if (isGenericCardCategory(opts.category) && safeName) {
+      const pkmn = mergeMatches(catalog, await fetchPokemonMatches(safeName, safeSet, safeNumber));
+      if (pkmn.length) return pkmn;
+      const mtg = await fetchMtgMatches(opts);
+      if (mtg.length) return mergeMatches(catalog, mtg);
+      const ygo = await fetchYugiohMatches(opts);
+      if (ygo.length) return mergeMatches(catalog, ygo);
+      for (const g of ["One Piece", "Lorcana", "Dragon Ball Super Fusion", "Star Wars Unlimited", "Flesh and Blood"]) {
+        const r = await fetchTcgCsvMatches(g, opts);
+        if (r.length) return mergeMatches(catalog, r);
+      }
+      return catalog;
+    }
     return game === "pokemon" ? mergeMatches(catalog, await fetchPokemonMatches(safeName, safeSet, safeNumber)) : catalog;
   }
 
@@ -1528,7 +1542,7 @@ function Vault() {
     const originalUpload = looksLikeUserUpload(imageUrl) ? imageUrl : null;
     let finalImage = imageUrl;
     let generatedImage: string | null = null;
-    const matches = await fetchRealCardMatches({ name: finalName, set: setName2, number: num2, category: cat || undefined });
+    const matches = await fetchRealCardMatches({ name: finalName, set: setName2, number: num2, ...(cardMatchCategory(cat, { set: setName2, number: num2 }) ? { category: cardMatchCategory(cat, { set: setName2, number: num2 })! } : {}) });
     if (matches.length) {
       const best = matches[0];
       finalName = best.name || finalName;

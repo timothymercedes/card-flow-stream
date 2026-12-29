@@ -1,4 +1,5 @@
 import { PagedRecords } from '@/components/admin/ManagementKit';
+import { labelReprintEligible, hasShippingLabel } from "@/lib/shippingStages";
 import { readCountedPage } from "@/lib/managementLists";
 import { ManagementPagination } from "@/components/ManagementPagination";
 import { announceEventFn } from "@/lib/eventEmail.functions";
@@ -407,6 +408,15 @@ function Admin() {
     loadOrders();
   }
 
+  // The approved exception to the label lock: one reprint, 30 minutes, recorded, never on the staff member's own order.
+  async function authorizeLabelReprint(o: any) {
+    const reason = window.prompt("Why does this seller need the locked label again? (required, recorded)") ?? "";
+    if (reason.trim().length < 3) return toast.error("Not authorized. A short reason is required.");
+    const { data, error } = await (supabase as any).rpc("staff_authorize_label_reprint", { _order: o.id, _reason: reason.trim() });
+    if (error) return toast.error(error.code === "PGRST202" ? "Label reprint authorization is not available yet." : error.message);
+    toast.success(`Reprint authorized until ${new Date(String(data)).toLocaleTimeString()}. The seller was told; it opens once.`);
+  }
+
   async function removeFromStream(o: any) {
     if (!o.stream_id) return toast.error("Not tied to a stream");
     if (!window.confirm("Remove this order from its stream?")) return;
@@ -622,6 +632,9 @@ function Admin() {
                     <button onClick={() => quickBanFromOrder(o, "buyer")} className="rounded-lg bg-destructive/20 px-2 py-1 text-[10px] font-bold text-destructive">Ban buyer</button>
                     <button onClick={() => quickBanFromOrder(o, "seller")} className="rounded-lg bg-destructive/20 px-2 py-1 text-[10px] font-bold text-destructive">Ban seller</button>
                     <button onClick={() => manageSellerPayouts(o.seller_id)} className="rounded-lg bg-primary/20 px-2 py-1 text-[10px] font-bold text-primary">Manage seller payouts</button>
+                    {labelReprintEligible(o) && hasShippingLabel(o) && (
+                      <button data-testid="authorize-label-reprint" onClick={() => authorizeLabelReprint(o)} className="rounded-lg bg-muted px-2 py-1 text-[10px] font-bold">Authorize label reprint</button>
+                    )}
                     {o.stream_id && (
                       <Link to="/shows/$id" params={{ id: o.stream_id }} className="rounded-lg bg-muted px-2 py-1 text-[10px] font-bold">Open stream</Link>
                     )}

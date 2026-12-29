@@ -33,6 +33,12 @@ export function sellerLabelAccessProblem(o: ShippingStageFacts): string | null {
   return null;
 }
 
+/** A staff-authorized reprint applies only to a verified or fulfilled package of a paid order, never to a closed order. */
+export function labelReprintEligible(o: ShippingStageFacts): boolean {
+  const closed = ["cancelled", "canceled", "refunded"].includes(String(o.status ?? "")) || o.payment_status !== "paid";
+  return !closed && !!sellerLabelAccessProblem(o);
+}
+
 /** Order actions are independent of list filters and use the server's label restriction. */
 export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: boolean; postagePrinted?: boolean; labelUrl?: string | null } = {}) {
   const hasLabel = !ui.pickup && (hasShippingLabel(o) || !!ui.postagePrinted || !!ui.labelUrl);

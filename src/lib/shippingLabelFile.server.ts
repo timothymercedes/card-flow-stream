@@ -56,10 +56,13 @@ export async function releaseSellerLabel(request: Request, orderId: string): Pro
   const userId = await callerId(request);
   if (!userId) return SIGN_IN;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { sellerLabelSource } = await import("./shippingProviders.server");
+  const { sellerLabelSource, closeLabelReprint } = await import("./shippingProviders.server");
   const source = await sellerLabelSource(supabaseAdmin, userId, orderId);
   if (!source.ok) return { ok: false, status: source.forbidden ? 403 : source.missing ? 404 : 502, error: source.error };
-  return passOn(source.url, source.orderNumber, orderId);
+  const file = await passOn(source.url, source.orderNumber, orderId);
+  // A staff-authorized reprint is used up by the first file handed over.
+  if (file.ok && source.reprintId) await closeLabelReprint(supabaseAdmin, source.reprintId);
+  return file;
 }
 
 /** A trader's own PB Trade label: only the label of the side the caller ships, never the other trader's. */

@@ -22,7 +22,7 @@ function fakeDb() {
     const api: any = {
       select: () => api, order: (c: string, o?: { ascending?: boolean }) => { if (o?.ascending === false) desc = c; return api; }, limit: (n: number) => { limit = n; return api; },
       eq: (c: string, v: any) => { tests.push((r) => get(r, c) === v); return api; }, in: (c: string, v: any[]) => { tests.push((r) => v.includes(get(r, c))); return api; },
-      is: (c: string, v: any) => { tests.push((r) => (get(r, c) ?? null) === v); return api; }, gte: () => api, lt: () => api, not: () => api,
+      is: (c: string, v: any) => { tests.push((r) => (get(r, c) ?? null) === v); return api; }, gt: (c: string, v: any) => { tests.push((r) => String(get(r, c)) > String(v)); return api; }, gte: () => api, lt: () => api, not: () => api,
       update: (p: Row) => { patch = p; return api; },
       insert: async (input: Row | Row[]) => {
         if (state.missing.has(table)) return { error: { code: "PGRST205" } };
@@ -69,6 +69,33 @@ describe("seller label retrieval after verification", () => {
     state.tables.orders = [{ id: ORDER, seller_id: SELLER, payment_status: "paid", shipment_verified_at: "2026-12-26", label_url: "https://easypost.com/label" }];
     expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: true, url: "https://easypost.com/label" });
     expect(await s.sellerLabelSource(fakeDb(), "other", ORDER)).toMatchObject({ ok: false, missing: true });
+  });
+  it("opens a locked label only under an unused, unexpired staff authorization, from the server-only kept file", async () => {
+    const s = await import("@/lib/shippingProviders.server");
+    const soon = new Date(Date.now() + 20 * 60_000).toISOString(), past = new Date(Date.now() - 60_000).toISOString();
+    // After the lock the order itself carries no file address.
+    state.tables.orders = [{ id: ORDER, seller_id: SELLER, payment_status: "paid", status: "pending", dropoff_scanned_at: "2026-12-26", label_url: null }];
+    state.tables.order_label_files = [{ order_id: ORDER, label_url: "https://easypost.com/kept" }];
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
+    state.tables.order_label_reprints = [{ id: "r-expired", order_id: ORDER, used_at: null, expires_at: past, authorized_at: past }, { id: "r-used", order_id: ORDER, used_at: past, expires_at: soon, authorized_at: past }];
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
+    state.tables.order_label_reprints.push({ id: "r-open", order_id: ORDER, used_at: null, expires_at: soon, authorized_at: soon });
+    expect(await s.sellerLabelSource(fakeDb(), "other", ORDER)).toMatchObject({ ok: false, missing: true });
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toEqual({ ok: true, url: "https://easypost.com/kept", orderNumber: null, reprintId: "r-open" });
+    await s.closeLabelReprint(fakeDb(), "r-open");
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
+  });
+  it("never opens a closed order's label, even with an authorization, and treats a missing authorization table as none", async () => {
+    const s = await import("@/lib/shippingProviders.server");
+    const soon = new Date(Date.now() + 20 * 60_000).toISOString();
+    state.tables.order_label_reprints = [{ id: "r-open", order_id: ORDER, used_at: null, expires_at: soon, authorized_at: soon }];
+    for (const closed of [{ status: "cancelled", payment_status: "paid" }, { status: "refunded", payment_status: "refunded" }]) {
+      state.tables.orders = [{ id: ORDER, seller_id: SELLER, label_url: "https://easypost.com/label", ...closed }];
+      expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
+    }
+    state.tables.orders = [{ id: ORDER, seller_id: SELLER, payment_status: "paid", status: "shipped", label_url: null }];
+    state.missing.add("order_label_reprints");
+    expect(await s.sellerLabelSource(fakeDb(), SELLER, ORDER)).toMatchObject({ ok: false, forbidden: true });
   });
 });
 
