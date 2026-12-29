@@ -48,6 +48,10 @@ SELECT mk(7,1,2,'paid','cancelled',now()-interval '5 days');                -- c
 SELECT mk(8,1,3,'paid','pending',now()-interval '30 hours');                -- overdue, sold by an administrator
 SELECT mk(9,1,2,'paid','pending',NULL);                                     -- deadline set by the live rule
 UPDATE orders SET shipping_due_at=NULL, paid_at=now() WHERE order_number='TEST-9'; -- paid just now: the live rule sets the ship-by time
+SELECT mk(13,1,2,'paid','pending',now()-interval '3 hours');                 -- overdue, later refunded in full while still pending
+SELECT mk(14,1,2,'paid','pending',now()-interval '3 hours');                 -- overdue, later refunded in part
+SELECT mk(15,1,2,'paid','cancelled',now()-interval '3 hours');               -- Local Pickup order cancelled after payment
+INSERT INTO order_pickup_details VALUES ('00000000-0000-4000-8000-000000000115');
 SELECT mk(12,1,2,'failed','pending',NULL);                                  -- ordinary failed payment
 CREATE TABLE public.results(name text);
 CREATE FUNCTION public.ok(_name text, _cond boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$

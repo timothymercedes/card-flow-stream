@@ -53,7 +53,7 @@ function Page() {
             <Card className="p-4">
               <div className="flex items-center gap-2 text-amber-500 text-sm font-medium"><Clock className="w-4 h-4" /> Pending release</div>
               <div className="text-3xl font-bold mt-2">{fmtCents(b?.pendingCents ?? 0)}</div>
-              <div className="text-xs text-muted-foreground mt-1">Held until carrier scans + 24h</div>
+              <div className="text-xs text-muted-foreground mt-1">Held until 4 hours after carrier delivery</div>
             </Card>
             <Card className="p-4">
               <div className="flex items-center gap-2 text-rose-500 text-sm font-medium"><AlertTriangle className="w-4 h-4" /> Account holds</div>
@@ -81,9 +81,8 @@ function Page() {
           <Card className="p-4 bg-muted/30">
             <h3 className="font-semibold text-sm mb-2">How payouts work</h3>
             <ul className="text-sm text-muted-foreground space-y-1 list-disc pl-5">
-              <li>Funds stay <strong>Pending</strong> until the carrier scans your label.</li>
-              <li>After first scan, a 24h fraud-protection hold runs, then funds become <strong>Available</strong>.</li>
-              <li>Delivery confirmation releases any remaining balance immediately.</li>
+              <li>Funds stay <strong>Pending</strong> until the carrier confirms delivery.</li>
+              <li>Funds become <strong>Available</strong> 4 hours after the carrier confirms delivery.</li>
               <li>Refunds, disputes, and lost packages reverse eligibility automatically.</li>
               <li>Platform selling fee ({sellingFeeShort()}) and any card processing you absorb are taken before payout.</li>
             </ul>

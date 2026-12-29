@@ -233,8 +233,9 @@ function Cart() {
   }
 
   async function removeItem(orderId: string) {
-    const { error } = await supabase.from("orders").delete().eq("id", orderId).eq("payment_status", "awaiting_payment");
+    const { data: removed, error } = await supabase.from("orders").delete().eq("id", orderId).eq("payment_status", "awaiting_payment").select("id");
     if (error) return toast.error(error.message);
+    if (!removed?.length) { load(); return toast.error("Not removed. This item can no longer be taken out of the cart."); }
     toast.success("Removed");
     load();
   }

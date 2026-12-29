@@ -8,6 +8,12 @@ import { carrierEventKey, carrierTimeline, mapCarrierStatus, notifyCarrierEvent,
 import { runCarrierEvent, supabaseClaimStore, type ClaimStore } from "./carrierEventClaim.server";
 
 type Db = SupabaseClient<any>;
+/**
+ * Scans read back from the carrier's own record. The name starts with "carrier" because the database starts the
+ * 4-hour payout wait and keeps carrier ordering only for carrier sources; under the earlier name a delivery first
+ * found by this pass was marked delivered without ever becoming payable.
+ */
+export const RECOVERY_SOURCE = "carrier_easypost_recovery";
 export type RecoveryOrder = { id: string; tracking_number: string; carrier: string | null; shipped_at: string | null; label_transaction_id?: string | null };
 export type RecoverySummary = { ok: boolean; skipped?: string; inFlight: number; checked: number; applied: number; known: number; failed: number; unsupported: number; unreachable: number; delayed: number };
 
@@ -27,7 +33,7 @@ export const scanId = (status: string | undefined | null, when: unknown) => { co
 export async function recordedScans(db: Db, orderId: string): Promise<Set<string> | null> {
   const { data, error } = await db.from("shipment_events")
     .select("tracking_status, scan_a:raw->tracking_status->>status_date, scan_b:raw->>status_date")
-    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "easypost_recovery", "carrier_easypost"]).limit(500);
+    .eq("order_id", orderId).in("source", ["shippo_webhook", "shippo_recovery", "easypost_recovery", RECOVERY_SOURCE, "carrier_easypost"]).limit(500);
   if (error) return null;
   const out = new Set<string>();
   for (const r of (data ?? []) as unknown as { tracking_status: string | null; scan_a: string | null; scan_b: string | null }[]) {
@@ -73,8 +79,8 @@ export async function recoverOrderTracking(db: Db, order: RecoveryOrder, track: 
       const mapped = mapCarrierStatus(e.status, !firstMovement);
       const raw = { ...e, eta: track.eta ?? null, recovered: true };
       const res = mapped
-        ? await db.rpc("set_order_shipping_status", { _order_id: order.id, _status: mapped, _source: "easypost_recovery", _tracking_status: e.status, _location: location, _message: e.status_details || null, _raw: raw })
-        : await db.from("shipment_events").insert({ order_id: order.id, source: "easypost_recovery", tracking_status: e.status, location, message: e.status_details || null, raw, occurred_at: e.status_date });
+        ? await db.rpc("set_order_shipping_status", { _order_id: order.id, _status: mapped, _source: RECOVERY_SOURCE, _tracking_status: e.status, _location: location, _message: e.status_details || null, _raw: raw })
+        : await db.from("shipment_events").insert({ order_id: order.id, source: RECOVERY_SOURCE, tracking_status: e.status, location, message: e.status_details || null, raw, occurred_at: e.status_date });
       if (res.error) throw new Error("Status update failed.");
     }, newest ? () => notifyCarrierEvent(db as never, order.id, e, firstMovement) : undefined);
     if (r === "applied") applied++; else if (r === "duplicate" || r === "busy") known++; else { failed++; break; } // keep order: stop at the first unfinished scan

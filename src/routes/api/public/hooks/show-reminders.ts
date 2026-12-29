@@ -11,6 +11,7 @@
  * Auth: shared CRON_SECRET header `x-cron-secret`, matching this project's
  * existing cron route convention (see refresh-vault-values.ts).
  */
+import { acceptedNoticeKind } from "@/lib/noticeKinds";
 import { createFileRoute } from "@tanstack/react-router";
 import { monitorScheduledJob } from "@/lib/scheduledJobMonitor.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -93,13 +94,14 @@ async function dispatchReminders(window: "24h" | "1h") {
     // In-app bell (always — bell is non-disruptive)
     const inappIds = targets.filter((t) => t.notify_inapp).map((t) => t.user_id);
     if (inappIds.length) {
-      await supabaseAdmin.from("notifications").insert(inappIds.map((uid) => ({
+      const { error: bellError } = await supabaseAdmin.from("notifications").insert(inappIds.map((uid) => ({
         user_id: uid,
-        type: window === "24h" ? "show_reminder_24h" : "show_reminder_1h",
+        type: acceptedNoticeKind(window === "24h" ? "show_reminder_24h" : "show_reminder_1h"),
         body: `${show.seller_username} goes live ${niceWhen}: ${body}`,
         link: url,
       })));
-      inappCount += inappIds.length;
+      // Only notices that were saved are counted.
+      if (bellError) console.error("[show-reminders] bell notices not saved", bellError.message); else inappCount += inappIds.length;
     }
 
     // Email (skip in quiet hours)

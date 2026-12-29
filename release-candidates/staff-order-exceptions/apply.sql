@@ -33,6 +33,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT CASE
     WHEN _kind = 'overdue_shipment' THEN CASE
       WHEN o.status IN ('cancelled', 'refunded') THEN 'cancelled'
+      WHEN o.payment_status = 'refunded' OR COALESCE(o.refunded_amount, 0) >= o.amount THEN 'refunded'
       WHEN o.status IN ('shipped', 'delivered') OR o.shipped_at IS NOT NULL OR o.first_scan_at IS NOT NULL OR o.dropoff_scanned_at IS NOT NULL
         OR o.shipping_status::text NOT IN ('pending_shipment', 'label_created') THEN 'shipped'
       WHEN EXISTS (SELECT 1 FROM public.order_pickup_details d WHERE d.order_id = o.id) THEN 'local_pickup'
@@ -85,6 +86,7 @@ BEGIN
       FROM public.orders o
      WHERE o.status = 'cancelled' AND o.payment_status = 'paid' AND o.paid_at IS NOT NULL
        AND public.order_exception_outcome('cancelled_refund_due', o.paid_at, o) IS NULL
+       AND NOT EXISTS (SELECT 1 FROM public.order_pickup_details d WHERE d.order_id = o.id)
        AND NOT (o.buyer_id IS NOT DISTINCT FROM o.seller_id AND o.listing_id IS NULL AND o.stream_id IS NULL)
     ON CONFLICT ON CONSTRAINT order_staff_exceptions_once DO NOTHING
     RETURNING order_id, kind
@@ -146,7 +148,7 @@ BEGIN
     PERFORM public.staff_notify(ARRAY['owner', 'admin'],
       (SELECT 'Help request: the ' || NEW.requested_by_role || ' asked PullBid Live to step in on order '
               || COALESCE(o.order_number, left(o.id::text, 8)) || ' "' || left(o.title, 80) || '".' FROM public.orders o WHERE o.id = NEW.order_id),
-      '/admin?tab=orders&filter=requests', ARRAY[auth.uid()]);
+      '/admin?tab=orders&filter=requests', array_remove(ARRAY[auth.uid()], NULL));
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
   RETURN NEW;

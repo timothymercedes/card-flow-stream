@@ -22,7 +22,7 @@ Any row that does not say ok stops the release.
 ## Evidence (all run Dec 29 2026 on this commit)
 - `order-policy-repair/run.sh`: live fingerprints match; 3 cases reproduce the live error; 32 cases pass after; the error returns after the undo.
 - `security-findings-dec29/run.sh`: 64 checks before, after and after the undo; simultaneous-claim race 2 → 1.
-- `staff-order-exceptions/run.sh`: live copies verified; 52 checks; switch-off and removal proven.
+- `staff-order-exceptions/run.sh`: live copies verified; 55 checks; switch-off and removal proven.
 - `combined.sh`: parts 1 and 3 on one database with the live order guards.
 
 ## Not covered by any rehearsal

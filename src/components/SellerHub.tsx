@@ -81,7 +81,7 @@ import { LabelActions } from "@/components/seller/LabelActions";
 import { envelopePostagePrintedFn } from "@/lib/shippingProviders.functions";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
-import { hasShippingLabel, sellerShippingActions } from "@/lib/shippingStages";
+import { sellerLabelAccessProblem, hasShippingLabel, sellerShippingActions } from "@/lib/shippingStages";
 import { ShippingCenter } from "@/components/seller/ShippingCenter";
 import { SmartBundlesPanel } from "@/components/seller/SmartBundlesPanel";
 import { SellerPhoneNav, type SellerPhoneTab } from "@/components/seller/SellerPhoneNav";
@@ -534,10 +534,11 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
 
   async function markResolved(o: any) {
     refuseSellerInspectionWrite(inspection);
-    const { error } = await supabase.from("orders").update({
+    const { data: changed, error } = await supabase.from("orders").update({
       payment_status: "resolved",
-    }).eq("id", o.id);
+    }).eq("id", o.id).select("id");
     if (error) return toast.error(error.message);
+    if (!changed?.length) return toast.error("Not saved. This order could not be updated.");
     void notifyActivity({ data: { event: "order_payment_resolved", orderId: o.id, variant: "store" } }).catch(() => {});
     toast.success("Marked resolved");
     load();
@@ -549,10 +550,11 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     if (!tn) return toast.error("Add tracking number");
     if (!isPlausibleTracking(tn)) return toast.error("That doesn't look like a real tracking number. Copy it from your shipping label.");
     const c = carrier[o.id] || null;
-    const { error } = await supabase.from("orders").update({
+    const { data: shippedRows, error } = await supabase.from("orders").update({
       status: "shipped", tracking_number: tn, carrier: c, shipped_at: new Date().toISOString(),
-    }).eq("id", o.id);
+    }).eq("id", o.id).select("id");
     if (error) return toast.error(error.message);
+    if (!shippedRows?.length) return toast.error("Not saved. This order was not marked shipped.");
     // The buyer's "shipped" alert comes from the database when the status changes.
     // Delivery is confirmed only by the carrier, so subscribe this number to carrier updates.
     const reg = await registerOrderTracking({ data: { orderId: o.id } }).catch(() => ({ status: "provider_failed" as const }));
@@ -1085,7 +1087,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                     )}
                     {o.tracking_number && <p className="text-[11px] text-primary">Tracking: {o.tracking_number}{o.carrier && ` · ${o.carrier}`}</p>}
                     {o.tracking_number && <OrderTrackingHistory orderId={o.id} />}
-                    {labelRefundable(o) && (
+                    {labelRefundable(o) && !sellerLabelAccessProblem(o) && (
                       <button
                         onClick={async () => {
                           if (!confirm("Refund this unused label? You'll need to buy a new one to ship.")) return;

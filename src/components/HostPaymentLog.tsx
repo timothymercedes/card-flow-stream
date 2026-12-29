@@ -163,9 +163,11 @@ export function HostPaymentLog({
 
   async function markResolved(o: Order) {
     setBusy(o.id);
-    const { error } = await supabase.from("orders").update({
+    const { data: changed, error: saveError } = await supabase.from("orders").update({
       payment_status: "resolved",
-    }).eq("id", o.id);
+    }).eq("id", o.id).select("id");
+    // Nothing follows unless the order really changed.
+    const error = saveError ?? (changed?.length ? null : { message: "Not saved. This order could not be updated." });
     if (!error) {
       // Remove the block, if any
       await supabase.from("live_bid_blocks").delete()

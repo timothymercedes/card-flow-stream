@@ -1,3 +1,4 @@
+import { sellerLabelAccessProblem } from "@/lib/shippingStages";
 import { readCountedPage } from "./managementLists";
 import { labelPurchaseProblem } from "./labelEligibility";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
@@ -638,12 +639,14 @@ export const refundShippoLabel = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: order } = await supabaseAdmin
       .from("orders")
-      .select("id, seller_id, label_transaction_id, shipping_status, first_scan_at, label_refund_status, tracking_number")
+      .select("id, seller_id, label_transaction_id, shipping_status, first_scan_at, label_refund_status, tracking_number, prep_status, dropoff_scanned_at, status, payment_status, shipped_at, envelope_mailed_at, carrier_delivered_at")
       .eq("id", data.orderId)
       .maybeSingle();
     if (!order) throw new Error("Order not found");
     if ((order as any).seller_id !== context.userId) throw new Error("Only the seller can refund this label");
     if (!labelRefundable(order as any)) throw new Error("This label can't be refunded (already scanned by the carrier or already refunded).");
+    // A verified package's label is locked: voiding it is label access too.
+    if (sellerLabelAccessProblem(order as any)) throw new Error("This package was already verified, so its label is locked and can't be refunded here.");
 
     // The refund goes to the provider that sold this label; labels bought before EasyPost stay with Shippo.
     const viaEasyPost = providerOfTransaction((order as any).label_transaction_id) === "easypost";
@@ -702,8 +705,8 @@ export const getShippoStatus = createServerFn({ method: "GET" })
     const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
     const overdue = new Date(Date.now() - 10 * 86_400_000).toISOString();
     const [rec, lastRec, stuck, inFlight, delayed] = await Promise.all([
-      supabaseAdmin.from("shipment_events").select("id", { count: "exact", head: true }).in("source", ["shippo_recovery", "easypost_recovery"]).gte("created_at", dayAgo),
-      supabaseAdmin.from("shipment_events").select("created_at").in("source", ["shippo_recovery", "easypost_recovery"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("shipment_events").select("id", { count: "exact", head: true }).in("source", ["shippo_recovery", "easypost_recovery", "carrier_easypost_recovery"]).gte("created_at", dayAgo),
+      supabaseAdmin.from("shipment_events").select("created_at").in("source", ["shippo_recovery", "easypost_recovery", "carrier_easypost_recovery"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("shippo_webhook_events" as any).select("event_key", { count: "exact", head: true }).is("processed_at", null).not("last_error", "is", null),
       supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["label_created", "shipped", "in_transit"]).eq("payment_status", "paid"),
       supabaseAdmin.from("orders").select("id", { count: "exact", head: true }).not("tracking_number", "is", null).in("shipping_status", ["shipped", "in_transit"]).eq("payment_status", "paid").lt("shipped_at", overdue),

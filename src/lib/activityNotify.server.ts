@@ -1,5 +1,6 @@
 // Server side of member-to-member activity alerts. Loads the real records with the
 // privileged client, lets the pure rules in activityNotify.ts decide, and writes the bell notice.
+import { acceptedNoticeKind } from "./noticeKinds";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   collabAlert, isFresh, listingAlert, liveBidAlerts, offerAlert, orderAlert, shareLiveAlert, shoutoutAlert,
@@ -18,7 +19,7 @@ async function blockedEitherWay(a: string, b: string): Promise<boolean> {
 // because the database fills it from the signed-in user, which is empty for server writes.
 async function sentRecently(a: Alert, minutes: number): Promise<boolean> {
   const since = new Date(Date.now() - minutes * 60_000).toISOString();
-  const { data } = await db.from("notifications").select("id").eq("user_id", a.userId).eq("type", a.type).eq("link", a.link)
+  const { data } = await db.from("notifications").select("id").eq("user_id", a.userId).eq("type", acceptedNoticeKind(a.type)).eq("link", a.link)
     .eq("body", a.body).gte("created_at", since).limit(1);
   return !!data?.length;
 }
@@ -124,7 +125,7 @@ export async function sendActivityAlert(callerId: string, e: ActivityEvent) {
     if (a.userId === callerId) continue;
     if (await blockedEitherWay(callerId, a.userId)) continue;
     if (dedupeMinutes > 0 && (await sentRecently(a, dedupeMinutes))) continue;
-    const { error } = await db.from("notifications").insert({ user_id: a.userId, sender_id: callerId, type: a.type, body: a.body, link: a.link });
+    const { error } = await db.from("notifications").insert({ user_id: a.userId, sender_id: callerId, type: acceptedNoticeKind(a.type), body: a.body, link: a.link });
     if (error) console.error("activity notify insert failed", e.event, error.message); else sent++;
   }
   return { ok: true as const, sent };

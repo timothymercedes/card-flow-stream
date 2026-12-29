@@ -1,3 +1,4 @@
+import { acceptedNoticeKind } from "@/lib/noticeKinds";
 import { createServerFn } from "@tanstack/react-start";
 import { safeAlertText } from "@/lib/alertText";
 import { LIVE_START_ALERT_EVENT, liveStartAlertEligibility, ownsLiveStartAlert } from "@/lib/liveStartAlert";
@@ -111,11 +112,12 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
       if (inappUserIds.length > 0) {
         const rows = inappUserIds.map((uid) => ({
           user_id: uid,
-          type: "live_started",
+          type: acceptedNoticeKind("live_started"),
           body: `${sellerName} is LIVE: ${body}`,
           link: url,
         }));
-        await supabaseAdmin.from("notifications").insert(rows);
+        const { error: bellError } = await supabaseAdmin.from("notifications").insert(rows);
+        if (bellError) console.error("[live-start] bell notices not saved", bellError.message);
       }
 
       // ---- Email for bookmarkers who opted in (best-effort, capped) ----

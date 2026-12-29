@@ -439,8 +439,10 @@ export async function envelopePostagePrinted(db: Db, userId: string, orderIds: s
 
 /** Unused letter postage: asks for the refund and frees the order for other postage only when EasyPost accepts the request. */
 export async function refundEnvelopePostage(db: Db, userId: string, orderId: string): Promise<{ ok: true; status: string } | { ok: false; error: string }> {
-  const { data: order } = await db.from("orders").select("id,seller_id,envelope_mailed_at,paid_at,shipping_amount,payment_status").eq("id", orderId).maybeSingle();
+  const { data: order } = await db.from("orders").select("id,seller_id,envelope_mailed_at,paid_at,shipping_amount,payment_status,prep_status,dropoff_scanned_at,status,shipped_at,first_scan_at,carrier_delivered_at").eq("id", orderId).maybeSingle();
   if (!order || order.seller_id !== userId) return { ok: false, error: "Order not found." };
+  // A verified package's postage is locked: voiding it is label access too.
+  if (!order.envelope_mailed_at && sellerLabelAccessProblem(order as never)) return { ok: false, error: "This package was already verified, so its postage is locked and can't be refunded here." };
   if (order.envelope_mailed_at) return { ok: false, error: "This envelope was recorded as mailed, so its postage can't be refunded." };
   const found = await findEnvelope(db, orderId);
   if (!found) return { ok: false, error: "No printed postage was found for this order." };
