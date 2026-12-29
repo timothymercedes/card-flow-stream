@@ -28,7 +28,17 @@ describe("Following Stores cards", () => {
     const [card] = readStoreCards([{ ...base, kind: "new_arrivals", href: "/seller/cardshop", item_count: 2, logo: "http://plain/logo.png", image: "https://img/a.jpg",
       items: [{ id, title: "A", image: "javascript:alert(1)", price: 3 }, { id: "nope", title: "B" }] }]);
     expect(card).toMatchObject({ logo: null, image: "https://img/a.jpg", count: 2 });
-    expect(card!.items).toEqual([{ id, title: "A", image: null, price: 3, auction: false }]);
+    expect(card!.items).toEqual([{ id, title: "A", image: null, price: 3, auction: false, sold: false }]);
+  });
+  it("keeps sold items and Flex Live flags from the server", () => {
+    const cards = readStoreCards([
+      { ...base, kind: "new_arrivals", href: `/market/${id}`, item_count: 1, items: [{ id, title: "Jinbe", image: "https://img/j.jpg", price: 1, auction: false, sold: true }] },
+      { ...base, kind: "price_drop", href: `/market/${id}`, detail: { old_price: 10, new_price: 8, sold: true } },
+      { ...base, kind: "live_show", href: `/live/${id}`, detail: { live: true, flex: true } },
+    ]);
+    expect(cards[0]!.items[0]!.sold).toBe(true);
+    expect(cards[1]!.sold).toBe(true);
+    expect(cards[2]!).toMatchObject({ liveNow: true, flex: true });
   });
   it("reads alert choices with every alert on unless switched off", () => {
     const [store] = readFollowedStores([{ id, username: "cardshop", notify_price_drop: false }]);

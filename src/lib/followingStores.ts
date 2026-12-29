@@ -6,13 +6,13 @@ export const STORE_FILTER_LABELS: Record<StoreFilter, string> = {
   all: "All Activity", new_arrivals: "New Arrivals", price_drops: "Price Drops", store_updates: "Store Updates", live_shows: "Live Shows",
 };
 export type StoreCardKind = "new_arrivals" | "price_drop" | "restock" | "store_update" | "live_show";
-export type StoreCardItem = { id: string; title: string; image: string | null; price: number | null; auction: boolean };
+export type StoreCardItem = { id: string; title: string; image: string | null; price: number | null; auction: boolean; sold: boolean };
 export type StoreCard = {
   id: string; kind: StoreCardKind; sellerId: string; username: string; shopName: string; logo: string | null; banner: string | null;
   createdAt: string; title: string | null; image: string | null; count: number; items: StoreCardItem[]; unread: boolean;
   /** The page this card opens: a listing, a show, a live room or the store itself. */
   target: { type: "listing" | "show" | "live" | "store"; id: string };
-  oldPrice: number | null; newPrice: number | null; firstPublication: boolean; scheduledFor: string | null; liveNow: boolean;
+  oldPrice: number | null; newPrice: number | null; firstPublication: boolean; scheduledFor: string | null; liveNow: boolean; sold: boolean; flex: boolean;
 };
 export const STORE_ALERT_KEYS = ["notify_on_live", "notify_new_listing", "notify_auction_start", "notify_promotions", "notify_price_drop", "notify_store_update"] as const;
 export type StoreAlertKey = (typeof STORE_ALERT_KEYS)[number];
@@ -49,10 +49,11 @@ export function readStoreCards(value: unknown): StoreCard[] {
     const to = target(kind, str(r["href"]), username); if (!to) continue;
     const detail = obj(r["detail"]);
     const items: StoreCardItem[] = (Array.isArray(r["items"]) ? r["items"] : []).map(obj).filter(i => UUID.test(String(i["id"] ?? "")))
-      .map(i => ({ id: String(i["id"]), title: str(i["title"]) ?? "", image: safeStoreImage(i["image"]), price: num(i["price"]), auction: i["auction"] === true }));
+      .map(i => ({ id: String(i["id"]), title: str(i["title"]) ?? "", image: safeStoreImage(i["image"]), price: num(i["price"]), auction: i["auction"] === true, sold: i["sold"] === true }));
     out.push({ id, kind, sellerId: String(r["seller_id"]), username, shopName: str(r["shop_name"])?.trim() || `@${username}`, logo: safeStoreImage(r["logo"]), banner: safeStoreImage(r["banner"]),
       createdAt, title: str(r["title"]), image: safeStoreImage(r["image"]), count: Math.max(0, Math.trunc(num(r["item_count"]) ?? 0)), items, unread: r["unread"] === true, target: to,
-      oldPrice: num(detail["old_price"]), newPrice: num(detail["new_price"]), firstPublication: detail["first"] === true, scheduledFor: str(detail["scheduled_for"]), liveNow: detail["live"] === true });
+      oldPrice: num(detail["old_price"]), newPrice: num(detail["new_price"]), firstPublication: detail["first"] === true, scheduledFor: str(detail["scheduled_for"]), liveNow: detail["live"] === true,
+      sold: detail["sold"] === true, flex: detail["flex"] === true });
   }
   return out;
 }

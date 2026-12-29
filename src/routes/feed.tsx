@@ -57,7 +57,7 @@ import { HomeVaultDiscovery } from '@/components/HomeVaultDiscovery';
 import { VaultGroupCard } from "@/components/CompactAnnouncement";
 import { CommunityActivityPreview } from '@/components/CommunityActivityPreview';
 import { PbHubBadge } from '@/components/CompactAnnouncement';
-import { usePbHubPosts } from '@/hooks/usePbHubPosts';
+import { useMerchandisePostMeta } from '@/hooks/usePbHubPosts';
 import { pbHubCaption } from '@/lib/pbHubActivity';
 import { groupVaultActivity, type CommunityActivityPost, type VaultActivityGroup } from '@/lib/communityActivity';
 import { GifPicker, GifMessage } from '@/components/messaging/GifPicker';
@@ -91,7 +91,7 @@ function Feed() {
     } });
   const feed = useCommunityFeed(user?.id, debouncedSearch, view === 'following' ? (following.data ?? []) : null, !authLoading);
   const posts = feed.posts;
-  const hubPosts = usePbHubPosts(feed.posts);
+  const { hub: hubPosts, sold: soldPosts } = useMerchandisePostMeta(feed.posts);
   // One compact announcement per member for their Public Vault activity; the other posts of that group are folded into it.
   const { vaultGroups, vaultFolded } = useMemo(() => {
     const groups = new Map<string, VaultActivityGroup<Post>>(), folded = new Set<string>();
@@ -640,6 +640,7 @@ function Feed() {
             const mine = user?.id === p.user_id;
             const isEditing = editingId === p.id;
             const isHub = !!p.activity_source_id && hubPosts.has(p.activity_source_id);
+            const isSold = !!p.activity_source_id && soldPosts.has(p.activity_source_id);
             return (
               <div id={`post-${p.id}`} key={p.id} data-testid="feed-post" className="pb-panel relative scroll-mt-24 p-4">
                   <div className="flex items-center justify-between">
@@ -675,7 +676,7 @@ function Feed() {
                 ) : (
                   <FeedCaption text={isHub ? pbHubCaption(p.caption) : p.caption} />
                 )}
-                {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} post={{ username: p.username, userId: p.user_id, date: p.created_at, caption: isHub ? pbHubCaption(p.caption) : p.caption, engagement: { source: 'feed', postId: p.id, photoId: p.id, allowComments: p.allow_comments } }} /> : null}
+                {p.activity_kind ? <CommunityActivityPreview post={p} hub={isHub} sold={isSold} /> : p.image_url ? <FeedPhotoItem key={p.image_url} src={p.image_url} caption={p.caption} post={{ username: p.username, userId: p.user_id, date: p.created_at, caption: isHub ? pbHubCaption(p.caption) : p.caption, engagement: { source: 'feed', postId: p.id, photoId: p.id, allowComments: p.allow_comments } }} /> : null}
                 <SocialEngagement source="feed" postId={p.id} allowComments={p.allow_comments} />
                 {mine && <Button variant="ghost" size="sm" disabled={savingId === p.id} onClick={() => toggleAllowComments(p)}>{p.allow_comments ? "Comments on" : "Comments off"}</Button>}
 

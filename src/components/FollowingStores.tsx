@@ -32,7 +32,10 @@ function CardLink({ card, className, children, label }: { card: StoreCard; class
 function ItemTile({ item }: { item: StoreCardItem }) {
   return (
     <Link to="/market/$id" params={{ id: item.id }} className="group block min-w-0 overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="block aspect-square bg-muted">{item.image && <StorageImage src={item.image} alt={item.title} loading="lazy" decoding="async" className="h-full w-full object-contain" />}</span>
+      <span className="relative block aspect-square bg-muted">
+        {item.image && <StorageImage src={item.image} alt={item.title} loading="lazy" decoding="async" className={`h-full w-full object-contain${item.sold ? " opacity-75" : ""}`} />}
+        {item.sold && <span data-testid="store-item-sold" className="absolute left-1.5 top-1.5 rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-destructive-foreground">{tx("Sold")}</span>}
+      </span>
       <span className="block p-2">
         <span className="block truncate text-xs font-semibold">{item.title}</span>
         {item.price !== null && <span className="block text-xs font-black text-primary">{item.auction ? tx("Bid {{price}}", { price: storeMoney(item.price)! }) : storeMoney(item.price)}</span>}
@@ -44,6 +47,8 @@ function ItemTile({ item }: { item: StoreCardItem }) {
 function ActivityCard({ card, userId }: { card: StoreCard; userId: string }) {
   const meta = KIND_META[card.kind]; const Icon = card.kind === "live_show" && card.liveNow ? Radio : meta.icon;
   const drop = priceDropPercent(card.oldPrice, card.newPrice);
+  const allSold = card.kind === "new_arrivals" ? card.items.length > 0 && card.items.every(i => i.sold) : card.sold;
+  const badgeLabel = allSold ? tx("Sold") : card.kind === "live_show" && card.flex ? tx("Flex Live") : card.kind === "live_show" && card.liveNow ? tx("Live now") : tx(meta.label);
   return (
     <article data-testid="store-activity" data-kind={card.kind} className="pb-panel overflow-hidden p-0">
       {card.kind === "store_update" && card.banner && <CardLink card={card} className="block" label={tx("Visit {{store}}", { store: card.shopName })}><StorageImage src={card.banner} alt="" loading="lazy" decoding="async" className="aspect-[3/1] w-full bg-muted object-cover" /></CardLink>}
@@ -56,9 +61,9 @@ function ActivityCard({ card, userId }: { card: StoreCard; userId: string }) {
             <Link to="/seller/$username" params={{ username: card.username }} className="block truncate text-sm font-bold hover:underline">{card.shopName}</Link>
             <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><span className="truncate">@{card.username}</span><PostTime iso={card.createdAt} /></p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[11px] font-bold text-primary">
+          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-bold ${allSold ? "bg-destructive/15 text-destructive" : "bg-primary/10 text-primary"}`}>
             {card.unread && <span data-testid="store-activity-new" className="h-2 w-2 rounded-full bg-primary" aria-label={tx("New")} />}
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />{card.kind === "live_show" && card.liveNow ? tx("Live now") : tx(meta.label)}
+            <Icon className="h-3.5 w-3.5" aria-hidden="true" />{badgeLabel}
           </span>
         </header>
 
@@ -71,7 +76,10 @@ function ActivityCard({ card, userId }: { card: StoreCard; userId: string }) {
         )}
         {(card.kind === "price_drop" || card.kind === "restock") && (
           <CardLink card={card} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border p-2 transition-colors hover:border-primary/60">
-            <span className="block h-20 w-20 overflow-hidden rounded-lg bg-muted">{card.image && <StorageImage src={card.image} alt={card.title ?? ""} loading="lazy" decoding="async" className="h-full w-full object-contain" />}</span>
+            <span className="relative block h-20 w-20 overflow-hidden rounded-lg bg-muted">
+              {card.image && <StorageImage src={card.image} alt={card.title ?? ""} loading="lazy" decoding="async" className={`h-full w-full object-contain${card.sold ? " opacity-75" : ""}`} />}
+              {card.sold && <span data-testid="store-item-sold" className="absolute left-1 top-1 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive-foreground">{tx("Sold")}</span>}
+            </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold">{card.title}</span>
               {card.kind === "restock" ? <span className="block text-sm font-black text-primary">{tx("Back in stock")}{card.newPrice !== null ? ` · ${storeMoney(card.newPrice)}` : ""}</span> : (
