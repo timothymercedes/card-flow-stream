@@ -3,7 +3,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Order = Record<string, unknown> & { id: string; status: string | null };
-const db = vi.hoisted(() => ({ orders: [] as any[], inserts: [] as { table: string; rows: any[] }[] }));
+const db = vi.hoisted(() => ({ orders: [] as any[], inserts: [] as { table: string; rows: any[] }[], sweeps: 0 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const notCancelled = (o: Order) => o.status !== "cancelled";
@@ -33,7 +33,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     };
     return q;
   }
-  return { supabaseAdmin: { from: query } };
+  return { supabaseAdmin: { from: query, rpc: async (name: string) => { if (name === "order_exceptions_sweep") db.sweeps++; return { data: { opened: 0, closed: 0 }, error: null }; } } };
 });
 vi.mock("@/lib/shippingMargin.server", () => ({ syncPendingLabelRefunds: async () => null }));
 vi.mock("@/lib/shippoClient.server", () => ({ getShippoRefund: async () => null }));
@@ -49,7 +49,7 @@ async function runJob() {
 
 beforeAll(() => { process.env["LOVABLE_CRON_SECRET"] = "managed-fixture"; });
 beforeEach(() => {
-  db.inserts = [];
+  db.inserts = []; db.sweeps = 0;
   db.orders = [{
     id: "order-1", seller_id: "seller", buyer_id: "buyer", title: "Card", status: "paid",
     payment_status: "paid", shipping_status: "pending_shipment", is_late_shipment: true,
@@ -64,7 +64,10 @@ describe("shipping-reminders auto-cancel", () => {
     expect(first.auto_cancelled).toBe(1);
     expect(db.orders[0].status).toBe("cancelled");
     const afterFirst = db.inserts.length;
-    expect(db.inserts.filter((i) => i.table === "order_cancellations")).toHaveLength(1);
+    // A member cancellation request needs a requesting member, so the job's earlier row could never be saved in the
+    // real database; the cancellation is on the order and the unpaid refund becomes a staff case instead.
+    expect(db.inserts.filter((i) => i.table === "order_cancellations")).toHaveLength(0);
+    expect(db.sweeps).toBe(1);
     expect(db.inserts.filter((i) => i.table === "notifications").flatMap((i) => i.rows)).toHaveLength(2);
 
     const second = await runJob();
@@ -99,5 +102,16 @@ describe("shipping-reminders auto-cancel", () => {
     await runJob();
     const bodies = db.inserts.filter((i) => i.table === "notifications").flatMap((i) => i.rows).map((r) => String(r.body));
     expect(bodies.some((b) => /and refunded/i.test(b))).toBe(false);
+  });
+
+  it("sends the seller a reminder the database accepts and counts it only once saved", async () => {
+    db.orders[0] = { ...db.orders[0], status: "pending", is_late_shipment: false, ship_reminder_count: 0, shipping_due_at: new Date(Date.now() + 10 * 3_600_000).toISOString() };
+    const out = await runJob();
+    const notices = db.inserts.filter((i) => i.table === "notifications").flatMap((i) => i.rows);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({ user_id: "seller", type: "shipping" });
+    expect(out.reminders_sent).toBe(1);
+    expect(db.orders[0].ship_reminder_count).toBe(1);
+    expect(out.auto_cancelled).toBe(0);
   });
 });

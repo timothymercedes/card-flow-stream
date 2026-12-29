@@ -58,12 +58,8 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
               } as any).eq("id", o.id).or("status.is.null,status.neq.cancelled").select("id");
               if (cancelError) throw new Error(cancelError.message);
               if (!cancelledNow || cancelledNow.length === 0) continue;
-              await supabaseAdmin.from("order_cancellations").insert({
-                order_id: o.id,
-                cancelled_by_user_id: null,
-                reason: "auto_cancelled_late_shipment",
-                notes: "Auto-cancelled: seller did not ship within 72h of deadline",
-              } as any);
+              // The cancellation is recorded on the order itself; the paid order still owed a refund becomes a staff
+              // case in the sweep below. (A member cancellation request needs a requesting member, so none is written.)
               await supabaseAdmin.from("notifications").insert([
                 { user_id: o.buyer_id, type: "order_cancelled", body: `Your order "${o.title}" was auto-cancelled because the seller did not ship in time. Our team will handle your refund.`, link: "/orders" },
                 { user_id: o.seller_id, type: "order_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/seller" },
@@ -98,14 +94,17 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
 
             if (shouldRemind) {
               const overdue = hoursToDue <= 0;
-              await supabaseAdmin.from("notifications").insert({
+              // "shipping" is a notice kind the database accepts; the earlier kinds were refused, so no reminder arrived.
+              const { error: noticeError } = await supabaseAdmin.from("notifications").insert({
                 user_id: o.seller_id,
-                type: overdue ? "shipment_overdue" : "shipment_due_soon",
+                type: "shipping",
                 body: overdue
                   ? `⚠️ Order "${o.title}" is overdue. Ship now to avoid auto-cancellation and account holds.`
                   : `Reminder: order "${o.title}" must ship within 24h.`,
                 link: "/seller",
               } as any);
+              // A reminder that was not saved is not counted, so the next run tries again.
+              if (noticeError) throw new Error(`reminder not saved: ${noticeError.message}`);
               await supabaseAdmin.from("orders").update({
                 last_ship_reminder_at: now.toISOString(),
                 ship_reminder_count: (o.ship_reminder_count ?? 0) + 1,
@@ -117,12 +116,22 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
           }
         }
 
+        // Staff cases: an order past its own ship-by time, or cancelled after payment without a refund, is opened once
+        // and closed when it ships, is cancelled, is refunded or gets a later ship-by time. The step exists only once
+        // the Owner has approved its database change; until then it is skipped without an error.
+        let staff_cases: unknown = null;
+        try {
+          const r = await (supabaseAdmin as any).rpc("order_exceptions_sweep");
+          if (r.error) { if (r.error.code !== "PGRST202") out.errors.push(`staff cases: ${r.error.message}`); }
+          else staff_cases = r.data;
+        } catch (e: any) { out.errors.push(`staff cases: ${e?.message ?? String(e)}`); }
+
         // Label refunds waiting on the carrier: a label cost only comes back once the carrier confirms.
         let label_refunds: unknown = null;
         try { const [{ syncPendingLabelRefunds }, { getShippoRefund }] = await Promise.all([import("@/lib/shippingMargin.server"), import("@/lib/shippoClient.server")]); label_refunds = await syncPendingLabelRefunds(supabaseAdmin as any, getShippoRefund); }
         catch (e: any) { out.errors.push(`label refunds: ${e?.message ?? String(e)}`); }
 
-        return new Response(JSON.stringify({ ok: true, ...out, label_refunds }), {
+        return new Response(JSON.stringify({ ok: true, ...out, staff_cases, label_refunds }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });
       }),

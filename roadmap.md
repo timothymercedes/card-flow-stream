@@ -2134,3 +2134,13 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Staff "Needs Your Attention": order alerts only for member requests needing staff; View Now opens unresolved requests with reason, member, order, time, urgency, status
 - [x] Security investigations and PB Bazaar supplier exceptions keep their own alerts (unchanged)
 - [ ] Not done: staff notice (bell/push) the moment a member asks for help; support tickets, disputes and reports keep their existing layouts
+
+## Dec 29 2026 — Remaining corrections (work order 20:08 UTC)
+- [x] Reproduce the live order save failure on an isolated database and prepare the repair (release-candidates/order-policy-repair; not applied)
+- [x] Scan every live access rule for the same loop (orders UPDATE only)
+- [x] Overdue-shipment and refund-due staff cases with staff notices prepared and rehearsed (release-candidates/staff-order-exceptions; not applied)
+- [x] One combined approval package (release-candidates/owner-approval-dec29)
+- [x] Hourly shipping job: seller reminders use an accepted notice kind; impossible cancellation record removed
+- [x] Owner Portal: Refund and Remove from stream report truthfully when nothing changed
+- [ ] Waits on Owner approval: apply parts 1, 2, 3; then confirm on live and mark security findings fixed
+- [ ] Waits on Owner decision: should the Owner Portal Refund button send a real refund through the existing refund step?

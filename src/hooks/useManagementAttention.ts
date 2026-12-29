@@ -11,7 +11,7 @@ import { getSecurityAlertsFn } from '@/lib/trustSafety.functions';
 import { getBazaarExceptionCount } from '@/lib/bazaarFulfillment.functions';
 import { getStaffCodeStatus } from '@/lib/staffCode.functions';
 import { useRealtimeChannel } from '@/lib/realtime';
-import { ORDER_REQUEST_OPEN_STATUS } from '@/lib/orderRequests';
+import { ORDER_REQUEST_OPEN_STATUS, sourceMissing } from '@/lib/orderRequests';
 
 /** Caller-scoped counts shared by all portal placements; failure is unknown, never a cleared queue. */
 export function useManagementAttention() {
@@ -27,25 +27,33 @@ export function useManagementAttention() {
   const query = useQuery({ queryKey: key, enabled: !!user && staff, staleTime: 15_000, refetchInterval: 30_000, refetchIntervalInBackground: false, retry: false,
     queryFn: async () => {
       const tools = new Map(MGMT_DEPARTMENTS.flatMap(d => d.tools.map(t => [t.key,t] as const)));
-      const tasks: { key: string; label: string; read: () => PromiseLike<{ count: number | null; error: unknown }> }[] = [
+      const tasks: { key: string; label: string; /** The tool whose records the count opens, when it is not the key itself. */ toolKey?: string; search?: Record<string, string>; /** Left out, not shown as unknown, while its table is not installed. */ optional?: boolean;
+        read: () => PromiseLike<{ count: number | null; error: unknown; status?: number }> }[] = [
         { key: 'reports', label: 'Earlier reports', read: () => supabase.from('user_reports').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq('status','open') },
         { key: 'mod_reports', label: 'Report cases', read: () => supabase.from('moderation_reports').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('status',['open','investigating','escalated']) },
         { key: 'support', label: 'Support tickets', read: () => supabase.from('support_tickets').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('status',['open','pending']) },
         { key: 'mod_disputes', label: 'Disputes', read: () => supabase.from('disputes').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).is('closed_at',null).is('resolved_at',null) },
         { key: 'verifications', label: 'Pending verifications', read: () => supabase.from('profiles').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).in('verification_status',['pending','reverify_required']) },
         // Only a buyer's or seller's unresolved request for staff help; ordinary order activity is never a staff alert.
-        { key: 'orders', label: 'Order help requests', read: () => supabase.from('order_cancellations').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq('admin_requested', true).eq('status', ORDER_REQUEST_OPEN_STATUS) },
+        { key: 'orders', label: 'Order help requests', search: { filter: 'requests' }, read: () => supabase.from('order_cancellations').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq('admin_requested', true).eq('status', ORDER_REQUEST_OPEN_STATUS) },
+        // Genuine exceptions only: past the order's own ship-by time, or cancelled after payment without a refund.
+        { key: 'order-exceptions', label: 'Overdue shipments and refunds due', toolKey: 'orders', search: { filter: 'exceptions' }, optional: true,
+          read: () => (supabase as any).from('order_staff_exceptions').select('id', { head: true, count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).is('resolved_at', null) },
         { key: 'bazaar-fulfillment', label: 'PB Bazaar supplier exceptions', read: () => bazaarCount() },
       ];
-      const items = await Promise.all(tasks.flatMap(task => {
-        const tool = tools.get(task.key);
+      const items = (await Promise.all(tasks.flatMap(task => {
+        const tool = tools.get(task.toolKey ?? task.key);
         if (!tool || !toolVisible(tool, roles.data ?? [])) return [];
-        return [(async (): Promise<AttentionItem> => {
+        return [(async (): Promise<AttentionItem | null> => {
           let count: number | null = null;
-          try { const r = await task.read(); count = r.error ? null : r.count; } catch { /* unreadable */ }
-          return { key: task.key, label: task.label, count, tool: task.key === 'orders' ? { ...tool, search: { filter: 'requests' } } : tool };
+          try {
+            const r = await task.read();
+            if (r.error) { if (task.optional && sourceMissing(r as { status?: number; error?: { code?: string } })) return null; }
+            else count = r.count;
+          } catch { /* unreadable */ }
+          return { key: task.key, label: task.label, count, tool: task.search ? { ...tool, search: task.search } : tool };
         })()];
-      }));
+      }))).filter((i): i is AttentionItem => i !== null);
       const tool = tools.get('fraud_security');
       if (tool && toolVisible(tool, roles.data ?? [])) {
         let count: number | null = null;

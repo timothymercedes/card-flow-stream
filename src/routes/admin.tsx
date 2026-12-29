@@ -26,6 +26,7 @@ import { SupportInbox } from "@/components/admin/SupportInbox";
 import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
 import { OrderRequestsQueue } from "@/components/admin/OrderRequestsQueue";
+import { OrderExceptionsQueue } from "@/components/admin/OrderExceptionsQueue";
 import { ORDER_REQUEST_OPEN_STATUS } from "@/lib/orderRequests";
 import { AccessAuditCenter } from "@/components/admin/AccessAuditCenter";
 import { SellerBadgesAdmin } from "@/components/admin/SellerBadgesAdmin";
@@ -125,7 +126,7 @@ function Admin() {
   const [profilesUnavailable, setProfilesUnavailable] = useState(false);
   const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
-  const [orderFilter, setOrderFilter] = useState<"all" | "requests">(search.filter === "all" ? "all" : "requests");
+  const [orderFilter, setOrderFilter] = useState<"all" | "requests" | "exceptions">(search.filter === "all" ? "all" : search.filter === "exceptions" ? "exceptions" : "requests");
   const [orderSearch, setOrderSearch] = useState("");
   const orderPage = Math.max(1, Math.floor(search.page ?? 1));
   const [orderTotal, setOrderTotal] = useState<number | null>(null);
@@ -135,7 +136,7 @@ function Admin() {
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
   // Older links used "issues" for this view; they now open the unresolved help requests.
-  useEffect(() => { if (search.filter === "all") setOrderFilter("all"); else if (search.filter === "issues" || search.filter === "requests") setOrderFilter("requests"); }, [search.filter]);
+  useEffect(() => { if (search.filter === "all") setOrderFilter("all"); else if (search.filter === "exceptions") setOrderFilter("exceptions"); else if (search.filter === "issues" || search.filter === "requests") setOrderFilter("requests"); }, [search.filter]);
 
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<any[]>([]);
@@ -395,11 +396,13 @@ function Admin() {
 
   async function markRefunded(o: any) {
     const reason = window.prompt("Refund note (optional):") ?? "";
-    const { error } = await supabase.from("orders").update({
+    const { data: changed, error } = await supabase.from("orders").update({
       status: "refunded", payment_status: "refunded",
       refunded_amount: o.amount, admin_note: reason || null,
-    } as any).eq("id", o.id);
+    } as any).eq("id", o.id).select("id");
     if (error) return toast.error(error.message);
+    // The database does not let the portal mark an order refunded; saying "Marked refunded" here was untrue.
+    if (!changed?.length) return toast.error("Not changed. The portal cannot mark an order refunded, and no refund was sent to the buyer.");
     toast.success("Marked refunded");
     loadOrders();
   }
@@ -407,8 +410,9 @@ function Admin() {
   async function removeFromStream(o: any) {
     if (!o.stream_id) return toast.error("Not tied to a stream");
     if (!window.confirm("Remove this order from its stream?")) return;
-    const { error } = await supabase.from("orders").update({ stream_id: null }).eq("id", o.id);
+    const { data: changed, error } = await supabase.from("orders").update({ stream_id: null }).eq("id", o.id).select("id");
     if (error) return toast.error(error.message);
+    if (!changed?.length) return toast.error("Not changed. The portal cannot remove an order from its show.");
     toast.success("Removed from stream");
     loadOrders();
   }
@@ -574,6 +578,7 @@ function Admin() {
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
               <button onClick={() => { setOrderFilter("requests"); void navigate({ search: prev => ({ ...prev, filter: "requests", page: 1 }) }); }} aria-pressed={orderFilter === "requests"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "requests" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Help requests</button>
+              <button onClick={() => { setOrderFilter("exceptions"); void navigate({ search: prev => ({ ...prev, filter: "exceptions", page: 1 }) }); }} aria-pressed={orderFilter === "exceptions"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "exceptions" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Overdue and refunds due</button>
               <button onClick={() => { setOrderFilter("all"); void navigate({ search: prev => ({ ...prev, filter: "all", page: 1 }) }); }} aria-pressed={orderFilter === "all"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All orders</button>
               {orderFilter === "all" && <>
               <input
@@ -586,6 +591,7 @@ function Admin() {
               </>}
             </div>
             {orderFilter === "requests" && <OrderRequestsQueue canDecide={isAdmin} />}
+            {orderFilter === "exceptions" && <OrderExceptionsQueue canDecide={isAdmin} />}
             {orderFilter === "all" && <>
             {ordersLoading && <p role="status">Loading orders…</p>}
             {ordersError && <p role="alert" className="text-sm text-destructive">{ordersError}</p>}

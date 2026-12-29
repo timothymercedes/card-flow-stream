@@ -1,6 +1,8 @@
--- Restores only the two original policies; changes no records. Restores the known recursion and is emergency-only.
+-- Restores the three original UPDATE rules exactly and removes the two helpers; changes no records.
+-- It also restores the known save failure, so it is emergency recovery only.
 DROP POLICY "Buyers update shipping fields only" ON public.orders;
 DROP POLICY "Sellers update orders" ON public.orders;
+DROP POLICY "Sellers set shipment verification" ON public.orders;
 CREATE POLICY "Buyers update shipping fields only" ON public.orders AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() = buyer_id)) WITH CHECK (((auth.uid() = buyer_id) AND (payment_status = ( SELECT o2.payment_status
    FROM orders o2
   WHERE (o2.id = orders.id))) AND (NOT (paid_at IS DISTINCT FROM ( SELECT o2.paid_at
@@ -12,6 +14,7 @@ CREATE POLICY "Buyers update shipping fields only" ON public.orders AS PERMISSIV
   WHERE (o2.id = orders.id))) AND (status = ( SELECT o2.status
    FROM orders o2
   WHERE (o2.id = orders.id)))));
+CREATE POLICY "Sellers set shipment verification" ON public.orders AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() = seller_id)) WITH CHECK ((auth.uid() = seller_id));
 CREATE POLICY "Sellers update orders" ON public.orders AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() = seller_id)) WITH CHECK (((auth.uid() = seller_id) AND (seller_id = ( SELECT o.seller_id
    FROM orders o
   WHERE (o.id = orders.id))) AND (buyer_id = ( SELECT o.buyer_id
@@ -31,3 +34,5 @@ CREATE POLICY "Sellers update orders" ON public.orders AS PERMISSIVE FOR UPDATE 
   WHERE (o.id = orders.id)), ''::text)) AND (COALESCE(payment_status, ''::text) = COALESCE(( SELECT o.payment_status
    FROM orders o
   WHERE (o.id = orders.id)), ''::text))));
+DROP FUNCTION public.orders_seller_update_keeps(public.orders);
+DROP FUNCTION public.orders_buyer_update_keeps(public.orders);

@@ -29,4 +29,5 @@ CREATE POLICY "Sellers update orders" ON public.orders AS PERMISSIVE FOR UPDATE 
   WHERE (o.id = orders.id)), ''::text)) AND (COALESCE(payment_status, ''::text) = COALESCE(( SELECT o.payment_status
    FROM orders o
   WHERE (o.id = orders.id)), ''::text))));
-CREATE POLICY "Order participants view" ON public.orders FOR SELECT TO authenticated USING ((auth.uid()=buyer_id OR auth.uid()=seller_id) AND public.security_actor_active());
+CREATE POLICY "Order participants view" ON public.orders AS PERMISSIVE FOR SELECT TO authenticated USING ((((( SELECT auth.uid() AS uid) = buyer_id) OR (( SELECT auth.uid() AS uid) = seller_id)) AND ( SELECT security_actor_active() AS security_actor_active)));
+CREATE POLICY "Admins view all orders" ON public.orders AS PERMISSIVE FOR SELECT TO authenticated USING (((has_role(auth.uid(), 'admin'::app_role) OR has_role(auth.uid(), 'owner'::app_role)) AND staff_code_unlocked()));
