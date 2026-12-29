@@ -1,6 +1,6 @@
 # Flex Live host verification (security finding, Dec 28 2026)
 
-**Status: prepared and rehearsed in isolation. NOT applied to the shared database.** Applying needs the Owner's separate approval.
+**Status: APPLIED LIVE Dec 29 2026 as migration 0295 (Owner typed "apply flex rule"; body identical to apply.sql; rehearsal re-run and live hash re-checked first).** Undo only with rollback.sql, which restores the previous function and touches no record.
 
 Problem: the Flex page asks for a verified account, but the database let any signed-in member create a Flex room directly.
 
