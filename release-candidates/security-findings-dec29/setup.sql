@@ -27,6 +27,7 @@ CREATE TABLE live_streams (id uuid PRIMARY KEY, seller_id uuid NOT NULL, status 
 CREATE TABLE scheduled_shows (id uuid PRIMARY KEY, seller_id uuid NOT NULL);
 CREATE TABLE auction_queue (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), host_id uuid NOT NULL, stream_id uuid NOT NULL, scheduled_show_id uuid, title text,
   position integer DEFAULT 0, status text NOT NULL DEFAULT 'queued', winner_id uuid, sold_to uuid);
+CREATE TABLE queue_offers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), queue_item_id uuid NOT NULL, buyer_id uuid NOT NULL, status text NOT NULL DEFAULT 'pending');
 CREATE TABLE arena_badges (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, badge_key text NOT NULL, earned_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE account_holds (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, status text DEFAULT 'active', reason text);
 CREATE TABLE buyer_restrictions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, kind text NOT NULL, cents_limit integer, reason text NOT NULL, created_by uuid,
@@ -129,3 +130,5 @@ INSERT INTO arena_badges (user_id, badge_key) VALUES ('00000000-0000-4000-8000-0
 INSERT INTO account_holds (user_id, reason) VALUES ('00000000-0000-4000-8000-000000000001','debt');
 INSERT INTO buyer_restrictions (id, user_id, kind, reason, created_by) VALUES ('66666666-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','limit','r','00000000-0000-4000-8000-00000000000b');
 INSERT INTO buyer_review_queue (id, buyer_id, reason) VALUES ('77777777-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','unpaid');
+-- Member 07 has an open offer on the queued item of the host's ended show.
+INSERT INTO queue_offers (queue_item_id, buyer_id) VALUES ('55555555-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000007');

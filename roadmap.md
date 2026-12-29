@@ -2117,5 +2117,5 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 
 ## Security findings — Dec 29 2026
 - [x] Email-change alert goes only to the server-recorded previous address; live-start alert ignores records planted by other members (app code, tests pass).
-- [x] 13 database safeguards prepared and rehearsed in isolation (release-candidates/security-findings-dec29, 63 checks + race + rollback) and the Flex host rule (flex-host-verification, 12 checks).
+- [x] 13 database safeguards prepared and rehearsed in isolation (release-candidates/security-findings-dec29, 64 checks + race + rollback) and the Flex host rule (flex-host-verification, 12 checks).
 - [ ] Apply both candidates to the shared database — waits on the Owner's explicit approval; then mark the 13 findings fixed.

@@ -86,6 +86,14 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.security_queue_show_owned(uuid, uuid, uuid), public.security_queue_show_open(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.security_queue_show_owned(uuid, uuid, uuid), public.security_queue_show_open(uuid) TO authenticated, service_role;
 
+-- A member with an offer on an item keeps reading it (to cancel or answer a counteroffer) after the show ends.
+CREATE FUNCTION public.security_queue_offer_party(_item uuid) RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public', 'pg_temp' AS $function$
+  SELECT EXISTS (SELECT 1 FROM public.queue_offers o WHERE o.queue_item_id = _item AND o.buyer_id = auth.uid())
+$function$;
+REVOKE EXECUTE ON FUNCTION public.security_queue_offer_party(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.security_queue_offer_party(uuid) TO authenticated, service_role;
+
 CREATE FUNCTION public.security_queue_show_owner_guard() RETURNS trigger LANGUAGE plpgsql SET search_path TO 'public' AS $function$
 BEGIN
   IF current_user NOT IN ('anon','authenticated') THEN RETURN NEW; END IF;
@@ -101,7 +109,8 @@ CREATE TRIGGER a_security_queue_show_owner_guard BEFORE INSERT OR UPDATE ON publ
 DROP POLICY "queue viewable by signed-in or host" ON public.auction_queue;
 CREATE POLICY "queue viewable by signed-in or host" ON public.auction_queue FOR SELECT TO authenticated USING (
   host_id = (SELECT auth.uid()) OR winner_id = (SELECT auth.uid()) OR sold_to = (SELECT auth.uid())
-  OR (status = ANY (ARRAY['queued','running','sold','finished','ended','completed']) AND public.security_queue_show_open(stream_id)));
+  OR (status = ANY (ARRAY['queued','running','sold','finished','ended','completed']) AND public.security_queue_show_open(stream_id))
+  OR public.security_queue_offer_party(id));
 
 -- 4. Arena badges (retired feature): each member reads only their own.
 DROP POLICY "Arena badges visible unless blocked" ON public.arena_badges;

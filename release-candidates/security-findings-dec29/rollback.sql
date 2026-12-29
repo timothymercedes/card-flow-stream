@@ -13,7 +13,7 @@ DROP POLICY "Staff view all holds" ON public.account_holds;
 CREATE POLICY "Staff view all holds" ON public.account_holds FOR SELECT TO public USING (
   has_role(auth.uid(), 'admin'::app_role) OR has_role(auth.uid(), 'owner'::app_role) OR has_role(auth.uid(), 'moderator'::app_role) OR has_role(auth.uid(), 'support'::app_role));
 DROP FUNCTION public.bazaar_variant_price_guard(), public.security_queue_show_owner_guard(), public.security_queue_show_owned(uuid, uuid, uuid),
-  public.security_queue_show_open(uuid), public.buyer_restrictions_attribution(), public.buyer_review_queue_binding(), public.moderation_evidence_stamp();
+  public.security_queue_show_open(uuid), public.security_queue_offer_party(uuid), public.buyer_restrictions_attribution(), public.buyer_review_queue_binding(), public.moderation_evidence_stamp();
 CREATE OR REPLACE FUNCTION public.account_investigations_before()
  RETURNS trigger
  LANGUAGE plpgsql

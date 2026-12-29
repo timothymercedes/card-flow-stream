@@ -96,6 +96,8 @@ SELECT pg_temp.c('viewer cannot read an ended show''s items','06','authenticated
   $$SELECT count(*)::text FROM auction_queue WHERE stream_id='33333333-0000-4000-8000-000000000004'$$,'=2','=0');
 SELECT pg_temp.c('winner still reads the item they won after the show ended','01','authenticated',
   $$SELECT count(*)::text FROM auction_queue WHERE stream_id='33333333-0000-4000-8000-000000000004'$$,'=2','=1');
+SELECT pg_temp.c('a member with an open offer still reads that item after the show ended','07','authenticated',
+  $$SELECT count(*)::text FROM auction_queue WHERE stream_id='33333333-0000-4000-8000-000000000004'$$,'=2','=1');
 SELECT pg_temp.c('host still reads all of their own items','03','authenticated',
   $$SELECT count(*)::text FROM auction_queue WHERE host_id='00000000-0000-4000-8000-000000000003'$$,'=5','=5');
 SELECT pg_temp.c('signed-out visitors read nothing from the table','','anon',
