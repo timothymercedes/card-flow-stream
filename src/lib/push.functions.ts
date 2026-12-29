@@ -54,7 +54,8 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
       if (claim.error || !claim.data) return { sent: 0, cleaned: 0, skipped: "already-sent" as const };
       const earliest = await supabaseAdmin
         .from("audit_log").select("id")
-        .eq("event_type", LIVE_START_ALERT_EVENT).eq("stream_id", stream.id)
+        // Only the host's own claims count: members can write audit rows under their own id, never the host's.
+        .eq("event_type", LIVE_START_ALERT_EVENT).eq("stream_id", stream.id).eq("actor_id", sellerId)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1).maybeSingle();
       if (earliest.error || !ownsLiveStartAlert(claim.data.id, earliest.data?.id)) {
         return { sent: 0, cleaned: 0, skipped: "already-sent" as const };

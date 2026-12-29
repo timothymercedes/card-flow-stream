@@ -61,9 +61,13 @@ export const announceEventFn = createServerFn({ method: "POST" }).middleware([re
       // Account safety notices go to the address the verified session was issued for, never one the browser names.
       const to = (context.claims as { email?: string } | undefined)?.email;
       if (!to) return { sent: false };
-      if (data.event === "email_change_requested")
+      if (data.event === "email_change_requested") {
+        // Remember, where only the server can write, which address the change was requested from.
+        const { EMAIL_CHANGE_FROM_KEY } = await import("./emailChangeAlert");
+        await supabaseAdmin.auth.admin.updateUserById(me, { app_metadata: { [EMAIL_CHANGE_FROM_KEY]: to.trim().toLowerCase() } }).catch(() => {});
         return sendEventEmail(db, me, "security_alert", { eventId: `email-change-${hourBucket()}`, to, headline: "A change of your sign-in email was requested",
           detail: "Someone signed in to your PullBid Live account asked to change its email address. The change only happens after it is confirmed by email. If this wasn't you, change your password now.", path: "/settings?section=account" });
+      }
       return sendEventEmail(db, me, "security_alert", { eventId: `password-${hourBucket()}`, to, headline: "Your PullBid Live password was changed",
         detail: "Your password was just changed. If this was you, there is nothing more to do. If it wasn't, reset your password right away and contact Support.", path: "/settings?section=sessions" });
     } catch (e) { console.error("announce event failed", (e as Error)?.message); return { sent: false }; }
@@ -87,10 +91,14 @@ export const syncAccountEmailFn = createServerFn({ method: "POST" }).middleware(
       if (!p || previous === current) return { changed: false };
       const { error } = await db.from("profiles").update({ email: current }).eq("id", context.userId);
       if (error) return { changed: false };
-      if (previous) {
+      // The notice goes only to the address the server recorded at the request, never the member-editable profile email.
+      const { EMAIL_CHANGE_FROM_KEY, emailChangeAlertRecipient } = await import("./emailChangeAlert");
+      const alertTo = emailChangeAlertRecipient((signedIn.app_metadata as Record<string, unknown> | undefined)?.[EMAIL_CHANGE_FROM_KEY], current);
+      await supabaseAdmin.auth.admin.updateUserById(context.userId, { app_metadata: { [EMAIL_CHANGE_FROM_KEY]: null } }).catch(() => {});
+      if (alertTo) {
         const { sendEventEmail } = await import("./eventEmails.server");
         const masked = current.replace(/^(.).*(@.*)$/, "$1•••$2");
-        await sendEventEmail(db, context.userId, "security_alert", { eventId: `email-changed-${current.length}-${new Date().toISOString().slice(0, 10)}`, to: previous,
+        await sendEventEmail(db, context.userId, "security_alert", { eventId: `email-changed-${current.length}-${new Date().toISOString().slice(0, 10)}`, to: alertTo,
           headline: "Your PullBid Live sign-in email was changed", detail: `Your account now signs in with ${masked}. This address will no longer receive account emails. If you did not make this change, contact Support right away.`, path: "/support" });
       }
       return { changed: true };

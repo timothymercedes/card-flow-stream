@@ -2114,3 +2114,8 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Reuse the buyer's verified saved-card Customer where available; never attach another person's Customer or use production card records in sandbox. Only consented redisplay is shown; legacy auction-only consent is not widened.
 - [x] Dec 27 2026: 54/54 focused tests, clean build, independent review 0 critical/high; genuine Owner-only sandbox checkout on desktop and phone: opt-in/out saving, completed $1 sandbox card payment, return confirmation inside PullBid Live, saved Visa shown on the next checkout. No real charge or customer order changed.
 - [ ] Not published. Physical Apple Pay/Google Pay (including native app support/domain readiness) and real Marketplace checkout/saved-card reuse need Owner verification; headless Chromium has no phone wallet. Stripe controls button placement/eligibility, not a guaranteed mobile-only single button.
+
+## Security findings — Dec 29 2026
+- [x] Email-change alert goes only to the server-recorded previous address; live-start alert ignores records planted by other members (app code, tests pass).
+- [x] 13 database safeguards prepared and rehearsed in isolation (release-candidates/security-findings-dec29, 63 checks + race + rollback) and the Flex host rule (flex-host-verification, 12 checks).
+- [ ] Apply both candidates to the shared database — waits on the Owner's explicit approval; then mark the 13 findings fixed.

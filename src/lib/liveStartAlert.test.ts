@@ -37,6 +37,8 @@ describe("live-start alerts cannot be replayed as spam", () => {
     const src = readFileSync("src/lib/push.functions.ts", "utf8");
     const fn = src.slice(src.indexOf("export const notifyGoingLive"), src.indexOf("export const sendTestPush"));
     const claim = fn.indexOf("ownsLiveStartAlert(");
+    // Another member's planted row for this show can never count as the first claim.
+    expect(fn.slice(fn.indexOf('.insert({ event_type: LIVE_START_ALERT_EVENT'), claim)).toContain('.eq("actor_id", sellerId)');
     expect(fn.indexOf("liveStartAlertEligibility(")).toBeGreaterThan(-1);
     expect(fn.indexOf("liveStartAlertEligibility(")).toBeLessThan(claim);
     for (const send of ["sendPushToUsers(", 'from("notifications").insert', "sendTemplateEmail("]) expect(claim).toBeLessThan(fn.indexOf(send));
