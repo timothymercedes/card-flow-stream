@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { planOrderRefund } from "./orderRefundAllocation";
 import { returnChargeCents, returnCommissionCents } from "./orderReturns";
+import { recordOrderRefunded } from "./orderRefund.server";
 
 const mocks = vi.hoisted(() => ({ stripe: null as any }));
 vi.mock("./paymentClients.server", () => ({ getStripe: () => mocks.stripe }));
@@ -33,7 +34,7 @@ describe("delivered return refunds", () => {
         then: (resolve: (v: any) => unknown) => resolve(q.result(false)),
         result(single: boolean) {
           if (table === "order_returns") return { data: single ? ret : [ret], error: null };
-          if (table === "orders" && q.values) { updates.push(q.values); return { data: [{ id: order.id }], error: null }; }
+          if (table === "orders" && q.values) { updates.push(q.values); Object.assign(order, q.values); return { data: [{ id: order.id }], error: null }; }
           if (table === "orders" && q.filters.stripe_payment_intent_id) return { data: [order], error: null };
           if (table === "orders") return { data: single ? order : [order], error: null };
           return { data: single ? null : [], error: null };
@@ -52,10 +53,22 @@ describe("delivered return refunds", () => {
     expect(refunds[0]).toMatchObject({ payment_intent: "pi_1", amount: 9000, metadata: { order_id: "order-1", scope: "order_return", return_id: "return-1" } });
     expect(updates[0]).toMatchObject({ payment_status: "partial_refund", refunded_amount: 90, refunded_tax_cents: 500 });
     expect(ledger.map((x) => [x._kind, x._amount_cents])).toEqual([["sales_tax_refund", -500], ["refund_loss", -473]]);
+    Object.assign(ret, { status: "refunded", refund_id: "re_1", refund_cents: 9000 });
+    await expect(completeOrderReturnRefund(db, ret.id)).resolves.toMatchObject({ ok: true, refundCents: 9000 });
+    expect(updates[1]).toMatchObject({ refunded_amount: 90, refunded_tax_cents: 500 });
+    expect(refunds).toHaveLength(1);
   });
 
   it("does not call the payment provider before carrier delivery", async () => {
     const db: any = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "r", status: "in_transit" }, error: null }) }) }) }) };
     await expect(completeOrderReturnRefund(db, "r")).resolves.toMatchObject({ ok: false, error: "The carrier has not confirmed delivery back to the seller yet." });
+  });
+
+  it("keeps a return recoverable when required refund accounting fails", async () => {
+    const q: any = { update: () => q, eq: () => q, in: () => q, select: async () => ({ data: [{ id: "o" }], error: null }) };
+    const db: any = { from: () => q, rpc: async () => ({ error: { message: "isolated accounting failure" } }) };
+    await expect(recordOrderRefunded(db, { id: "o", tax_cents: 500 }, "pi_1", "re_1", "app", true, {
+      eventKey: "return-1", paymentStatus: "partial_refund", refundedAmountCents: 9000, taxCents: 500, shippingRefunded: false, notify: false,
+    })).rejects.toThrow("accounting needs another recovery attempt");
   });
 });

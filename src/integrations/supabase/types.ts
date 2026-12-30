@@ -11000,6 +11000,111 @@ export type Database = {
           },
         ]
       }
+      order_returns: {
+        Row: {
+          buyer_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_history: NonNullable<Json>
+          decision_note: string | null
+          id: string
+          label_carrier: string | null
+          label_created_at: string | null
+          label_postage_cents: number | null
+          label_purchase_started_at: string | null
+          label_shipment_id: string | null
+          label_tracking_number: string | null
+          label_url: string | null
+          last_error: string | null
+          order_delivered_at: string
+          order_id: string
+          reason: string
+          refund_cents: number | null
+          refund_id: string | null
+          refunded_at: string | null
+          request_deadline_at: string
+          requested_at: string
+          return_delivered_at: string | null
+          seller_id: string
+          staff_requested: boolean
+          staff_requested_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_history?: NonNullable<Json>
+          decision_note?: string | null
+          id?: string
+          label_carrier?: string | null
+          label_created_at?: string | null
+          label_postage_cents?: number | null
+          label_purchase_started_at?: string | null
+          label_shipment_id?: string | null
+          label_tracking_number?: string | null
+          label_url?: string | null
+          last_error?: string | null
+          order_delivered_at: string
+          order_id: string
+          reason: string
+          refund_cents?: number | null
+          refund_id?: string | null
+          refunded_at?: string | null
+          request_deadline_at: string
+          requested_at?: string
+          return_delivered_at?: string | null
+          seller_id: string
+          staff_requested?: boolean
+          staff_requested_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_history?: NonNullable<Json>
+          decision_note?: string | null
+          id?: string
+          label_carrier?: string | null
+          label_created_at?: string | null
+          label_postage_cents?: number | null
+          label_purchase_started_at?: string | null
+          label_shipment_id?: string | null
+          label_tracking_number?: string | null
+          label_url?: string | null
+          last_error?: string | null
+          order_delivered_at?: string
+          order_id?: string
+          reason?: string
+          refund_cents?: number | null
+          refund_id?: string | null
+          refunded_at?: string | null
+          request_deadline_at?: string
+          requested_at?: string
+          return_delivered_at?: string | null
+          seller_id?: string
+          staff_requested?: boolean
+          staff_requested_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_returns_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_staff_exceptions: {
         Row: {
           buyer_id: string
@@ -11158,10 +11263,12 @@ export type Database = {
           tracking_number: string | null
           tracking_url: string | null
           vault_offer_id: string | null
+          order_return_delivery_at: string | null
           orders_buyer_update_keeps: boolean | null
           orders_seller_update_keeps: boolean | null
         }
         ComputedFields:
+          | "order_return_delivery_at"
           | "orders_buyer_update_keeps"
           | "orders_seller_update_keeps"
         Insert: {
@@ -23272,6 +23379,7 @@ export type Database = {
         Args: { _buyer_id: string; _order_id: string }
         Returns: boolean
       }
+      claim_order_return_label: { Args: { _id: string }; Returns: boolean }
       claim_payout: {
         Args: { _id: string }
         Returns: {
@@ -23617,6 +23725,10 @@ export type Database = {
         Args: { _approve: boolean; _check: string }
         Returns: Json
       }
+      decide_order_return: {
+        Args: { _decision: string; _id: string; _note?: string }
+        Returns: boolean
+      }
       decide_seller_postage: {
         Args: {
           _actor: string
@@ -23749,6 +23861,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      escalate_order_return: { Args: { _id: string }; Returns: boolean }
       evaluate_trusted_seller: { Args: { _seller: string }; Returns: boolean }
       exclude_order_from_seller_risk: {
         Args: { _kind: string; _order: string; _reason: string }
@@ -24923,6 +25036,15 @@ export type Database = {
       }
       order_payout_block_reason: {
         Args: { _order_id: string }
+        Returns: string
+      }
+      order_return_delivery_at: {
+        Args: {
+          o: Omit<
+            Database["public"]["Tables"]["orders"]["Row"],
+            Database["public"]["Tables"]["orders"]["ComputedFields"]
+          >
+        }
         Returns: string
       }
       orders_buyer_update_keeps: {
@@ -26178,6 +26300,36 @@ export type Database = {
         }
         Returns: string
       }
+      record_order_return_label: {
+        Args: {
+          _carrier: string
+          _id: string
+          _postage_cents: number
+          _shipment: string
+          _tracking: string
+          _url: string
+        }
+        Returns: boolean
+      }
+      record_order_return_refund: {
+        Args: {
+          _error?: string
+          _id: string
+          _refund_cents: number
+          _refund_id: string
+          _success: boolean
+        }
+        Returns: boolean
+      }
+      record_order_return_tracking: {
+        Args: {
+          _occurred_at: string
+          _shipment: string
+          _status: string
+          _tracking: string
+        }
+        Returns: string
+      }
       record_payment_recovery: {
         Args: {
           _amount_cents: number
@@ -26359,6 +26511,10 @@ export type Database = {
         Args: { _order_id: string; _reason?: string }
         Returns: number
       }
+      release_order_return_label_claim: {
+        Args: { _id: string }
+        Returns: boolean
+      }
       release_stale_commission_allocations: {
         Args: { _seller_id: string; _week_start: string }
         Returns: number
@@ -26410,6 +26566,10 @@ export type Database = {
         Returns: Json
       }
       request_member_ko: { Args: { _target: string }; Returns: string }
+      request_order_return: {
+        Args: { _order_id: string; _reason: string }
+        Returns: string
+      }
       request_payout: {
         Args: { _amount_cents: number }
         Returns: {

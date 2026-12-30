@@ -25,12 +25,19 @@ export async function applyOrderReturnTracking(db: Db, input: { shipmentId: stri
 export async function recoverOrderReturnTracking(db: Db, env: Record<string, string | undefined>, opts: { read?: (carrier: string, tracking: string, shipmentId?: string | null) => Promise<any>; limit?: number } = {}): Promise<{ ok: boolean; checked: number; applied: number; failed: number; skipped?: string }> {
   const { easyPostKey } = await import("./easypost.server");
   if (!opts.read && easyPostKey(env)?.mode !== "production") return { ok: true, checked: 0, applied: 0, failed: 0, skipped: "carrier service is not in live mode here" };
-  const { data, error } = await db.from("order_returns").select("id,label_shipment_id,label_tracking_number,status").in("status", ["label_ready", "in_transit"]).not("label_shipment_id", "is", null).not("label_tracking_number", "is", null).limit(opts.limit ?? 50);
+  const { data, error } = await db.from("order_returns").select("id,label_shipment_id,label_tracking_number,status,return_delivered_at").in("status", ["label_ready", "in_transit", "delivered", "refund_pending"]).not("label_shipment_id", "is", null).not("label_tracking_number", "is", null).order("updated_at", { ascending: true }).order("id", { ascending: true }).limit(opts.limit ?? 50);
   if (error) { if (missing(error)) return { ok: true, checked: 0, applied: 0, failed: 0, skipped: "returns are not installed" }; throw error; }
   const read = opts.read ?? (await import("./trackingRecovery.server")).easyPostTrackReader(env);
   let checked = 0, applied = 0, failed = 0;
   for (const row of (data ?? []) as any[]) {
     try {
+      if (["delivered", "refund_pending"].includes(row.status) && row.return_delivered_at) {
+        checked++;
+        const refund = await completeOrderReturnRefund(db, row.id);
+        if (!refund.ok) throw new Error(refund.error);
+        applied++;
+        continue;
+      }
       const track = await read("usps", row.label_tracking_number, row.label_shipment_id);
       if (!track || track.test === true || track.tracking_number !== row.label_tracking_number) continue;
       checked++;

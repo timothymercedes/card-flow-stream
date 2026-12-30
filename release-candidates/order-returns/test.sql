@@ -92,3 +92,17 @@ SELECT ok('return refund notices are sent once',
   AND (SELECT count(*) FROM notifications WHERE user_id='00000000-0000-4000-8000-000000000002' AND body='Return refund recorded for "Fixture item 20".')=1);
 RESET ROLE;
 SELECT ok('routine label and tracking never create staff alerts', notices(10)=2 AND notices(11)=2);
+
+SELECT mk(27,1,2,'paid','delivered',NULL);
+UPDATE orders SET delivered_at=now()-interval '1 day' WHERE order_number='TEST-27';
+SET ROLE authenticated;
+SELECT me(1);
+SELECT request_order_return('00000000-0000-4000-8000-000000000127','Wrong item received') AS r27 \gset
+SELECT me(2);
+SELECT ok('seller may decline a routine return', decide_order_return(:'r27','declined','Seller disagrees'));
+SELECT me(1);
+SELECT ok('buyer may escalate a seller decline', escalate_order_return(:'r27'));
+SELECT me(11,'yes');
+SELECT ok('staff may decide the escalated seller decline', decide_order_return(:'r27','approved','Evidence reviewed'));
+RESET ROLE;
+SELECT ok('the earlier seller decision stays in history', (SELECT jsonb_array_length(decision_history)=2 AND decision_history->0->>'status'='declined' AND decision_history->1->>'status'='approved' FROM order_returns WHERE id=:'r27'));

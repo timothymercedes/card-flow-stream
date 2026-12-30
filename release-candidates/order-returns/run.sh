@@ -16,6 +16,7 @@ P=(psql -X -h "$D" -U postgres -q -v ON_ERROR_STOP=1 -d postgres)
 "${P[@]}" -f "$HERE/staff-order-exceptions/apply.sql" >/dev/null
 "${P[@]}" -f "$HERE/preflight.sql" >/dev/null
 "${P[@]}" -f "$HERE/apply.sql" >/dev/null
+"${P[@]}" -f "$HERE/escalation.sql" >/dev/null
 "${P[@]}" -f "$HERE/test.sql" > "$D/out" 2>&1 || { cat "$D/out"; exit 3; }
 sed -n 's/.*NOTICE:  //p' "$D/out"
 N=$("${P[@]}" -Atc 'SELECT count(*) FROM results'); echo "after: $N checks pass"

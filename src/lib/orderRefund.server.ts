@@ -142,7 +142,10 @@ export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, 
       _kind: kind, _amount_cents: -cents, _seller_id: order.company_retail ? null : order.seller_id ?? null, _buyer_id: order.buyer_id ?? null,
       _order_id: order.id, _stripe_pi: pi, _stripe_event: `order-refund:${order.id}:${options?.eventKey ? `${options.eventKey}:${part}` : part}`, _meta: { stripe_refund_id: refundId, source },
     });
-    if (e) console.error("refund ledger entry failed", kind, order.id, e.message);
+    if (e) {
+      if (options?.eventKey) throw new Error("The refund was sent but its accounting needs another recovery attempt.");
+      console.error("refund ledger entry failed", kind, order.id, e.message);
+    }
   };
   // Shipping returned to the buyer is written to the shipping ledger (once per refund; never blocks the refund).
   if (options?.shippingRefunded !== false) await (await import("./shippingLedger.server")).recordBuyerShippingRefunded(db, order.id, refundId);

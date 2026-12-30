@@ -1,4 +1,4 @@
-# Delivered-order returns — release candidate, not applied
+# Delivered-order returns — applied Dec 30 2026
 
 Owner rules (Dec 30 2026): a buyer may ask within **3 days** of the first recorded delivery; the seller approves or
 declines; the buyer always pays return postage, including when the seller sent a wrong or damaged item; the buyer's
@@ -17,3 +17,17 @@ The app code must keep `ORDER_RETURNS_RELEASED` exactly `true` only when this pa
 EasyPost return-label path have all been approved. The release also requires the existing real-payment and real-postage
 release gates; this candidate does not open them. Before then the return controls refuse instead of pretending to
 work. Rehearsal uses a throwaway database, no live rows, no outside carrier/payment calls and no real notices.
+
+## Authorized release
+
+Owner approved making this workflow live Dec 30. Applied `apply.sql` byte-identically as 0300 and
+`escalation.sql` as 0301. The latter retains decision history and makes a seller decline actionable on escalation.
+The combined rehearsal passes 40 checks plus switch-off, restoration and protected removal checks.
+Live verification found no return records, enabled RLS, no browser insert/update or refund permission, and member
+request permission. No customer records were backfilled and no postage or refund was purchased by these checks.
+
+The release correction uses absolute refund totals on repeat delivery, records required accounting before closing
+the return, and recovers delivered/refund-pending cases without waiting for another carrier notification.
+The full suite passed 4,865 tests with nine existing isolated-provider tests skipped. Preview return writes stay off,
+even with the release setting enabled. Existing EasyPost and separate-transfer refund gates remain unchanged.
+Use `recovery.sql` to switch off entry points while keeping every return and its decision history.

@@ -60,18 +60,19 @@ export async function completeOrderReturnRefund(db: Db, returnId: string): Promi
       providerComplete = true;
     }
 
-    const recorded = await db.rpc("record_order_return_refund", { _id: returnId, _refund_id: refundId, _refund_cents: refundCents, _success: true, _error: null });
-    if (recorded.error) throw new Error(recorded.error.message);
     const taxCents = Math.min(Math.max(0, cents(order.tax_cents)), refundCents);
     const commissionCents = returnCommissionCents({ commissionCents: money(order.commission_amount), refundCents, chargeCents: chargedCents });
     // A return is a partial refund: the original outbound shipping stays with the order, and the return postage
     // is already deducted. The database function sends the one-time buyer/seller return notices.
     await recordOrderRefunded(db, order, pi, refundId, "app", true, {
-      refundCents, refundedAmountCents: money(order.refunded_amount) + refundCents,
-      refundedTaxCents: Math.max(0, cents(order.refunded_tax_cents)) + taxCents,
+      refundCents, refundedAmountCents: Math.max(money(order.refunded_amount), refundCents),
+      refundedTaxCents: Math.max(cents(order.refunded_tax_cents), taxCents),
       paymentStatus: "partial_refund", taxCents, retailCents: Math.max(0, refundCents - taxCents), commissionCents,
       shippingRefunded: false, notify: false, recordRisk: false, fullyRefunded: false, noticeCents: refundCents, eventKey: returnId,
     });
+    // Close only after required accounting succeeds, so recovery still sees any interrupted completion.
+    const recorded = await db.rpc("record_order_return_refund", { _id: returnId, _refund_id: refundId, _refund_cents: refundCents, _success: true, _error: null });
+    if (recorded.error) throw new Error(recorded.error.message);
     return { ok: true, refundId, refundCents };
   } catch (e) {
     const error = e instanceof Error ? e.message : "The return refund could not be completed.";
