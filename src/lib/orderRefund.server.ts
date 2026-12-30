@@ -43,9 +43,9 @@ async function listRefunds(stripe: OrderRefundStripe, pi: string): Promise<Provi
  * Returns exactly this order's share. Payments covering one order keep the caller's existing refund call
  * (returns null). Throws when the provider refuses or has not confirmed; nothing is recorded then.
  */
-export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, order: { id: string }, pi: string, reason?: string): Promise<{ refundId: string; refundCents: number } | null> {
+export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, order: { id: string }, pi: string, reason?: string, options?: { refundCents?: number; force?: boolean; idempotencyKey?: string; metadata?: Record<string, string> }): Promise<{ refundId: string; refundCents: number; returnKeptCents: number } | null> {
   const orders = await paymentOrders(db, pi);
-  if (orders.length <= 1) return null;
+  if (orders.length <= 1 && !options?.force) return null;
   const intent = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge"] });
   const charge = intent.latest_charge;
   if (!charge || typeof charge === "string") throw new Error("This refund needs staff review: the payment's charge could not be read.");
@@ -61,7 +61,7 @@ export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, 
     const mine = ((fee.refunds?.data ?? []) as any[]).filter((r) => r.metadata?.order_id === order.id).reduce((s, r) => s + Number(r.amount), 0);
     routing = { feeCents: Number(fee.amount), feeRefundedCents: Number(fee.amount_refunded ?? 0), feeRefundedForOrderCents: mine };
   }
-  const plan = planOrderRefund({ orderId: order.id, orders, chargeCents: Number(charge.amount), chargeRefundedCents: Number(charge.amount_refunded ?? 0), refunds, routing });
+  const plan = planOrderRefund({ orderId: order.id, orders, chargeCents: Number(charge.amount), chargeRefundedCents: Number(charge.amount_refunded ?? 0), refunds, routing, ...(options?.refundCents != null ? { requestedCents: options.refundCents } : {}) });
   if (plan.kind === "refused") throw new Error(plan.reason);
   let refundId: string;
   if (plan.kind === "already") {
@@ -72,8 +72,8 @@ export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, 
   } else {
     const refund = await stripe.refunds.create(
       { payment_intent: pi, amount: plan.refundCents, ...(routed ? { reverse_transfer: true } : {}), reason: "requested_by_customer",
-        metadata: { order_id: order.id, scope: "order_share", cancel_reason: (reason || "order_cancelled").slice(0, 200) } },
-      { idempotencyKey: `refund:${order.id}:share:${plan.refundCents}` },
+        metadata: { order_id: order.id, scope: "order_share", cancel_reason: (reason || "order_cancelled").slice(0, 200), ...(options?.metadata ?? {}) } },
+      { idempotencyKey: options?.idempotencyKey ?? `refund:${order.id}:share:${plan.refundCents}` },
     );
     const confirmed = refundConfirmed(refund.status) ? refund : await stripe.refunds.retrieve(refund.id);
     if (!refundConfirmed(confirmed.status)) throw new Error("Stripe has not confirmed this refund yet. The order was not marked refunded; try again shortly.");
@@ -84,7 +84,7 @@ export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, 
     await stripe.applicationFees.createRefund(feeId, { amount: plan.returnKeptCents, metadata: { order_id: order.id, basis: plan.keptBasis, refund: refundId } },
       { idempotencyKey: `refund:${order.id}:kept:${plan.returnKeptCents}` });
   }
-  return { refundId, refundCents: plan.allocatedCents };
+  return { refundId, refundCents: plan.kind === "already" ? (plan.refundCents ?? 0) : plan.refundCents, returnKeptCents: plan.returnKeptCents };
 }
 
 /**
@@ -92,19 +92,42 @@ export async function refundOrderShare(stripe: OrderRefundStripe, db: RefundDb, 
  * provider notice only the first one records the ledger entries' owner and tells the buyer and seller.
  * Ledger entries are keyed per order, so a retry or a replayed notice adds nothing.
  */
-export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, pi: string, refundId: string, source: "app" | "notice", commissionReturned = true): Promise<boolean> {
+export type RefundRecordOptions = {
+  /** This provider refund, not the order's full amount. */
+  refundCents?: number;
+  /** Cumulative values on the order after this refund. */
+  refundedAmountCents?: number;
+  refundedTaxCents?: number;
+  paymentStatus?: "refunded" | "partial_refund";
+  taxCents?: number;
+  retailCents?: number;
+  commissionCents?: number;
+  shippingRefunded?: boolean;
+  notify?: boolean;
+  recordRisk?: boolean;
+  fullyRefunded?: boolean;
+  noticeCents?: number;
+  buyerNotice?: string;
+  sellerNotice?: string;
+  /** A stable suffix keeps separate partial refunds' ledger keys apart. */
+  eventKey?: string;
+};
+
+export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, pi: string, refundId: string, source: "app" | "notice", commissionReturned = true, options?: RefundRecordOptions): Promise<boolean> {
+  const paymentStatus = options?.paymentStatus ?? "refunded";
+  const refundedAmountCents = options?.refundedAmountCents ?? Math.round(Number(order.amount || 0) * 100);
   const { data: claimed, error } = await db.from("orders")
     .update({
-      payment_status: "refunded",
+      payment_status: paymentStatus,
       // orders.amount already includes shipping (items = amount - shipping everywhere), so it is not added again.
-      refunded_amount: Number(order.amount || 0),
+      refunded_amount: refundedAmountCents / 100,
       refunded_at: new Date().toISOString(),
-      refunded_tax_cents: Number(order.tax_cents || 0),
+      refunded_tax_cents: options?.refundedTaxCents ?? Number(order.tax_cents || 0),
     })
     .eq("id", order.id).in("payment_status", ["paid", "partial_refund"]).select("id");
   if (error) throw new Error("The refund was sent but the order could not be updated; staff must review it.");
   const first = ((claimed ?? []) as unknown[]).length > 0;
-  if (!first) {
+  if (!first && !options?.eventKey) {
     // Not ours to record unless an earlier attempt marked the order and stopped before its ledger entries:
     // only a settled order that is refunded and has no refund entry yet is completed here. Never-paid orders get none.
     const { data: now } = await db.from("orders").select("payment_status,paid_at").eq("id", order.id).maybeSingle();
@@ -117,31 +140,31 @@ export async function recordOrderRefunded(db: RefundDb, order: RefundableOrder, 
     if (cents <= 0) return;
     const { error: e } = await db.rpc("log_platform_revenue", {
       _kind: kind, _amount_cents: -cents, _seller_id: order.company_retail ? null : order.seller_id ?? null, _buyer_id: order.buyer_id ?? null,
-      _order_id: order.id, _stripe_pi: pi, _stripe_event: `order-refund:${order.id}:${part}`, _meta: { stripe_refund_id: refundId, source },
+      _order_id: order.id, _stripe_pi: pi, _stripe_event: `order-refund:${order.id}:${options?.eventKey ? `${options.eventKey}:${part}` : part}`, _meta: { stripe_refund_id: refundId, source },
     });
     if (e) console.error("refund ledger entry failed", kind, order.id, e.message);
   };
   // Shipping returned to the buyer is written to the shipping ledger (once per refund; never blocks the refund).
-  await (await import("./shippingLedger.server")).recordBuyerShippingRefunded(db, order.id, refundId);
+  if (options?.shippingRefunded !== false) await (await import("./shippingLedger.server")).recordBuyerShippingRefunded(db, order.id, refundId);
   // Tax leaves "held for tax authorities"; the commission on a fully refunded order is no longer kept.
-  await ledger("sales_tax_refund", Number(order.tax_cents || 0), "tax");
-  // PB Store company retail: the returned sale (items + shipping) comes off PullBid Live's own retail revenue.
-  if (order.company_retail) await ledger("retail_refund", Math.round((Number(order.amount || 0)) * 100), "retail");
-  if (commissionReturned) await ledger("refund_loss", Math.round(Number(order.commission_amount || 0) * 100), "commission");
+  await ledger("sales_tax_refund", options?.taxCents ?? Number(order.tax_cents || 0), "tax");
+  // PB Store company retail: the returned sale comes off PullBid Live's own retail revenue.
+  if (order.company_retail) await ledger("retail_refund", options?.retailCents ?? Math.round((Number(order.amount || 0)) * 100), "retail");
+  if (commissionReturned) await ledger("refund_loss", options?.commissionCents ?? Math.round(Number(order.commission_amount || 0) * 100), "commission");
 
-  if (first) {
-    const dollars = (Number(order.amount || 0) + Number(order.tax_cents || 0) / 100).toFixed(2);
+  if (first && options?.notify !== false) {
+    const dollars = ((options?.noticeCents ?? Math.round(Number(order.amount || 0) * 100) + Number(order.tax_cents || 0)) / 100).toFixed(2);
     const notes = [
-      order.buyer_id ? { user_id: order.buyer_id, type: "order", body: `Refund issued for "${order.title ?? "your order"}". Funds will return to your card in 5–10 business days.`, link: "/orders" } : null,
-      order.seller_id ? { user_id: order.seller_id, type: "order", body: `↩️ Refund issued on "${order.title ?? "an order"}" ($${dollars}).`, link: "/store" } : null,
+      order.buyer_id ? { user_id: order.buyer_id, type: "order", body: options?.buyerNotice ?? `Refund issued for "${order.title ?? "your order"}". Funds will return to your card in 5–10 business days.`, link: "/orders" } : null,
+      order.seller_id ? { user_id: order.seller_id, type: "order", body: options?.sellerNotice ?? `↩️ Refund issued on "${order.title ?? "an order"}" ($${dollars}).`, link: "/store" } : null,
     ].filter(Boolean);
     try {
       const { error: noteError } = notes.length ? await db.from("notifications").insert(notes) : { error: null };
       if (noteError) console.error("refund notice failed", order.id, noteError.message);
     } catch (e) { console.error("refund notice failed", order.id, e); }
-    if (order.buyer_id) {
+    if (order.buyer_id && options?.recordRisk !== false) {
       try {
-        await db.rpc("record_buyer_risk_signal", { _user_id: order.buyer_id, _kind: "refund_requested", _ref_table: "orders", _ref_id: order.id, _seller_id: order.seller_id ?? null, _metadata: { fully_refunded: true } });
+        await db.rpc("record_buyer_risk_signal", { _user_id: order.buyer_id, _kind: "refund_requested", _ref_table: "orders", _ref_id: order.id, _seller_id: order.seller_id ?? null, _metadata: { fully_refunded: options?.fullyRefunded ?? true } });
       } catch (e) { console.error("risk signal refund", e); }
     }
   }

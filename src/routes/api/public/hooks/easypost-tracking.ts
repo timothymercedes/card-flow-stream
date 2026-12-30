@@ -86,6 +86,21 @@ export const Route = createFileRoute("/api/public/hooks/easypost-tracking")({
         if (orderError) return new Response("retry", { status: 500 });
 
         if (!order) {
+          // A delivered-order return has its own shipment id. It must not be mistaken for an outbound order, letter or trade.
+          const { findOrderReturnForShipment, applyOrderReturnTracking } = await import("@/lib/orderReturnTracking.server");
+          const returnRow = await findOrderReturnForShipment(db, shipmentId);
+          if (returnRow) {
+            if (!simulated && status === "delivered") {
+              const checked = await deliveryConfirmed(shipmentId, tracking);
+              if (checked === "retry") return new Response("retry", { status: 500 });
+              if (checked === "not_confirmed") return json({ ok: true, ignored: "return delivery not confirmed by the carrier record" });
+            }
+            const r = await runCarrierEvent(store, key, null, status, async () => {
+              if (simulated) return;
+              await applyOrderReturnTracking(db, { shipmentId, tracking, status, occurredAt });
+            });
+            return answer(r, { return: true, ...(simulated ? { simulated: true, deliveryEvidence: false } : {}) });
+          }
           // Prepaid letter postage is recorded in the order's history only, so the order stays untracked.
           const { data: env, error: envError } = await db.from("shipment_events").select("order_id").eq("source", SRC.envelope).eq("raw->>shipment_id", shipmentId).limit(1);
           if (envError) return new Response("retry", { status: 500 });

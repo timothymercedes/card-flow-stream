@@ -39,6 +39,8 @@ export function useManagementAttention() {
         // Genuine exceptions only: past the order's own ship-by time, or cancelled after payment without a refund.
         { key: 'order-exceptions', label: 'Overdue shipments and refunds due', toolKey: 'orders', search: { filter: 'exceptions' }, optional: true,
           read: () => (supabase as any).from('order_staff_exceptions').select('id', { count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).is('resolved_at', null).limit(1) }, // not a HEAD read: only a read with a body says the table is missing
+        { key: 'order-returns', label: 'Escalated return reviews', toolKey: 'orders', search: { filter: 'returns' }, optional: true,
+          read: () => (supabase as any).from('order_returns').select('id', { count: 'exact' }).setHeader(STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK).eq('staff_requested', true).in('status', ['requested','approved','label_ready','in_transit','delivered','refund_pending']).limit(1) },
         { key: 'bazaar-fulfillment', label: 'PB Bazaar supplier exceptions', read: () => bazaarCount() },
       ];
       const items = (await Promise.all(tasks.flatMap(task => {

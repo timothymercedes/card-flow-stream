@@ -58,6 +58,7 @@ import { labelRefundable } from "@/lib/shippingProtection";
 import { SignatureWaiverSetting } from "@/components/SignatureWaiverSetting";
 import { LABEL_PACKAGES, missingMeasures, packageMeasure, packagesFor, recommendPackage, type LabelPackageKey, type Measure, type PackItem } from "@/lib/labelPackaging";
 import { OrderCancellation } from "@/components/OrderCancellation";
+import { OrderReturnPanel } from "@/components/OrderReturnPanel";
 import { getListingPriceDisplay } from "@/lib/listingDisplay";
 import { useTutorialMode } from "@/lib/tutorialMode";
 import { demoListings, demoOrders, demoSellerAnalytics } from "@/lib/tutorialDemoData";
@@ -1284,6 +1285,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         </div>
                       </details>
                     )}
+                    {(o.status === "delivered" || o.status === "completed" || o.shipping_status === "delivered") && <OrderReturnPanel order={o} role="seller" onChanged={load} />}
                     {o.payment_status === "refunded" && (
                       <div className="mt-2 rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-semibold text-muted-foreground">
                         ✓ Refunded to buyer

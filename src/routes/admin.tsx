@@ -28,6 +28,7 @@ import { OwnerTimesheetsPanel } from "@/components/admin/OwnerTimesheetsPanel";
 import { OrderLookup } from "@/components/admin/OrderLookup";
 import { OrderRequestsQueue } from "@/components/admin/OrderRequestsQueue";
 import { OrderExceptionsQueue } from "@/components/admin/OrderExceptionsQueue";
+import { OrderReturnsQueue } from "@/components/admin/OrderReturnsQueue";
 import { ORDER_REQUEST_OPEN_STATUS } from "@/lib/orderRequests";
 import { AccessAuditCenter } from "@/components/admin/AccessAuditCenter";
 import { SellerBadgesAdmin } from "@/components/admin/SellerBadgesAdmin";
@@ -127,7 +128,7 @@ function Admin() {
   const [profilesUnavailable, setProfilesUnavailable] = useState(false);
   const [activityFor, setActivityFor] = useState<{ user_id: string; role: Role; username?: string; created_at?: string | null } | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
-  const [orderFilter, setOrderFilter] = useState<"all" | "requests" | "exceptions">(search.filter === "all" ? "all" : search.filter === "exceptions" ? "exceptions" : "requests");
+  const [orderFilter, setOrderFilter] = useState<"all" | "requests" | "exceptions" | "returns">(search.filter === "all" ? "all" : search.filter === "exceptions" ? "exceptions" : search.filter === "returns" ? "returns" : "requests");
   const [orderSearch, setOrderSearch] = useState("");
   const orderPage = Math.max(1, Math.floor(search.page ?? 1));
   const [orderTotal, setOrderTotal] = useState<number | null>(null);
@@ -137,7 +138,7 @@ function Admin() {
   const [nameChanges, setNameChanges] = useState<any[]>([]);
 
   // Older links used "issues" for this view; they now open the unresolved help requests.
-  useEffect(() => { if (search.filter === "all") setOrderFilter("all"); else if (search.filter === "exceptions") setOrderFilter("exceptions"); else if (search.filter === "issues" || search.filter === "requests") setOrderFilter("requests"); }, [search.filter]);
+  useEffect(() => { if (search.filter === "all") setOrderFilter("all"); else if (search.filter === "exceptions") setOrderFilter("exceptions"); else if (search.filter === "returns") setOrderFilter("returns"); else if (search.filter === "issues" || search.filter === "requests") setOrderFilter("requests"); }, [search.filter]);
 
   const [userQuery, setUserQuery] = useState("");
   const [userResults, setUserResults] = useState<any[]>([]);
@@ -589,6 +590,7 @@ function Admin() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => { setOrderFilter("requests"); void navigate({ search: prev => ({ ...prev, filter: "requests", page: 1 }) }); }} aria-pressed={orderFilter === "requests"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "requests" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Help requests</button>
               <button onClick={() => { setOrderFilter("exceptions"); void navigate({ search: prev => ({ ...prev, filter: "exceptions", page: 1 }) }); }} aria-pressed={orderFilter === "exceptions"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "exceptions" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Overdue and refunds due</button>
+              <button onClick={() => { setOrderFilter("returns"); void navigate({ search: prev => ({ ...prev, filter: "returns", page: 1 }) }); }} aria-pressed={orderFilter === "returns"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "returns" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>Return reviews</button>
               <button onClick={() => { setOrderFilter("all"); void navigate({ search: prev => ({ ...prev, filter: "all", page: 1 }) }); }} aria-pressed={orderFilter === "all"} className={`rounded-full px-3 py-1 text-[11px] font-bold ${orderFilter === "all" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>All orders</button>
               {orderFilter === "all" && <>
               <input
@@ -602,6 +604,7 @@ function Admin() {
             </div>
             {orderFilter === "requests" && <OrderRequestsQueue canDecide={isAdmin} />}
             {orderFilter === "exceptions" && <OrderExceptionsQueue canDecide={isAdmin} />}
+            {orderFilter === "returns" && <OrderReturnsQueue canDecide={isAdmin} />}
             {orderFilter === "all" && <>
             {ordersLoading && <p role="status">Loading orders…</p>}
             {ordersError && <p role="alert" className="text-sm text-destructive">{ordersError}</p>}

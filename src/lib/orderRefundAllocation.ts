@@ -16,7 +16,7 @@ export type SellerRouting = { feeCents: number; feeRefundedCents: number; feeRef
 
 export type RefundPlan =
   | { kind: "refund"; refundCents: number; returnKeptCents: number; allocatedCents: number; keptBasis: "recorded" | "proportional" | "none" }
-  | { kind: "already"; refundIds: string[]; allocatedCents: number; returnKeptCents: number; keptBasis: "recorded" | "proportional" | "none" }
+  | { kind: "already"; refundIds: string[]; allocatedCents: number; returnKeptCents: number; keptBasis: "recorded" | "proportional" | "none"; refundCents?: number }
   | { kind: "refused"; reason: string };
 
 const whole = (v: unknown): number => { const n = Math.round(Number(v ?? 0)); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -52,6 +52,8 @@ export function refundedByOrder(shares: Map<string, number>, refunds: ProviderRe
 export function planOrderRefund(p: {
   orderId: string; orders: RefundOrderRow[]; chargeCents: number; chargeRefundedCents: number;
   refunds: ProviderRefund[]; routing: SellerRouting | null;
+  /** A partial refund, such as a delivered return. Omit for the order's full remaining share. */
+  requestedCents?: number;
 }): RefundPlan {
   const shares = allocatedShares(p.orders, p.chargeCents);
   const allocated = shares?.get(p.orderId);
@@ -60,7 +62,11 @@ export function planOrderRefund(p: {
   }
   const mine = p.refunds.filter((r) => r.orderId === p.orderId && counts(r));
   const returned = Math.min(allocated, mine.reduce((s, r) => s + whole(r.amountCents), 0));
-  const refundCents = allocated - returned;
+  if (p.requestedCents != null && (!Number.isSafeInteger(p.requestedCents) || p.requestedCents <= 0)) return { kind: "refused", reason: `${REVIEW}the requested refund must be a positive whole-cent amount.` };
+  const remaining = allocated - returned;
+  const alreadyRequested = p.requestedCents != null && returned >= p.requestedCents;
+  const refundCents = alreadyRequested ? 0 : p.requestedCents ?? remaining;
+  if (refundCents > remaining) return { kind: "refused", reason: `${REVIEW}the requested return is larger than this order's remaining share, so nothing was refunded.` };
   // PullBid Live's kept amount for this order: the charged share minus the seller's recorded earnings when those add up
   // to the fee actually taken, otherwise the same proportion of the fee as this order is of the charge.
   let returnKeptCents = 0; let keptBasis: "recorded" | "proportional" | "none" = "none";
@@ -73,7 +79,7 @@ export function planOrderRefund(p: {
     const due = Math.floor((full * (returned + refundCents)) / allocated) - whole(p.routing.feeRefundedForOrderCents);
     returnKeptCents = Math.max(0, Math.min(due, whole(p.routing.feeCents) - whole(p.routing.feeRefundedCents)));
   }
-  if (refundCents === 0) return { kind: "already", refundIds: mine.map((r) => r.id), allocatedCents: allocated, returnKeptCents, keptBasis };
+  if (refundCents === 0) return { kind: "already", refundIds: mine.map((r) => r.id), allocatedCents: allocated, returnKeptCents, keptBasis, refundCents: alreadyRequested ? p.requestedCents : 0 };
   const left = whole(p.chargeCents) - whole(p.chargeRefundedCents);
   if (refundCents > left) {
     return { kind: "refused", reason: `${REVIEW}only $${(left / 100).toFixed(2)} of this payment is left at the payment provider but this order's share is $${(refundCents / 100).toFixed(2)}, so nothing was refunded.` };

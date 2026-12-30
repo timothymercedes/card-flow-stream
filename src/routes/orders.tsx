@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { ReportDialog } from "@/components/ReportDialog";
 import { SellerBadge } from "@/components/SellerBadge";
 import { OrderCancellation } from "@/components/OrderCancellation";
+import { OrderReturnPanel } from "@/components/OrderReturnPanel";
 import { XCircle } from "lucide-react";
 import { WatchTutorial } from "@/components/WatchTutorial";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
@@ -452,6 +453,7 @@ function Orders() {
                     ✓ Refund issued — funds return to your card in 5–10 business days.
                   </div>
                 )}
+                {(o.status === "delivered" || o.status === "completed" || o.shipping_status === "delivered") && <OrderReturnPanel order={o} role="buyer" onChanged={load} />}
                 {o.status !== "cancelled" && pay !== "refunded" && (
                   <button
                     onClick={() => setCancelOrder(o)}

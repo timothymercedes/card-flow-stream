@@ -23,6 +23,9 @@ export async function dispatchRefund(p: {
   order: { id: string; seller_id: string | null }; paymentIntentId: string;
   /** Real-money refunds under the new model stay closed until the owner releases the cutover. */
   liveSeparateTransfersReleased: boolean;
+  /** Optional partial amount and a separate case key for a delivered return. */
+  refundCents?: number;
+  caseKey?: string;
 }): Promise<DispatchResult> {
   const pi = await p.stripe.paymentIntents.retrieve(p.paymentIntentId);
   const path = chooseRefundPath({ destination: pi.transfer_data?.destination, transferGroup: pi.transfer_group ?? null });
@@ -34,8 +37,9 @@ export async function dispatchRefund(p: {
   try {
     const refundCase = await refundWithReversalFirst(p.stripe, p.store, {
       environment: pi.livemode ? "live" : "sandbox",
-      caseKey: refundCaseKeyForOrder(p.order.id),
+      caseKey: p.caseKey ?? refundCaseKeyForOrder(p.order.id),
       orderId: p.order.id, sellerId: p.order.seller_id, paymentIntentId: pi.id,
+      ...(p.refundCents != null ? { refundCents: p.refundCents } : {}),
     });
     return { kind: "case", refundCase };
   } catch (e) {

@@ -10,9 +10,11 @@ export const Route = createFileRoute("/api/public/hooks/live-tracking-sync")({
       POST: monitorScheduledJob("live-tracking-sync", async ({ request }) => {
         const unauthorized = requireCronSecret(request);
         if (unauthorized) return unauthorized;
-        const [{ supabaseAdmin }, { runTrackingRecovery }] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/trackingRecovery.server")]);
+        const [{ supabaseAdmin }, { runTrackingRecovery }, { recoverOrderReturnTracking }] = await Promise.all([import("@/integrations/supabase/client.server"), import("@/lib/trackingRecovery.server"), import("@/lib/orderReturnTracking.server")]);
         try {
-          return Response.json(await runTrackingRecovery(supabaseAdmin, process.env));
+          const result = await runTrackingRecovery(supabaseAdmin, process.env);
+          const returns = await recoverOrderReturnTracking(supabaseAdmin, process.env);
+          return Response.json({ ...result, returns, ok: result.ok && returns.ok });
         } catch (e) {
           console.error("[live-tracking-sync]", e instanceof Error ? e.name : "error");
           return Response.json({ ok: false, retryNextRun: true });
