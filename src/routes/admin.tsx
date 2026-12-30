@@ -47,7 +47,6 @@ import { AdminAppealsQueue } from "@/components/admin/AdminAppealsQueue";
 import { AdminEvidenceQueue } from "@/components/admin/AdminEvidenceQueue";
 import { AdminAuditLog } from "@/components/admin/AdminAuditLog";
 import { AdminRetainedContent } from "@/components/admin/AdminRetainedContent";
-import { adminCreateConnectLoginLink } from "@/lib/stripe-connect.functions";
 import { sendTestPush } from "@/lib/push.functions";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
 import { DisputeThread } from "@/components/DisputeThread";
@@ -437,16 +436,7 @@ function Admin() {
     await quickSuspend({ id: targetId, username }, 0, reason);
   }
 
-  const openSellerStripe = useServerFn(adminCreateConnectLoginLink);
   const cancelOrderServer = useServerFn(cancelOrderAction);
-  async function manageSellerPayouts(sellerId: string) {
-    try {
-      const { url } = await openSellerStripe({ data: { sellerId } });
-      window.open(url, "_blank", "noopener,noreferrer");
-    } catch (e: any) {
-      toast.error(e.message ?? "Could not open seller's Stripe dashboard");
-    }
-  }
 
 
   // Signed out: a plain sign-in prompt, never the portal frame, its menus or its counts.
@@ -640,7 +630,6 @@ function Admin() {
                     )}
                     <button onClick={() => quickBanFromOrder(o, "buyer")} className="rounded-lg bg-destructive/20 px-2 py-1 text-[10px] font-bold text-destructive">Ban buyer</button>
                     <button onClick={() => quickBanFromOrder(o, "seller")} className="rounded-lg bg-destructive/20 px-2 py-1 text-[10px] font-bold text-destructive">Ban seller</button>
-                    <button onClick={() => manageSellerPayouts(o.seller_id)} className="rounded-lg bg-primary/20 px-2 py-1 text-[10px] font-bold text-primary">Manage seller payouts</button>
                     {labelReprintEligible(o) && hasShippingLabel(o) && (
                       <button data-testid="authorize-label-reprint" onClick={() => authorizeLabelReprint(o)} className="rounded-lg bg-muted px-2 py-1 text-[10px] font-bold">Authorize label reprint</button>
                     )}

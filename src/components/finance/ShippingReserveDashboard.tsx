@@ -2,7 +2,7 @@
 // and a figure that cannot be read shows a dash. Separate from the Company Protection Reserve.
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ScrollStrip } from "@/components/ScrollStrip";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -10,10 +10,10 @@ import { Download, FileText, Landmark, Search, ShieldCheck, TriangleAlert, Truck
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getShippingReserveFn, requestShippingReserveWithdrawalFn, setShippingReserveWithdrawalsFn } from "@/lib/shippingReserve.functions";
+import { getShippingReserveFn } from "@/lib/shippingReserve.functions";
 import { downloadCsvRows, saveBlob } from "@/lib/csvDownload";
 import {
-  RESERVE_SECTIONS, entryBalanced, entryStatus, reserveCsvRows, reserveIndicators, reserveMoney as money, reserveProof, reserveSeries, searchEntries, sectionEntries, sellerOwesCents, withdrawalProblem,
+  RESERVE_SECTIONS, entryBalanced, entryStatus, reserveCsvRows, reserveIndicators, reserveMoney as money, reserveProof, reserveSeries, searchEntries, sectionEntries, sellerOwesCents,
   type ReserveBucket, type ReserveEntry, type ReserveSection, type ShippingReserveData,
 } from "@/lib/shippingReserve";
 
@@ -120,24 +120,21 @@ function ReserveChart({ title, entries, keys, lineKey }: { title: string; entrie
 
 export type ReserveViewProps = {
   data: ShippingReserveData | null | undefined; failed?: boolean; from: string; to: string; onRange: (from: string, to: string) => void;
-  tools?: ReactNode; onSwitch?: (enabled: boolean) => Promise<void>; onWithdraw?: (input: { amountCents: number; destination: "platform_bank" | "owner_personal"; notes: string | null }) => Promise<void>;
+  tools?: ReactNode;
 };
 
 /** The whole dashboard from one set of records. `data` undefined = loading, null = not the Owner. */
-export function ShippingReserveView({ data, failed, from, to, onRange, tools, onSwitch, onWithdraw }: ReserveViewProps) {
+export function ShippingReserveView({ data, failed, from, to, onRange, tools }: ReserveViewProps) {
   const [section, setSection] = useState<ReserveSection>("overview");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<ReserveEntry | null>(null);
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState(""), [dest, setDest] = useState<"platform_bank" | "owner_personal">("platform_bank"), [notes, setNotes] = useState("");
   const d = data && data.installed ? data : null;
   const k = d ? reserveIndicators(d.entries, d.position) : null, proof = d ? reserveProof(d.entries, d.position) : null;
   const found = useMemo(() => (d ? searchEntries(d.entries, q) : []), [d, q]);
   const rows = sectionEntries(section, found);
   const rangeLabel = from || to ? `${from || "the beginning"} to ${to || "today"}` : "All time";
   const v = (pick: (x: NonNullable<typeof k>) => number) => (k ? pick(k) : null);
-  const amountCents = Math.round(Number(amount) * 100);
-  const problem = d ? (amount === "" ? "Enter an amount." : withdrawalProblem(amountCents, d.position)) : "Not available yet.";
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
   const exportPdf = () => run(async () => {
     if (!d) return;
@@ -169,9 +166,9 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
 
       {data === undefined && <p role="status" className="text-sm text-muted-foreground">{failed ? "The Shipping Reserve could not be loaded. Nothing was changed." : "Loading the Shipping Reserve…"}</p>}
       {data === null && <p role="alert" className="text-sm text-destructive">The Shipping Reserve is restricted to the Owner.</p>}
-      {data && !data.installed && <div role="status" className="rounded-xl border border-gold/40 bg-gold/8 p-3 text-xs"><p className="font-bold text-gold">Shipping records are not switched on yet</p><p className="mt-1 text-muted-foreground">Label costs, surplus, shortfalls and withdrawals start being recorded once you approve the prepared shipping packages. Until then every figure below shows a dash: nothing is estimated and no withdrawal can be made.</p></div>}
+      {data && !data.installed && <div role="status" className="rounded-xl border border-gold/40 bg-gold/8 p-3 text-xs"><p className="font-bold text-gold">Shipping records are not switched on yet</p><p className="mt-1 text-muted-foreground">Label costs, surplus, shortfalls and withdrawals start being recorded once you approve the prepared shipping packages. Until then every figure below shows a dash: nothing is estimated. Shipping money is never withdrawable.</p></div>}
       {d && !d.complete && <p role="status" className="text-xs text-muted-foreground">This period holds more records than one screen loads. Balances are complete; lists and period totals cover the most recent records. Narrow the dates for exact period totals.</p>}
-      {proof && !proof.balanced && <p role="alert" className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"><TriangleAlert className="h-4 w-4" />The accounting check found a difference. Open Reconciliation and run the re-check before any withdrawal.</p>}
+      {proof && !proof.balanced && <p role="alert" className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"><TriangleAlert className="h-4 w-4" />The accounting check found a difference. Open Reconciliation and run the re-check.</p>}
 
       <ScrollStrip label="Shipping Reserve sections"><div role="tablist" aria-label="Shipping Reserve sections" className="flex gap-1">
         {RESERVE_SECTIONS.map(([key, label]) => <button key={key} role="tab" type="button" aria-selected={section === key} onClick={() => setSection(key)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${section === key ? "bg-gold text-gold-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>{label}</button>)}
@@ -184,7 +181,7 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
             <Figure n={2} label="Actual shipping expenses" cents={v((x) => x.expensesCents)} tone="out" hint="Final label costs after carrier changes and refunds" />
             <Figure n={3} label="Gross shipping surplus" cents={v((x) => x.surplusCents)} tone="in" hint="Earned once the package ships. PullBid Live revenue" />
             <Figure n={4} label="Shipping Reserve balance" cents={v((x) => x.balanceCents)} tone="gold" hint="Recorded shipping earnings less completed withdrawals, to date" />
-            <Figure n={5} label="Available for Owner withdrawal" cents={v((x) => x.availableCents)} tone="in" hint="Reconciled funds only, to date" />
+            <Figure n={5} label="Reconciled reserve balance" cents={v((x) => x.availableCents)} tone="in" hint="Protected: not withdrawable" />
             <Figure n={6} label="Pending reconciliation" cents={v((x) => x.pendingCents)} tone="gold" hint={k ? `${money(k.waitingToShipCents)} waiting to ship · ${money(k.underReviewCents + k.disputedCents)} under review · ${money(k.onHoldSurplusCents)} on hold` : undefined} />
             <Figure n={7} label="Outstanding seller shortfalls" cents={v((x) => x.outstandingSellerCents)} tone="gold" hint="Owed by sellers. A receivable, not funds" />
             <Figure n={8} label="Recovered seller shortfalls" cents={v((x) => x.recoveredCents)} tone="in" hint="Repays label costs. Never counted as profit" />
@@ -205,7 +202,7 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
                 <Line2 k="Label money still out" note="Outstanding receivable: owed by sellers or under review. Not cash until recovered" v={money(-d.position.outstandingCents)} tone="out" />
                 <Line2 k="Owner withdrawals" note={`${money(d.position.withdrawalsCompletedCents)} completed · ${money(d.position.withdrawalsPendingCents)} in progress`} v={money(-(d.position.withdrawalsCompletedCents + d.position.withdrawalsPendingCents))} tone="out" />
                 <Line2 k="Reconciled balance" note={d.position.netCents < 0 ? "Below zero: PullBid Live has paid more for labels than it has earned and recovered" : undefined} v={money(d.position.netCents)} tone={d.position.netCents < 0 ? "out" : "gold"} bold />
-                <Line2 k="Available for Owner withdrawal" note="Never above the reconciled balance or the overall platform balance" v={money(d.position.availableCents)} tone="in" bold />
+                <Line2 k="Reconciled reserve balance" note="Protected for postage, adjustments and shipping refunds; not withdrawable" v={money(d.position.availableCents)} tone="in" bold />
                 <Line2 k="Held from sellers during a dispute time" note="The sellers' money, not PullBid Live's. Settles a confirmed amount or goes back to their earnings" v={money(d.position.sellerHoldsCents)} />
                 <Line2 k="Due back to sellers" note="Pending liability: added to each seller's next earnings" v={money(d.position.sellerCreditsCents)} />
               </dl>
@@ -245,20 +242,9 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
 
       {section === "withdrawals" && (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4"><Figure label="Available for Owner withdrawal" cents={d ? d.position.availableCents : null} tone="in" /><Figure label="Withdrawals in progress" cents={d ? d.position.withdrawalsPendingCents : null} tone="gold" /><Figure label="Total Owner withdrawals" cents={d ? d.position.withdrawalsCompletedCents : null} tone="out" /><Figure label="Protected, not withdrawable" cents={d ? d.position.onHoldCents + d.position.outstandingCents + d.position.sellerHoldsCents + d.position.sellerCreditsCents : null} hint="On hold, label money still out, held from sellers and due back to sellers" /></div>
-          <Block title="Withdraw reconciled shipping funds" right={<span className="text-[11px] font-bold text-gold">Owner only</span>}>
-            {d ? (
-              <div className="space-y-3">
-                <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-sm"><input type="checkbox" checked={d.position.withdrawalsEnabled} disabled={busy || !onSwitch} onChange={(e) => { const next = e.target.checked; if (onSwitch) void run(() => onSwitch(next)); }} /><span>Allow Shipping Reserve withdrawals <span className="text-xs text-muted-foreground">({d.position.withdrawalsEnabled ? "on" : "off"}; every change is kept in the audit history)</span></span></label>
-                <div className="grid gap-2 sm:grid-cols-[9rem_12rem_minmax(0,1fr)_auto] sm:items-end">
-                  <label className="text-xs text-muted-foreground">Amount in dollars<Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" /></label>
-                  <label className="text-xs text-muted-foreground">Send to<select value={dest} onChange={(e) => setDest(e.target.value === "owner_personal" ? "owner_personal" : "platform_bank")} className="mt-0 block h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"><option value="platform_bank">Company bank account</option><option value="owner_personal">Owner account</option></select></label>
-                  <label className="text-xs text-muted-foreground">Note (optional)<Input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} /></label>
-                  <Button disabled={busy || problem != null || !onWithdraw} onClick={() => { if (onWithdraw && window.confirm(`Request a withdrawal of ${money(amountCents)} from the Shipping Reserve?`)) void run(async () => { await onWithdraw({ amountCents, destination: dest, notes: notes.trim() || null }); setAmount(""); setNotes(""); }); }}>Request withdrawal</Button>
-                </div>
-                <p role="status" className="text-xs text-muted-foreground">{problem ?? `${money(amountCents)} of ${money(d.position.availableCents)} available.`} Disputed and held amounts, label money still out, customer funds, seller earnings and collected tax can never be withdrawn here.</p>
-              </div>
-            ) : <p className="text-xs text-muted-foreground">Withdrawals are not available until shipping records are switched on and you approve them.</p>}
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4"><Figure label="Reconciled reserve balance" cents={d ? d.position.availableCents : null} tone="in" hint="Protected: not withdrawable" /><Figure label="Withdrawals in progress" cents={d ? d.position.withdrawalsPendingCents : null} tone="gold" /><Figure label="Total Owner withdrawals" cents={d ? d.position.withdrawalsCompletedCents : null} tone="out" /><Figure label="Protected, not withdrawable" cents={d ? d.position.onHoldCents + d.position.outstandingCents + d.position.sellerHoldsCents + d.position.sellerCreditsCents : null} hint="On hold, label money still out, held from sellers and due back to sellers" /></div>
+          <Block title="The Shipping Reserve is not withdrawable" right={<span className="text-[11px] font-bold text-gold">Protected</span>}>
+            <p role="status" className="text-xs text-muted-foreground">Shipping money pays for postage, carrier adjustments and shipping refunds. It is not company profit and cannot be withdrawn by the Owner, staff, sellers or buyers, including any surplus. Withdrawals are closed here and on the server. Any past withdrawal stays listed below as a record.</p>
           </Block>
           <Block title="Shipping Reserve withdrawals">
             {!d || d.withdrawals.length === 0 ? <p className="text-xs text-muted-foreground">No withdrawals yet.</p> : (
@@ -315,18 +301,14 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools, on
   );
 }
 
-/** Loads the records for the chosen dates and connects the Owner's two actions. */
+/** Loads the records for the chosen dates. Read-only: shipping money is protected and has no withdrawal action. */
 export function ShippingReserveDashboard({ tools }: { tools?: ReactNode }) {
-  const qc = useQueryClient();
-  const read = useServerFn(getShippingReserveFn), flip = useServerFn(setShippingReserveWithdrawalsFn), ask = useServerFn(requestShippingReserveWithdrawalFn);
+  const read = useServerFn(getShippingReserveFn);
   const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 90 * 86400000)));
   const [to, setTo] = useState("");
   const since = from ? new Date(`${from}T00:00:00Z`).toISOString() : null, until = to ? new Date(new Date(`${to}T00:00:00Z`).getTime() + 86400000).toISOString() : null;
   const query = useQuery({ queryKey: ["shipping-reserve", since, until], queryFn: () => read({ data: { since, until } }) });
-  const done = (r: { ok: true } | { ok: false; error: string }, okText: string) => { if (r.ok) { toast.success(okText); void qc.invalidateQueries({ queryKey: ["shipping-reserve"] }); } else toast.error(r.error); };
   return (
-    <ShippingReserveView data={query.isError ? undefined : query.data} failed={query.isError} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }} tools={tools}
-      onSwitch={async (enabled) => { try { done(await flip({ data: { enabled } }), enabled ? "Shipping Reserve withdrawals are on." : "Shipping Reserve withdrawals are off."); } catch { toast.error("That change was not saved. Nothing was changed."); } }}
-      onWithdraw={async (input) => { try { done(await ask({ data: input }), "Withdrawal requested."); } catch { toast.error("The withdrawal was not requested. Nothing was changed."); } }} />
+    <ShippingReserveView data={query.isError ? undefined : query.data} failed={query.isError} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }} tools={tools} />
   );
 }

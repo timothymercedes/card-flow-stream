@@ -60,16 +60,13 @@ export const requestPayout = createServerFn({ method: "POST" })
     const requested = await supabaseAdmin.rpc("seller_request_withdrawal" as any, { _seller: userId, _amount_cents: data.amountCents, _key: data.requestKey ?? crypto.randomUUID() });
     if (!requested.error) {
       const payoutRequestId = (requested.data as any).id as string;
-      // Wake the existing idempotent sender when this isolated test seller requests
-      // earnings. The production sender/release configuration is unchanged.
-      const { teamTestBackend } = await import("./teamTestEnvironment");
-      if (teamTestBackend(process.env)) {
-        try {
-          const { senderHere, sendWithdrawal } = await import("./withdrawalSender.server");
-          const deps = await senderHere(`request:${payoutRequestId}`);
-          if (deps) await sendWithdrawal(payoutRequestId, userId, deps);
-        } catch { /* The accepted request remains durable for a safe retry. */ }
-      }
+      // Send it now instead of waiting for the next scheduled run. Same sender, same checks and retry key; it sends
+      // only where the sender is released, and anything unclear is left for the scheduled run to finish.
+      try {
+        const { senderHere, sendWithdrawal } = await import("./withdrawalSender.server");
+        const deps = await senderHere(`request:${payoutRequestId}`);
+        if (deps) await sendWithdrawal(payoutRequestId, userId, deps);
+      } catch { /* The accepted request remains durable for a safe retry. */ }
       return { payoutRequestId };
     }
     if (!["PGRST202", "42883"].includes(requested.error.code ?? "")) throw new Error(requested.error.message);

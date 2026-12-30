@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { passkeyProblemText } from "@/lib/quickSignIn";
 import { startPasskeyLogin, finishPasskeyLogin, checkUsernameAvailable } from "@/lib/passkeys.functions";
 import { Fingerprint } from "lucide-react";
 import { brandLogo as logo, BRAND_LOGO_SIZE } from "@/lib/brand";
@@ -185,7 +186,8 @@ export function AuthForm({ administration = false, returnToInput, modeInput }: {
       toast.success("Welcome back");
       window.location.replace(returnTo);
     } catch (e: any) {
-      toast.error(e?.message || "Passkey sign-in failed");
+      const kind = String(e?.name ?? "");
+      toast.error(kind === "NotAllowedError" || kind === "AbortError" ? "Cancelled. You can sign in with your password instead." : /^(Security|NotSupported|NotReadable|InvalidState)Error$/.test(kind) ? passkeyProblemText(e) : (e?.message || "Passkey sign-in failed"));
     } finally { setLoading(false); }
   }
 

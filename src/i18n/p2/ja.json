@@ -3684,5 +3684,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "このプレビューには別のテスト用入金口座が表示されています。実際の入金口座とその確認状況は pullbidlive.com でのみ表示されます。",
   "Search products, stores and members…": "商品、ストア、メンバーを検索…",
   "Browse the Marketplace to find something you like.": "マーケットプレイスで気に入るものを探しましょう。",
-  "More filters": "その他のフィルター"
+  "More filters": "その他のフィルター",
+  "Active · paid when you request": "有効 · 申請時に支払い",
+  "Withdrawals are paid to:": "出金先:",
+  "No bank account or debit card on file yet": "銀行口座もデビットカードもまだ登録されていません",
+  "Could not be read from the payment provider right now": "現在、決済事業者から読み取れません",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "通常の銀行振込です。出金を申請したときだけ送金されます。表示されるのは下4桁のみです。",
+  "Verified — tap Manage bank & payouts again.": "確認できました。もう一度「銀行と支払いを管理」をタップしてください。",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "残高と一部を伏せた出金先の確認に追加の手順は不要です。銀行や支払いの設定を開くには、過去15分以内に入力した認証アプリのコードが必要で、そのたびにアカウントへ通知が届きます。",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "出金の前に「銀行と Stripe Express」で銀行口座またはデビットカードを追加してください。何も申請されていません。",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "{{amount}} を {{destination}} に出金しますか？通常の銀行振込で送金されます。キャンセルすると何も送金されません。",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "「銀行と Stripe Express」に保存された出金先へ {{amount}} を出金しますか？現在、詳細を表示できません。キャンセルすると何も送金されません。",
+  "Nothing was requested.": "何も申請されていません。",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "未送金です。出金を送るには、PullBid Live が決済事業者に銀行振込を確認する必要があります。お金は残高に残っており、確認が済めばもう一度申請できます。",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "未送金です。この申請の元の注文が返金されたため、残高からは何も引かれていません。",
+  "Not sent. Nothing left your balance. You can request it again.": "未送金です。残高からは何も引かれていません。もう一度申請できます。",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "この端末ではアプリがまだ pullbidlive.com に関連付けられていないため、指紋や顔の確認を開始できませんでした。アプリを更新してからもう一度お試しください。パスワードは引き続き使えます。",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "この端末では指紋・顔・画面ロックを使用できませんでした。端末の設定でいずれかが設定されているかご確認ください。パスワードは引き続き使えます。",
+  "Quick sign-in could not be set up on this device. Your password still works.": "この端末ではクイックサインインを設定できませんでした。パスワードは引き続き使えます。"
 }

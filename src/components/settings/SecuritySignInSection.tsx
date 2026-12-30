@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { finishPasskeyRegistration, startPasskeyRegistration } from "@/lib/passkeys.functions";
 import type { DeviceKind } from "@/lib/passkeyWording";
 import { tx } from "@/lib/phase2Text";
-import { createPasskey, deviceCanVerify } from "@/lib/quickSignIn";
+import { createPasskey, deviceCanVerify, passkeyProblemText } from "@/lib/quickSignIn";
 import { keepSignedIn, quickSignInCredential, rememberedUsername, setKeepSignedIn, setQuickSignInCredential, setQuickSignInDeclined, setRememberedUsername } from "@/lib/signInPreferences";
 import { forgetTrustedDeviceFn, listTrustedDevicesFn } from "@/lib/trustedDevices.functions";
 import type { TrustedDevice } from "@/lib/trustedDevices";
@@ -67,7 +67,7 @@ export function SecuritySignInSection({ userId, username, lastSignIn }: { userId
       await loadPasskeys();
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
-      if (message !== "cancelled") toast.error(message.startsWith("This device already") ? tx("This device already has a passkey for your account. Use it on the sign-in screen.") : tx("The passkey could not be added. Please try again."));
+      if (message !== "cancelled") toast.error(tx(passkeyProblemText(e)));
     } finally { setBusy(null); }
   }
   async function removePasskey(p: Passkey) {

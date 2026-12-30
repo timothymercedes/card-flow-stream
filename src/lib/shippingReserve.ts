@@ -23,7 +23,7 @@ export type ShippingReserveData =
 
 export const RESERVE_SECTIONS = [
   ["overview", "Overview"], ["collections", "Collections"], ["expenses", "Expenses"], ["surplus", "Surplus"], ["shortfalls", "Seller Shortfalls"],
-  ["corrections", "Corrections"], ["reconciliation", "Reconciliation"], ["withdrawals", "Withdrawals"], ["reports", "Reports"],
+  ["corrections", "Corrections"], ["reconciliation", "Reconciliation"], ["withdrawals", "Protection"], ["reports", "Reports"],
 ] as const;
 export type ReserveSection = (typeof RESERVE_SECTIONS)[number][0];
 

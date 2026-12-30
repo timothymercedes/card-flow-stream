@@ -84,11 +84,15 @@ function refusal(error: any, fallback: string): Result {
   console.error("[shipping-reserve]", error?.code, text);
   return { ok: false, error: fallback };
 }
+/** Shipping money is protected (Owner rule, Dec 30 2026): it pays postage, adjustments and shipping refunds and is never withdrawn as earnings. */
+export const RESERVE_NOT_WITHDRAWABLE = "The Shipping Reserve is protected and cannot be withdrawn. Nothing was changed.";
+/** Withdrawals can only be switched off. Switching them on is refused before the database is asked. */
 export async function setShippingReserveWithdrawals(db: Db, enabled: boolean): Promise<Result> {
-  const { error } = await db.rpc("set_shipping_reserve_withdrawals", { _enabled: enabled });
+  if (enabled) return { ok: false, error: RESERVE_NOT_WITHDRAWABLE };
+  const { error } = await db.rpc("set_shipping_reserve_withdrawals", { _enabled: false });
   return error ? refusal(error, "That change was not saved. Nothing was changed.") : { ok: true };
 }
-export async function requestShippingReserveWithdrawal(db: Db, input: { amountCents: number; destination: "platform_bank" | "owner_personal"; notes: string | null }): Promise<Result> {
-  const { error } = await db.rpc("request_shipping_reserve_withdrawal", { _amount_cents: input.amountCents, _destination: input.destination, _notes: input.notes });
-  return error ? refusal(error, "The withdrawal was not requested. Nothing was changed.") : { ok: true };
+/** Always refused; kept so an old screen gets a clear answer instead of a withdrawal. */
+export async function requestShippingReserveWithdrawal(_db: Db, _input: { amountCents: number; destination: "platform_bank" | "owner_personal"; notes: string | null }): Promise<Result> {
+  return { ok: false, error: RESERVE_NOT_WITHDRAWABLE };
 }

@@ -3695,5 +3695,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Esta prévia mostra uma conta de pagamento de teste separada. Sua conta de pagamento real e a verificação dela aparecem apenas em pullbidlive.com.",
   "Search products, stores and members…": "Pesquisar produtos, lojas e membros…",
   "Browse the Marketplace to find something you like.": "Explore o Marketplace para encontrar algo de que goste.",
-  "More filters": "Mais filtros"
+  "More filters": "Mais filtros",
+  "Active · paid when you request": "Ativa · pago quando você solicita",
+  "Withdrawals are paid to:": "Os saques são pagos para:",
+  "No bank account or debit card on file yet": "Ainda não há conta bancária nem cartão de débito cadastrado",
+  "Could not be read from the payment provider right now": "Não foi possível consultar o provedor de pagamentos agora",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "Pagamento bancário padrão, enviado somente quando você solicita um saque. Apenas os quatro últimos dígitos são exibidos.",
+  "Verified — tap Manage bank & payouts again.": "Verificado — toque novamente em Gerenciar banco e pagamentos.",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "Ver seu saldo e o destino mascarado não exige nenhuma etapa extra. Abrir as configurações de banco ou de pagamento pede um código do autenticador digitado nos últimos 15 minutos, e um aviso é enviado à sua conta a cada vez.",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "Adicione uma conta bancária ou cartão de débito em Banco e Stripe Express antes de sacar. Nada foi solicitado.",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "Sacar {{amount}} para {{destination}}? O envio é um pagamento bancário padrão. Nada é enviado se você cancelar.",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "Sacar {{amount}} para o destino de pagamento salvo em Banco e Stripe Express? Os detalhes não puderam ser exibidos agora. Nada é enviado se você cancelar.",
+  "Nothing was requested.": "Nada foi solicitado.",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "Não enviado. O PullBid Live precisa confirmar os pagamentos bancários com seu provedor de pagamentos antes que os saques possam sair. Seu dinheiro continua no seu saldo e você poderá solicitá-lo de novo assim que isso for confirmado.",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "Não enviado. O pedido desta solicitação foi reembolsado, portanto nada saiu do seu saldo.",
+  "Not sent. Nothing left your balance. You can request it again.": "Não enviado. Nada saiu do seu saldo. Você pode solicitar novamente.",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Este app ainda não está vinculado a pullbidlive.com neste dispositivo, então a verificação por digital ou rosto não pôde começar. Atualize o app e tente de novo. Sua senha continua funcionando.",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Este dispositivo não conseguiu usar aqui a digital, o rosto ou o bloqueio de tela. Verifique se há um configurado nos ajustes do dispositivo. Sua senha continua funcionando.",
+  "Quick sign-in could not be set up on this device. Your password still works.": "Não foi possível configurar o acesso rápido neste dispositivo. Sua senha continua funcionando."
 }

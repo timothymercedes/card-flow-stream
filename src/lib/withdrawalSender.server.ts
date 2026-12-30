@@ -10,7 +10,7 @@
  * An unclear provider answer decides nothing: the next attempt first looks for the payout on the seller's account,
  * then repeats the request with the same retry key.
  */
-import { chooseDestination, classifyProviderError, isRequestId, providerBalanceDecision, sellerMaySendNow, withdrawalSenderScope, WITHDRAWAL_SENDER_SETTING, type ProviderAccount } from "./withdrawalExecution";
+import { chooseDestination, classifyProviderError, PLATFORM_BLOCK_WINDOW_MS, PLATFORM_PAYOUT_BLOCK, isRequestId, providerBalanceDecision, sellerMaySendNow, withdrawalSenderScope, WITHDRAWAL_SENDER_SETTING, type ProviderAccount } from "./withdrawalExecution";
 
 export type ProviderPayout = { id: string; amount: number; currency: string; status: string; livemode: boolean; created?: number; metadata?: Record<string, string> | null; failure_code?: string | null; failure_message?: string | null };
 type ReqOpts = { stripeAccount: string; idempotencyKey?: string };
@@ -64,6 +64,14 @@ async function findExisting(deps: SenderDeps, id: string, account: string, start
   throw new Error("Too many payouts to search; not retrying blindly");
 }
 
+async function platformRecentlyBlocked(deps: SenderDeps): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - PLATFORM_BLOCK_WINDOW_MS).toISOString();
+    const { data, error } = await deps.db.from("payout_executions").select("payout_request_id").eq("environment", deps.mode).eq("state", "failed").gte("failed_at", since).ilike("last_error", `${PLATFORM_PAYOUT_BLOCK}%`).limit(1);
+    return !error && (data ?? []).length > 0;
+  } catch { return false; }
+}
+
 export async function sendWithdrawal(id: string, sellerId: string, deps: SenderDeps): Promise<SendOutcome> {
   // Tester-only sending: another seller's withdrawal is left exactly as it is, before any read or provider call.
   if (!sellerMaySendNow(deps.onlySellers, sellerId)) return { id, outcome: "waiting", reason: "sender_limited_to_test_accounts" };
@@ -71,6 +79,10 @@ export async function sendWithdrawal(id: string, sellerId: string, deps: SenderD
   const { data: link } = await deps.db.from(table).select("stripe_account_id").eq("seller_id", sellerId).maybeSingle();
   const accountId = (link as { stripe_account_id?: string } | null)?.stripe_account_id;
   if (!accountId) { await note(deps, id, sellerId, "no_payout_account", false); return { id, outcome: "held", reason: "no_payout_account" }; }
+
+  // The provider recently refused every bank payout until the platform confirms them: new withdrawals wait instead of
+  // being refused one by one. One is tried again after the window, which also notices when the block is lifted.
+  if (await platformRecentlyBlocked(deps)) { await note(deps, id, sellerId, "provider_confirmation_pending", false); return { id, outcome: "held", reason: "provider_confirmation_pending" }; }
 
   // Checks with the provider before anything is claimed: whose account, where it pays, and whether the money is there.
   const account = await deps.provider.accounts.retrieve(accountId);

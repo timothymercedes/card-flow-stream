@@ -4050,5 +4050,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "此预览显示的是单独的测试收款账户。您的真实收款账户及其验证状态仅在 pullbidlive.com 上显示。",
   "Search products, stores and members…": "搜索商品、店铺和会员…",
   "Browse the Marketplace to find something you like.": "浏览市场，找到你喜欢的商品。",
-  "More filters": "更多筛选"
+  "More filters": "更多筛选",
+  "Active · paid when you request": "已启用 · 申请时付款",
+  "Withdrawals are paid to:": "提现支付至:",
+  "No bank account or debit card on file yet": "尚未登记银行账户或借记卡",
+  "Could not be read from the payment provider right now": "目前无法从支付服务商读取",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "标准银行付款，仅在您申请提现时发送。始终只显示最后四位数字。",
+  "Verified — tap Manage bank & payouts again.": "已验证——请再次点按“管理银行和付款”。",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "查看余额和已遮盖的收款目的地无需额外步骤。打开银行或付款设置需要在最近 15 分钟内输入的验证器代码，并且每次都会向您的账户发送通知。",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "提现前请在“银行与 Stripe Express”中添加银行账户或借记卡。未提交任何申请。",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "将 {{amount}} 提现至 {{destination}}？将以标准银行付款发送。取消则不会发送任何款项。",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "将 {{amount}} 提现至“银行与 Stripe Express”中保存的收款目的地？目前无法显示其详细信息。取消则不会发送任何款项。",
+  "Nothing was requested.": "未提交任何申请。",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "未发送。PullBid Live 必须先向其支付服务商确认银行付款，提现才能发出。您的资金仍在余额中，确认后可以再次申请。",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "未发送。该申请对应的订单已退款，因此余额没有任何扣减。",
+  "Not sent. Nothing left your balance. You can request it again.": "未发送。余额没有任何扣减。您可以再次申请。",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "此设备上的应用尚未与 pullbidlive.com 关联，因此无法开始指纹或面容验证。请更新应用后重试。您的密码仍然可用。",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "此设备无法在这里使用指纹、面容或屏幕锁。请检查设备设置中是否已设置其中一项。您的密码仍然可用。",
+  "Quick sign-in could not be set up on this device. Your password still works.": "无法在此设备上设置快速登录。您的密码仍然可用。"
 }

@@ -9,7 +9,7 @@ const render = (data: Parameters<typeof ShippingReserveView>[0]["data"]) => rend
 describe("Shipping Reserve screen", () => {
   it("shows the twelve indicators with the recorded figures", () => {
     const html = render(fixtureData);
-    for (const label of ["Total shipping collected", "Actual shipping expenses", "Gross shipping surplus", "Shipping Reserve balance", "Available for Owner withdrawal", "Pending reconciliation",
+    for (const label of ["Total shipping collected", "Actual shipping expenses", "Gross shipping surplus", "Shipping Reserve balance", "Reconciled reserve balance", "Pending reconciliation",
       "Outstanding seller shortfalls", "Recovered seller shortfalls", "Disputed shortfalls", "Excessive deduction corrections", "Carrier adjustments", "Total Owner withdrawals"]) expect(html).toContain(label);
     expect(html).toContain("$27.20"); // collected
     expect(html).toContain("$24.00"); // label costs

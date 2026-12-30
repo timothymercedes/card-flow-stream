@@ -1,4 +1,6 @@
 import { FEE_RULES_RELEASE_SETTING, marketplaceProcessingMode } from "./processingPolicy";
+import { describePayoutDestination } from "./payoutDestination";
+import { twoStepFresh, TWO_STEP_STALE_MESSAGE } from "./twoStepFresh";
 import { createServerFn } from "@tanstack/react-start";
 import { privateShowTipAllowed, tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
@@ -1085,8 +1087,40 @@ export const createConnectLoginLink = createServerFn({ method: "POST" })
     if (!row) throw new Error("No Stripe account connected yet");
     await verifyConnectOwner(stripe, (row as any).stripe_account_id, userId);
     await assertCurrentPaymentActor(context.supabase, userId);
+    // The Express dashboard can change the bank or card that receives payouts, so it needs the same fresh
+    // authenticator check as "Update account details". Checked here, not only on the button.
+    if (!twoStepFresh((context as any).claims)) throw new Error(TWO_STEP_STALE_MESSAGE);
     const link = await stripe.accounts.createLoginLink((row as any).stripe_account_id);
+    await recordPayoutSettingsOpened(supabaseAdmin, userId, env, "bank_and_payouts");
     return { url: link.url };
+  });
+
+/** Audit record and a notice to the seller's own account each time their payout settings are opened. Never blocks the action. */
+async function recordPayoutSettingsOpened(admin: any, userId: string, env: string, what: "bank_and_payouts" | "account_details") {
+  try {
+    await admin.from("account_audit_log").insert({ subject_user_id: userId, actor_user_id: userId, event_type: "admin_note", severity: "info", summary: "Seller opened their own payout settings after two-step verification", details: { what, environment: env } });
+    if (env === "live") await admin.rpc("notify_user", { _user_id: userId, _type: "security", _category: "account", _body: "Your bank and payout settings were opened from your account after two-step verification. If this was not you, change your password now and contact support.", _link: "/payouts" });
+  } catch (e) { console.error("[connect] payout settings audit failed", (e as Error)?.message); }
+}
+
+/**
+ * The seller's own payout destination, masked: bank name or card brand and the last four digits only. Read from the
+ * payment provider for the signed-in seller; nobody else's account can be asked for.
+ */
+export const getMyPayoutDestination = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const env = currentConnectEnv();
+    const { data: row } = await (supabaseAdmin as any).from(connectTable(env)).select("stripe_account_id").eq("seller_id", userId).maybeSingle();
+    if (!row) return { state: "none" as const };
+    try {
+      const stripe = connectStripe(env);
+      const account: any = await stripe.accounts.retrieve((row as any).stripe_account_id);
+      if (account?.metadata?.["seller_id"] !== userId) return { state: "unavailable" as const };
+      return { state: "ok" as const, ...describePayoutDestination(account) };
+    } catch { return { state: "unavailable" as const }; }
   });
 
 /**
@@ -1104,7 +1138,7 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const env = currentConnectEnv();
     assertAppReturnUrls(data, env === "test");
-    if ((context as any).claims?.aal !== "aal2") throw new Error("Two-step verification is required to change payout details.");
+    if (!twoStepFresh((context as any).claims)) throw new Error(TWO_STEP_STALE_MESSAGE);
     await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = connectStripe(env);
     const { data: row } = await (supabaseAdmin as any)
@@ -1136,6 +1170,7 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
         throw e;
       }
     }
+    await recordPayoutSettingsOpened(supabaseAdmin, userId, env, "account_details");
     return { url: link.url };
   });
 
@@ -1150,26 +1185,14 @@ export const adminCreateConnectLoginLink = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data, context }) => {
+    // Staff can no longer open a seller's bank and payout settings: that screen can change where a seller's money
+    // goes, so only the seller, after their own two-step verification, may open it. The attempt is recorded.
     const { userId } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (currentConnectEnv() !== "live") throw new Error("Live seller dashboard access is disabled in preview.");
-    const { data: roles, error: roleError } = await context.supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
-      .in("role", ["admin", "owner"]);
+    const { data: roles, error: roleError } = await context.supabase.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "owner"]);
     if (roleError || !roles || roles.length === 0) throw new Error("Admin only");
     await assertCurrentPaymentActor(context.supabase, userId, true);
-
-    const stripe = getStripe();
-    const { data: row } = await supabaseAdmin
-      .from("stripe_accounts")
-      .select("stripe_account_id")
-      .eq("seller_id", data.sellerId)
-      .maybeSingle();
-    if (!row) throw new Error("Seller has no Stripe account");
-    await verifyConnectOwner(stripe, (row as any).stripe_account_id, data.sellerId);
-    await assertCurrentPaymentActor(context.supabase, userId, true);
-    const link = await stripe.accounts.createLoginLink((row as any).stripe_account_id);
-    return { url: link.url };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await (supabaseAdmin as any).from("admin_action_log").insert({ admin_id: context.userId, action: "seller_payout_settings_refused", target_table: "profiles", target_id: data.sellerId, subject_user_id: data.sellerId, reason: "Staff access to a seller's bank and payout settings is closed" }).then(() => null, () => null);
+    throw new Error("Staff cannot open a seller's bank and payout settings. Only the seller can change where their money goes.");
   });

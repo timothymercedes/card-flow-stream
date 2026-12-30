@@ -3659,5 +3659,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Esta vista previa muestra una cuenta de pagos de prueba separada. Su cuenta de pagos real y su verificación solo se muestran en pullbidlive.com.",
   "Search products, stores and members…": "Buscar productos, tiendas y miembros…",
   "Browse the Marketplace to find something you like.": "Explora el Marketplace para encontrar algo que te guste.",
-  "More filters": "Más filtros"
+  "More filters": "Más filtros",
+  "Active · paid when you request": "Activa · se paga cuando lo solicitas",
+  "Withdrawals are paid to:": "Los retiros se pagan a:",
+  "No bank account or debit card on file yet": "Aún no hay cuenta bancaria ni tarjeta de débito registrada",
+  "Could not be read from the payment provider right now": "No se pudo consultar al proveedor de pagos en este momento",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "Pago bancario estándar, enviado solo cuando solicitas un retiro. Solo se muestran los últimos cuatro dígitos.",
+  "Verified — tap Manage bank & payouts again.": "Verificado: pulsa de nuevo Gestionar banco y pagos.",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "Ver tu saldo y el destino oculto no requiere ningún paso adicional. Abrir los ajustes de banco o de pagos pide un código del autenticador introducido en los últimos 15 minutos, y cada vez se envía un aviso a tu cuenta.",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "Añade una cuenta bancaria o tarjeta de débito en Banco y Stripe Express antes de retirar. No se solicitó nada.",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "¿Retirar {{amount}} a {{destination}}? Se envía como pago bancario estándar. Si cancelas, no se envía nada.",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "¿Retirar {{amount}} al destino de pago guardado en Banco y Stripe Express? Sus datos no se pudieron mostrar en este momento. Si cancelas, no se envía nada.",
+  "Nothing was requested.": "No se solicitó nada.",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "No enviado. PullBid Live debe confirmar los pagos bancarios con su proveedor de pagos antes de que puedan salir los retiros. Tu dinero sigue en tu saldo y podrás solicitarlo de nuevo cuando esto se confirme.",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "No enviado. El pedido de esta solicitud fue reembolsado, así que no salió nada de tu saldo.",
+  "Not sent. Nothing left your balance. You can request it again.": "No enviado. No salió nada de tu saldo. Puedes solicitarlo de nuevo.",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Esta app aún no está vinculada a pullbidlive.com en este dispositivo, por lo que no se pudo iniciar la comprobación de huella o rostro. Actualiza la app y vuelve a intentarlo. Tu contraseña sigue funcionando.",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Este dispositivo no pudo usar aquí su huella, rostro o bloqueo de pantalla. Comprueba que haya uno configurado en los ajustes del dispositivo. Tu contraseña sigue funcionando.",
+  "Quick sign-in could not be set up on this device. Your password still works.": "No se pudo configurar el inicio rápido en este dispositivo. Tu contraseña sigue funcionando."
 }

@@ -103,12 +103,12 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
   ] : [];
   const company: Tile[] = owner ? [
     { label: 'Company net earnings', value: money(f?.netCents), note: 'last 30 days, tax excluded', tool: 'finance-platform' },
-    { label: 'Available company withdrawal', value: money(f?.platform.availableCents), tool: 'finance-payouts' },
+    { label: 'Available company withdrawal', value: money(f?.platform.availableCents), note: 'company commission only; never seller, tax or shipping money', tool: 'finance-payouts' },
     { label: 'My seller earnings', value: money(f?.personal.netPayoutCents), note: 'your own sales, kept separate', tool: 'finance-personal' },
-    { label: 'Shipping Reserve', value: money(f?.shipping.netMarginCents), note: 'collected less label costs, last 30 days', tool: 'finance-shipping' },
+    { label: 'Shipping collected', value: money(f?.shipping.chargedCents), note: f && f.shipping.labelCostCents === 0 ? 'last 30 days; no postage cost is recorded yet, so this is not a surplus. Protected, not withdrawable' : `last 30 days; ${money(f?.shipping.labelCostCents)} postage recorded. Protected, not withdrawable`, tool: 'finance-shipping' },
     { label: 'Company Protection Reserve', value: 'Not active', note: 'prepared, switched off', tool: 'protection-reserve' },
     { label: 'Sales tax held', value: money(f?.salesTax.allTimeHeldCents), note: 'owed to tax authorities, not earnings', tool: 'tax' },
-    { label: 'Financial reconciliation', value: 'Review', note: 'records compared with each other', tool: 'finance-integrity' },
+    { label: 'Financial reconciliation', value: 'Open', note: 'compares orders, payments and ledger entries; nothing is flagged by this tile', tool: 'finance-integrity' },
     { label: 'Business performance', value: money(f?.grossCents), note: 'gross company revenue, last 30 days', tool: 'finance-overview' },
   ] : [];
 

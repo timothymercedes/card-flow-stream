@@ -10,7 +10,7 @@ import { ShieldCheck } from "lucide-react";
 type Step = { kind: "loading" } | { kind: "done" } | { kind: "enroll"; factorId: string; qr: string; secret: string } | { kind: "verify"; factorId: string } | { kind: "error"; message: string };
 
 /** Set up or confirm an authenticator-app code; calls onVerified once the session reaches two-step level. */
-export function TwoStepVerify({ onVerified, reason }: { onVerified: () => void; reason: string }) {
+export function TwoStepVerify({ onVerified, reason, askAgain = false }: { onVerified: () => void; reason: string; /** Ask for a new code even when this sign-in already passed two-step earlier. */ askAgain?: boolean }) {
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,7 +20,7 @@ export function TwoStepVerify({ onVerified, reason }: { onVerified: () => void; 
     let alive = true;
     (async () => {
       const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal?.currentLevel === "aal2") { if (alive) { setStep({ kind: "done" }); onVerified(); } return; }
+      if (aal?.currentLevel === "aal2" && !askAgain) { if (alive) { setStep({ kind: "done" }); onVerified(); } return; }
       const { data: f } = await supabase.auth.mfa.listFactors();
       const verified = f?.totp?.find((x) => x.status === "verified");
       if (verified) { if (alive) setStep({ kind: "verify", factorId: verified.id }); return; }

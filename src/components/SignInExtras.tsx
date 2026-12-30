@@ -12,7 +12,7 @@ import { finishPasskeyRegistration, startPasskeyRegistration } from "@/lib/passk
 import { NATIVE_OAUTH_STATE_KEY } from "@/lib/nativeOAuthReturn";
 import { deviceKind, type DeviceKind } from "@/lib/passkeyWording";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
-import { createPasskey, deviceCanVerify } from "@/lib/quickSignIn";
+import { createPasskey, deviceCanVerify, passkeyProblemText } from "@/lib/quickSignIn";
 import { keepSignedIn, markOpen, markedOpen, openingAddress, opensWithSignIn, quickOfferAt, quickSignInCredential, quickSignInDeclined, quickSignInOffer, sessionShouldEnd, setQuickOffer, setQuickSignInCredential, setQuickSignInDeclined } from "@/lib/signInPreferences";
 
 /** The device's own way of confirming the person, in the member's language. */
@@ -83,7 +83,7 @@ export function QuickSignInPrompt() {
       close();
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
-      if (message !== "cancelled") toast.error(message.startsWith("This device already") ? tx("This device already has a passkey for your account. Use it on the sign-in screen.") : tx("Quick sign-in could not be turned on. You can try again in Settings."));
+      if (message !== "cancelled") toast.error(tx(passkeyProblemText(e)));
       if (message.startsWith("This device already")) close();
     } finally { setBusy(false); }
   }

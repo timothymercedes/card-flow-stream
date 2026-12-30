@@ -2,7 +2,7 @@ import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { withdrawalLabel } from "@/lib/withdrawalExecution";
+import { withdrawalFailureText, withdrawalLabel } from "@/lib/withdrawalExecution";
 import { canRequestWithdrawal } from "@/lib/withdrawalPolicy";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -624,7 +624,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
                 {tx("Requested")} {new Date(p.created_at).toLocaleString()}
                 {p.completed_at ? ` · ${tx("completed {{time}}", { time: new Date(p.completed_at).toLocaleString() })}` : ""}
               </p>
-              {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{memberErrorText(p.failure_reason)}</p>}
+              {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{tx(withdrawalFailureText(p.failure_reason) ?? "")}</p>}
             </div>
           ))}</PagedRecords>
           {recoveries.length > 0 && (

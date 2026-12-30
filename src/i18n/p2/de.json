@@ -3655,5 +3655,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Diese Vorschau zeigt ein separates Test-Auszahlungskonto. Ihr echtes Auszahlungskonto und dessen Verifizierung werden nur auf pullbidlive.com angezeigt.",
   "Search products, stores and members…": "Produkte, Shops und Mitglieder suchen…",
   "Browse the Marketplace to find something you like.": "Stöbere im Marketplace und finde etwas, das dir gefällt.",
-  "More filters": "Weitere Filter"
+  "More filters": "Weitere Filter",
+  "Active · paid when you request": "Aktiv · Auszahlung auf Anfrage",
+  "Withdrawals are paid to:": "Auszahlungen gehen an:",
+  "No bank account or debit card on file yet": "Noch kein Bankkonto und keine Debitkarte hinterlegt",
+  "Could not be read from the payment provider right now": "Kann derzeit nicht vom Zahlungsanbieter abgerufen werden",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "Standard-Banküberweisung, nur gesendet, wenn du eine Auszahlung anforderst. Es werden immer nur die letzten vier Ziffern angezeigt.",
+  "Verified — tap Manage bank & payouts again.": "Bestätigt – tippe erneut auf Bank & Auszahlungen verwalten.",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "Dein Guthaben und das verdeckte Auszahlungsziel siehst du ohne weiteren Schritt. Zum Öffnen der Bank- oder Auszahlungseinstellungen ist ein in den letzten 15 Minuten eingegebener Authenticator-Code nötig, und jedes Mal wird ein Hinweis an dein Konto gesendet.",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "Füge vor der Auszahlung unter Bank & Stripe Express ein Bankkonto oder eine Debitkarte hinzu. Es wurde nichts angefordert.",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "{{amount}} an {{destination}} auszahlen? Die Auszahlung erfolgt als Standard-Banküberweisung. Bei Abbruch wird nichts gesendet.",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "{{amount}} an das unter Bank & Stripe Express gespeicherte Auszahlungsziel auszahlen? Die Details konnten gerade nicht angezeigt werden. Bei Abbruch wird nichts gesendet.",
+  "Nothing was requested.": "Es wurde nichts angefordert.",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "Nicht gesendet. PullBid Live muss Banküberweisungen erst bei seinem Zahlungsanbieter bestätigen, bevor Auszahlungen rausgehen können. Dein Geld ist weiterhin in deinem Guthaben, und du kannst es erneut anfordern, sobald dies bestätigt ist.",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "Nicht gesendet. Die Bestellung zu dieser Anfrage wurde erstattet, daher hat nichts dein Guthaben verlassen.",
+  "Not sent. Nothing left your balance. You can request it again.": "Nicht gesendet. Nichts hat dein Guthaben verlassen. Du kannst es erneut anfordern.",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Diese App ist auf diesem Gerät noch nicht mit pullbidlive.com verknüpft, daher konnte die Prüfung per Fingerabdruck oder Gesicht nicht starten. Aktualisiere die App und versuche es erneut. Dein Passwort funktioniert weiterhin.",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Dieses Gerät konnte Fingerabdruck, Gesicht oder Bildschirmsperre hier nicht verwenden. Prüfe in den Geräteeinstellungen, ob eine Sperre eingerichtet ist. Dein Passwort funktioniert weiterhin.",
+  "Quick sign-in could not be set up on this device. Your password still works.": "Die Schnellanmeldung konnte auf diesem Gerät nicht eingerichtet werden. Dein Passwort funktioniert weiterhin."
 }

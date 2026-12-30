@@ -41,7 +41,7 @@ function client(rls: boolean) {
     rpc: (name: string): any => { if (name !== "my_vault_cards") return rpcResult(name); const absent: any = Promise.resolve({ data: null, error: { code: "PGRST202" } }); for (const m of ["select", "eq", "neq", "limit", "order"]) absent[m] = () => absent; return absent; } };
   async function rpcResult(name: string) { return ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }); }
 }
-const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2" } } });
+const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2", amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] } } });
 beforeEach(() => {
   vi.stubEnv("DEV", false); vi.stubEnv("LIVE_SELLER_SALES_RELEASED", "true"); vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External calls forbidden."); }));
   state.url = "https://pullbidlive.com/"; state.testProvider = null; state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false; state.active = true; state.identity = "caller";
@@ -184,10 +184,16 @@ describe("actual Connect link handlers with fixture provider only", () => {
     await expect(run(createConnectLoginLink)).rejects.toThrow("Payment access unavailable.");
     expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled();
   });
-  it("revocation during provider lookup prevents issuing an administrative login", async () => {
-    state.provider.accounts.retrieve.mockImplementation(async () => { state.rows["user_roles"] = []; return { id: "acct_fixture", metadata: { seller_id: "caller" } }; });
-    await expect(run(adminCreateConnectLoginLink, { sellerId: "caller" })).rejects.toThrow("Admin only");
+  it("staff can no longer open a seller's bank and payout settings, even as an administrator", async () => {
+    await expect(run(adminCreateConnectLoginLink, { sellerId: "caller" })).rejects.toThrow("Staff cannot open a seller's bank and payout settings");
+    expect(state.provider.accounts.retrieve).not.toHaveBeenCalled();
     expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled();
+  });
+  it("an authenticator code from earlier in the sign-in does not open bank settings", async () => {
+    const stale = { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2", amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) - 3600 }] } };
+    await expect((createConnectLoginLink as any)({ data: {}, context: stale })).rejects.toThrow("Two-step verification");
+    await expect((createConnectUpdateLink as any)({ data: urls, context: stale })).rejects.toThrow("Two-step verification");
+    expect(state.provider.accounts.createLoginLink).not.toHaveBeenCalled(); expect(state.provider.accountLinks.create).not.toHaveBeenCalled();
   });
   it("suspension during provider lookup prevents issuing an owner link", async () => {
     state.provider.accounts.retrieve.mockImplementation(async () => { state.active = false; return { id: "acct_fixture", metadata: { seller_id: "caller" } }; });

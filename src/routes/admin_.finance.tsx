@@ -587,25 +587,30 @@ function WithdrawForm({ available, onSubmit, destinations }: {
       onSubmit={async (e) => { e.preventDefault(); if (invalid) return; setBusy(true); await onSubmit(cents, dest, notes || undefined); setBusy(false); setAmount(""); setNotes(""); }}
       className="space-y-2"
     >
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-bold">$</span>
-        <input
-          type="number" step="0.01" min="0" max={available / 100}
-          value={amount} onChange={(e) => setAmount(e.target.value)}
-          placeholder={(available / 100).toFixed(2)}
-          className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-        />
-      </div>
-      <select value={dest} onChange={(e) => setDest(e.target.value as any)}
-        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs">
-        {destinations.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-      </select>
-      <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Notes (optional)"
-        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs" />
+      <label className="block text-xs font-semibold">Amount to withdraw (US dollars)
+        <span className="mt-1 flex items-center gap-2"><span className="text-sm font-bold">$</span>
+          <input
+            type="number" step="0.01" min="0" max={available / 100} inputMode="decimal"
+            value={amount} onChange={(e) => setAmount(e.target.value)}
+            placeholder={(available / 100).toFixed(2)}
+            className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm font-normal"
+          /></span>
+      </label>
+      <label className="block text-xs font-semibold">Send to
+        <select value={dest} onChange={(e) => setDest(e.target.value as any)}
+          className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-normal">
+          {destinations.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+        </select>
+      </label>
+      <label className="block text-xs font-semibold">Note for the record (optional)
+        <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500}
+          className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-normal" />
+      </label>
       <button type="submit" disabled={invalid || busy}
         className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
-        <ArrowDownToLine className="h-3 w-3" /> {busy ? "Requesting…" : "Withdraw"}
+        <ArrowDownToLine className="h-3 w-3" /> {busy ? "Requesting…" : cents > 0 && !invalid ? `Request ${fmt(cents)} withdrawal` : "Withdraw"}
       </button>
+      <p role="status" className="text-[11px] text-muted-foreground">{available <= 0 ? "Nothing is available to withdraw right now." : cents <= 0 ? "Enter an amount to switch the button on." : cents > available ? `That is more than the ${fmt(available)} available.` : "This records a request for the amount shown. It does not move money by itself; the bank transfer is made from the company payment account."}</p>
       <p className="text-[10px] text-muted-foreground">Available: <span className="font-bold tabular-nums">{fmt(available)}</span></p>
     </form>
   );

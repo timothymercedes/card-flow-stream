@@ -80,6 +80,20 @@ export function classifyProviderError(e: unknown): { kind: "refused" | "uncertai
   return { kind: refused ? "refused" : "uncertain", message };
 }
 
+/** The provider's refusal when the platform itself must confirm bank payouts in its own dashboard. No seller can fix it. */
+export const PLATFORM_PAYOUT_BLOCK = "cannot_create_connect_standard_payouts_through_api";
+/** After such a refusal other withdrawals wait this long before one is tried again, so they are not all refused in turn. */
+export const PLATFORM_BLOCK_WINDOW_MS = 30 * 60 * 1000;
+export const isPlatformPayoutBlock = (reason: string | null | undefined) => !!reason && reason.includes(PLATFORM_PAYOUT_BLOCK);
+
+/** What a seller reads under a withdrawal that was not sent. The stored provider text stays in the record for staff. */
+export function withdrawalFailureText(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  if (isPlatformPayoutBlock(reason)) return "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.";
+  if (/fully refunded/i.test(reason)) return "Not sent. The order behind this request was refunded, so nothing left your balance.";
+  return "Not sent. Nothing left your balance. You can request it again.";
+}
+
 export const isRequestId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 /** What a seller sees. "Paid" appears only once the bank payout is confirmed. */

@@ -3692,5 +3692,22 @@
   "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Cet aperçu affiche un compte de versement de test distinct. Votre vrai compte de versement et sa vérification ne s'affichent que sur pullbidlive.com.",
   "Search products, stores and members…": "Rechercher des produits, des boutiques et des membres…",
   "Browse the Marketplace to find something you like.": "Parcourez le Marketplace pour trouver quelque chose qui vous plaît.",
-  "More filters": "Plus de filtres"
+  "More filters": "Plus de filtres",
+  "Active · paid when you request": "Actif · payé à votre demande",
+  "Withdrawals are paid to:": "Les retraits sont versés sur :",
+  "No bank account or debit card on file yet": "Aucun compte bancaire ni carte de débit enregistré pour l'instant",
+  "Could not be read from the payment provider right now": "Lecture impossible auprès du prestataire de paiement pour le moment",
+  "Standard bank payout, sent only when you request a withdrawal. Only the last four digits are ever shown.": "Virement bancaire standard, envoyé uniquement lorsque vous demandez un retrait. Seuls les quatre derniers chiffres sont affichés.",
+  "Verified — tap Manage bank & payouts again.": "Vérifié — touchez de nouveau Gérer la banque et les versements.",
+  "Seeing your balance and the masked destination needs no extra step. Opening bank or payout settings asks for an authenticator code entered in the last 15 minutes, and a notice is sent to your account each time.": "Consulter votre solde et la destination masquée ne demande aucune étape supplémentaire. L'ouverture des réglages bancaires ou de versement exige un code d'authentification saisi au cours des 15 dernières minutes, et un avis est envoyé à votre compte à chaque fois.",
+  "Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.": "Ajoutez un compte bancaire ou une carte de débit dans Banque et Stripe Express avant de retirer. Rien n'a été demandé.",
+  "Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.": "Retirer {{amount}} vers {{destination}} ? L'envoi se fait par virement bancaire standard. Rien n'est envoyé si vous annulez.",
+  "Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.": "Retirer {{amount}} vers la destination de versement enregistrée dans Banque et Stripe Express ? Ses détails n'ont pas pu être affichés pour le moment. Rien n'est envoyé si vous annulez.",
+  "Nothing was requested.": "Rien n'a été demandé.",
+  "Not sent. PullBid Live must confirm bank payouts with its payment provider before withdrawals can go out. Your money is still in your balance and you can request it again once this is confirmed.": "Non envoyé. PullBid Live doit confirmer les virements bancaires auprès de son prestataire de paiement avant que les retraits puissent partir. Votre argent est toujours dans votre solde et vous pourrez le redemander une fois la confirmation faite.",
+  "Not sent. The order behind this request was refunded, so nothing left your balance.": "Non envoyé. La commande liée à cette demande a été remboursée ; rien n'a quitté votre solde.",
+  "Not sent. Nothing left your balance. You can request it again.": "Non envoyé. Rien n'a quitté votre solde. Vous pouvez le redemander.",
+  "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Cette application n'est pas encore liée à pullbidlive.com sur cet appareil ; la vérification par empreinte ou visage n'a donc pas pu démarrer. Mettez l'application à jour, puis réessayez. Votre mot de passe fonctionne toujours.",
+  "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Cet appareil n'a pas pu utiliser ici son empreinte, son visage ou son verrouillage d'écran. Vérifiez qu'il y en a un de configuré dans les réglages de l'appareil. Votre mot de passe fonctionne toujours.",
+  "Quick sign-in could not be set up on this device. Your password still works.": "La connexion rapide n'a pas pu être configurée sur cet appareil. Votre mot de passe fonctionne toujours."
 }
