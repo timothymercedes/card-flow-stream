@@ -17,6 +17,18 @@ async function readLedger(admin: Db): Promise<ShippingLedgerSummary> {
   // A partial sum is never shown as the total.
   return { available: true, lines: total, unassignedCents: complete ? unassignedCents(rows) : null, complete, since: SHIPPING_LEDGER_SINCE };
 }
+/** Shipping money from the permanent ledger only (real sales): what buyers paid, what postage cost, and what is still held. */
+export type ShippingLedgerTotals = { available: boolean; complete: boolean; collectedCents: number | null; postageCents: number | null; heldCents: number | null; since: string };
+export async function readShippingLedgerTotals(admin: Db): Promise<ShippingLedgerTotals> {
+  const none = { available: false, complete: false, collectedCents: null, postageCents: null, heldCents: null, since: SHIPPING_LEDGER_SINCE };
+  const r = await admin.from("shipping_ledger").select("kind,amount_cents", { count: "exact" }).eq("environment", "production").order("id", { ascending: true }).limit(LEDGER_LIMIT);
+  if (r.error) return none;
+  const rows = (r.data ?? []) as { kind: string; amount_cents: number }[];
+  // A partial sum is never shown as the total.
+  if ((typeof r.count === "number" ? r.count : rows.length) > rows.length) return { ...none, available: true };
+  const of = (kinds: string[]) => rows.filter((x) => kinds.includes(x.kind)).reduce((n, x) => n + x.amount_cents, 0);
+  return { available: true, complete: true, collectedCents: of(["buyer_paid"]) - of(["buyer_refund"]), postageCents: of(["postage_purchased", "carrier_adjustment"]) - of(["postage_refunded"]), heldCents: unassignedCents(rows), since: SHIPPING_LEDGER_SINCE };
+}
 const LIMIT = 1000;
 
 /** Null for anyone but the Owner. `userDb` is the caller's own client (role check); `admin` reads the orders. */

@@ -120,3 +120,16 @@ Settings were read in the build environment. The published site receives stored 
 - Preview: texts, push alerts and app emails are now refused from a preview on the real records (`previewOnLiveRecords`). Bell notices and other database writes from a preview are still possible because the preview shares the live database.
 - Demo and test records: 15 demo listings (none active, none searchable), 2 demo orders (cancelled, never charged, counted nowhere), 4 PB Bazaar test orders (separate collapsed list).
 - Founder program: enrollment, referrals, earnings, payouts, spins, buyer credit and seller bonus are all off; 3 Founders, 0 applications, 0 ledger rows, 0 withdrawals.
+
+## Addendum — Dec 30 2026, 19:16 UTC work order (finance, withdrawals, phone sign-in)
+
+Evidence (read-only, live database):
+- $3.74 withdrawal: request 0a663b96 created 19:01:00 UTC from the Owner's signed-in session (client request key present). Sender picked it up 19:15:07 UTC; Stripe refused with `cannot_create_connect_standard_payouts_through_api` (API payouts unused for months; platform must confirm in the Stripe Dashboard task). No payout ID, no money moved, request status `failed`, provider balance still 374 cents, destination bank ···· 4819. Not retried.
+- Shipping: shipping ledger (since Dec 19) holds buyer_paid 80 + 80 and postage_purchased 78 (PB-001083 prepaid letter) = 82 cents held. PB-001079 (80 cents, Dec 18, seller's own stamp) predates the ledger. The old overview figure $2.40 was 3 x $0.80 collected with no postage subtracted.
+- Tax: $2.29 collected = $0.66 (PB-001079/083/085, NY Erie, Stripe Tax, matched) + $1.63 (one live PB Bazaar order, paid Dec 25, cancelled, refund confirmed $20.29). Refunded $1.63, held $0.66, paid to states $0. "$10 sales with no tax" was PB-001000, never charged; now excluded.
+- Company: commission 10 + 16 + 8 = 34 cents; no company payouts.
+- Founder program: enrollment, referrals, earnings, payouts, spins, buyer credit, seller bonus all off; 3 Founders, 0 applications, 0 ledger rows.
+
+Changes: masked payout destination + confirmation before a withdrawal; withdrawal sent at request time by the same sender; authenticator code at most 15 minutes old for both bank-settings links (server-enforced), audit record + account notice; staff login link to sellers' payout dashboards closed; provider-wide block makes later withdrawals wait; plain failure reasons; Shipping Reserve withdrawals closed in screen and server; overview shipping tile from the ledger; Tax Center excludes never-charged orders; labelled company withdrawal form; phone quick sign-in detection and plain errors.
+
+Blocked on the Owner: confirm API payouts in Stripe Dashboard (email/task from Stripe); rebuild both phone apps and test on devices; decisions on Instant Payouts and on the PB-001079 stamp credit.

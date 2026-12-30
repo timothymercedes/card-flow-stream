@@ -37,6 +37,8 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
     await assertOwner(supabase, userId);
     const { since, until } = resolveRange(data);
 
+    const { supabaseAdmin: ledgerDb } = await import("@/integrations/supabase/client.server");
+    const shippingLedger = await (await import("./shippingFunds.server")).readShippingLedgerTotals(ledgerDb);
     const [revSummary, platformBalance, shipping, personal, taxSummary, shipRevenue] = await Promise.all([
       supabase.rpc("admin_revenue_summary" as any, { _since: since }),
       supabase.rpc("compute_platform_available" as any),
@@ -92,6 +94,7 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
       platform,
       salesTax,
       shippingRevenue,
+      shippingLedger,
       shipping: {
         chargedCents: Number(ship?.shipping_charged_cents ?? 0),
         labelCostCents: Number(ship?.label_cost_cents ?? 0),
