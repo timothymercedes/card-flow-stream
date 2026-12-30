@@ -94,10 +94,12 @@ export const sellerAddInsurance = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { userId } = context;
     const { data: order } = await supabaseAdmin
-      .from("orders").select("id, seller_id, amount, insurance_status, label_url").eq("id", data.orderId).single();
+      .from("orders").select("*").eq("id", data.orderId).single();
     if (!order) throw new Error("Order not found");
     if (order.seller_id !== userId) throw new Error("Only seller can add insurance");
-    if ((order as any).label_url) throw new Error("Cannot add insurance after label was purchased");
+    // A locked label's file address is no longer on the order, so the label and shipping stage decide, never the address alone.
+    const { hasShippingLabel, sellerLabelAccessProblem } = await import("./shippingStages");
+    if ((order as any).label_url || hasShippingLabel(order as any) || sellerLabelAccessProblem(order as any)) throw new Error("Cannot add insurance after label was purchased");
     if ((order as any).insurance_status === "active") throw new Error("Insurance already active");
 
     const coverage = data.coverageCents ?? Math.round(Number(order.amount) * 100);
