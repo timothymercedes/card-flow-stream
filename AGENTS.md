@@ -58,4 +58,3 @@
 - Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI/listings: src/lib/AGENTS.md
-- The real postage key is chosen only in easyPostKey and only for requests served by the published site; preview takes test payments, so real postage there would be bought with a test card.
