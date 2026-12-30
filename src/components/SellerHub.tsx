@@ -271,7 +271,8 @@ function KpiDrillModal({
               const amt = Number(o.amount || 0);
               const fee = o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : amt * COMM;
               const processing = Number(o.seller_processing_fee_cents || 0) / 100;
-              const net = o.seller_payout_amount != null ? Number(o.seller_payout_amount) : Math.max(0, amt - Number(o.shipping_amount || 0) - fee - processing);
+              // An order that was never paid, or was cancelled or refunded, earned nothing.
+              const net = !(orderIsRealizedSale(o) && orderWasPaid(o)) ? 0 : o.seller_payout_amount != null ? Number(o.seller_payout_amount) : Math.max(0, amt - Number(o.shipping_amount || 0) - fee - processing);
               const buyer = buyerMap[o.buyer_id];
               const completed = isCompleted(o);
               return (

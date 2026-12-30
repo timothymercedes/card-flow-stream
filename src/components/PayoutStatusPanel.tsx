@@ -30,7 +30,15 @@ function left(ms: number) {
 export function PayoutStatusPanel(props: {
   totalCents: number;
   pendingCents: number;
+  /** What can be withdrawn now: the one "available" figure, the same as the withdrawal button uses. */
   availableCents: number;
+  /** Released earnings before restrictions; shown only to explain a difference. */
+  releasedCents?: number;
+  lockedCents?: number;
+  inFlightCents?: number;
+  owedCents?: number;
+  /** Standing sales completed without a carrier delivery scan (letter envelopes). They are complete, not carrier-confirmed. */
+  untrackedCompleted?: number;
   onHoldCents: number;
   releasePct: number;
   /** The database gives every seller the whole order after delivery (the server's answer, never assumed). */
@@ -55,9 +63,23 @@ export function PayoutStatusPanel(props: {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat icon={<Wallet className="h-4 w-4" />} label={tx("Total earnings")} value={usd(props.totalCents)} />
         <Stat icon={<Hourglass className="h-4 w-4" />} label={tx("Pending")} value={usd(props.pendingCents)} />
-        <Stat icon={<TrendingUp className="h-4 w-4" />} label={tx("Available")} value={usd(props.availableCents)} accent />
+        <Stat icon={<TrendingUp className="h-4 w-4" />} label={tx("Available to withdraw")} value={usd(props.availableCents)} accent />
         <Stat icon={<Lock className="h-4 w-4" />} label={tx("On hold")} value={usd(props.onHoldCents)} />
       </div>
+
+      {(props.releasedCents ?? props.availableCents) > props.availableCents && (
+        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground" data-testid="payout-restrictions">
+          {tx("Released earnings: {{released}}.", { released: usd(props.releasedCents ?? 0) })}
+          {(props.lockedCents ?? 0) > 0 ? ` ${tx("Open refund lock: −{{amount}}.", { amount: usd(props.lockedCents ?? 0) })}` : ""}
+          {(props.inFlightCents ?? 0) > 0 ? ` ${tx("Withdrawal in progress: −{{amount}}.", { amount: usd(props.inFlightCents ?? 0) })}` : ""}
+          {(props.owedCents ?? 0) > 0 ? ` ${tx("Amount owed: −{{amount}}.", { amount: usd(props.owedCents ?? 0) })}` : ""}
+          {` ${tx("Available to withdraw: {{amount}}.", { amount: usd(props.availableCents) })}`}
+        </p>
+      )}
+      <p className="mt-3 text-[11px] text-muted-foreground" data-testid="payout-delivery-evidence">
+        {tx("Carrier-confirmed deliveries: {{count}}.", { count: props.deliveries })}
+        {(props.untrackedCompleted ?? 0) > 0 ? ` ${tx("Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.", { count: props.untrackedCompleted ?? 0 })}` : ""}
+      </p>
 
       <p className="mt-3 text-[11px] text-muted-foreground">
         {rule === "full" ? tx("The whole order becomes available {{hours}} hours after the carrier confirms delivery.", { hours: DELIVERY_RELEASE_HOURS })

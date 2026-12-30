@@ -3675,5 +3675,19 @@
   "Carrier tracking confirms delivery for this shipment.": "Le suivi du transporteur confirme la livraison de cet envoi.",
   "I received it": "Je l’ai reçu",
   "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "La vérification des adresses est indisponible pour le moment. Réessayez ; aucune adresse n’a été enregistrée et aucun paiement n’a été effectué.",
-  "Add a complete shipping address before continuing.": "Ajoutez une adresse de livraison complète avant de continuer."
+  "Add a complete shipping address before continuing.": "Ajoutez une adresse de livraison complète avant de continuer.",
+  "After holds and open locks": "Après retenues et blocages ouverts",
+  "Paid orders only · unpaid ones are counted, not added": "Commandes payées uniquement · les impayées sont comptées, pas additionnées",
+  "Card processing recorded on these sales that you did not pay: {{amount}}. It was paid by the buyer or by PullBid Live and is not taken from your earnings.": "Frais de carte enregistrés sur ces ventes que vous n'avez pas payés : {{amount}}. Ils ont été payés par l'acheteur ou par PullBid Live et ne sont pas déduits de vos revenus.",
+  "Item value of every order whose payment was taken, before fees and refunds. Shipping and sales tax are not included, and orders that were never paid are left out.": "Valeur des articles de chaque commande dont le paiement a été encaissé, avant frais et remboursements. Livraison et taxes non comprises ; les commandes jamais payées sont exclues.",
+  "What you can withdraw right now: released earnings minus open refund locks, withdrawals in progress and any amount owed.": "Ce que vous pouvez retirer maintenant : revenus libérés moins les blocages de remboursement ouverts, les retraits en cours et tout montant dû.",
+  "Orders cancelled before or after payment, kept for the record. The amount adds up only the orders whose payment had been taken; an order cancelled before payment never moved money.": "Commandes annulées avant ou après paiement, conservées pour archive. Le montant n'additionne que les commandes dont le paiement avait été encaissé ; une commande annulée avant paiement n'a jamais déplacé d'argent.",
+  "Released earnings: {{released}}.": "Revenus libérés : {{released}}.",
+  "Open refund lock: −{{amount}}.": "Blocage de remboursement ouvert : −{{amount}}.",
+  "Withdrawal in progress: −{{amount}}.": "Retrait en cours : −{{amount}}.",
+  "Amount owed: −{{amount}}.": "Montant dû : −{{amount}}.",
+  "Available to withdraw: {{amount}}.": "Disponible au retrait : {{amount}}.",
+  "Carrier-confirmed deliveries: {{count}}.": "Livraisons confirmées par le transporteur : {{count}}.",
+  "Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.": "Terminées sans suivi (enveloppe lettre) : {{count}}. Elles sont terminées mais non confirmées par le transporteur ; elles ne comptent donc pas pour les paliers de livraison.",
+  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Cet aperçu affiche un compte de versement de test distinct. Votre vrai compte de versement et sa vérification ne s'affichent que sur pullbidlive.com."
 }

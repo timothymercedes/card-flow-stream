@@ -28,3 +28,38 @@ describe("who is told that production testing is switched off", () => {
     expect(bothControlledTesters("", { buyerId: a, sellerId: b })).toBe(false);
   });
 });
+
+import { orderNeverCharged, orderWasPaid, sellerSalesSummary } from "@/lib/sellerOrderMoney";
+
+describe("an order marked paid that was never charged is not a sale", () => {
+  const neverCharged = { status: "cancelled", payment_status: "paid", paid_at: "2026-05-05T00:00:00Z", stripe_payment_intent_id: null, amount: 10, shipping_amount: 0 };
+  it("cancelled, marked paid, no payment reference and no refund: never charged", () => {
+    expect(orderNeverCharged(neverCharged)).toBe(true);
+    expect(orderWasPaid(neverCharged)).toBe(false);
+  });
+  it("a payment reference, a charge, a refund or a standing order keeps it a paid order", () => {
+    expect(orderWasPaid({ ...neverCharged, stripe_payment_intent_id: "pi_1" })).toBe(true);
+    expect(orderWasPaid({ ...neverCharged, stripe_charge_id: "ch_1" })).toBe(true);
+    expect(orderWasPaid({ ...neverCharged, refunded_amount: 10 })).toBe(true);
+    expect(orderWasPaid({ ...neverCharged, status: "delivered" })).toBe(true);
+  });
+  it("a screen that did not load the payment reference changes nothing", () => {
+    expect(orderWasPaid({ status: "cancelled", payment_status: "paid", paid_at: "2026-05-05T00:00:00Z" })).toBe(true);
+  });
+  it("gross sales leave it out and keep a genuinely refunded sale; shipping and unpaid processing are reported apart", () => {
+    const s = sellerSalesSummary([
+      neverCharged,
+      { status: "cancelled", payment_status: "refunded", stripe_payment_intent_id: "pi_2", amount: 32.99, shipping_amount: 0.99, refunded_amount: 33.98 },
+      { status: "delivered", payment_status: "paid", paid_at: "x", stripe_payment_intent_id: "pi_3", amount: 2.8, shipping_amount: 0.8, commission_amount: 0.1, seller_payout_amount: 1.9, seller_processing_fee_cents: 0, processing_fee_cents: 40 },
+      { status: "delivered", payment_status: "paid", paid_at: "x", stripe_payment_intent_id: "pi_4", amount: 2.8, shipping_amount: 0.8, commission_amount: 0.16, seller_payout_amount: 1.84, seller_processing_fee_cents: 0, processing_fee_cents: 40 },
+      { status: "pending", payment_status: "failed", stripe_payment_intent_id: null, amount: 2.8, shipping_amount: 0.8, commission_amount: 0.16, seller_payout_amount: 1.84 },
+    ]);
+    expect(s.grossPaid).toBe(36);
+    expect(s.refunds).toBe(32);
+    expect(s.netSales).toBe(4);
+    expect(s.fees).toBe(0.26);
+    expect(s.earnings).toBe(3.74);
+    expect(s.shippingCollected).toBe(1.6);
+    expect(s.processingNotCharged).toBe(0.8);
+  });
+});

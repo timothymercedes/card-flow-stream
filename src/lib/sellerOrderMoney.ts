@@ -46,23 +46,38 @@ export function orderIsRealizedSale(o: { status?: string | null; payment_status?
   return !NOT_PAID.has(String(o.payment_status ?? ""));
 }
 
+/**
+ * An order marked paid that was cancelled and has no payment reference, no charge and no refund: no money was ever taken
+ * (records written before card payments existed). It is kept in history and is never a sale, a fee or earnings.
+ * Applies only when the payment reference was loaded and is empty, so a screen that did not read it changes nothing.
+ */
+export function orderNeverCharged(o: { status?: string | null; payment_status?: string | null; stripe_payment_intent_id?: string | null; stripe_charge_id?: string | null; refunded_amount?: number | string | null }): boolean {
+  if (o.status !== "cancelled" || o.payment_status !== "paid") return false;
+  if (o.stripe_payment_intent_id !== null && o.stripe_payment_intent_id !== "") return false;
+  if (o.stripe_charge_id) return false;
+  return !(Number(o.refunded_amount ?? 0) > 0);
+}
+
 /** True once the buyer's payment was ever taken, including sales refunded afterwards. Used for gross paid sales and for history. */
-export function orderWasPaid(o: { payment_status?: string | null; paid_at?: string | null }): boolean {
+export function orderWasPaid(o: { status?: string | null; payment_status?: string | null; paid_at?: string | null; stripe_payment_intent_id?: string | null; stripe_charge_id?: string | null; refunded_amount?: number | string | null }): boolean {
+  if (orderNeverCharged(o)) return false;
   return !!o.paid_at || ["paid", "refunded", "partial_refund", "partially_refunded"].includes(String(o.payment_status ?? ""));
 }
 
-type SummaryOrder = OrderMoneyInput & { status?: string | null; payment_status?: string | null; paid_at?: string | null; refunded_amount?: number | string | null };
+type SummaryOrder = OrderMoneyInput & { status?: string | null; payment_status?: string | null; paid_at?: string | null; refunded_amount?: number | string | null; stripe_payment_intent_id?: string | null; stripe_charge_id?: string | null; processing_fee_cents?: number | null };
 /**
  * The seller's figures, each with one meaning:
  *  - grossPaid: item value of every order whose payment was taken, refunded ones included (history is never rewritten);
  *  - refunds: item value given back on those orders;
  *  - netSales: grossPaid minus refunds;
  *  - fees and earnings: commission plus seller-paid processing, and what the seller keeps, on sales that still stand;
- *  - pending: earnings on standing sales not delivered yet.
+ *  - pending: earnings on standing sales not delivered yet;
+ *  - shippingCollected: shipping the buyers paid on standing sales (never part of gross sales or commission);
+ *  - processingNotCharged: recorded card processing on standing sales that the seller did not pay (the buyer or PullBid Live did).
  * Orders never paid (waiting, failed, expired, cancelled before payment) are in none of them.
  */
 export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate = 0.05) {
-  let grossPaid = 0, refunds = 0, fees = 0, earnings = 0, pending = 0;
+  let grossPaid = 0, refunds = 0, fees = 0, earnings = 0, pending = 0, shippingCollected = 0, processingNotCharged = 0;
   for (const o of orders) {
     if (!orderWasPaid(o)) continue;
     const m = sellerOrderMoney(o, defaultRate);
@@ -72,8 +87,10 @@ export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate 
     if (!orderIsRealizedSale(o)) continue;
     fees += cents(m.commission) + cents(m.processing);
     earnings += cents(m.net);
+    shippingCollected += cents(m.shipping);
+    processingNotCharged += Math.max(0, Number(o.processing_fee_cents ?? 0) - cents(m.processing));
     if (o.status !== "delivered") pending += cents(m.net);
   }
   const d = (c: number) => c / 100;
-  return { grossPaid: d(grossPaid), refunds: d(refunds), netSales: d(grossPaid - refunds), fees: d(fees), earnings: d(earnings), pending: d(pending) };
+  return { grossPaid: d(grossPaid), refunds: d(refunds), netSales: d(grossPaid - refunds), fees: d(fees), earnings: d(earnings), pending: d(pending), shippingCollected: d(shippingCollected), processingNotCharged: d(processingNotCharged) };
 }

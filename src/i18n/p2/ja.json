@@ -3667,5 +3667,19 @@
   "Carrier tracking confirms delivery for this shipment.": "配送業者の追跡情報により、この荷物の配達が確認されています。",
   "I received it": "受け取りました",
   "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "現在、住所を確認できません。再度お試しください。住所は保存されておらず、支払いも行われていません。",
-  "Add a complete shipping address before continuing.": "続行する前に完全な配送先住所を追加してください。"
+  "Add a complete shipping address before continuing.": "続行する前に完全な配送先住所を追加してください。",
+  "After holds and open locks": "保留と未解除のロックを差し引いた額",
+  "Paid orders only · unpaid ones are counted, not added": "支払い済みの注文のみ · 未払いは件数のみで合計に含みません",
+  "Card processing recorded on these sales that you did not pay: {{amount}}. It was paid by the buyer or by PullBid Live and is not taken from your earnings.": "これらの販売で記録されたカード処理手数料のうち、あなたが負担していない額: {{amount}}。購入者または PullBid Live が支払っており、あなたの収益からは差し引かれません。",
+  "Item value of every order whose payment was taken, before fees and refunds. Shipping and sales tax are not included, and orders that were never paid are left out.": "支払いが完了したすべての注文の商品金額（手数料・返金控除前）。送料と消費税は含まず、一度も支払われなかった注文は除外されます。",
+  "What you can withdraw right now: released earnings minus open refund locks, withdrawals in progress and any amount owed.": "現在出金できる額: 解放済みの収益から、未解除の返金ロック、処理中の出金、未払い額を差し引いたものです。",
+  "Orders cancelled before or after payment, kept for the record. The amount adds up only the orders whose payment had been taken; an order cancelled before payment never moved money.": "支払いの前後にキャンセルされた注文の記録です。金額は支払いが完了していた注文のみを合計します。支払い前にキャンセルされた注文ではお金は動いていません。",
+  "Released earnings: {{released}}.": "解放済みの収益: {{released}}。",
+  "Open refund lock: −{{amount}}.": "未解除の返金ロック: −{{amount}}。",
+  "Withdrawal in progress: −{{amount}}.": "処理中の出金: −{{amount}}。",
+  "Amount owed: −{{amount}}.": "未払い額: −{{amount}}。",
+  "Available to withdraw: {{amount}}.": "出金可能額: {{amount}}。",
+  "Carrier-confirmed deliveries: {{count}}.": "配送業者が確認した配達: {{count}}。",
+  "Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.": "追跡なしで完了（封書）: {{count}}。完了していますが配送業者の確認ではないため、配達実績の節目には数えません。",
+  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "このプレビューには別のテスト用入金口座が表示されています。実際の入金口座とその確認状況は pullbidlive.com でのみ表示されます。"
 }

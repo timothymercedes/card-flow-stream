@@ -32,6 +32,9 @@ type Order = {
   amount: number;
   shipping_amount?: number | null;
   seller_payout_amount?: number | null;
+  stripe_payment_intent_id?: string | null;
+  stripe_charge_id?: string | null;
+  paid_at?: string | null;
   buyer_id: string;
   seller_id: string;
   status: string;
@@ -137,7 +140,8 @@ function isArchivedOrder(o: Pick<Order, "status" | "payment_status">) {
     || o.payment_status === "cancelled"
     || o.payment_status === "refunded"
     // Unpaid, processing or failed payments are never sales or earnings.
-    || !orderIsRealizedSale(o);
+    || !orderIsRealizedSale(o)
+    || !orderWasPaid(o);
 }
 
 function computeBreakdown(o: Order, recoveryByRef: Map<string, number>) {
@@ -147,6 +151,10 @@ function computeBreakdown(o: Order, recoveryByRef: Map<string, number>) {
   const promo = (o.promo_cents ?? 0) / 100;
   const refund = Number(o.refunded_amount ?? 0);
   const recovery = (recoveryByRef.get(o.id) ?? 0) / 100;
+  // An order that was never paid, or no longer stands, earned nothing: its figures are the record of the order, not money.
+  if (!orderIsRealizedSale(o) || !orderWasPaid(o)) {
+    return { gross, platformFee: 0, processingFee: 0, shipping, promo: 0, refund, recovery: 0, totalDeductions: 0, net: 0, gapCents: 0 };
+  }
   const totalDeductions = platformFee + processingFee + shipping + promo + refund + recovery;
   const net = Math.max(0, money.net - refund - recovery);
   return { gross, platformFee, processingFee, shipping, promo, refund, recovery, totalDeductions, net, gapCents };
@@ -309,7 +317,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     const pending = serverPayable ? serverPayable.pending_cents / 100 : 0;
     const locked = serverPayable ? serverPayable.on_hold_cents / 100 : 0;
     return { gross, platformFee, processingFee, shipping, promo, refund, recovery, net,
-             available, pending, locked, owed, processingPayout };
+             available, pending, locked, owed, processingPayout, processingNotCharged: sales.processingNotCharged };
   }, [breakdowns, orders, hold, processingPayoutCents, serverPayable]);
 
   // ----- Build category buckets -----
@@ -317,6 +325,8 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     const all = [...activeOrders, ...archivedOrders];
     const refundsList = all.filter((o) => Number(o.refunded_amount || 0) > 0 || o.payment_status === "refunded");
     const cancelsList = all.filter((o) => o.status === "cancelled" || o.payment_status === "cancelled");
+    // Only cancelled orders whose payment was taken carry money; the others are counted, never added up.
+    const paidCancels = cancelsList.filter(orderWasPaid);
     const awaitingList = all.filter((o) => o.payment_status === "awaiting_payment");
     const disputesList = all.filter((o) => {
       const lc = getLifecycle(o);
@@ -329,7 +339,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
       pending_payout: { orders: [], value: totals.processingPayout },
       awaiting_payment: { orders: awaitingList, value: awaitingList.reduce((s, o) => s + Number(o.amount || 0), 0) },
       refunds: { orders: refundsList, value: refundsList.reduce((s, o) => s + Number(o.refunded_amount || 0), 0) },
-      cancellations: { orders: cancelsList, value: cancelsList.reduce((s, o) => s + Number(o.amount || 0), 0) },
+      cancellations: { orders: cancelsList, value: paidCancels.reduce((s, o) => s + Number(o.amount || 0), 0) },
       disputes: { orders: disputesList, value: disputesList.reduce((s, o) => s + Number(o.amount || 0), 0) },
       reserve: { orders: [], value: totals.locked },
     } as Record<CategoryKey, { orders: Order[]; value: number }>;
@@ -421,7 +431,12 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
         <PayoutStatusPanel
           totalCents={serverPayable.total_earnings_cents}
           pendingCents={serverPayable.pending_cents}
-          availableCents={serverPayable.available_cents}
+          availableCents={serverPayable.payable_cents}
+          releasedCents={serverPayable.available_cents}
+          lockedCents={serverPayable.locked_cents}
+          inFlightCents={serverPayable.in_flight_cents}
+          owedCents={serverPayable.owed_cents}
+          untrackedCompleted={orders.filter((o) => o.status === "delivered" && orderIsRealizedSale(o) && !(o as { carrier_delivered_at?: string | null }).carrier_delivered_at).length}
           onHoldCents={serverPayable.on_hold_cents}
           releasePct={serverPayable.instant_pct}
           fullRelease={serverPayable.full_release === true}
@@ -471,11 +486,11 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
               hint={tx("Before fees & refunds")} icon={<DollarSign className="h-4 w-4" />} onClick={setDrillCategory} />
             <CategoryCard k="net" label={tx("Net Earnings")} value={fmt(totals.net)} count={buckets.net.orders.length}
               hint={tx("After fees & refunds")} icon={<TrendingUp className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
-            <CategoryCard k="available" label={tx("Available Balance")} value={inspection || !serverPayable ? "—" : fmt(totals.available)}
-              hint={tx("Ready to withdraw")} icon={<Wallet className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
+            <CategoryCard k="available" label={tx("Available to withdraw")} value={inspection || !serverPayable ? "—" : fmt(totals.available)}
+              hint={tx("After holds and open locks")} icon={<Wallet className="h-4 w-4" />} accent="primary" onClick={setDrillCategory} />
             <CategoryCard k="pending_payout" label={tx("Pending Payouts")} value={inspection ? "—" : fmt(totals.processingPayout)}
               hint={tx("In-flight transfers")} icon={<ArrowDownToLine className="h-4 w-4" />} onClick={setDrillCategory} />
-            <CategoryCard k="reserve" label={tx("Held Reserve")} value={inspection || !serverPayable ? "—" : fmt(totals.locked)}
+            <CategoryCard k="reserve" label={tx("On hold")} value={inspection || !serverPayable ? "—" : fmt(totals.locked)}
               hint={tx("Pending delivery / disputes")} icon={<Lock className="h-4 w-4" />} onClick={setDrillCategory} />
             <CategoryCard k="awaiting_payment" label={tx("Awaiting Payment")} value={fmt(buckets.awaiting_payment.value)}
               count={buckets.awaiting_payment.orders.length} hint={tx("Buyer hasn't paid yet")} icon={<Hourglass className="h-4 w-4" />}
@@ -483,7 +498,7 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
             <CategoryCard k="refunds" label={tx("Refunds")} value={fmt(buckets.refunds.value)} count={buckets.refunds.orders.length}
               hint={tx("Total refunded amount")} icon={<RotateCcw className="h-4 w-4" />} tone="amber" onClick={setDrillCategory} />
             <CategoryCard k="cancellations" label={tx("Cancellations")} value={fmt(buckets.cancellations.value)}
-              count={buckets.cancellations.orders.length} hint={tx("Order value cancelled")} icon={<XCircle className="h-4 w-4" />}
+              count={buckets.cancellations.orders.length} hint={tx("Paid orders only · unpaid ones are counted, not added")} icon={<XCircle className="h-4 w-4" />}
               tone="destructive" onClick={setDrillCategory} />
             <CategoryCard k="disputes" label={tx("Chargebacks / Disputes")} value={fmt(buckets.disputes.value)}
               count={buckets.disputes.orders.length} hint={tx("Under review")} icon={<ShieldAlert className="h-4 w-4" />}
@@ -500,6 +515,11 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
             <Row label={tx("Refunds")} value={`−${fmt(totals.refund)}`} negative />
             <Row label={tx("Negative balance recovery")} value={`−${fmt(totals.recovery)}`} negative />
             <Row label={tx("Net earnings")} value={fmt(totals.net)} primary />
+            {totals.processingNotCharged > 0 && (
+              <p className="px-1 text-[11px] text-muted-foreground" data-testid="processing-not-charged">
+                {tx("Card processing recorded on these sales that you did not pay: {{amount}}. It was paid by the buyer or by PullBid Live and is not taken from your earnings.", { amount: fmt(totals.processingNotCharged) })}
+              </p>
+            )}
             <p className="px-1 pt-1 text-[11px] text-muted-foreground">
               {tx("Processing uses each order's recorded fee whenever available; it is not re-estimated for this dashboard. Release still depends on genuine delivery, the four-hour hold, trust-tier share, reserves and open claims. Orders move to")} <strong>{tx("Completed")}</strong> {tx("after the")} {COMPLETION_WINDOW_DAYS}{tx("-day refund window closes and no active claims remain.")}
             </p>
@@ -656,21 +676,21 @@ type CategoryKey = "gross" | "net" | "available" | "pending_payout" | "reserve"
   | "awaiting_payment" | "refunds" | "cancellations" | "disputes";
 
 const CATEGORY_LABELS: Record<CategoryKey, string> = {
-  gross: "Gross Sales", net: "Net Earnings", available: "Available Balance",
-  pending_payout: "Pending Payouts", reserve: "Held Reserve",
+  gross: "Gross Sales", net: "Net Earnings", available: "Available to withdraw",
+  pending_payout: "Pending Payouts", reserve: "On hold",
   awaiting_payment: "Awaiting Payment", refunds: "Refunds",
   cancellations: "Cancellations", disputes: "Chargebacks / Disputes",
 };
 
 const CATEGORY_EXPLAINER: Record<CategoryKey, string> = {
-  gross: "Total raw order volume before any deductions.",
+  gross: "Item value of every order whose payment was taken, before fees and refunds. Shipping and sales tax are not included, and orders that were never paid are left out.",
   net: "What you actually keep after platform commission, processing fees, shipping, refunds and adjustments.",
-  available: "Funds you can withdraw right now. Updated after delivery confirmation and trust-tier release.",
+  available: "What you can withdraw right now: released earnings minus open refund locks, withdrawals in progress and any amount owed.",
   pending_payout: "Funds currently being transferred to your bank. Returns to Available if the transfer fails.",
   reserve: "Funds held back for orders with open disputes, refunds, or unconfirmed delivery. Released as each issue clears.",
   awaiting_payment: "Buyer hasn't completed checkout yet. No money has moved.",
   refunds: "Total amount refunded to buyers across all orders. Shown for record-keeping.",
-  cancellations: "Orders that were cancelled before or after payment. Kept here forever for the record.",
+  cancellations: "Orders cancelled before or after payment, kept for the record. The amount adds up only the orders whose payment had been taken; an order cancelled before payment never moved money.",
   disputes: "Orders currently under chargeback, dispute, or admin review. Funds are reserved until resolved.",
 };
 

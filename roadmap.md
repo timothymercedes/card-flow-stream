@@ -1,3 +1,10 @@
+# Full financial repair and production finalization — Dec 30 2026
+Report: docs/development/production-readiness-2026-12-30.md.
+- [x] Shared seller figures: never-charged orders left out, no earnings on cancelled/refunded/unpaid orders, one "Available to withdraw", processing and delivery evidence shown apart. 30 focused tests; not published; not viewed signed in.
+- [x] Switch and environment audit, read-only ledger reconciliation, readiness report.
+- [ ] Owner approval: publish; apply payout-lock-release and label-file-lock; open withdrawal sending to every seller; PB-001000 record correction; four PB Bazaar test orders; stored test and Shippo keys; retire old reconciliation jobs and apply job history.
+- [ ] Not verified: native apps, real purchase to bank payout, Stripe notice subscriptions, signed-in and staff-code screens.
+
 # Address verification and easier seller postage — Dec 28 2026
 - [x] Strict US address save in profile/settings and shared pre-payment verification; no save-anyway bypass.
 - [x] Shipping addresses near the top of Settings; address change inline in cart.

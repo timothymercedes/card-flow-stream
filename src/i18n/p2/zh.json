@@ -4033,5 +4033,19 @@
   "Carrier tracking confirms delivery for this shipment.": "承运商的物流信息确认此包裹已送达。",
   "I received it": "我已收到",
   "Address verification is unavailable right now. Try again; no address was saved and no payment was taken.": "地址验证暂时不可用。请重试；地址未保存，也未扣款。",
-  "Add a complete shipping address before continuing.": "请先添加完整的收货地址，然后继续。"
+  "Add a complete shipping address before continuing.": "请先添加完整的收货地址，然后继续。",
+  "After holds and open locks": "扣除冻结和未解除锁定后",
+  "Paid orders only · unpaid ones are counted, not added": "仅含已付款订单 · 未付款订单只计数，不计入金额",
+  "Card processing recorded on these sales that you did not pay: {{amount}}. It was paid by the buyer or by PullBid Live and is not taken from your earnings.": "这些销售中记录的、并非由您支付的刷卡手续费：{{amount}}。该费用由买家或 PullBid Live 支付，不会从您的收益中扣除。",
+  "Item value of every order whose payment was taken, before fees and refunds. Shipping and sales tax are not included, and orders that were never paid are left out.": "所有已收款订单的商品金额（扣除费用和退款之前）。不含运费和销售税，从未付款的订单不计入。",
+  "What you can withdraw right now: released earnings minus open refund locks, withdrawals in progress and any amount owed.": "您现在可提现的金额：已释放收益减去未解除的退款锁定、处理中的提现和任何欠款。",
+  "Orders cancelled before or after payment, kept for the record. The amount adds up only the orders whose payment had been taken; an order cancelled before payment never moved money.": "付款前后取消的订单，留作记录。金额仅合计已收款的订单；付款前取消的订单从未发生资金变动。",
+  "Released earnings: {{released}}.": "已释放收益：{{released}}。",
+  "Open refund lock: −{{amount}}.": "未解除的退款锁定：−{{amount}}。",
+  "Withdrawal in progress: −{{amount}}.": "处理中的提现：−{{amount}}。",
+  "Amount owed: −{{amount}}.": "欠款：−{{amount}}。",
+  "Available to withdraw: {{amount}}.": "可提现：{{amount}}。",
+  "Carrier-confirmed deliveries: {{count}}.": "承运商确认的送达：{{count}}。",
+  "Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.": "无追踪完成（信封）：{{count}}。这些订单已完成但未经承运商确认，因此不计入送达里程碑。",
+  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "此预览显示的是单独的测试收款账户。您的真实收款账户及其验证状态仅在 pullbidlive.com 上显示。"
 }
