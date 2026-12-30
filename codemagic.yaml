@@ -194,8 +194,20 @@ workflows:
       - name: Increment build number
         script: |
           cd ios/App
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
-          agvtool new-version -all $(($LATEST + 1))
+          # A failed lookup must stop the build: carrying on with build number 1 produced a file Apple refuses as
+          # already used. No output with a successful lookup means no TestFlight build exists yet, so start at 1.
+          if ! LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID"); then
+            echo "FATAL: could not read the latest TestFlight build number, so no unique build number can be chosen." >&2
+            exit 1
+          fi
+          LATEST="$(printf '%s' "$LATEST" | tr -d '[:space:]')"
+          LATEST="${LATEST:-0}"
+          case "$LATEST" in
+            *[!0-9]*) echo "FATAL: latest TestFlight build number is not a whole number: '$LATEST'" >&2; exit 1 ;;
+          esac
+          NEXT=$((LATEST + 1))
+          agvtool new-version -all "$NEXT"
+          echo "iOS build number set to $NEXT (latest on TestFlight: $LATEST)"
       - name: Set up code signing (App Store Connect API key)
         script: |
           echo "Using PullBid Live auto-signing config v8: matching any App Store profile for $BUNDLE_ID"

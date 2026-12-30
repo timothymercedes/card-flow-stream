@@ -160,3 +160,12 @@ describe("Android version code", () => {
     expect(android).toContain("- keystore_credentials");
   });
 });
+
+describe("iPhone build number", () => {
+  it("stops the build when the latest TestFlight number cannot be read", () => {
+    const yaml = readFileSync(join(root, "codemagic.yaml"), "utf8");
+    const ios = yaml.slice(yaml.indexOf("ios-testflight:"), yaml.indexOf("android-internal:"));
+    expect(ios).not.toMatch(/get-latest-testflight-build-number[^\n]*\|\| echo 0/);
+    expect(ios).toContain("could not read the latest TestFlight build number");
+  });
+});
