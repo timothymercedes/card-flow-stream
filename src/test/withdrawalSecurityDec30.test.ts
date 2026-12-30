@@ -4,6 +4,7 @@ import { twoStepFresh, claimsOfToken, TWO_STEP_FRESH_SECONDS } from "@/lib/twoSt
 import { describePayoutDestination, payoutDestinationLabel } from "@/lib/payoutDestination";
 import { isPlatformPayoutBlock, withdrawalFailureText, PLATFORM_PAYOUT_BLOCK } from "@/lib/withdrawalExecution";
 import { sendWithdrawal } from "@/lib/withdrawalSender.server";
+import { paymentWasTaken, readTaxSales } from "@/lib/tax/taxCenterRead.server";
 import { requestShippingReserveWithdrawal, setShippingReserveWithdrawals, RESERVE_NOT_WITHDRAWABLE } from "@/lib/shippingReserve.server";
 
 const now = 1_800_000_000;
@@ -99,5 +100,23 @@ describe("the Shipping Reserve is protected", () => {
     expect(ui).not.toContain("Request withdrawal");
     expect(ui).not.toContain("Allow Shipping Reserve withdrawals");
     expect(ui).not.toContain("Available for Owner withdrawal");
+  });
+});
+
+describe("the Tax Center counts only sales where a payment was taken", () => {
+  it("leaves out an order that has a paid time but no payment behind it", async () => {
+    expect(paymentWasTaken({ stripe_payment_intent_id: null, stripe_charge_id: null, refunded_amount: null })).toBe(false);
+    expect(paymentWasTaken({ stripe_payment_intent_id: "pi_1" })).toBe(true);
+    expect(paymentWasTaken({ refunded_amount: "33.98" })).toBe(true);
+    const rows: Record<string, unknown[]> = {
+      orders: [
+        { id: "never", amount: 10, tax_cents: 0, refunded_tax_cents: 0, paid_at: "2026-05-05T18:28:54Z", stripe_payment_intent_id: null, stripe_charge_id: null, refunded_amount: null },
+        { id: "real", amount: 2.8, tax_cents: 25, refunded_tax_cents: 0, tax_state: "NY", tax_provider: "stripe_tax", paid_at: "2026-12-18T21:45:34Z", stripe_payment_intent_id: "pi_real", stripe_charge_id: null, refunded_amount: null },
+      ], bazaar_orders: [], pickup_checkouts: [],
+    };
+    const db = { from: (t: string) => { const q: any = { select: () => q, not: () => q, gte: () => q, lt: () => q, order: () => q, range: async () => ({ data: rows[t] ?? [], error: null }) }; return q; } };
+    const read = await readTaxSales(db, "2024-01-01T00:00:00Z", "2101-01-01T00:00:00Z");
+    expect(read.sales.map((s) => s.saleCents)).toEqual([280]);
+    expect(read.sales.reduce((n, s) => n + s.taxCents, 0)).toBe(25);
   });
 });
