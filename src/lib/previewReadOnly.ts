@@ -18,8 +18,8 @@ export function previewIsViewOnly(development: boolean, hostname: string | null,
 }
 
 const ROLE = /^(admin|owner|seller|buyer|staff|my|member|host|viewer|public)(?=[A-Z])/;
-const READS = /^(get|list|read|load|search|quote|estimate|preview|check|identify|count|find|fetch|lookup|is|has|can|verify|recheck|inspect|describe|suggest|export|download)(?![a-z])/;
-const NOT_READS = /^(getOrCreate|getOrStart|checkout|checkIn|checkAnd)/;
+const READS = /^(get|list|read|load|search|quote|estimate|preview|check|identify|count|find|fetch|lookup|is|has|can|verify|inspect|describe|suggest|export|download)(?![a-z])/;
+const NOT_READS = /^(getOrCreate|getOrStart|checkout|checkIn|checkAnd|checkWithdrawal)/;
 /** Reads and sign-in steps whose names do not start with a reading word. Kept short and reviewed by the test. */
 const ALSO_ALLOWED = new Set([
   "signInWithIdentifier", "startPasskeyLogin", "finishPasskeyLogin", "signPublicBazaarMedia", "authorizePrivateFlexPlayback", "managementSearchFn",
@@ -42,7 +42,7 @@ export function previewWriteProblem(url: string, method: string, backendUrl: str
   if (!backendUrl || m === "GET" || m === "HEAD" || m === "OPTIONS") return null;
   let path: string;
   try { const u = new URL(url), b = new URL(backendUrl); if (u.host !== b.host) return null; path = u.pathname; } catch { return null; }
-  if (path.startsWith("/auth/v1/")) return path.startsWith("/auth/v1/signup") ? PREVIEW_READ_ONLY_MESSAGE : null; // signing in is allowed; new accounts are real
+  if (path.startsWith("/auth/v1/")) return path.startsWith("/auth/v1/signup") || path === "/auth/v1/user" ? PREVIEW_READ_ONLY_MESSAGE : null; // signing in is allowed; new accounts are real
   if (path.startsWith("/rest/v1/rpc/")) return isReadRpc(path.slice("/rest/v1/rpc/".length)) ? null : PREVIEW_READ_ONLY_MESSAGE;
   if (path.startsWith("/rest/v1/")) return PREVIEW_READ_ONLY_MESSAGE;
   if (path.startsWith("/storage/v1/")) return /^\/storage\/v1\/object\/(sign|list|info)\b/.test(path) ? null : PREVIEW_READ_ONLY_MESSAGE;
