@@ -12,6 +12,7 @@ export const recordSessionSignalFn = createServerFn({ method: "POST" })
     const { recordSessionSignal } = await import("./accountSecurity.server");
     const { requestNetworkAddress } = await import("./loginAlert");
     const cf = (getRequest() as any)?.cf ?? {};
+    const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : null);
     const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
     try {
       return await recordSessionSignal({
@@ -20,8 +21,10 @@ export const recordSessionSignalFn = createServerFn({ method: "POST" })
         ip: requestNetworkAddress(getRequestHeader("cf-connecting-ip"), getRequestIP({ xForwardedFor: true })),
         userAgent: getRequestHeader("user-agent") ?? null,
         country: (cf.country ?? getRequestHeader("cf-ipcountry") ?? null) as string | null,
-        lat: num(cf.latitude),
-        lon: num(cf.longitude),
+        lat: num(cf.latitude ?? getRequestHeader("cf-iplatitude")),
+        lon: num(cf.longitude ?? getRequestHeader("cf-iplongitude")),
+        region: text(cf.regionCode ?? cf.region ?? getRequestHeader("cf-region-code") ?? getRequestHeader("cf-region")),
+        city: text(cf.city ?? getRequestHeader("cf-ipcity")),
       });
     } catch (e) {
       console.error("session signal failed", (e as Error)?.message);

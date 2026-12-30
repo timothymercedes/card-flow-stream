@@ -2164,3 +2164,11 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [x] Audited staff release of settled payout locks prepared and rehearsed (release-candidates/payout-lock-release, 27 checks + switch-off; live preflight ok)
 - [ ] Waits on Owner approval: apply payout-lock-release/apply.sql, then publish; the lock on the Owner's own sale PB-001002 must be released by another Admin
 - [x] Delivered-order returns: Owner approved live release Dec 30. Applied 0300_order_returns and 0301_order_return_escalation; enabled ORDER_RETURNS_RELEASED for the public site only. Forty isolated database checks and switch-off/restore passed; 4,865 app tests passed, nine skipped. Repeat delivery preserves refund totals; failed completion remains in recovery; seller-decline escalation keeps decision history. Compatible web publication requested in this release; no automated real refund or postage purchase. Physical return shipment and protected staff decisions remain unverified.
+
+## Fraud & Security correction (Dec 30 2026)
+- [x] Review buttons: cause found (note under 10 characters with no hint; "Mark all" disabled whenever the list was partial, and it always was past 1,000 alerts). Rebuilt with exact server totals, paging and audited reviews; 23-check isolated end-to-end run as Owner and Admin (scripts/security-alerts-isolated/run.sh).
+- [x] Risk-based sign-in assessment (signInRisk.ts): single signals are recorded closed; investigations need two or more signals.
+- [ ] Publish, then the Owner confirms on the live site with their staff code (the screen cannot be opened without it).
+- [ ] City/state and distance signals: the live site records country only (0 of 1,302 sign-in records carry a position). Waits on the hosting passing approximate location; until then distance-based signals stay silent.
+- [ ] Purchase-time checks (at checkout rather than at sign-in) and enforced extra verification: need an Owner decision, since they touch payments.
+- [ ] 1,115 older routine alerts and 3 new-country alerts on the live site: left untouched for the Owner's own audited review.

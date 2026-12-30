@@ -8,6 +8,12 @@ export const LOGIN_ALERT_LINK = "/settings?section=sessions";
 export const RECOGNISED_EVENT = "recognised_browser";
 export const RECOGNISED_NOTE = "Recognised automatically: the same kind of browser on a network this account already signed in from. No alert was sent.";
 
+/** Recorded (already closed) for a device not seen before when nothing else about the sign-in is unusual. */
+export const ROUTINE_DEVICE_NOTE = "Routine: a device not seen before with no other risk signal. The member was told; no staff review is needed.";
+/** Recorded (already closed) when a device the account already uses appears somewhere new. */
+export const LOCATION_EVENT = "known_device_new_location";
+export const LOCATION_NOTE = "A device this account already uses signed in from a new place. Recorded as travel or a network change; no alert was sent.";
+
 /** What the member reads. The country is named only when it is new for the account; no address or device details. */
 export function loginAlertBody(newCountry: boolean, country: string | null): string {
   const where = newCountry && country ? ` in a new country (${country})` : "";

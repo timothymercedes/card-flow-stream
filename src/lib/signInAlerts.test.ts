@@ -68,3 +68,30 @@ describe("routine sign-in alerts and promotion review stay apart", () => {
     expect(isSignInEvent("duplicate_promotion_attempt")).toBe(false);
   });
 });
+
+import { openTotals, reviewNoteProblem, summariseAccounts, type AlertRow, type SummaryFilter } from "./signInAlerts";
+describe("server-side security alert totals", () => {
+  const row = (id: string, user: string, event: string, risk: string, status = "open", at = "2026-12-10T00:00:00Z"): AlertRow => ({ id, user_id: user, event, risk_level: risk, status, created_at: at });
+  const rows = [row("1", "a", "new_device", "low"), row("2", "a", "new_device", "low"), row("3", "a", "new_device_new_country", "medium"), row("4", "a", "recognised_browser", "low", "resolved"),
+    row("5", "b", "new_device", "low"), row("6", "c", "new_device", "low", "resolved"), row("7", "c", "recognised_browser", "low", "resolved")];
+  const f: SummaryFilter = { status: "open", kind: "all", severity: "all", sinceDays: 0, accountIds: null };
+  it("counts only unresolved alerts under Needs review and leaves out fully reviewed accounts", () => {
+    const list = summariseAccounts(rows, f);
+    expect(list.map((a) => a.userId)).toEqual(["a", "b"]);
+    expect(list[0]).toMatchObject({ openInvestigation: 1, openRoutine: 2, reviewed: 0, highest: "medium", kinds: { new_device: 2, new_device_new_country: 1 } });
+  });
+  it("keeps routine device alerts apart from investigations", () => {
+    expect(summariseAccounts(rows, { ...f, kind: "investigation" }).map((a) => a.userId)).toEqual(["a"]);
+    expect(summariseAccounts(rows, { ...f, kind: "investigation" })[0]!.kinds).toEqual({ new_device_new_country: 1 });
+    expect(summariseAccounts(rows, { ...f, kind: "routine" }).map((a) => a.userId).sort()).toEqual(["a", "b"]);
+    expect(summariseAccounts(rows, { ...f, status: "resolved" }).map((a) => a.userId).sort()).toEqual(["a", "c"]);
+  });
+  it("totals every open alert once", () => {
+    expect(openTotals(rows)).toEqual({ open: 4, openRoutine: 3, openInvestigation: 1, investigationAccounts: 1, routineAccounts: 2 });
+  });
+  it("says why a review cannot be saved instead of leaving a dead button", () => {
+    expect(reviewNoteProblem("resolved")).toBe("Add 2 more characters to what you checked.");
+    expect(reviewNoteProblem("")).toMatch(/at least 10 characters/);
+    expect(reviewNoteProblem("checked my own devices")).toBeNull();
+  });
+});

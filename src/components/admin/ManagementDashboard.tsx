@@ -4,7 +4,6 @@ import { useServerFn } from '@tanstack/react-start';
 import { supabase } from '@/integrations/supabase/client';
 import { getOwnerFinanceOverviewFn } from '@/lib/owner-finance.functions';
 import { getOwnerTimesheets } from '@/lib/staffTimesheet.functions';
-import { getSecurityAlertsFn } from '@/lib/trustSafety.functions';
 import { staffTier } from '@/lib/staffPortal';
 import { MGMT_DEPARTMENTS, toolVisible, visibleTools, type MgmtTool } from '@/lib/managementCenter';
 import { useMgmtShortcuts } from './useMgmtShortcuts';
@@ -80,9 +79,6 @@ export function ManagementDashboard({ roles, openReports, openSupport, openDispu
       return { appeals, assigned, unassigned, urgent: urgentCases == null || urgentTickets == null ? null : urgentCases + urgentTickets };
     },
   });
-  // Security alerts are readable only through the staff-checked server read, so the same grouped list feeds this figure.
-  const loadAlerts = useServerFn(getSecurityAlertsFn);
-  const alerts = useQuery({ queryKey: ['security-alerts'], enabled: lead, staleTime: 30_000, retry: false, queryFn: () => loadAlerts() });
   const loadShifts = useServerFn(getOwnerTimesheets);
   const working = useQuery({
     queryKey: ['mgmt-dashboard-working'], enabled: owner, staleTime: 60_000, retry: false,

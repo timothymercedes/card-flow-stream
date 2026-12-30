@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { isRoutineSignInAlert, sessionForEvent, groupAlerts, type SecurityEvent } from "./signInAlerts";
+import { ALERT_PAGE_SIZE, openTotals, sessionForEvent, summariseAccounts, type AlertKind, type AlertRow, type SecurityEvent } from "./signInAlerts";
 import { riskScore, SIGNAL_WEIGHTS, type RiskSignal, type RiskTier, classifySearch } from "./trustRisk";
 
 export type ScoredUser = { userId: string; username: string; avatarUrl: string | null; isSeller: boolean; joined: string; score: number; tier: RiskTier; factors: Record<string, number>; signalCount: number };
@@ -179,56 +179,122 @@ export async function staffSearch(adminId: string, term: string) {
   };
 }
 
-/**
- * Security alerts for Owner and Administrators: sign-in alerts from the last 90 days plus every alert still open,
- * grouped into one investigation per account. Events are read as they were recorded; nothing is changed or dismissed here.
- */
-export async function securityAlerts(adminId: string) {
-  await assertOwnerOrAdmin(adminId);
-  const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
-  const columns = "id,user_id,event,risk_level,status,created_at,details,resolved_at,resolution_note";
-  const [open, recent, serious] = await Promise.all([
-    db.from("security_events").select(columns, { count: "exact" }).eq("status", "open").order("created_at", { ascending: false }).limit(3000),
-    db.from("security_events").select(columns, { count: "exact" }).eq("status", "resolved").gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
-    db.from("security_events").select("id", { count: "exact", head: true }).eq("status", "open").neq("risk_level", "low"),
-  ]);
-  if (open.error || recent.error || serious.error) throw new Error("Security alerts are unavailable.");
-  const rows = [...(open.data ?? []), ...(recent.data ?? [])] as Array<Record<string, any>>;
-  const events: SecurityEvent[] = rows.map((r) => ({ id: r["id"], user_id: r["user_id"], event: r["event"], risk_level: r["risk_level"], status: r["status"], created_at: r["created_at"],
-    country: typeof r["details"]?.country === "string" ? r["details"].country : null, resolved_at: r["resolved_at"], resolution_note: r["resolution_note"],
-    session: typeof r["details"]?.session === "string" ? r["details"].session : null }));
-  const ids = [...new Set(events.map((e) => e.user_id).filter((id): id is string => !!id))];
-  const { data: profiles } = ids.length ? await db.from("profiles").select("id,username").in("id", ids) : { data: [] };
-  const names = new Map<string, string>(((profiles ?? []) as Array<{ id: string; username: string | null }>).filter((p) => p.username).map((p) => [p.id, p.username as string]));
-  // How many different browsers and networks stand behind each account's "new device" alerts: many devices on few
-  // browsers and networks means new browser sessions (cleared storage, private windows, test browsers), not many people.
-  const context: Record<string, { devices: number; browsers: number; networks: number }> = {};
-  for (const id of ids.slice(0, 40)) {
-    const { data: sig } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash,created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(2000);
-    const list = (sig ?? []) as Array<{ device_hash: string | null; ua_hash: string | null; network_hash: string | null; created_at: string }>;
-    // Alerts recorded before sessions were labelled are matched to the sign-in record written just before them.
-    const marks = list.map((r) => ({ at: Date.parse(r.created_at), key: r.ua_hash && r.network_hash ? `${r.ua_hash.slice(0, 10)}.${r.network_hash.slice(0, 10)}` : null }));
-    for (const e of events) if (e.user_id === id && !e.session) e.session = sessionForEvent(marks, Date.parse(e.created_at));
-    const distinct = (pick: (r: (typeof list)[number]) => string | null) => new Set(list.map(pick).filter(Boolean)).size;
-    context[id] = { devices: distinct((r) => r.device_hash), browsers: distinct((r) => r.ua_hash), networks: distinct((r) => r.network_hash) };
+const ALERT_COLUMNS = "id,user_id,event,risk_level,status,created_at";
+const ROUTINE_FILTER = (q: any) => q.eq("event", "new_device").eq("risk_level", "low");
+/** Every alert on record (or every open one), read in full pages so the totals are exact; `complete` is false only if the read stopped early. */
+async function readAlertRows(openOnly: boolean): Promise<{ rows: AlertRow[]; complete: boolean }> {
+  const rows: AlertRow[] = [];
+  let total: number | null = null;
+  for (let from = 0; from < 60_000; from += 1000) {
+    let q = db.from("security_events").select(ALERT_COLUMNS, from === 0 ? { count: "exact" } : undefined);
+    if (openOnly) q = q.eq("status", "open");
+    const page = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + 999);
+    if (page.error) throw new Error("Security alerts are unavailable.");
+    if (from === 0) total = page.count ?? null;
+    const got = (page.data ?? []) as AlertRow[];
+    rows.push(...got);
+    if (got.length === 0 || (total != null && rows.length >= total)) break;
   }
-  const investigations = groupAlerts(events, names).map((g) => ({ ...g, events: g.events.slice(0, 200), context: context[g.userId] ?? null,
-    // Counted before the list is shortened for display.
-    openRoutine: g.events.filter((e) => e.status === "open" && isRoutineSignInAlert(e)).length }));
-  return { investigations, openEvents: open.count ?? (open.data ?? []).length, openSerious: serious.count ?? null, bounded: open.count == null || recent.count == null || open.count > (open.data ?? []).length || recent.count > (recent.data ?? []).length };
+  return { rows, complete: total != null && rows.length >= total };
 }
 
-/** Mark one account's open alerts reviewed, with the reviewer's written reason. Each event stays on record with its original time. */
-export async function resolveSecurityAlerts(adminId: string, userId: string, note: string, scope: "all" | "routine" = "all") {
+export type SecurityAlertQuery = { status: "open" | "resolved" | "all"; kind: AlertKind; severity: string; sinceDays: number; account: string; page: number };
+/**
+ * Security alerts for Owner and Administrators, one line per account, counted over every alert on record and
+ * returned a page at a time. Nothing is changed or dismissed here.
+ */
+export async function securityAlerts(adminId: string, f: SecurityAlertQuery) {
   await assertOwnerOrAdmin(adminId);
-  let q = db.from("security_events").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminId, resolution_note: note })
-    .eq("user_id", userId).eq("status", "open");
-  // Routine: only low-risk new-device alerts. A new country, impossible travel and anything above low risk stay open.
-  if (scope === "routine") q = q.eq("event", "new_device").eq("risk_level", "low");
-  const { data, error } = await q.select("id");
-  if (error) throw new Error("The alerts could not be updated.");
-  await db.from("admin_action_log").insert({ admin_id: adminId, action: scope === "routine" ? "security_routine_alerts_reviewed" : "security_alerts_reviewed", target_table: "security_events", target_id: userId, subject_user_id: userId, reason: `${note} (${(data ?? []).length} ${scope === "routine" ? "routine new-device alerts" : "alerts"})`.slice(0, 600) }).then(() => undefined, () => undefined);
-  return { resolved: (data ?? []).length };
+  const { rows, complete } = await readAlertRows(false);
+  const term = f.account.trim().replace(/^@/, "").toLowerCase();
+  let accountIds: Set<string> | null = null;
+  if (term) {
+    accountIds = new Set(rows.map((r) => r.user_id ?? "unknown").filter((id) => id.toLowerCase().startsWith(term)));
+    const found = await db.from("profiles").select("id").ilike("username", `%${term.replace(/[%_\\]/g, "")}%`).limit(200);
+    for (const p of (found.data ?? []) as { id: string }[]) accountIds.add(p.id);
+  }
+  const all = summariseAccounts(rows, { status: f.status, kind: f.kind, severity: f.severity, sinceDays: f.sinceDays, accountIds });
+  const pages = Math.max(1, Math.ceil(all.length / ALERT_PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.floor(f.page) || 1), pages);
+  const accounts = all.slice((page - 1) * ALERT_PAGE_SIZE, page * ALERT_PAGE_SIZE);
+  const ids = accounts.map((a) => a.userId).filter((id) => id !== "unknown");
+  const { data: profiles } = ids.length ? await db.from("profiles").select("id,username").in("id", ids) : { data: [] };
+  const names = new Map<string, string | null>(((profiles ?? []) as Array<{ id: string; username: string | null }>).map((p) => [p.id, p.username]));
+  return { accounts: accounts.map((a) => ({ ...a, username: names.get(a.userId) ?? null })), page, pages, accountsTotal: all.length, totals: openTotals(rows), complete };
+}
+
+/** The figures behind badges and the attention panel: open alerts only, counted in full. */
+export async function securityAlertCounts(adminId: string) {
+  await assertOwnerOrAdmin(adminId);
+  const { rows, complete } = await readAlertRows(true);
+  return { ...openTotals(rows), complete };
+}
+
+export type AccountAlertQuery = { userId: string; status: "open" | "resolved" | "all"; kind: AlertKind; offset: number };
+const HISTORY_ONLY_EVENTS = "(recognised_browser,device_forgotten,known_device_new_location)";
+function accountAlertFilter(q: any, f: { status: string; kind: AlertKind }) {
+  if (f.status !== "all") q = q.eq("status", f.status);
+  if (f.kind === "routine") q = ROUTINE_FILTER(q);
+  if (f.kind === "investigation") { q = q.or("event.neq.new_device,risk_level.neq.low"); if (f.status !== "open") q = q.not("event", "in", HISTORY_ONLY_EVENTS); }
+  return q;
+}
+/** One account's alerts for the chosen status and kind, 100 at a time, each with its original time. */
+export async function securityAccountAlerts(adminId: string, f: AccountAlertQuery) {
+  await assertOwnerOrAdmin(adminId);
+  const offset = Math.max(0, Math.floor(f.offset) || 0);
+  const read = await accountAlertFilter(db.from("security_events").select("id,user_id,event,risk_level,status,created_at,details,resolved_at,resolution_note", { count: "exact" }).eq("user_id", f.userId), f)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+  if (read.error) throw new Error("Security alerts are unavailable.");
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const events: SecurityEvent[] = ((read.data ?? []) as Array<Record<string, any>>).map((r) => ({ id: r["id"], user_id: r["user_id"], event: r["event"], risk_level: r["risk_level"], status: r["status"], created_at: r["created_at"],
+    country: text(r["details"]?.country), resolved_at: r["resolved_at"], resolution_note: r["resolution_note"], session: text(r["details"]?.session),
+    place: [text(r["details"]?.city), text(r["details"]?.region)].filter(Boolean).join(", ") || null,
+    score: typeof r["details"]?.score === "number" ? r["details"].score : null, reasons: Array.isArray(r["details"]?.reasons) ? (r["details"].reasons as unknown[]).filter((x): x is string => typeof x === "string") : [],
+    advice: text(r["details"]?.advice) }));
+  // How many different browsers and networks stand behind this account's "new device" alerts: many devices on few
+  // browsers and networks means new browser sessions (cleared storage, private windows, test browsers), not many people.
+  const { data: sig } = await db.from("account_security_signals").select("device_hash,ua_hash,network_hash,created_at").eq("user_id", f.userId).order("created_at", { ascending: false }).limit(1000);
+  const list = (sig ?? []) as Array<{ device_hash: string | null; ua_hash: string | null; network_hash: string | null; created_at: string }>;
+  // Alerts recorded before sessions were labelled are matched to the sign-in record written just before them.
+  const marks = list.map((r) => ({ at: Date.parse(r.created_at), key: r.ua_hash && r.network_hash ? `${r.ua_hash.slice(0, 10)}.${r.network_hash.slice(0, 10)}` : null }));
+  for (const e of events) if (!e.session) e.session = sessionForEvent(marks, Date.parse(e.created_at));
+  const distinct = (pick: (r: (typeof list)[number]) => string | null) => new Set(list.map(pick).filter(Boolean)).size;
+  const counted = await Promise.all([
+    db.from("account_security_signals").select("id", { count: "exact", head: true }).eq("user_id", f.userId),
+  ]);
+  if (offset === 0) await logView(adminId, "security_alerts_viewed", f.userId, `${f.status}/${f.kind}`);
+  return { events, total: read.count ?? events.length, offset,
+    context: { devices: distinct((r) => r.device_hash), browsers: distinct((r) => r.ua_hash), networks: distinct((r) => r.network_hash), records: counted[0].count ?? list.length, sampled: (counted[0].count ?? list.length) > list.length } };
+}
+
+export type ReviewScope = "routine" | "investigation";
+/**
+ * Mark open alerts reviewed with the reviewer's written reason. "routine" covers only low-risk new-device alerts, for
+ * one account or (userId null) every account; "investigation" covers one account's other open alerts, or one alert.
+ * The review is written to the administration history first: if that record cannot be saved, nothing is changed.
+ * Each alert stays on record with its original time. The answer is read back from the database, never assumed.
+ */
+export async function resolveSecurityAlerts(adminId: string, userId: string | null, note: string, scope: ReviewScope, eventId?: string | null) {
+  await assertOwnerOrAdmin(adminId);
+  if (scope === "investigation" && !userId) throw new Error("Choose the account whose investigation you reviewed.");
+  const target = (q: any) => {
+    q = q.eq("status", "open");
+    if (userId) q = q.eq("user_id", userId);
+    q = scope === "routine" ? ROUTINE_FILTER(q) : q.or("event.neq.new_device,risk_level.neq.low");
+    return eventId ? q.eq("id", eventId) : q;
+  };
+  const before = await target(db.from("security_events").select("id", { count: "exact", head: true }));
+  if (before.error || before.count == null) throw new Error("The alerts could not be read, so nothing was changed.");
+  if (before.count === 0) return { resolved: 0, remaining: 0 };
+  const what = scope === "routine" ? (userId ? "routine new-device alerts" : "routine new-device alerts on every account") : eventId ? "investigation alert" : "investigation alerts";
+  const logged = await db.from("admin_action_log").insert({ admin_id: adminId, action: scope === "routine" ? (userId ? "security_routine_alerts_reviewed" : "security_routine_alerts_reviewed_all") : "security_alerts_reviewed",
+    target_table: "security_events", target_id: eventId ?? userId, subject_user_id: userId, reason: `${note} (${before.count} ${what})`.slice(0, 600), after_state: { scope, alerts: before.count } });
+  if (logged.error) throw new Error("The review could not be recorded in the administration history, so nothing was changed.");
+  const done = await target(db.from("security_events").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminId, resolution_note: note }, { count: "exact" }));
+  if (done.error) throw new Error("The alerts could not be updated.");
+  const after = await target(db.from("security_events").select("id", { count: "exact", head: true }));
+  if (after.error || after.count == null) throw new Error("The alerts were updated, but the result could not be read back. Refresh to see the current count.");
+  return { resolved: before.count - after.count, remaining: after.count };
 }
 
 /**

@@ -42,7 +42,7 @@ export function FraudSecurityCenter() {
         </div>
         <button onClick={refresh} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
       </div>
-      <MgmtSection id="security-alerts" title="Security alerts" about="Sign-in alerts grouped by account" count={alertCount} tone="urgent" defaultOpen><SecurityAlertsPanel /></MgmtSection>
+      <MgmtSection id="security-alerts" title="Security alerts" about="Investigations and routine device alerts, by account" count={alertCount} tone="urgent" defaultOpen><SecurityAlertsPanel /></MgmtSection>
       <MgmtSection id="trust-reviews" title="Listing reviews and appeals" about="Listings waiting for a decision and member appeals"><TrustReviewQueues /></MgmtSection>
       <MgmtSection id="payout-holds" title="Payout holds" about="Withdrawals paused for review"><div className="space-y-4"><PayoutHoldsPanel /><PayoutLocksPanel /></div></MgmtSection>
       <MgmtSection id="promotion-abuse" title="Promotion review" about="Enrollments, linked accounts and alerts"><PromotionAbusePanel /></MgmtSection>

@@ -2,8 +2,9 @@ import { SIGN_IN_EVENTS } from "./signInAlerts";
 import { createHmac } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnerOrAdmin } from "./trustSafety.server";
-import { isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
-import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, RECOGNISED_EVENT, RECOGNISED_NOTE, SIGNAL_INTERVAL_MS, browserFamily, loginAlertBody, signInVerdict } from "./loginAlert";
+import { assessSignInRisk, investigationEvent, DISTANT_SESSION_KM } from "./signInRisk";
+import { distanceKm, isImpossibleTravel, linkScore, needsLinkReview, normalizeEmail, normalizePhone, type LinkEvidence } from "./accountRisk";
+import { LOGIN_ALERT_CATEGORY, LOGIN_ALERT_LINK, LOGIN_ALERT_TYPE, RECOGNISED_EVENT, RECOGNISED_NOTE, ROUTINE_DEVICE_NOTE, LOCATION_EVENT, LOCATION_NOTE, SIGNAL_INTERVAL_MS, browserFamily, loginAlertBody, signInVerdict } from "./loginAlert";
 import { FORGOTTEN_EVENT, forgottenSince } from "./trustedDevices";
 import { promoDeliveryProgress, promoDisplayStatus, promoRemainingCents, INTRO_PROMO_CAP_CENTS } from "./introPromotion";
 
@@ -36,7 +37,9 @@ async function flagLink(a: string, b: string, ev: LinkEvidence, context: string)
   await db.from("account_link_reviews").upsert({ user_a: x, user_b: y, reasons, score: linkScore(ev), context }, { onConflict: "user_a,user_b,context", ignoreDuplicates: true });
 }
 
-export type SignalInput = { userId: string; deviceId: string; ip: string | null; userAgent: string | null; country: string | null; lat: number | null; lon: number | null };
+export type SignalInput = { userId: string; deviceId: string; ip: string | null; userAgent: string | null; country: string | null; lat: number | null; lon: number | null;
+  /** Approximate state or region and city, when the hosting edge reports them; kept only on an investigation record. */
+  region?: string | null; city?: string | null };
 
 /** Owners get an alert when a staff account signs in from an unfamiliar device. */
 async function alertOwnersOfStaffLogin(userId: string, what: string) {
@@ -86,27 +89,68 @@ export async function recordSessionSignal(s: SignalInput) {
   if (first.error || first.data?.[0]?.id !== added.data.id) return { recorded: true };
 
   // A history that could not be read is "unknown": the sign-in is recorded, and nobody is told a device is new on a guess.
-  if (any.error || device.error || browser.error || country.error || forgotten.error) {
+  if (any.error || device.error || browser.error || country.error || forgotten.error || located.error) {
     console.error("sign-in history unreadable; no alert decided", s.userId);
   } else {
-    const newCountry = !!s.country && !country.data?.length;
+    const newCountry = !!any.data?.length && !!s.country && !country.data?.length;
     const lastSeen = ((device.data ?? []) as { created_at: string }[]).map((r) => r.created_at).sort().pop() ?? null;
     const forgottenAt = ((forgotten.data ?? []) as { created_at: string }[]).map((r) => r.created_at).sort().pop() ?? null;
     const verdict = signInVerdict({ hasHistory: !!any.data?.length, deviceKnown: !!device.data?.length, browserKnownOnNetwork: !!browser.data?.length, newCountry, deviceForgotten: forgottenSince(lastSeen, forgottenAt) });
     const session = sessionKey(ua_hash, network_hash);
+    const here = s.lat != null && s.lon != null ? { lat: s.lat, lon: s.lon } : null;
+    const lastLocated = (located.data ?? [])[0] as { country: string | null; lat: number; lon: number; created_at: string } | undefined;
+    const impossibleTravel = !!(lastLocated && here && isImpossibleTravel({ lat: lastLocated.lat, lon: lastLocated.lon, at: lastLocated.created_at }, { ...here, at: now }));
+    // Another device of this account active within the last hour, and how far away it is.
+    let concurrentDistanceKm: number | null = null, concurrentAlsoUnfamiliar = false;
+    if (here && verdict !== "first") {
+      const hourAgo = new Date(Date.now() - 3_600_000).toISOString(), dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+      const near = await db.from("account_security_signals").select("device_hash,lat,lon,created_at").eq("user_id", s.userId).neq("device_hash", device_hash).not("lat", "is", null).gte("created_at", hourAgo).limit(20);
+      let farthest: string | null = null;
+      for (const r of (near.data ?? []) as { device_hash: string; lat: number | null; lon: number | null }[]) {
+        if (r.lat == null || r.lon == null) continue;
+        const km = distanceKm(here, { lat: r.lat, lon: r.lon });
+        if (concurrentDistanceKm == null || km > concurrentDistanceKm) { concurrentDistanceKm = km; farthest = r.device_hash; }
+      }
+      if (farthest && concurrentDistanceKm != null && concurrentDistanceKm >= DISTANT_SESSION_KM) {
+        const older = await db.from("account_security_signals").select("id").eq("user_id", s.userId).eq("device_hash", farthest).lt("created_at", dayAgo).limit(1);
+        concurrentAlsoUnfamiliar = !older.error && !older.data?.length;
+      }
+    }
+    const distant = concurrentDistanceKm != null && concurrentDistanceKm >= DISTANT_SESSION_KM;
+    // Purchases, payment problems and account changes are read only when the sign-in itself is unusual.
+    let extra = { recentPurchases: 0, paymentRiskSignals: 0, openFraudFlags: 0, recentAccountChanges: 0, deliveredOrders: 0 };
+    if (verdict === "unfamiliar" || newCountry || impossibleTravel || distant) {
+      const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+      const size = (r: { data?: unknown[] | null; error?: unknown }) => (r.error ? 0 : (r.data ?? []).length);
+      const [bought, pay, flags, changes, delivered] = await Promise.all([
+        db.from("orders").select("id").eq("buyer_id", s.userId).not("paid_at", "is", null).gte("paid_at", ago(2)).limit(10),
+        db.from("buyer_risk_signals").select("id").eq("user_id", s.userId).gte("created_at", ago(14 * 24)).limit(10),
+        db.from("fraud_flags").select("id").eq("user_id", s.userId).is("resolved_at", null).limit(10),
+        db.from("account_audit_log").select("id").eq("subject_user_id", s.userId).in("event_type", ["username_changed", "store_name_changed", "payout_issue", "verification_status_changed"]).gte("occurred_at", ago(48)).limit(10),
+        db.from("orders").select("id").eq("buyer_id", s.userId).not("delivered_at", "is", null).limit(5),
+      ]);
+      extra = { recentPurchases: size(bought), paymentRiskSignals: size(pay), openFraudFlags: size(flags), recentAccountChanges: size(changes), deliveredOrders: size(delivered) };
+    }
+    const risk = assessSignInRisk({ verdict, newCountry, impossibleTravel, concurrentDistanceKm, concurrentAlsoUnfamiliar, ...extra });
+    const details = { country: s.country, region: s.region ?? null, city: s.city ?? null, session, score: risk.score, reasons: risk.reasons, advice: risk.advice };
     if (verdict === "unfamiliar") {
       // Tell the member themselves; a failed notice never blocks the sign-in.
       await db.rpc("notify_user", { _user_id: s.userId, _type: LOGIN_ALERT_TYPE, _category: LOGIN_ALERT_CATEGORY, _body: loginAlertBody(newCountry, s.country), _link: LOGIN_ALERT_LINK }).then(() => undefined, () => undefined);
-      await event(s.userId, newCountry ? "new_device_new_country" : "new_device", newCountry ? "medium" : "low", { country: s.country, session, related: false, announced: true });
       await alertOwnersOfStaffLogin(s.userId, newCountry ? `from a new device in a new country (${s.country})` : "from a new device");
+    }
+    if (risk.investigate) {
+      // Several signals together: an open investigation for staff. Nobody is restricted by this record.
+      await event(s.userId, investigationEvent(risk), risk.level, { ...details, ...(impossibleTravel ? { from: lastLocated?.country ?? null, to: s.country } : {}), related: false, announced: verdict === "unfamiliar" });
+    } else if (verdict === "unfamiliar") {
+      // One signal alone: kept in the history with its own time, already closed. It needs no staff review.
+      await db.from("security_events").insert({ user_id: s.userId, event: "new_device", risk_level: "low", status: "resolved", resolved_at: now, resolution_note: ROUTINE_DEVICE_NOTE, details: { ...details, related: false, announced: true } });
     } else if (verdict === "recognised") {
       // Kept in the history with its own time, already closed: it is not an alert and needs no review.
-      await db.from("security_events").insert({ user_id: s.userId, event: RECOGNISED_EVENT, risk_level: "low", status: "resolved", resolved_at: now, resolution_note: RECOGNISED_NOTE, details: { country: s.country, session, related: true, announced: false } });
+      await db.from("security_events").insert({ user_id: s.userId, event: RECOGNISED_EVENT, risk_level: "low", status: "resolved", resolved_at: now, resolution_note: RECOGNISED_NOTE, details: { ...details, related: true, announced: false } });
+    } else if (newCountry || impossibleTravel || distant) {
+      // A known device somewhere new (travel, a changing mobile network): recorded and closed.
+      await db.from("security_events").insert({ user_id: s.userId, event: LOCATION_EVENT, risk_level: "low", status: "resolved", resolved_at: now, resolution_note: LOCATION_NOTE, details: { ...details, related: true, announced: false } });
     }
-  }
-  const lastLocated = (located.data ?? [])[0] as { country: string | null; lat: number; lon: number; created_at: string } | undefined;
-  if (lastLocated && s.lat != null && s.lon != null && isImpossibleTravel({ lat: lastLocated.lat, lon: lastLocated.lon, at: lastLocated.created_at }, { lat: s.lat, lon: s.lon, at: now })) {
-    await event(s.userId, "impossible_travel", "high", { from: lastLocated.country, to: s.country });
   }
   // Other accounts on the same device in the last 90 days → review only when evidence is strong enough.
   const since90 = new Date(Date.now() - 90 * 86_400_000).toISOString();

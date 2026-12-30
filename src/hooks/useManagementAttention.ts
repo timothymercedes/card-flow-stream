@@ -7,7 +7,7 @@ import { memberRoles } from '@/lib/memberRoles';
 import { MGMT_DEPARTMENTS, toolVisible } from '@/lib/managementCenter';
 import { attentionTotal, type AttentionItem } from '@/lib/managementAttention';
 import { STAFF_PORTAL_HEADER, STAFF_PORTAL_MARK } from '@/lib/staffPortalRequest';
-import { getSecurityAlertsFn } from '@/lib/trustSafety.functions';
+import { getSecurityAlertCountsFn } from '@/lib/trustSafety.functions';
 import { getBazaarExceptionCount } from '@/lib/bazaarFulfillment.functions';
 import { getStaffCodeStatus } from '@/lib/staffCode.functions';
 import { useRealtimeChannel } from '@/lib/realtime';
@@ -17,7 +17,7 @@ import { ORDER_REQUEST_OPEN_STATUS, sourceMissing } from '@/lib/orderRequests';
 export function useManagementAttention() {
   const { user } = useAuth();
   const client = useQueryClient(), instance = useId();
-  const security = useServerFn(getSecurityAlertsFn), bazaarCount = useServerFn(getBazaarExceptionCount);
+  const security = useServerFn(getSecurityAlertCountsFn), bazaarCount = useServerFn(getBazaarExceptionCount);
   const readAccess = useServerFn(getStaffCodeStatus);
   const roles = useQuery({ queryKey: ['my-staff-roles', user?.id], enabled: !!user, staleTime: 60_000, queryFn: () => memberRoles(user!.id) });
   const staff = (roles.data ?? []).some(r => ['owner','admin','moderator','support'].includes(r));
@@ -59,7 +59,7 @@ export function useManagementAttention() {
       const tool = tools.get('fraud_security');
       if (tool && toolVisible(tool, roles.data ?? [])) {
         let count: number | null = null;
-        try { if (unlocked) { const r = await security(); count = r.bounded ? null : r.investigations.filter(i => i.open > 0).length; } } catch { /* staff code remains mandatory */ }
+        try { if (unlocked) { const r = await security(); count = r.complete ? r.investigationAccounts : null; } } catch { /* staff code remains mandatory */ }
         items.push({ key: tool.key, label: 'Security investigations', count, tool });
       }
       return items;

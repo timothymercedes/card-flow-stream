@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { assertStaffCodeUnlocked } from "./staffCode.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { REVIEW_NOTE_MIN } from "./signInAlerts";
 
 export const getRiskQueueFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -87,23 +88,48 @@ export const getPayoutReductionsFn = createServerFn({ method: "POST" })
     return payoutReductionsOverview(context.userId);
   });
 
-/** Owner and Administrators: security alerts grouped into one investigation per account. */
+const alertStatus = z.enum(["open", "resolved", "all"]);
+const alertKind = z.enum(["all", "investigation", "routine"]);
+
+/** Owner and Administrators: security alerts, one line per account, a page at a time with exact totals. */
 export const getSecurityAlertsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ status: alertStatus.default("open"), kind: alertKind.default("all"), severity: z.enum(["all", "low", "medium", "high", "critical"]).default("all"),
+    sinceDays: z.number().int().min(0).max(365).default(0), account: z.string().trim().max(80).default(""), page: z.number().int().min(1).max(100000).default(1) }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
+    const { securityAlerts } = await import("./trustSafety.server");
+    return securityAlerts(context.userId, data);
+  });
+
+/** Owner and Administrators: how many alerts are open, for badges and the attention panel. */
+export const getSecurityAlertCountsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertStaffCodeUnlocked(context.supabase);
-    const { securityAlerts } = await import("./trustSafety.server");
-    return securityAlerts(context.userId);
+    const { securityAlertCounts } = await import("./trustSafety.server");
+    return securityAlertCounts(context.userId);
   });
 
-/** Owner and Administrators: record that one account's open alerts were reviewed, with a written reason. */
+/** Owner and Administrators: one account's alerts, 100 at a time. */
+export const getSecurityAccountAlertsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), status: alertStatus, kind: alertKind, offset: z.number().int().min(0).max(1_000_000).default(0) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStaffCodeUnlocked(context.supabase);
+    const { securityAccountAlerts } = await import("./trustSafety.server");
+    return securityAccountAlerts(context.userId, data);
+  });
+
+/** Owner and Administrators: record that open alerts were reviewed, with a written reason. */
 export const resolveSecurityAlertsFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: z.string().uuid(), note: z.string().trim().min(10, "Write what you checked (at least 10 characters).").max(500), scope: z.enum(["all", "routine"]).optional() }).parse(d))
+  .inputValidator((d) => z.object({ userId: z.string().uuid().nullable(), note: z.string().trim().min(REVIEW_NOTE_MIN, `Write what you checked (at least ${REVIEW_NOTE_MIN} characters).`).max(500),
+    scope: z.enum(["routine", "investigation"]), eventId: z.string().uuid().nullable().optional() }).refine((v) => v.scope === "routine" ? !v.eventId : !!v.userId, "Choose the account whose investigation you reviewed.").parse(d))
   .handler(async ({ data, context }) => {
     await assertStaffCodeUnlocked(context.supabase);
     const { resolveSecurityAlerts } = await import("./trustSafety.server");
-    return resolveSecurityAlerts(context.userId, data.userId, data.note, data.scope ?? "all");
+    return resolveSecurityAlerts(context.userId, data.userId, data.note, data.scope, data.eventId ?? null);
   });
 
 /** Owner only: record a staff role change in the administration history and notify the member. */
