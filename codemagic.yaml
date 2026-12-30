@@ -1,5 +1,6 @@
 # Codemagic CI/CD — PullBid Live (no Mac required)
-# android-internal runs on Linux only (no env_versions / Xcode inheritance).
+# android-internal does not inherit env_versions / Xcode settings; its scripts must run on both the macOS and
+# Linux build machines (no GNU-only commands such as `sed -i "…"`).
 #
 # Builds the TanStack web app, wraps it with Capacitor, compiles signed
 # native binaries on Codemagic's macOS/Linux runners, and ships them to
@@ -339,8 +340,8 @@ workflows:
   # ------------------------------------------------------------------ #
   android-internal:
     name: PullBid Live — Android (Play Internal)
-    # Android runs on Codemagic's default Linux runner for the current plan.
-    # Do not set instance_type, machine, runner, or inherit Mac/Xcode settings.
+    # Android runs on Codemagic's default machine for the current plan, which is a macOS machine (builds #1-#25).
+    # Do not set instance_type, machine, runner, or inherit Mac/Xcode settings; keep every script portable.
     max_build_duration: 60
     environment:
       # Android-only env: just Node. Do NOT pull in the shared *env_versions
@@ -512,8 +513,10 @@ workflows:
 
       - name: Set version code from build number
         script: |
-          cd android
-          sed -i "s/versionCode .*/versionCode $(($PROJECT_BUILD_NUMBER + 1))/" app/build.gradle || true
+          # Google Play refuses a version code it has already seen. The code is PROJECT_BUILD_NUMBER + 1 (Codemagic's
+          # project-wide counter, which only goes up). The script uses no sed, so it behaves the same on the macOS
+          # and Linux build machines, reads the Gradle file back, and stops the build on any versioning problem.
+          node scripts/android-version-code.mjs set android
       - name: Build signed .aab
         script: |
           cd android
@@ -526,6 +529,12 @@ workflows:
             -Pandroid.injected.signing.store.password="$CM_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$CM_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$CM_KEY_PASSWORD"
+      - name: Verify the signed .aab carries this build's version code
+        script: |
+          # Reads the version code, package name and signature out of the signed bundle itself, i.e. exactly what
+          # Google Play receives. A bundle with the wrong or an already used version code fails the build here.
+          AAB="$(ls android/app/build/outputs/bundle/release/*.aab | head -1)"
+          node scripts/android-version-code.mjs verify "$AAB"
       - name: Verify the built app contains every phone feature
         script: |
           # Inspects the files that ship, so a build missing a feature is never handed out.
