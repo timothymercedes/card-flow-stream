@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
 import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, resolveEnvelopeStiff, type ShipLine } from "./shippingRules";
 import { isBulkLot } from "./bulkLots";
+import { stateCode } from "./tax/taxAddress";
 import { minimalQuoteOrigin, sellerAuthorizesQuotes } from "./shippingQuoteAccess";
 import { packageProtection } from "./shippingProtection";
 
@@ -77,7 +78,7 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
     const { deliveryServicesEasyPost } = await import("./shippingProviders.server");
     const origin = minimalQuoteOrigin(c.seller,c.sellerCountry);
     const first = await deliveryServicesEasyPost(db,{from:{name:"Seller",street1:origin.street1,city:origin.city,state:origin.state,zip:origin.zip,country:origin.country},
-      to:{name:String(c.first.ship_name || "Buyer"),street1:c.first.ship_address,city:c.first.ship_city,state:String(c.first.ship_state || ""),zip:c.first.ship_zip,country:c.buyerCountry},parcel,signature:protection.signature});
+      to:{name:String(c.first.ship_name || "Buyer"),street1:c.first.ship_address,city:c.first.ship_city,state:stateCode(c.first.ship_state) ?? "",zip:c.first.ship_zip,country:c.buyerCountry},parcel,signature:protection.signature});
     if (first) rates = first.map((r)=>({id:r.objectId,amountCents:cents(r.amount),days:Number.isInteger(r.days) && (r.days as number)>0 ? r.days : null,carrier:r.provider,service:r.service}));
   } catch (e) { console.error("[easypost] delivery choices failed", e instanceof Error ? e.message : e); }
   if (!rates.length) throw new Error("EasyPost delivery choices are temporarily unavailable");

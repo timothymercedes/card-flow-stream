@@ -1,6 +1,7 @@
 // Server-only: which postage provider serves an order, EasyPost quotes and purchases for orders, prepaid letter
 // postage for envelopes, and the Owner's provider overview. Shippo's own calls stay in shippo.functions.ts.
 import { carrierKey } from "./teamTestEnvironment";
+import { stateCode } from "./tax/taxAddress";
 import { quotedFromSelectedAddress } from "./shippoRateBinding";
 import { resolveReturnAddress, recordShipmentAddresses } from "./returnAddresses.server";
 import type { ReturnAddress } from "./returnAddresses";
@@ -77,6 +78,14 @@ const toRates = (s: EasyPostShipment): QuotedRate[] => (s.rates ?? [])
   .filter((r) => Number(r.rate) > 0)
   .map((r) => ({ objectId: easyPostRateId(s.id, r.id), provider: easyPostCarrierName(r.carrier), service: easyPostServiceName(r.carrier, r.service), amount: r.rate, currency: "USD", days: r.delivery_days ?? null }));
 
+type DeliveryCheck = { to_address?: { verifications?: { delivery?: { success?: boolean; errors?: { message?: string }[] } } } | null };
+/** The carrier's own reason when it refuses the buyer's address, so the seller knows what the buyer must correct; null when it did not refuse. */
+export function addressRefusal(body: DeliveryCheck): string | null {
+  const check = body.to_address?.verifications?.delivery;
+  if (!check || check.success !== false) return null;
+  const why = [...new Set((check.errors ?? []).map((e) => (e.message ?? "").trim()).filter(Boolean))].join("; ").slice(0, 300);
+  return `The buyer's address couldn't be verified${why ? `: ${why}` : ""}. Message the buyer to confirm it.`;
+}
 export type OrderQuote =
   | { kind: "rates"; shipmentId: string; rates: QuotedRate[]; addressVerified: boolean }
   | { kind: "address"; message: string }
@@ -86,10 +95,8 @@ export async function quoteEasyPostOrder(input: { orderId: string; from: EasyPos
   const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: `order:${input.orderId}`, signature: input.signature, verifyDelivery: true });
   if (!r.ok || !r.body) { console.error("[easypost] quote failed", { orderId: input.orderId, status: r.status, error: r.error }); return { kind: "unavailable", reason: r.error ?? "no answer" }; }
   const check = r.body.to_address?.verifications?.delivery;
-  if (check && check.success === false) {
-    const why = (check.errors ?? []).map((e) => e.message).filter(Boolean).join("; ");
-    return { kind: "address", message: `The buyer's address couldn't be verified${why ? `: ${why}` : ""}. Message the buyer to confirm it.` };
-  }
+  const refused = addressRefusal(r.body);
+  if (refused) return { kind: "address", message: refused };
   const rates = toRates(r.body);
   if (!rates.length) return { kind: "unavailable", reason: "no rates" };
   return { kind: "rates", shipmentId: r.body.id, rates, addressVerified: check?.success === true };
@@ -299,7 +306,7 @@ async function prepareEnvelope(db: Db, userId: string, input: EnvelopeInput): Pr
 }
 const envelopeShipment = (order: EnvelopeOrder, ret: ReturnAddress, weightOz: number, nonmachinable: boolean, reference: string) => createShipment({
   from: { name: ret.name, street1: ret.street1, ...(ret.street2 ? { street2: ret.street2 } : {}), city: ret.city, state: ret.state, zip: ret.zip, country: "US", ...(ret.phone ? { phone: ret.phone } : {}) },
-  to: { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: order.ship_state, zip: order.ship_zip, country: "US" },
+  to: { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: stateCode(order.ship_state) ?? order.ship_state, zip: order.ship_zip, country: "US" },
   parcel: { predefined: "Letter", weightOz }, reference, nonmachinable, verifyDelivery: true,
 });
 const letterRate = (s: EasyPostShipment) => (s.rates ?? []).find((r) => /^usps/i.test(r.carrier) && r.service === "First");
@@ -311,7 +318,7 @@ export async function quoteEnvelopePostage(db: Db, userId: string, input: Envelo
   if (!prep.ok) return prep;
   const created = await envelopeShipment(prep.order, prep.ret, input.weightOz, prep.decision.nonmachinable, `envelope-quote:${prep.order.id}`);
   if (!created.ok || !created.body) return { ok: false, error: `EasyPost could not price this envelope: ${created.error ?? "no answer"}. Nothing was bought.` };
-  if (created.body.to_address?.verifications?.delivery?.success === false) return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." };
+  { const refused = addressRefusal(created.body); if (refused) return { ok: false, error: `${refused} Nothing was bought.` }; }
   const letter = letterRate(created.body);
   if (!letter) return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." };
   return { ok: true, amountUsd: Number(letter.rate).toFixed(2), test: (easyPostKey(process.env)?.mode ?? "test") === "test", nonmachinable: prep.decision.nonmachinable };
@@ -343,7 +350,7 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   const created = await envelopeShipment(order, ret, input.weightOz, decision.nonmachinable, `envelope:${order.id}`);
   // Nothing was bought yet, so the claim can be released on any failure up to here.
   if (!created.ok || !created.body) { await release(); return { ok: false, error: `EasyPost could not price this envelope: ${created.error ?? "no answer"}. Nothing was bought.` }; }
-  if (created.body.to_address?.verifications?.delivery?.success === false) { await release(); return { ok: false, error: "The buyer's address couldn't be verified. Message the buyer to confirm it. Nothing was bought." }; }
+  { const refused = addressRefusal(created.body); if (refused) { await release(); return { ok: false, error: `${refused} Nothing was bought.` }; } }
   const letter = letterRate(created.body);
   // No letter rate means USPS will not carry this as a letter. Never a package service in its place.
   if (!letter) { await release(); return { ok: false, error: "USPS does not offer letter postage for this envelope. No postage was bought. Use tracked shipping for this order." }; }

@@ -75,12 +75,17 @@ export function TicketCasePanel({ ticketId, onChanged }: { ticketId: string; onC
       {conflict ? <p role="status" className="rounded-lg bg-warning/15 p-2 text-xs font-semibold">You are part of this case, so another staff member must handle it.</p> : (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            {STEPS.filter((s) => !problemOf(s)).map((s) => (
-              <Button key={s} size="sm" variant={chosen === s ? "default" : "outline"} className="min-h-11" disabled={run.isPending}
+            {STEPS.map((s) => (
+              <Button key={s} size="sm" variant={chosen === s ? "default" : "outline"} className="min-h-11" disabled={run.isPending || !!problemOf(s)}
                 onClick={() => (TICKET_REASON_REQUIRED.includes(s) ? setChosen(chosen === s ? null : s) : run.mutate({ action: s, note: "" }))}>{STEP_LABEL[s]}</Button>
             ))}
             <Button size="sm" variant={chosen === "note" ? "default" : "outline"} className="min-h-11" onClick={() => setChosen(chosen === "note" ? null : "note")}>{STEP_LABEL.note}</Button>
           </div>
+          {STEPS.some((s) => problemOf(s)) && (
+            <ul className="space-y-0.5 text-xs text-muted-foreground" data-testid="ticket-steps-unavailable">
+              {STEPS.flatMap((s) => { const why = problemOf(s); return why ? [<li key={s}><span className="font-semibold">{STEP_LABEL[s]}:</span> {why}</li>] : []; })}
+            </ul>
+          )}
           {chosen && (
             <div className="space-y-2 rounded-lg bg-muted p-3">
               <label className="block"><span className="mb-1 block text-xs font-semibold">{chosen === "note" ? "Internal note (staff only)" : `Reason to ${STEP_LABEL[chosen].toLowerCase()} (required, kept on record)`}</span>

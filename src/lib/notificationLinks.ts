@@ -8,6 +8,8 @@ export type NoticeTarget = { to: string; hash?: string };
 export function noticeTarget(type: string, link: string | null): NoticeTarget | null {
   if (!link) return null;
   const [path = "", hash] = link.split("#");
+  // Older shipping reminders were saved pointing at "/seller", a page that never existed; they open the seller's orders.
+  if (path === "/seller") return { to: "/store/manage/orders" };
   if (hash) return { to: path, hash };
   if (type === "offer") {
     if (/^\/market\/[0-9a-f-]{36}$/i.test(path)) return { to: path, hash: "offer" }; // the offer itself on its listing

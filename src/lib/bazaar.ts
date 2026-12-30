@@ -114,32 +114,47 @@ export function uniqueProductIds(rows: { product_id: string }[]) {
   return out;
 }
 
+/** Price-ordered batches read in one request while a department or search leaves a batch with too few matches. */
+export const BAZAAR_PRICE_MAX_BATCHES = 6;
+/** Matches that are enough to show before the shopper scrolls for more. */
+export const BAZAAR_PRICE_ENOUGH = 12;
+
 /**
  * One page of published products with sorting and filters. Price sort/range and stock read the
  * variants table first (a joined read times out), then load those products keeping price order.
+ * A department or search narrows each price-ordered batch after it is read, so one batch can hold no match at all:
+ * the next batches are read in the same request (bounded) until there is something to show. `next` is the batch
+ * to ask for afterwards, so nothing is skipped or read twice.
  */
 export async function fetchBazaarProducts(dept: string | undefined, page: number, f: BazaarFilters) {
-  if (!usesPriceQuery(f)) { const items = await fetchNewProducts(dept, page, f.search); return { items, more: items.length >= BAZAAR_PAGE_SIZE }; }
-  const from = Math.max(0, Math.trunc(page)) * BAZAAR_PRICE_PAGE_ROWS;
+  const first = Math.max(0, Math.trunc(page));
+  if (!usesPriceQuery(f)) { const items = await fetchNewProducts(dept, first, f.search); return { items, more: items.length >= BAZAAR_PAGE_SIZE, next: first + 1 }; }
   const filter = bazaarSearchFilter(f.search ?? "");
-  let vq = supabase.from("bazaar_product_variants").select("product_id, price_cents").eq("is_active", true);
-  if (f.minCents !== undefined) vq = vq.gte("price_cents", f.minCents);
-  if (f.maxCents !== undefined) vq = vq.lte("price_cents", f.maxCents);
-  if (f.inStock) vq = vq.gt("quantity", 0);
-  vq = f.sort === "newest" || !f.sort ? vq.order("created_at", { ascending: false }) : vq.order("price_cents", { ascending: f.sort === "price_asc" });
-  const { data: vrows, error } = await vq.range(from, from + BAZAAR_PRICE_PAGE_ROWS - 1);
-  if (error) throw error;
-  const ids = uniqueProductIds((vrows ?? []) as { product_id: string }[]);
-  const more = (vrows ?? []).length >= BAZAAR_PRICE_PAGE_ROWS;
-  if (!ids.length) return { items: [], more };
-  let pq = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published").in("id", ids);
-  if (dept) pq = pq.eq("department", dept);
-  if (filter) pq = pq.or(filter);
-  const { data, error: pErr } = await pq;
-  if (pErr) throw pErr;
-  const rank = new Map(ids.map((id, i) => [id, i]));
-  const ordered = ((data ?? []) as ProductHead[]).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
-  return { items: await withVariants(ordered), more };
+  const narrowed = !!dept || !!filter;
+  const found = new Map<string, ProductHead>();
+  let batch = first, more = true;
+  do {
+    const from = batch * BAZAAR_PRICE_PAGE_ROWS;
+    let vq = supabase.from("bazaar_product_variants").select("product_id, price_cents").eq("is_active", true);
+    if (f.minCents !== undefined) vq = vq.gte("price_cents", f.minCents);
+    if (f.maxCents !== undefined) vq = vq.lte("price_cents", f.maxCents);
+    if (f.inStock) vq = vq.gt("quantity", 0);
+    vq = f.sort === "newest" || !f.sort ? vq.order("created_at", { ascending: false }) : vq.order("price_cents", { ascending: f.sort === "price_asc" });
+    const { data: vrows, error } = await vq.range(from, from + BAZAAR_PRICE_PAGE_ROWS - 1);
+    if (error) throw error;
+    const ids = uniqueProductIds((vrows ?? []) as { product_id: string }[]).filter((id) => !found.has(id));
+    more = (vrows ?? []).length >= BAZAAR_PRICE_PAGE_ROWS;
+    batch += 1;
+    if (!ids.length) continue;
+    let pq = supabase.from("bazaar_products").select(PRODUCT_HEAD).eq("status", "published").in("id", ids);
+    if (dept) pq = pq.eq("department", dept);
+    if (filter) pq = pq.or(filter);
+    const { data, error: pErr } = await pq;
+    if (pErr) throw pErr;
+    const rank = new Map(ids.map((id, i) => [id, i]));
+    for (const p of ((data ?? []) as ProductHead[]).sort((x, y) => (rank.get(x.id) ?? 0) - (rank.get(y.id) ?? 0))) found.set(p.id, p);
+  } while (narrowed && more && found.size < BAZAAR_PRICE_ENOUGH && batch - first < BAZAAR_PRICE_MAX_BATCHES);
+  return { items: await withVariants([...found.values()]), more, next: batch };
 }
 
 /** Shared quoted search expression; punctuation cannot become PostgREST operators. */

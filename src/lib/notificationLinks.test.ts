@@ -13,4 +13,8 @@ describe("transaction notices open the section that holds the transaction", () =
     expect(noticeTarget("follow", "/seller/tim")).toEqual({ to: "/seller/tim" });
     expect(noticeTarget("offer", null)).toBeNull();
   });
+  it("opens the seller's orders from older reminders that pointed at a page that never existed", () => {
+    expect(noticeTarget("shipping", "/seller")).toEqual({ to: "/store/manage/orders" });
+    expect(noticeTarget("order_cancelled", "/seller")).toEqual({ to: "/store/manage/orders" });
+  });
 });

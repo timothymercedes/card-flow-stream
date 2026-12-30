@@ -1,5 +1,6 @@
 /** Server-only EasyPost return label. No Shippo fallback, no browser-chosen price, no invented package size. */
 import { createShipment } from "./easypost.server";
+import { stateCode } from "./tax/taxAddress";
 import { purchaseEasyPost, refundEasyPost } from "./shippingProviders.server";
 import { resolveReturnAddress, recordShipmentAddresses } from "./returnAddresses.server";
 
@@ -39,7 +40,7 @@ export async function ensureOrderReturnLabel(db: Db, returnId: string): Promise<
   try { sellerAddress = await resolveReturnAddress(db, order.seller_id); }
   catch (e) { await release(); return { ok: false, error: `${e instanceof Error ? e.message : "The seller's return address is missing."} Nothing was bought.` }; }
 
-  const from = { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: order.ship_state, zip: order.ship_zip, country: order.ship_country || "US" };
+  const from = { name: order.ship_name, street1: order.ship_address, city: order.ship_city, state: stateCode(order.ship_state) ?? order.ship_state, zip: order.ship_zip, country: order.ship_country || "US" };
   const to = { name: sellerAddress.name, street1: sellerAddress.street1, ...(sellerAddress.street2 ? { street2: sellerAddress.street2 } : {}), city: sellerAddress.city, state: sellerAddress.state, zip: sellerAddress.zip, country: sellerAddress.country || "US", ...(sellerAddress.phone ? { phone: sellerAddress.phone } : {}) };
   const created = await createShipment({ from, to, parcel, reference: `return:${returnId}`, verifyDelivery: true });
   if (!created.ok || !created.body) { await release(); return { ok: false, error: `EasyPost could not price this return: ${created.error ?? "no answer"}. Nothing was bought.` }; }

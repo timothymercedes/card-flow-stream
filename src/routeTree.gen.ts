@@ -137,6 +137,7 @@ import { Route as PreviewVaultPrivacyRouteImport } from './routes/preview.vault-
 import { Route as PromotionsSellerLaunchRouteImport } from './routes/promotions.seller-launch'
 import { Route as ReelsNewRouteImport } from './routes/reels_.new'
 import { Route as SellBulkRouteImport } from './routes/sell_.bulk'
+import { Route as SellerIndexRouteImport } from './routes/seller.index'
 import { Route as SellerUsernameRouteImport } from './routes/seller.$username'
 import { Route as SellerDebtsRouteImport } from './routes/seller.debts'
 import { Route as SellerInsightsRouteImport } from './routes/seller.insights'
@@ -863,6 +864,11 @@ const SellBulkRoute = SellBulkRouteImport.update({
   path: '/sell/bulk',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SellerIndexRoute = SellerIndexRouteImport.update({
+  id: '/seller/',
+  path: '/seller/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SellerUsernameRoute = SellerUsernameRouteImport.update({
   id: '/seller/$username',
   path: '/seller/$username',
@@ -1430,6 +1436,7 @@ export interface FileRoutesByFullPath {
   '/live/': typeof LiveIndexRoute
   '/market/': typeof MarketIndexRoute
   '/messages/': typeof MessagesIndexRoute
+  '/seller/': typeof SellerIndexRoute
   '/shows/': typeof ShowsIndexRoute
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
@@ -1637,6 +1644,7 @@ export interface FileRoutesByTo {
   '/live': typeof LiveIndexRoute
   '/market': typeof MarketIndexRoute
   '/messages': typeof MessagesIndexRoute
+  '/seller': typeof SellerIndexRoute
   '/shows': typeof ShowsIndexRoute
   '/trades': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
@@ -1847,6 +1855,7 @@ export interface FileRoutesById {
   '/live/': typeof LiveIndexRoute
   '/market/': typeof MarketIndexRoute
   '/messages/': typeof MessagesIndexRoute
+  '/seller/': typeof SellerIndexRoute
   '/shows/': typeof ShowsIndexRoute
   '/trades/': typeof TradesIndexRoute
   '/admin/bazaar-preview/$id': typeof AdminBazaarPreviewIdRoute
@@ -2058,6 +2067,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/market/'
     | '/messages/'
+    | '/seller/'
     | '/shows/'
     | '/trades/'
     | '/admin/bazaar-preview/$id'
@@ -2265,6 +2275,7 @@ export interface FileRouteTypes {
     | '/live'
     | '/market'
     | '/messages'
+    | '/seller'
     | '/shows'
     | '/trades'
     | '/admin/bazaar-preview/$id'
@@ -2474,6 +2485,7 @@ export interface FileRouteTypes {
     | '/live/'
     | '/market/'
     | '/messages/'
+    | '/seller/'
     | '/shows/'
     | '/trades/'
     | '/admin/bazaar-preview/$id'
@@ -2657,6 +2669,7 @@ export interface RootRouteChildren {
   LiveIndexRoute: typeof LiveIndexRoute
   MarketIndexRoute: typeof MarketIndexRoute
   MessagesIndexRoute: typeof MessagesIndexRoute
+  SellerIndexRoute: typeof SellerIndexRoute
   ShowsIndexRoute: typeof ShowsIndexRoute
   AdminOwnerBazaarFulfillmentRoute: typeof AdminOwnerBazaarFulfillmentRoute
   AdminOwnerEarlyMembersRoute: typeof AdminOwnerEarlyMembersRoute
@@ -3619,6 +3632,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellBulkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/seller/': {
+      id: '/seller/'
+      path: '/seller'
+      fullPath: '/seller/'
+      preLoaderRoute: typeof SellerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/seller/$username': {
       id: '/seller/$username'
       path: '/seller/$username'
@@ -4397,6 +4417,7 @@ const rootRouteChildren: RootRouteChildren = {
   LiveIndexRoute: LiveIndexRoute,
   MarketIndexRoute: MarketIndexRoute,
   MessagesIndexRoute: MessagesIndexRoute,
+  SellerIndexRoute: SellerIndexRoute,
   ShowsIndexRoute: ShowsIndexRoute,
   AdminOwnerBazaarFulfillmentRoute: AdminOwnerBazaarFulfillmentRoute,
   AdminOwnerEarlyMembersRoute: AdminOwnerEarlyMembersRoute,

@@ -1,6 +1,7 @@
 import { sellerLabelAccessProblem } from "@/lib/shippingStages";
 import { readCountedPage } from "./managementLists";
 import { labelPurchaseProblem } from "./labelEligibility";
+import { stateCode } from "./tax/taxAddress";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 import { resolveReturnAddress, recordShipmentAddresses, recordTradeShipmentAddresses } from "./returnAddresses.server";
 import { carrierKey } from "./teamTestEnvironment";
@@ -148,7 +149,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
       name: order.ship_name,
       street1: order.ship_address,
       city: order.ship_city,
-      state: order.ship_state,
+      state: stateCode(order.ship_state) ?? order.ship_state,
       zip: order.ship_zip,
       country: order.ship_country || "US",
     };

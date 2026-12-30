@@ -46,7 +46,7 @@ function BazaarHome() {
     queryKey: ["bazaar", "products", dept ?? "", sort, price ?? "", !!stock, searchTerm],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => fetchBazaarProducts(dept, pageParam as number, { sort, ...band, ...(stock ? { inStock: true } : {}), search: searchTerm }),
-    getNextPageParam: (last, _all, lastParam) => (last.more ? (lastParam as number) + 1 : undefined),
+    getNextPageParam: (last) => (last.more ? last.next : undefined),
   });
 
   const marketKey = dept ? Object.keys(BAZAAR_DEPT).find((k) => BAZAAR_DEPT[k] === dept) : undefined;

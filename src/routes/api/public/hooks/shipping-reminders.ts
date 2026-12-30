@@ -62,7 +62,7 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
               // case in the sweep below. (A member cancellation request needs a requesting member, so none is written.)
               await supabaseAdmin.from("notifications").insert([
                 { user_id: o.buyer_id, type: "order_cancelled", body: `Your order "${o.title}" was auto-cancelled because the seller did not ship in time. Our team will handle your refund.`, link: "/orders" },
-                { user_id: o.seller_id, type: "order_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/seller" },
+                { user_id: o.seller_id, type: "order_cancelled", body: `Order "${o.title}" was auto-cancelled because it wasn't shipped within 72h past deadline. This counts as a late strike.`, link: "/store/manage/orders" },
               ] as any);
               await supabaseAdmin.from("fraud_flags").insert({
                 user_id: o.seller_id,
@@ -101,7 +101,7 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
                 body: overdue
                   ? `⚠️ Order "${o.title}" is overdue. Ship now to avoid auto-cancellation and account holds.`
                   : `Reminder: order "${o.title}" must ship within 24h.`,
-                link: "/seller",
+                link: "/store/manage/orders",
               } as any);
               // A reminder that was not saved is not counted, so the next run tries again.
               if (noticeError) throw new Error(`reminder not saved: ${noticeError.message}`);
