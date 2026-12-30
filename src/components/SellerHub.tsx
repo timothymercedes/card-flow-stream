@@ -8,7 +8,7 @@ import { SellerUniversalSearch } from '@/components/seller/SellerUniversalSearch
 import { SellerBulkOrders } from '@/components/seller/SellerBulkOrders';
 import { ManagementPagination } from '@/components/ManagementPagination';
 import { managementPage, readManagementRows } from '@/lib/managementLists';
-import { performanceMetrics, SELLER_MANAGEMENT } from '@/lib/sellerManagement';
+import { performanceMetrics, SELLER_MANAGEMENT, sellerSectionTitle } from '@/lib/sellerManagement';
 import { OrderTrackingHistory } from "@/components/OrderTrackingHistory";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { ListControls } from "@/components/ListControls";
@@ -100,21 +100,61 @@ const orderChargedDollars = (o: { final_charged_total_cents?: number | null; amo
 
 type Section = "overview" | "business" | "performance" | "activity" | "pickup" | "disputes" | "mystore" | "listings" | "orders" | "offers" | "live" | "shipping" | "payouts" | "rate" | "analytics" | "coupons" | "reviews" | "settings";
 
-const SECTIONS: { k: Section; label: string; icon: any }[] = [
+// One name per section everywhere: a section listed in SELLER_MANAGEMENT takes its title from there.
+const SECTIONS: { k: Section; label: string; icon: any }[] = ([
   { k: "overview", label: "Overview", icon: LayoutDashboard },
-  { k: "mystore", label: "My Store", icon: StoreIcon },
-  { k: "listings", label: "Listings & Inventory", icon: ListChecks },
+  { k: "business", label: "Business Overview", icon: BarChart3 },
   { k: "orders", label: "Orders", icon: Package },
+  { k: "listings", label: "Inventory & Listings", icon: ListChecks },
   { k: "offers", label: "Offers", icon: HandCoins },
-  { k: "live", label: "Live Shows", icon: Radio },
-  { k: "shipping", label: "Shipping & Local Pickup", icon: Box },
+  { k: "live", label: "Live Auctions", icon: Radio },
+  { k: "shipping", label: "Shipping Center", icon: Box },
+  { k: "pickup", label: "Local Pickup", icon: Package },
   { k: "payouts", label: "Sales & Wallet", icon: Wallet },
-  { k: "rate", label: "Seller Growth & Selling Rate", icon: Award },
-  { k: "analytics", label: "Analytics", icon: BarChart3 },
+  { k: "analytics", label: "Sales Analytics", icon: BarChart3 },
+  { k: "rate", label: "Seller Tier & Benefits", icon: Award },
+  { k: "performance", label: "Seller Performance", icon: Award },
+  { k: "mystore", label: "Store Management", icon: StoreIcon },
   { k: "coupons", label: "Marketing & Promotions", icon: Ticket },
   { k: "reviews", label: "Reviews", icon: MessageSquare },
+  { k: "disputes", label: "Disputes & Returns", icon: MessageSquare },
+  { k: "activity", label: "Recent Activity", icon: ListChecks },
   { k: "settings", label: "Settings", icon: Settings2 },
-];
+] as { k: Section; label: string; icon: any }[]).map((s) => ({ ...s, label: sellerSectionTitle(s.k, s.label) }));
+
+/** Reports only: the same sales figures as Sales & Wallet for a chosen period. No balances and no bank controls here. */
+function SellerSalesReport({ orders, onOpenWallet }: { orders: any[]; onOpenWallet: () => void }) {
+  const [days, setDays] = useState<7 | 30 | 90 | 0>(30);
+  const rows = useMemo(() => {
+    if (!days) return orders;
+    const cutoff = Date.now() - days * 86400000;
+    return orders.filter((o) => { const t = Date.parse(o.paid_at || o.created_at || ""); return Number.isFinite(t) && t >= cutoff; });
+  }, [orders, days]);
+  const sum = useMemo(() => sellerSalesSummary(rows, COMMISSION), [rows]);
+  const sold = rows.filter((o) => orderIsRealizedSale(o)).length;
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const cells: [string, string, string][] = [
+    ["Gross captured item sales", money(sum.grossPaid), "Items buyers paid for, including sales later refunded."],
+    ["Refunds", money(sum.refunds), "Item amounts returned to buyers."],
+    ["Net item sales", money(sum.netSales), "Gross captured sales minus refunds."],
+    ["Fees you paid", money(sum.fees), "Commission and any card processing charged to you."],
+    ["Your earnings", money(sum.earnings), "Standing sales after fees. Unpaid, cancelled and refunded orders earn $0.00."],
+    ["Shipping collected", money(sum.shippingCollected), "Paid by buyers; never part of sales or commission."],
+    ["Standing sales", String(sold), "Paid orders that were not cancelled or refunded."],
+  ];
+  return <section data-testid="seller-sales-report" aria-labelledby="seller-sales-report-title" className="pb-panel p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="seller-sales-report-title" className="font-bold text-primary">Sales report</h2>
+      <div role="group" aria-label="Report period" className="flex flex-wrap gap-1.5">{([[7, "7 days"], [30, "30 days"], [90, "90 days"], [0, "All time"]] as const).map(([d, label]) =>
+        <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={`min-h-11 rounded-full px-3 text-xs font-bold ${days === d ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{label}</button>)}</div>
+    </div>
+    <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{cells.map(([label, value, note]) => <div key={label} className="rounded-xl bg-muted p-3"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="text-lg font-black tabular-nums">{value}</dd><p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{note}</p></div>)}</dl>
+    <p className="mt-3 text-sm text-muted-foreground">Balances, holds, withdrawals and bank details are in <button type="button" onClick={onOpenWallet} className="font-semibold text-primary underline">Sales &amp; Wallet</button>.</p>
+  </section>;
+}
+
+/** Exact date and time for an order event, in the seller's own time zone. */
+const orderWhen = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "date not recorded");
 
 function StatusIcon({ s }: { s: string }) {
   if (s === "delivered") return <CheckCircle2 className="h-4 w-4 text-primary" />;
@@ -1090,6 +1130,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                       Buyer: <span className="font-semibold text-foreground">{(pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u) ? `@${pickupCards.map[o.id]?.counterpart || o.buyer_username || buyerMap[o.buyer_id]?.u}` : "Buyer (no public username)"}</span>
                     </p>
                     <p className="text-[11px] text-muted-foreground">{isPickup(o) ? "Local Pickup — no shipping. Meet at your pickup place at the agreed time." : <>Ship to: {orderAddressOpenToSeller(o) && o.ship_address ? [o.ship_name, o.ship_address, [o.ship_city, o.ship_state, o.ship_zip].filter((x) => x && x !== "null").join(" ")].filter((x) => x && x !== "null").join(", ") : sellerAddressNote(o)}</>}</p>
+                    <p data-testid="seller-order-times" className="text-[11px] text-muted-foreground">Ordered {orderWhen(o.created_at)}{orderWasPaid(o) && o.paid_at ? ` · Paid ${orderWhen(o.paid_at)}` : orderWasPaid(o) ? "" : " · Not paid"}</p>
                     {o.is_giveaway && (
                       <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300">
                         🎁 Giveaway shipment · host pays shipping
@@ -1427,7 +1468,7 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
         {section === "payouts" && <UnifiedFinancialCenter orders={orders} initialTab={focusOrder ? "history" : walletTab} focusPayoutId={focusOrder} />}
         {section === "rate" && (tutorial || inspection ? <p className="pb-panel p-4 text-sm">My Selling Rate shows a seller's own records and is not part of this preview.</p> : <div className="space-y-4"><SellerGrowthDashboard onOpenRate={() => {}} /><SellerRatePanel /></div>)}
 
-        {section === "analytics" && <div className="space-y-4"><UnifiedFinancialCenter orders={orders} />{!tutorial && !inspection && <SellerCommissionCard />}{inspection && <UnifiedFinancialCenter orders={orders} />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
+        {section === "analytics" && <div className="space-y-4"><SellerSalesReport orders={orders} onOpenWallet={() => setSection("payouts")} />{!tutorial && !inspection && <SellerCommissionCard />}<div className="pb-panel p-4"><h2 className="font-bold text-primary">Store analytics</h2><p className="mt-1 text-sm text-muted-foreground">Review sales trends and shipping performance. Financial totals always come from the same Sales & Wallet ledger.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/seller/insights" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Open insights</Link><Link to="/seller/shipping-analytics" className="rounded-lg bg-muted px-4 py-2 text-xs font-bold">Shipping analytics</Link></div></div></div>}
 
         {section === "settings" && (inspection ? <OwnerInspectionCustomization initialPanel="settings" /> : <div className="pb-panel p-4"><h2 className="font-bold text-primary">Seller settings</h2><p className="mt-1 text-sm text-muted-foreground">Account, identity, store design, tax and financial obligations are grouped here instead of crowding the overview.</p><div className="mt-4 grid gap-2 sm:grid-cols-2"><Link to="/settings" className="rounded-xl bg-muted p-3 text-sm font-semibold">Account settings</Link><Link to="/store-editor" className="rounded-xl bg-muted p-3 text-sm font-semibold">Store design</Link><Link to="/seller/tax-form" className="rounded-xl bg-muted p-3 text-sm font-semibold">Tax information</Link><Link to="/seller/debts" className="rounded-xl bg-muted p-3 text-sm font-semibold">Debts & recovery</Link><Link to="/seller/insurance" className="rounded-xl bg-muted p-3 text-sm font-semibold">Shipping insurance</Link><Link to="/seller/shipping" className="rounded-xl bg-muted p-3 text-sm font-semibold">Shipping preparation</Link></div></div>)}
 

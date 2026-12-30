@@ -2115,6 +2115,41 @@
       "when": 1798610561481,
       "tag": "0301_order_return_escalation",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1798654485398,
+      "tag": "0302_payout_lock_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1798654546070,
+      "tag": "0303_payout_lock_prevention",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1798654560219,
+      "tag": "0304_label_file_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1798654914277,
+      "tag": "0305_scheduled_job_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1798655353732,
+      "tag": "0306_label_reprint_and_job_history_read_rules",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,9 @@
 export const SELLER_MANAGEMENT = [
   { key: 'business', title: 'Business Overview', note: 'Paid sales, refunds and recorded earnings.' },
   { key: 'performance', title: 'Seller Performance', note: 'Ratings, completion, shipping and customer feedback.' },
-  { key: 'analytics', title: 'Sales Analytics', note: 'Sales reports, fees, expenses and date ranges.' },
+  { key: 'analytics', title: 'Sales Analytics', note: 'Sales reports and trends. Balances and bank details stay in Sales & Wallet.' },
   { key: 'rate', title: 'Seller Tier & Benefits', note: 'Your selling rate, next tier and promotional benefits.' },
-  { key: 'payouts', title: 'Wallet & Payouts', note: 'Available funds, holds and withdrawal history.' },
+  { key: 'payouts', title: 'Sales & Wallet', note: 'Available funds, holds and withdrawal history.' },
   { key: 'listings', title: 'Inventory & Listings', note: 'Active items, drafts and past listings.' },
   { key: 'live', title: 'Live Auctions', note: 'Upcoming shows and each show’s sales summary.' },
   { key: 'shipping', title: 'Shipping Center', note: 'Shipping profiles, purchased labels and Smart Bundles.' },
@@ -25,3 +25,6 @@ export function performanceMetrics(orders: any[], reviews: any[]) {
     communication: average('communication_rating'),
   };
 }
+
+/** The one name each Seller Hub section carries in every menu, heading and card. */
+export const sellerSectionTitle = (key: string, fallback: string): string => SELLER_MANAGEMENT.find((s) => s.key === key)?.title ?? fallback;

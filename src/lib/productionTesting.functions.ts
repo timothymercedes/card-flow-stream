@@ -51,13 +51,13 @@ export const getProductionTesting = createServerFn({ method: "GET" })
     });
     const { currentPaymentMode } = await import("./paymentClients.server");
     let mode: "test" | "live" | null = null; try { mode = currentPaymentMode(); } catch { mode = null; }
-    const carrier = process.env["SHIPPO_API_KEY"];
+    const carrier = (await import("./easypost.server")).easyPostKey(process.env);
     return {
       ok: true as const, settings: o.settings, usedOverallCents: Number(o.used_overall_cents), history: o.history, transactions,
       testers: accounts.map((a): ProductionTester => ({ ...a, usedTodayCents: today.get(a.user_id) ?? 0 })),
       // Facts about where this page is running, so "switched on" is never mistaken for "real payments happen here".
       paymentModeHere: mode, publicSalesOpen: liveSellerSalesOpen(process.env["LIVE_SELLER_SALES_RELEASED"]),
-      carrierKey: !carrier ? "missing" as const : carrier.startsWith("shippo_test_") ? "test" as const : carrier.startsWith("shippo_live_") ? "live" as const : "unknown" as const,
+      carrierKey: !carrier ? "missing" as const : carrier.mode === "production" ? "live" as const : "test" as const,
     };
   });
 

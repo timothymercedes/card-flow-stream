@@ -34,6 +34,9 @@ function QueuePage() {
     const { data, error } = await supabase.from("bazaar_orders").select("id, order_number, status, environment, total_cents, tax_cents, tax_jurisdiction, paid_at, shipping_name, shipping_city, shipping_region, shipping_postal_code, bazaar_order_items(id, title, variant_label, quantity, line_total_cents, bazaar_order_item_fulfillments(status, supplier_variant_ref, supplier_unit_cost_cents, supplier_shipping_cents)), bazaar_order_refunds(amount_cents, state), bazaar_order_shipments(carrier, tracking_number, delivered_at)").in("status", ["awaiting_fulfillment_approval", "paid_inventory_exception", "fulfillment_authorized", "shipped"]).order("paid_at", { ascending: true }).limit(200);
     if (error) throw error; return data;
   } });
+  // Test-payment orders stay on record but never sit in the working queue or its counts.
+  const realOrders = (queue.data ?? []).filter((o) => o.environment === "live");
+  const testOrders = (queue.data ?? []).filter((o) => o.environment !== "live");
   const onApprove = async (id: string) => {
     if (!confirm("Approve this order for fulfillment? This only records approval — no supplier order or payment is made.")) return;
     const r = await approve({ data: { orderId: id } });
@@ -61,8 +64,8 @@ function QueuePage() {
     {isAdmin.data === true && <BazaarPaymentRelease />}
     {isAdmin.data === true && <p className="text-sm"><Link to="/admin/owner/bazaar-fulfillment" className="text-primary">Automatic fulfillment (Owner)</Link></p>}
     {loading || isAdmin.isLoading ? <p>Loading…</p> : !user ? <Button asChild><Link to="/auth" search={{ returnTo: "/admin/bazaar-orders" }}>Sign in</Link></Button> : !isAdmin.data ? <p role="alert">Admins only.</p>
-      : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !queue.data?.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
-      : <ul className="divide-y divide-border border-t border-border"><PagedRecords rows={queue.data} as="li" label="orders">{(page) => page.map((o) => <li key={o.id} className="space-y-2 py-4">
+      : queue.isLoading ? <p>Loading orders…</p> : queue.error ? <p role="alert">Couldn't load orders.</p> : !realOrders.length ? <p className="text-muted-foreground">No paid orders waiting.</p>
+      : <ul className="divide-y divide-border border-t border-border"><PagedRecords rows={realOrders} as="li" label="orders">{(page) => page.map((o) => <li key={o.id} className="space-y-2 py-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{o.order_number} · {formatCents(o.total_cents)} <span data-testid="bazaar-order-kind" className="pb-chip ml-1 text-xs font-normal">{o.environment === "live" ? "Real payment" : "Test payment"}</span></p><p className="text-sm text-muted-foreground">{ORDER_STATUS_LABEL[o.status]} · tax {formatCents(o.tax_cents)} ({o.tax_jurisdiction}) · {o.shipping_name}, {o.shipping_city} {o.shipping_region} {o.shipping_postal_code}</p></div>
           <div className="flex flex-wrap gap-2">{o.status === "awaiting_fulfillment_approval" && <Button onClick={() => void onApprove(o.id)}>Approve fulfillment</Button>}
             {o.status === "fulfillment_authorized" && <Button onClick={() => void onShip(o.id)}>Mark shipped</Button>}
@@ -73,5 +76,10 @@ function QueuePage() {
         {(() => { const back = (o.bazaar_order_refunds ?? []).filter((r) => r.state === "confirmed").reduce((t, r) => t + r.amount_cents, 0); const sh = Array.isArray(o.bazaar_order_shipments) ? o.bazaar_order_shipments[0] : o.bazaar_order_shipments; return <>{back > 0 && <p className="text-sm font-semibold">Returned to buyer: {formatCents(back)}</p>}{sh && <p className="text-sm text-muted-foreground">Shipped with {sh.carrier} · {sh.tracking_number}</p>}</>; })()}
         <ul className="text-sm">{o.bazaar_order_items.map((i) => { const f = i.bazaar_order_item_fulfillments; return <li key={i.id}>{i.title} ({i.variant_label}) ×{i.quantity} — {formatCents(i.line_total_cents)}{f ? ` · CJ ${f.supplier_variant_ref} · cost ${formatCents((f.supplier_unit_cost_cents ?? 0) + (f.supplier_shipping_cents ?? 0))}/unit · ${f.status}` : ""}</li>; })}</ul>
       </li>)}</PagedRecords></ul>}
+    {isAdmin.data === true && testOrders.length > 0 && <details data-testid="bazaar-test-records" className="rounded-lg border border-border p-3 text-sm">
+      <summary className="cursor-pointer font-semibold">Test payment records ({testOrders.length})</summary>
+      <p className="mt-2 text-muted-foreground">Paid with test payments before real payments opened. They are kept for history, are never fulfilled, and are left out of every count, total and alert.</p>
+      <ul className="mt-2 space-y-1">{testOrders.map((o) => <li key={o.id}>{o.order_number} · {formatCents(o.total_cents)} · {ORDER_STATUS_LABEL[o.status]} · test payment</li>)}</ul>
+    </details>}
   </div></AppShell>;
 }

@@ -33,6 +33,14 @@ echo 'PASS switch-off keeps every lock and every release record and stops new re
 "${P[@]}" -f "$HERE/recovery-undo.sql" >/dev/null
 [ "$("${P[@]}" -Atc "SET ROLE authenticated; SELECT me(11,'yes'); SELECT staff_release_payout_lock('00000000-0000-4000-8000-000000000934','refund settled')" | tail -1)" = t ]
 echo 'PASS switching back on resumes releases'
+# Prevention: confirmed refunds and removed orders close their own refund locks.
+"${P[@]}" -c 'TRUNCATE results' >/dev/null
+"${P[@]}" -f "$HERE/prevent.sql" >/dev/null
+"${P[@]}" -f "$HERE/prevent-test.sql" > "$D/out2" 2>&1 || { cat "$D/out2"; exit 8; }
+sed -n 's/.*NOTICE:  //p' "$D/out2"
+echo "prevention: $("${P[@]}" -Atc 'SELECT count(*) FROM results') checks pass"
+"${P[@]}" -f "$HERE/prevent-undo.sql" >/dev/null
+[ "$("${P[@]}" -Atc "SELECT count(*) FROM pg_trigger WHERE tgname='zz_orders_release_settled_locks'")" = 0 ]; echo 'PASS prevention switch-off leaves records as they are'
 "${P[@]}" -f "$HERE/rollback.sql" >/dev/null 2>"$D/err" && { echo 'FAIL full removal ran with records present'; exit 7; }
 grep -q 'use recovery.sql' "$D/err"; echo 'PASS full removal refuses while release records exist'
 "${P[@]}" -c "DELETE FROM admin_action_log WHERE action='payout_lock_released'" >/dev/null

@@ -10622,6 +10622,75 @@ export type Database = {
         }
         Relationships: []
       }
+      order_label_files: {
+        Row: {
+          label_url: string
+          locked_at: string
+          order_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          label_url: string
+          locked_at?: string
+          order_id: string
+        }
+        Update: {
+          label_url?: string
+          locked_at?: string
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_label_files_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_label_reprints: {
+        Row: {
+          authorized_at: string
+          authorized_by: string
+          expires_at: string
+          id: string
+          order_id: string
+          reason: string
+          seller_id: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          authorized_at?: string
+          authorized_by: string
+          expires_at: string
+          id?: string
+          order_id: string
+          reason: string
+          seller_id: string
+          used_at?: string | null
+        }
+        Update: {
+          authorized_at?: string
+          authorized_by?: string
+          expires_at?: string
+          id?: string
+          order_id?: string
+          reason?: string
+          seller_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_label_reprints_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_pickup_address_access: {
         Row: {
           appointment_id: string
@@ -11263,11 +11332,13 @@ export type Database = {
           tracking_number: string | null
           tracking_url: string | null
           vault_offer_id: string | null
+          order_label_locked: boolean | null
           order_return_delivery_at: string | null
           orders_buyer_update_keeps: boolean | null
           orders_seller_update_keeps: boolean | null
         }
         ComputedFields:
+          | "order_label_locked"
           | "order_return_delivery_at"
           | "orders_buyer_update_keeps"
           | "orders_seller_update_keeps"
@@ -15926,6 +15997,43 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      scheduled_job_runs: {
+        Row: {
+          duration_ms: number | null
+          finished_at: string | null
+          http_status: number | null
+          id: number
+          job: string
+          ok: boolean | null
+          overlapped: boolean
+          started_at: string
+          summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          duration_ms?: number | null
+          finished_at?: string | null
+          http_status?: number | null
+          id?: never
+          job: string
+          ok?: boolean | null
+          overlapped?: boolean
+          started_at: string
+          summary?: string
+        }
+        Update: {
+          duration_ms?: number | null
+          finished_at?: string | null
+          http_status?: number | null
+          id?: never
+          job?: string
+          ok?: boolean | null
+          overlapped?: boolean
+          started_at?: string
+          summary?: string
+        }
+        Relationships: []
       }
       scheduled_shows: {
         Row: {
@@ -22258,6 +22366,25 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      scheduled_job_last_runs: {
+        Row: {
+          cut_off_24h: number | null
+          failures_24h: number | null
+          job: string | null
+          last_duration_ms: number | null
+          last_ok_at: string | null
+          last_run_at: string | null
+          last_run_ok: boolean | null
+          last_started_at: string | null
+          max_duration_ms_24h: number | null
+          over_5s_24h: number | null
+          overlaps_24h: number | null
+          repeated_minutes_24h: number | null
+          runs_24h: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       seller_offer_risk: {
         Row: {
           auth_failed_30d: number | null
@@ -25030,6 +25157,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      order_label_locked: {
+        Args: {
+          _o: Omit<
+            Database["public"]["Tables"]["orders"]["Row"],
+            Database["public"]["Tables"]["orders"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       order_merch_cents: {
         Args: { _amount: number; _shipping: number }
         Returns: number
@@ -25402,6 +25538,7 @@ export type Database = {
         }
         Returns: string
       }
+      payout_lock_holds_money: { Args: { _order_id: string }; Returns: boolean }
       payout_restriction_reason_text: {
         Args: { _reasons: string[] }
         Returns: string
@@ -26184,6 +26321,10 @@ export type Database = {
       }
       purge_old_perf_data: { Args: Record<PropertyKey, never>; Returns: number }
       purge_old_security_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_scheduled_job_runs: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
@@ -27256,6 +27397,10 @@ export type Database = {
         Returns: undefined
       }
       staff_auth_totp_age: { Args: Record<PropertyKey, never>; Returns: number }
+      staff_authorize_label_reprint: {
+        Args: { _order: string; _reason: string }
+        Returns: string
+      }
       staff_break_end: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_break_start: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_clock_in: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -27364,6 +27509,10 @@ export type Database = {
       staff_presence_beat: {
         Args: { _interacted?: boolean; _session: string; _visible?: boolean }
         Returns: Json
+      }
+      staff_release_payout_lock: {
+        Args: { _lock: string; _reason: string }
+        Returns: boolean
       }
       staff_remove_seller_qualification: {
         Args: {

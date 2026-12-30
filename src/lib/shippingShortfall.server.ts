@@ -1,13 +1,19 @@
 // Server-only reads and the dispute action for a seller's own shipping cost differences.
 // Both run as the signed-in seller, so the database decides whose rows these are.
 import { labelEnvironment } from "./shippingMargin";
+import { easyPostKey } from "./easypost.server";
 import { openCreditCents, openHeldCents, type ShippingShortfallView } from "./shippingShortfall";
 
 type Db = { rpc: (fn: string, args?: any) => any; from?: (table: string) => any };
 const notInstalled = (e: any) => e?.code === "PGRST202" || e?.code === "42883";
 const n = (v: unknown) => Number(v ?? 0) || 0;
-/** Label records the app is working with: real labels with the live carrier key, test labels with the test key. */
-const environment = () => labelEnvironment(process.env["SHIPPO_API_KEY"]) ?? "production";
+/**
+ * Label records the app is working with. EasyPost buys all platform postage, so its key in use decides: real labels with
+ * the production key, test labels with the test key. The retired Shippo key is consulted only when EasyPost is not set up.
+ */
+export const postageEnvironment = (env: Record<string, string | undefined> = process.env): "production" | "test" =>
+  easyPostKey(env)?.mode ?? labelEnvironment(env["SHIPPO_API_KEY"]) ?? "production";
+const environment = () => postageEnvironment();
 
 export async function readMyShippingShortfalls(db: Db, sellerId?: string): Promise<ShippingShortfallView> {
   const { data, error } = await db.rpc("my_shipping_shortfalls");

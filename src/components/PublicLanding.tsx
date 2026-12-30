@@ -169,7 +169,7 @@ export default function PublicLanding() {
               <ol className="mt-4 space-y-3 text-sm text-muted-foreground">
                 <li className="flex gap-2"><span className="font-bold text-primary">1.</span> Scan or list your card with the AI scanner.</li>
                 <li className="flex gap-2"><span className="font-bold text-primary">2.</span> Go live or schedule a drop. Buyers bid in real time.</li>
-                <li className="flex gap-2"><span className="font-bold text-primary">3.</span> Stripe captures payment, Shippo prints labels.</li>
+                <li className="flex gap-2"><span className="font-bold text-primary">3.</span> Payment is taken securely and the seller prints the shipping label.</li>
                 <li className="flex gap-2"><span className="font-bold text-primary">4.</span> Payouts hit your bank. Buyers vault their pull.</li>
               </ol>
               <Link to="/tutorials" className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">
@@ -230,7 +230,7 @@ export default function PublicLanding() {
           <SafetyCard icon={<CreditCard className="h-5 w-5" />} title="Stripe-protected checkout"
             body="Every payment is held by Stripe Connect. Funds release to sellers only after delivery — buyers are protected if something goes wrong." />
           <SafetyCard icon={<Truck className="h-5 w-5" />} title="Tracked shipping included"
-            body="Shippo-powered labels with built-in tracking and signature options. Disputes auto-link to delivery proof." />
+            body="Shipping labels with built-in tracking and signature options. Disputes auto-link to delivery proof." />
           <SafetyCard icon={<ShieldCheck className="h-5 w-5" />} title="Verified sellers & moderation"
             body="Identity-verified sellers, AI moderation on streams and chat, and a global block & report system across the app." />
         </div>

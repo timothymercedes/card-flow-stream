@@ -76,7 +76,7 @@ function ProductionTesting() {
       <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
         <li>Payments on the address you are using now: <strong>{d.paymentModeHere === "live" ? "real" : d.paymentModeHere === "test" ? "test mode (previews never charge real money; real tests happen on the published site)" : "could not be determined"}</strong></li>
         <li>Public sales: <strong>{d.publicSalesOpen ? "open to everyone (this switch no longer limits who can pay)" : "closed to regular members"}</strong></li>
-        <li>Shipping label key: <strong>{d.carrierKey === "live" ? "real labels (each label is charged to your Shippo account)" : d.carrierKey === "test" ? "test labels only (no real label or tracking)" : d.carrierKey === "missing" ? "not installed" : "mode could not be read"}</strong></li>
+        <li>Shipping label key: <strong>{d.carrierKey === "live" ? "real labels (each label is charged to your postage account)" : d.carrierKey === "test" ? "test labels only (no real label or tracking)" : d.carrierKey === "missing" ? "not installed" : "mode could not be read"}</strong></li>
       </ul>
     </div>
     <ScrollStrip label="Production testing sections" items={TABS.map(([key, label]) => ({ key, label }))} current={tab} onPick={setTab}>

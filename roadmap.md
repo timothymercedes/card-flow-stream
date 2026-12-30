@@ -2179,3 +2179,16 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] City/state and distance signals: the live site records country only (0 of 1,302 sign-in records carry a position). Waits on the hosting passing approximate location; until then distance-based signals stay silent.
 - [ ] Purchase-time checks (at checkout rather than at sign-in) and enforced extra verification: need an Owner decision, since they touch payments.
 - [ ] 1,115 older routine alerts and 3 new-country alerts on the live site: left untouched for the Owner's own audited review.
+
+## Dec 30 2026 — Final production completion work order (18:12 UTC)
+- [x] Stale payout locks: release function (0302) and prevention (0303) applied live; the two obsolete locks ($31.34 on refunded PB-001002, $23.75 on a removed order) released with audit records; 0 open locks. Stripe live search found no payment for either order id; no dispute or hold.
+- [x] Locked label files and audited single-use reprints applied live (0304); 30-check rehearsal repeated.
+- [x] PB-001000 (never charged) corrected to cancelled/cancelled; PB-001084 (failed, never charged) closed as cancelled; both recorded with their previous state (admin_action_log, order_record_corrected).
+- [x] PB Bazaar test-payment orders stay on record, out of the staff working queue; 15 demo listings are expired and flagged, none in Marketplace search.
+- [x] Old reconciliation jobs 14 and 15 retired (each refused nightly while 35 and 36 succeed); job run history applied (0305, read rules 0306).
+- [x] Preview can no longer use the real postage key; shipping cost differences follow the postage actually in use.
+- [x] Seller Hub: one name per section, all sections in the menu, Analytics is reports only, exact order times; staff portal shows only a sign-in prompt when signed out; retired provider wording removed.
+- [ ] Owner approval: open withdrawal sending to every seller (setting is "testers only"; no request is queued; one old failed $9.50 request).
+- [ ] Owner decision: remove the stored Shippo and test keys (code still reads the Shippo key for old tracking notices and label-refund checks).
+- [ ] Not done from the layout audit: buyer order filter layers, Marketplace first screen, phone fixed bars, small tap targets, card-only wording, overlapping management tools.
+- [ ] Preview shares the live database; only payments and postage are isolated there. Posts, messages and notices made in preview are real.

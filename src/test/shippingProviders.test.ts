@@ -45,6 +45,8 @@ function fakeDb() {
   return { from, rpc: async (name: string, args: any) => { state.rpc.push({ name, args }); return { error: state.rpcError }; } };
 }
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: fakeDb() }));
+// These notices arrive at the published site, the only address allowed to use the real postage key.
+vi.mock("@/lib/paymentClients.server", async (original) => ({ ...(await original<typeof import("@/lib/paymentClients.server")>()), onLiveSite: () => true }));
 
 const SELLER = "11111111-1111-4111-8111-111111111111", ORDER = "22222222-2222-4222-8222-222222222222";
 const letter: EnvelopeFacts = { weightOz: 1, lengthIn: 6.5, heightIn: 3.6, thicknessIn: 0.2, rigid: false, valueCents: 500, onlyRawCards: true, domestic: true };

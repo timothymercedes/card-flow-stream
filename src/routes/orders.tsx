@@ -86,7 +86,7 @@ function PayBadge({ s }: { s: string }) {
   );
 }
 
-const purchaseDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null);
+const purchaseDate = (v?: string | null) => (v ? new Date(v).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null);
 
 function Orders() {
   useTxLanguage();

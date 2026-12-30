@@ -449,7 +449,13 @@ function Admin() {
   }
 
 
-  if (!user) return <AppShell><div className="p-8 text-center text-sm">Sign in.</div></AppShell>;
+  // Signed out: a plain sign-in prompt, never the portal frame, its menus or its counts.
+  if (!user) return <main data-testid="admin-signed-out" className="mx-auto flex min-h-screen max-w-sm flex-col items-center justify-center gap-3 p-6 text-center">
+    <h1 className="text-lg font-bold">Staff sign-in required</h1>
+    <p className="text-sm text-muted-foreground">This area is for authorized PullBid Live staff.</p>
+    <Link to="/auth" search={{ returnTo: "/admin" }} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">Sign in</Link>
+    <Link to="/" className="text-sm text-muted-foreground underline">Back to PullBid Live</Link>
+  </main>;
   if (!rolesLoaded) return <AppShell><div className="p-8 text-center text-sm text-muted-foreground">Loading…</div></AppShell>;
   if (isStaff && !mfaOk) return (
     <AppShell><div className="p-6"><StaffPortalTwoStep onVerified={() => setMfaOk(true)} /></div></AppShell>

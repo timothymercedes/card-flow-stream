@@ -29,7 +29,7 @@ type Msg = { id: string; body: string; is_staff: boolean; sender_id: string; cre
 const FAQS = [
   { q: "How do I bid in a live auction?", a: "Open a Live stream and tap Bid. You'll need to be signed in and have a payment method on file." },
   { q: "When am I charged?", a: "Auction wins are auto-charged when the auction ends. Buy-it-now items charge at checkout." },
-  { q: "How does shipping work?", a: "Sellers ship via Shippo labels. You'll get tracking when the order ships." },
+  { q: "How does shipping work?", a: "Sellers buy postage inside PullBid Live. Packages come with tracking you can follow from your order; low-value letter envelopes are sent without tracking and the order says so." },
   { q: "What if I don't pay a won auction?", a: "Unpaid wins reduce your trust score. After repeated misses, your bidding may be paused for 30 days." },
   { q: "How do I become a seller?", a: "Open Profile → Become a Seller, complete KYC, and connect Stripe to get paid." },
   { q: "How do I report someone?", a: "Tap the ⋯ menu on a profile, post, or stream → Report." },

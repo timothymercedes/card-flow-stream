@@ -3,15 +3,19 @@
 // test mode and costs nothing.
 import { createHmac, timingSafeEqual } from "crypto";
 import { outsideProduction } from "./teamTestEnvironment";
+import { onLiveSite } from "./paymentClients.server";
 
 const BASE = "https://api.easypost.com/v2";
 export type EasyPostMode = "test" | "production";
 export const EASYPOST_RELEASE_SETTING = "EASYPOST_LIVE_RELEASED";
 
 /** The key this backend may use. Outside the app's own backend, and before the Owner's release, only the test key. */
-export function easyPostKey(env: Record<string, string | undefined>): { key: string; mode: EasyPostMode } | null {
+export function easyPostKey(env: Record<string, string | undefined>, servedFromLiveSite: () => boolean = onLiveSite): { key: string; mode: EasyPostMode } | null {
   const live = env["EASYPOST_API_KEY"];
-  if (live && /^EZAK/.test(live) && env[EASYPOST_RELEASE_SETTING] === "true" && !outsideProduction(env)) return { key: live, mode: "production" };
+  // Real postage is bought only by the published site. The preview takes test payments, so real postage there would be
+  // paid for with a test card; with the running app's own settings the request's address must be the published site.
+  const siteAllows = env !== process.env || servedFromLiveSite();
+  if (live && /^EZAK/.test(live) && env[EASYPOST_RELEASE_SETTING] === "true" && !outsideProduction(env) && siteAllows) return { key: live, mode: "production" };
   const test = env["EASYPOST_TEST_API_KEY"];
   return test && /^EZTK/.test(test) ? { key: test, mode: "test" } : null;
 }
