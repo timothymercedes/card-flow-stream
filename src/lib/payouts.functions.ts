@@ -163,7 +163,7 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context;
-    const { readPayoutAmountTotal } = await import("./payoutFigures.server");
+    const { readPayoutAmountTotal, readCountedLockCents } = await import("./payoutFigures.server");
     const results =
       await Promise.all([
         supabaseAdmin.rpc("seller_payout_breakdown" as any, { _seller: userId }),
@@ -172,11 +172,13 @@ export const getSellerPayableFn = createServerFn({ method: "GET" })
           .select("tier, completed_deliveries, instant_release_pct, manual_override_pct, frozen")
           .eq("user_id", userId)
           .maybeSingle(),
-        readPayoutAmountTotal((from, to) => supabaseAdmin
+        // Only locks on orders that are still counted in the available figure; see countedLockCents.
+        readCountedLockCents((from, to) => supabaseAdmin
           .from("payout_locks" as any)
-          .select("amount_cents", { count: "exact" })
+          .select("order_id, amount_cents", { count: "exact" })
           .eq("user_id", userId)
-          .is("released_at", null).order("id").range(from, to), "amount_cents"),
+          .is("released_at", null).order("id").range(from, to) as any,
+          (ids) => supabaseAdmin.from("orders").select("id, payment_status, refunded_amount").in("id", ids) as any),
         readPayoutAmountTotal((from, to) => supabaseAdmin
           .from("payout_requests" as any)
           .select("amount_cents", { count: "exact" })

@@ -46,3 +46,13 @@ export function exceptionUrgency(input: { kind: OrderExceptionKind; dueAt: strin
 export function sourceMissing(result: { status?: number; error?: { code?: string } | null }): boolean {
   return result.status === 404 || result.error?.code === "PGRST205" || result.error?.code === "42P01";
 }
+
+export type StaffDecision = "approve" | "deny" | "resolve";
+/**
+ * What approving an escalated request does to the order. An order still waiting to be sent is cancelled (its refund goes
+ * first); one already sent or delivered keeps its status and is refunded. Denying or only resolving never moves money.
+ */
+export function staffRefundStep(decision: StaffDecision, order: { paid: boolean; status: string | null }): "cancel" | "refund" | "none" {
+  if (decision !== "approve") return "none";
+  return order.paid && (order.status === "shipped" || order.status === "delivered") ? "refund" : "cancel";
+}

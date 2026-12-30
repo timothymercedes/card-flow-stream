@@ -8,6 +8,17 @@ import { describeCaseOutcome } from "@/lib/refundRouting";
 import { dispatchRefund, type DispatchStripe } from "@/lib/refundDispatch.server";
 import { databaseRefundCaseStore, supabaseRefundCaseDb } from "@/lib/refundCaseStore.server";
 import { recordOrderRefunded, refundOrderShare, type OrderRefundStripe } from "@/lib/orderRefund.server";
+import { OWN_PURCHASE_REFUSAL, isOwnPurchase } from "@/lib/staffConflict";
+import { assertStaffCodeUnlocked } from "@/lib/staffCode.server";
+
+/**
+ * Owner and Admin decide a refund only as staff: with their personal access code entered, and never on an order they
+ * bought. A seller or host acting on their own sale does not pass through here.
+ */
+async function assertStaffMayDecideRefund(db: unknown, userId: string, buyerId: string | null | undefined) {
+  if (isOwnPurchase(userId, buyerId)) throw new Error(OWN_PURCHASE_REFUSAL);
+  await assertStaffCodeUnlocked(db);
+}
 
 const CancelOrderInput = z.object({
   orderId: z.string().uuid(),
@@ -112,18 +123,18 @@ export const cancelOrderAction = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     const staff = await isAdminOrOwner(userId);
-    let canCancel = staff || (order as any).seller_id === userId;
-
-    if (!canCancel && (order as any).stream_id) {
+    // The seller, or the host of the show, acts on their own sale. Anyone else needs the staff right.
+    let ownSale = (order as any).seller_id === userId;
+    if (!ownSale && (order as any).stream_id) {
       const { data: stream } = await supabaseAdmin
         .from("live_streams")
         .select("seller_id")
         .eq("id", (order as any).stream_id)
         .maybeSingle();
-      canCancel = (stream as any)?.seller_id === userId;
+      ownSale = (stream as any)?.seller_id === userId;
     }
-
-    if (!canCancel) throw new Error("Only the seller, host, admin, or owner can cancel this order");
+    if (!ownSale && !staff) throw new Error("Only the seller, host, admin, or owner can cancel this order");
+    if (!ownSale) await assertStaffMayDecideRefund(context.supabase, userId, (order as any).buyer_id);
 
     // Refund FIRST. If Stripe rejects, the throw bubbles up and the DB
     // stays untouched — buyer never sees "cancelled" while still charged.
@@ -178,6 +189,7 @@ export const refundOrderAction = createServerFn({ method: "POST" })
     const staff = await isAdminOrOwner(userId);
     const isSeller = (order as any).seller_id === userId;
     if (!staff && !isSeller) throw new Error("Only the seller, admin, or owner can refund this order");
+    if (!isSeller) await assertStaffMayDecideRefund(context.supabase, userId, (order as any).buyer_id);
 
     // Already refunded: say so again, but never tell the buyer a second time.
     if ((order as any).payment_status === "refunded") return { refunded: true };

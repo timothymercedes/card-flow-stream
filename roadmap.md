@@ -2157,3 +2157,10 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] Owner approval: apply label-file-lock/apply.sql and approve proposed single-use 30-minute reprint limit, then publish compatible corrections.
 - [ ] Owner protected-screen check: Security alerts, matching investigation badge, help requests and exceptions after entering personal staff code.
 - [ ] Owner physical check: legitimate finished-package label print/scan and authorized reprint on desktop/phone; no purchases by automated checks.
+
+## Dec 30 2026 — Refund lock, escalated refunds and returns
+- [x] Withdrawable amount: a refund lock on an order that is already refunded is no longer subtracted a second time (tests pass; not published)
+- [x] Owner/Admin approve or deny the refund on escalated order requests; staff code required, never their own purchase (tests pass; not published; not clicked on a real request)
+- [x] Audited staff release of settled payout locks prepared and rehearsed (release-candidates/payout-lock-release, 27 checks + switch-off; live preflight ok)
+- [ ] Waits on Owner approval: apply payout-lock-release/apply.sql, then publish; the lock on the Owner's own sale PB-001002 must be released by another Admin
+- [ ] Delivered-order returns: seller approves, buyer gets a return label, postage comes out of the refund — waits on the Owner's open details, then design, rehearsal and approval
