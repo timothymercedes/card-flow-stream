@@ -168,6 +168,8 @@ type PayoutRequest = {
   completed_at: string | null;
   failure_reason: string | null;
   sending?: string | null;
+  /** From the sending record, when one exists: masked destination and the real times each step happened. */
+  sent?: { last4: string | null; submittedAt: string | null; paidAt: string | null; failedAt: string | null; returnedAt: string | null } | null;
 };
 
 // ============================ MAIN ============================
@@ -225,11 +227,12 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     // Where each withdrawal is on its way to the bank (absent until withdrawal sending is installed).
     const ids = (((po as any[]) ?? []) as PayoutRequest[]).map((p) => p.id);
     const sending = new Map<string, string>();
+    const sentDetails = new Map<string, NonNullable<PayoutRequest["sent"]>>();
     if (ids.length) {
-      const { data: ex } = await supabase.from("payout_executions" as any).select("payout_request_id,state").in("payout_request_id", ids);
-      for (const e of ((ex as any[]) ?? [])) sending.set(e.payout_request_id, e.state);
+      const { data: ex } = await supabase.from("payout_executions" as any).select("payout_request_id,state,destination_last4,submitted_at,paid_at,failed_at,returned_at").in("payout_request_id", ids);
+      for (const e of ((ex as any[]) ?? [])) { sending.set(e.payout_request_id, e.state); sentDetails.set(e.payout_request_id, { last4: /^[0-9]{4}$/.test(String(e.destination_last4 ?? "")) ? String(e.destination_last4) : null, submittedAt: e.submitted_at ?? null, paidAt: e.paid_at ?? null, failedAt: e.failed_at ?? null, returnedAt: e.returned_at ?? null }); }
     }
-    setPayouts((((po as any[]) ?? []) as PayoutRequest[]).map((p) => ({ ...p, sending: sending.get(p.id) ?? null })));
+    setPayouts((((po as any[]) ?? []) as PayoutRequest[]).map((p) => ({ ...p, sending: sending.get(p.id) ?? null, sent: sentDetails.get(p.id) ?? null })));
     try {
       const [p, t] = await Promise.all([getPayable({}), getTrust({})]);
       setServerPayable(p as any);
@@ -624,7 +627,16 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
                 {tx("Requested")} {new Date(p.created_at).toLocaleString()}
                 {p.completed_at ? ` · ${tx("completed {{time}}", { time: new Date(p.completed_at).toLocaleString() })}` : ""}
               </p>
+              {p.sent && <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {p.sent.last4 ? tx("Bank or card ending {{last4}}", { last4: p.sent.last4 }) : tx("Destination not recorded")}
+                {p.sent.submittedAt ? ` · ${tx("sent to the bank {{time}}", { time: new Date(p.sent.submittedAt).toLocaleString() })}` : ""}
+                {p.sent.paidAt ? ` · ${tx("paid {{time}}", { time: new Date(p.sent.paidAt).toLocaleString() })}` : ""}
+                {p.sent.returnedAt ? ` · ${tx("returned {{time}}", { time: new Date(p.sent.returnedAt).toLocaleString() })}` : ""}
+                {p.sent.failedAt && !p.sent.submittedAt ? ` · ${tx("not sent {{time}}", { time: new Date(p.sent.failedAt).toLocaleString() })}` : ""}
+              </p>}
+              {p.sending === "submitted" && <p className="mt-0.5 text-[11px] text-muted-foreground">{tx("Arrival time is set by your bank and is not known yet.")}</p>}
               {p.failure_reason && <p className="mt-1 text-[11px] text-destructive">{tx(withdrawalFailureText(p.failure_reason) ?? "")}</p>}
+              {(p.status === "failed" || p.sending === "returned") && <p className="mt-0.5 text-[11px] text-muted-foreground">{tx("No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.")}</p>}
             </div>
           ))}</PagedRecords>
           {recoveries.length > 0 && (

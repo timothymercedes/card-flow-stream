@@ -1,3 +1,7 @@
+# SUPERSEDED Dec 30 2026 — DO NOT APPLY
+
+The Owner ruled that shipping money is protected and never withdrawable. This package adds Owner withdrawals of shipping funds (`request_shipping_reserve_withdrawal`, `set_shipping_reserve_withdrawals`, `platform_payouts.fund`), so it conflicts with that rule and must not be applied. The live Shipping Reserve screen now reads the permanent `shipping_ledger` instead (src/lib/shippingReserve.server.ts). Kept for history only.
+
 # Shipping Reserve (candidate, NOT applied live)
 
 Owner reporting and Owner-only withdrawals for Marketplace and Live shipping money. It adds no new money ledger.

@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
 import { answerFounderInviteFn, applyFounderFn, getFounderProgramStatusFn, getMyFounderFn, withdrawFounderApplicationFn } from "@/lib/founderProgram.functions";
 import { APPLICATION_STATUS_LABEL } from "@/lib/founderEnrollment";
+import { printPlainText } from "@/lib/printText";
 import { dateOnly, Empty, Section, Stat } from "./founderUi";
 
 export function FounderJoin() {
@@ -38,6 +39,7 @@ export function FounderJoin() {
     <div className="space-y-2">
       <p className="text-sm font-bold">{terms.title} (version {terms.version})</p>
       <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg border border-border bg-background p-3 text-sm" tabIndex={0} aria-label="Founder Program agreement">{terms.body}</div>
+      <Button type="button" variant="outline" size="sm" onClick={() => { if (!printPlainText(`${terms.title} (version ${terms.version})`, terms.body, "PullBid Live Founder Program agreement. Keep this copy for your records.")) toast.error("Your browser blocked the print window. Allow pop-ups for this site and try again."); }}>Print or save a copy</Button>
       <label className="flex items-start gap-2 text-sm"><Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} className="mt-0.5" /><span>I have read and accept the Founder Program agreement.</span></label>
     </div>
   ) : <p className="text-sm text-muted-foreground">The Founder Program agreement has not been published yet. You will be asked to read and accept it when it is.</p>;

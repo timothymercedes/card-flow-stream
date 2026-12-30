@@ -2,7 +2,7 @@
  * Payout control (server only): observes seller payment accounts at the provider, records drift and bank payouts
  * PullBid Live did not request, and answers the gate before a new sale. The database decides the status.
  */
-import { assessPayoutControl, MANUAL_SCHEDULE, PAYOUT_CONTROL_REFUSAL, PAYOUT_CONTROL_SETTING, payoutControlEnforced, type ControlAccount } from "./payoutControl";
+import { assessPayoutControl, MANUAL_SCHEDULE, PAYOUT_CONTROL_REFUSAL, PAYOUT_CONTROL_SETTING, payoutControlEnforced, payoutDestinationRef, type ControlAccount } from "./payoutControl";
 
 type Money = Array<{ amount: number; currency: string }> | null | undefined;
 const usd = (m: Money) => (m ?? []).filter((x) => x.currency === "usd").reduce((s, x) => s + x.amount, 0);
@@ -38,11 +38,30 @@ export async function observeAccount(deps: ControlDeps, account: ControlAccount,
   if (withBalance) {
     try { const b = await deps.provider.balance.retrieve({}, { stripeAccount: account.id }); available = usd(b.available); pending = usd(b.pending); } catch { /* balance stays unknown */ }
   }
-  return call(deps.db, "payout_control_observe", {
+  const result = await call<{ status: string; reasons: string[]; event: string | null }>(deps.db, "payout_control_observe", {
     _environment: deps.mode, _account: account.id, _seller: linkedSellerId, _type: account.type ?? null, _dashboard: a.dashboard, _country: account.country ?? null,
     _interval: a.interval, _delay: account.settings?.payouts?.schedule?.delay_days ?? null, _payouts_enabled: account.payouts_enabled === true,
     _owner_matches: a.ownerMatches, _available: available, _pending: pending, _source: source,
   });
+  await watchDestination(deps, account, linkedSellerId, source);
+  return result;
+}
+/**
+ * Tells the seller, in the app and by email, when the bank or card that receives their withdrawals is not the one last
+ * seen. The first sighting is only remembered. Never blocks or changes anything, and never reads bank numbers.
+ */
+async function watchDestination(deps: ControlDeps, account: ControlAccount, sellerId: string | null, source: string): Promise<void> {
+  try {
+    const ref = payoutDestinationRef(account);
+    if (ref === undefined) return; // the provider did not say: unknown is not "removed"
+    const seen = await call<{ changed?: boolean; event_id?: number; removed?: boolean; seller_id?: string | null }>(deps.db, "payout_destination_observe", { _environment: deps.mode, _account: account.id, _seller: sellerId, _ref: ref, _source: source });
+    const seller = sellerId ?? seen?.seller_id ?? null;
+    if (!seen?.changed || deps.mode !== "live" || !seller) return;
+    const body = seen.removed ? "The bank or card that receives your withdrawals was removed. If this was not you, change your password now and contact support." : "The bank or card that receives your withdrawals was changed. If this was not you, change your password now and contact support.";
+    await deps.db.rpc("notify_user", { _user_id: seller, _type: "security", _category: "account", _body: body, _link: "/payouts" });
+    await deps.db.from("account_audit_log").insert({ subject_user_id: seller, actor_user_id: null, event_type: "admin_note", severity: "medium", summary: "Payout destination changed at the payment provider", details: { removed: seen.removed === true, source, environment: deps.mode } });
+    await (await import("./eventEmails.server")).sendEventEmail(deps.db, seller, "security_alert", { eventId: `payout-destination-${seen.event_id ?? "x"}`, headline: seen.removed ? "Your payout bank or card was removed" : "Your payout bank or card was changed", detail: `${body} Open Sales & Wallet to see where withdrawals are paid now.`, path: "/payouts" });
+  } catch (e) { console.error("payout destination watch failed", (e as Error)?.message); }
 }
 
 /** After a provider notice about one account: read it back and record it. */

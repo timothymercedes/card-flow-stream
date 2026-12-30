@@ -4067,5 +4067,16 @@
   "Not sent. Nothing left your balance. You can request it again.": "未发送。余额没有任何扣减。您可以再次申请。",
   "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "此设备上的应用尚未与 pullbidlive.com 关联，因此无法开始指纹或面容验证。请更新应用后重试。您的密码仍然可用。",
   "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "此设备无法在这里使用指纹、面容或屏幕锁。请检查设备设置中是否已设置其中一项。您的密码仍然可用。",
-  "Quick sign-in could not be set up on this device. Your password still works.": "无法在此设备上设置快速登录。您的密码仍然可用。"
+  "Quick sign-in could not be set up on this device. Your password still works.": "无法在此设备上设置快速登录。您的密码仍然可用。",
+  "Preview: view-only. Nothing you do here is saved.": "预览：仅供查看。您在此处的操作不会被保存。",
+  "This is the preview, which is view-only because it shows the live site's real records. Nothing was saved. Make real changes on pullbidlive.com, or use the separate test copy to try things out.": "这是预览版，由于显示的是正式网站的真实记录，因此仅供查看。未保存任何内容。请在 pullbidlive.com 进行实际更改，或使用单独的测试副本进行尝试。",
+  "For your protection, sign out and sign in again, then enter your authenticator code. This is asked once after two-step verification is set up.": "为了保护您的账户，请先退出再重新登录，然后输入验证器代码。设置两步验证后只会要求一次。",
+  "Bank or card ending {{last4}}": "尾号 {{last4}} 的银行账户或卡",
+  "Destination not recorded": "未记录收款账户",
+  "sent to the bank {{time}}": "已发送至银行 {{time}}",
+  "paid {{time}}": "已到账 {{time}}",
+  "returned {{time}}": "已退回 {{time}}",
+  "not sent {{time}}": "未发送 {{time}}",
+  "Arrival time is set by your bank and is not known yet.": "到账时间由您的银行决定，目前尚不确定。",
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "您的余额未被扣款。系统不会自动重新发送：如需重试，请重新申请提现。"
 }

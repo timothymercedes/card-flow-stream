@@ -3701,5 +3701,16 @@
   "Not sent. Nothing left your balance. You can request it again.": "未送金です。残高からは何も引かれていません。もう一度申請できます。",
   "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "この端末ではアプリがまだ pullbidlive.com に関連付けられていないため、指紋や顔の確認を開始できませんでした。アプリを更新してからもう一度お試しください。パスワードは引き続き使えます。",
   "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "この端末では指紋・顔・画面ロックを使用できませんでした。端末の設定でいずれかが設定されているかご確認ください。パスワードは引き続き使えます。",
-  "Quick sign-in could not be set up on this device. Your password still works.": "この端末ではクイックサインインを設定できませんでした。パスワードは引き続き使えます。"
+  "Quick sign-in could not be set up on this device. Your password still works.": "この端末ではクイックサインインを設定できませんでした。パスワードは引き続き使えます。",
+  "Preview: view-only. Nothing you do here is saved.": "プレビュー：閲覧専用です。ここでの操作は保存されません。",
+  "This is the preview, which is view-only because it shows the live site's real records. Nothing was saved. Make real changes on pullbidlive.com, or use the separate test copy to try things out.": "これはプレビューです。本番サイトの実際の記録を表示しているため、閲覧専用です。何も保存されていません。実際の変更は pullbidlive.com で行うか、別のテスト用コピーでお試しください。",
+  "For your protection, sign out and sign in again, then enter your authenticator code. This is asked once after two-step verification is set up.": "安全のため、一度サインアウトしてからもう一度サインインし、認証アプリのコードを入力してください。これは二段階認証の設定後に一度だけ求められます。",
+  "Bank or card ending {{last4}}": "末尾 {{last4}} の銀行口座またはカード",
+  "Destination not recorded": "送金先の記録なし",
+  "sent to the bank {{time}}": "銀行へ送信 {{time}}",
+  "paid {{time}}": "入金 {{time}}",
+  "returned {{time}}": "返金 {{time}}",
+  "not sent {{time}}": "未送信 {{time}}",
+  "Arrival time is set by your bank and is not known yet.": "着金時刻は銀行によって決まり、まだ分かりません。",
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "残高からお金は出ていません。自動的に再送信されることはありません。もう一度試すには、新しい出金をリクエストしてください。"
 }

@@ -5,7 +5,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => { const b: any =
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request(state.url) }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("./securityAccount.server", () => ({ assertActiveBearer: vi.fn(), requestReadClient: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return client(false); } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ get supabaseAdmin() { state.adminReads++; return Object.assign(client(false), { auth: { admin: { getUserById: async () => ({ data: { user: { factors: [{ factor_type: "totp", status: "verified", created_at: "2026-01-01T00:00:00Z" }] } }, error: null }) } } }); } }));
 vi.mock("./collection.functions", () => ({ computeCollectionBooks: async () => [] }));
 vi.mock("@/lib/paymentClients.server", async () => { const pm = await import("./paymentMode"); return ({ currentPaymentMode: () => pm.paymentModeFor(import.meta.env.DEV === true, new URL(state.url).hostname), getStripe: () => state.provider, getTestStripe: () => { if (!state.testProvider) throw new Error("Stripe test mode is not set up yet"); return state.testProvider; } }); });
 vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn() }));
@@ -41,7 +41,7 @@ function client(rls: boolean) {
     rpc: (name: string): any => { if (name !== "my_vault_cards") return rpcResult(name); const absent: any = Promise.resolve({ data: null, error: { code: "PGRST202" } }); for (const m of ["select", "eq", "neq", "limit", "order"]) absent[m] = () => absent; return absent; } };
   async function rpcResult(name: string) { return ({ data: name === "security_actor_active" ? state.active : name === "security_current_staff" ? (state.rows["user_roles"] ?? []).some((r) => r.user_id === "caller" && ["admin", "owner"].includes(r.role)) : true, error: null }); }
 }
-const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2", amr: [{ method: "totp", timestamp: Math.floor(Date.now() / 1000) }] } } });
+const run = (fn: unknown, data = {}) => (fn as any)({ data, context: { userId: "caller", supabase: client(true), claims: { sub: "caller", aal: "aal2", amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) - 60 }, { method: "totp", timestamp: Math.floor(Date.now() / 1000) }] } } });
 beforeEach(() => {
   vi.stubEnv("DEV", false); vi.stubEnv("LIVE_SELLER_SALES_RELEASED", "true"); vi.stubGlobal("fetch", vi.fn(() => { throw new Error("External calls forbidden."); }));
   state.url = "https://pullbidlive.com/"; state.testProvider = null; state.adminReads = 0; state.reads = []; state.writes = []; state.failure = false; state.active = true; state.identity = "caller";

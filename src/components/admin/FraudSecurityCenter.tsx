@@ -12,6 +12,7 @@ import { PayoutHoldsPanel } from "./PayoutHoldsPanel";
 import { PayoutLocksPanel } from "./PayoutLocksPanel";
 import { SecurityAlertsPanel } from "./SecurityAlertsPanel";
 import { MgmtSection } from "./ManagementKit";
+import { TwoStepRecoveryCard } from "./TwoStepRecoveryCard";
 import { useManagementAttention } from "@/hooks/useManagementAttention";
 
 type Queue = Awaited<ReturnType<typeof getRiskQueueFn>>;
@@ -45,6 +46,7 @@ export function FraudSecurityCenter() {
       <MgmtSection id="security-alerts" title="Security alerts" about="Investigations and routine device alerts, by account" count={alertCount} tone="urgent" defaultOpen><SecurityAlertsPanel /></MgmtSection>
       <MgmtSection id="trust-reviews" title="Listing reviews and appeals" about="Listings waiting for a decision and member appeals"><TrustReviewQueues /></MgmtSection>
       <MgmtSection id="payout-holds" title="Payout holds" about="Withdrawals paused for review"><div className="space-y-4"><PayoutHoldsPanel /><PayoutLocksPanel /></div></MgmtSection>
+      <MgmtSection id="two-step-recovery" title="Lost authenticator recovery" about="Owner only: reset a member's two-step verification after an identity check"><TwoStepRecoveryCard /></MgmtSection>
       <MgmtSection id="promotion-abuse" title="Promotion review" about="Enrollments, linked accounts and alerts"><PromotionAbusePanel /></MgmtSection>
       {error && <p className="rounded-lg bg-destructive/15 p-2 text-xs text-destructive">{error}</p>}
       {!data && !error && <p className="py-8 text-center text-xs text-muted-foreground">Loading risk queue…</p>}

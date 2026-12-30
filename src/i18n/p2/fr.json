@@ -3709,5 +3709,16 @@
   "Not sent. Nothing left your balance. You can request it again.": "Non envoyé. Rien n'a quitté votre solde. Vous pouvez le redemander.",
   "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Cette application n'est pas encore liée à pullbidlive.com sur cet appareil ; la vérification par empreinte ou visage n'a donc pas pu démarrer. Mettez l'application à jour, puis réessayez. Votre mot de passe fonctionne toujours.",
   "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Cet appareil n'a pas pu utiliser ici son empreinte, son visage ou son verrouillage d'écran. Vérifiez qu'il y en a un de configuré dans les réglages de l'appareil. Votre mot de passe fonctionne toujours.",
-  "Quick sign-in could not be set up on this device. Your password still works.": "La connexion rapide n'a pas pu être configurée sur cet appareil. Votre mot de passe fonctionne toujours."
+  "Quick sign-in could not be set up on this device. Your password still works.": "La connexion rapide n'a pas pu être configurée sur cet appareil. Votre mot de passe fonctionne toujours.",
+  "Preview: view-only. Nothing you do here is saved.": "Aperçu : lecture seule. Rien de ce que vous faites ici n'est enregistré.",
+  "This is the preview, which is view-only because it shows the live site's real records. Nothing was saved. Make real changes on pullbidlive.com, or use the separate test copy to try things out.": "Ceci est l'aperçu, en lecture seule car il affiche les données réelles du site en ligne. Rien n'a été enregistré. Faites les vrais changements sur pullbidlive.com ou utilisez la copie de test séparée pour essayer.",
+  "For your protection, sign out and sign in again, then enter your authenticator code. This is asked once after two-step verification is set up.": "Pour votre protection, déconnectez-vous puis reconnectez-vous, puis saisissez le code de votre application d'authentification. Cela n'est demandé qu'une fois après la configuration de la vérification en deux étapes.",
+  "Bank or card ending {{last4}}": "Banque ou carte se terminant par {{last4}}",
+  "Destination not recorded": "Destination non enregistrée",
+  "sent to the bank {{time}}": "envoyé à la banque {{time}}",
+  "paid {{time}}": "payé {{time}}",
+  "returned {{time}}": "renvoyé {{time}}",
+  "not sent {{time}}": "non envoyé {{time}}",
+  "Arrival time is set by your bank and is not known yet.": "La date d'arrivée dépend de votre banque et n'est pas encore connue.",
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Aucun argent n'a quitté votre solde. Rien n'est renvoyé automatiquement : pour réessayer, demandez un nouveau retrait."
 }

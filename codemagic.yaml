@@ -106,6 +106,9 @@ workflows:
           /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'PullBid Live uses your microphone for live audio during streams.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'PullBid Live needs photo access to upload photos of your items.'" "$PLIST" || \
           /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'PullBid Live needs photo access to upload photos of your items.'" "$PLIST"
+          # Face ID: the system passkey sheet does not need this, but any direct Face ID prompt is refused by iOS without it.
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'PullBid Live uses Face ID so you can sign in quickly and confirm it is you.'" "$PLIST" || \
+          /usr/libexec/PlistBuddy -c "Set :NSFaceIDUsageDescription 'PullBid Live uses Face ID so you can sign in quickly and confirm it is you.'" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'PullBid Live saves shared images to your photo library.'" "$PLIST" || \
           /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription 'PullBid Live saves shared images to your photo library.'" "$PLIST"
       - name: Declare standard encryption only (skips the export-compliance prompt)

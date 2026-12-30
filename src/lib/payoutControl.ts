@@ -25,7 +25,15 @@ export type ControlAccount = {
   metadata?: Record<string, string> | null;
   controller?: { stripe_dashboard?: { type?: string | null } | null } | null;
   settings?: { payouts?: { schedule?: { interval?: string | null; delay_days?: number | null } | null } | null } | null;
+  external_accounts?: { data?: Array<{ id?: string | null; default_for_currency?: boolean | null; currency?: string | null }> | null } | null;
 };
+/** The payout destination's reference at the provider: undefined when the provider did not say (unknown), null when none is on file. */
+export function payoutDestinationRef(account: ControlAccount): string | null | undefined {
+  const all = account.external_accounts?.data;
+  if (!Array.isArray(all)) return undefined;
+  const d = all.find((e) => e?.default_for_currency === true && e?.currency === "usd");
+  return typeof d?.id === "string" && d.id ? d.id : null;
+}
 export type ControlReason = "schedule_not_manual" | "owner_not_confirmed" | "seller_controls_payouts";
 export type ControlAssessment = { status: "controlled" | "unsafe"; reasons: ControlReason[]; dashboard: string; interval: string | null; ownerMatches: boolean; platformCanSetSchedule: boolean };
 

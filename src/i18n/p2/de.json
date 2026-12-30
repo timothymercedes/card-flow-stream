@@ -3672,5 +3672,16 @@
   "Not sent. Nothing left your balance. You can request it again.": "Nicht gesendet. Nichts hat dein Guthaben verlassen. Du kannst es erneut anfordern.",
   "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Diese App ist auf diesem Gerät noch nicht mit pullbidlive.com verknüpft, daher konnte die Prüfung per Fingerabdruck oder Gesicht nicht starten. Aktualisiere die App und versuche es erneut. Dein Passwort funktioniert weiterhin.",
   "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Dieses Gerät konnte Fingerabdruck, Gesicht oder Bildschirmsperre hier nicht verwenden. Prüfe in den Geräteeinstellungen, ob eine Sperre eingerichtet ist. Dein Passwort funktioniert weiterhin.",
-  "Quick sign-in could not be set up on this device. Your password still works.": "Die Schnellanmeldung konnte auf diesem Gerät nicht eingerichtet werden. Dein Passwort funktioniert weiterhin."
+  "Quick sign-in could not be set up on this device. Your password still works.": "Die Schnellanmeldung konnte auf diesem Gerät nicht eingerichtet werden. Dein Passwort funktioniert weiterhin.",
+  "Preview: view-only. Nothing you do here is saved.": "Vorschau: nur ansehen. Nichts, was du hier tust, wird gespeichert.",
+  "This is the preview, which is view-only because it shows the live site's real records. Nothing was saved. Make real changes on pullbidlive.com, or use the separate test copy to try things out.": "Dies ist die Vorschau. Sie ist nur zum Ansehen, weil sie die echten Daten der Live-Seite zeigt. Es wurde nichts gespeichert. Echte Änderungen bitte auf pullbidlive.com vornehmen oder die separate Testkopie zum Ausprobieren nutzen.",
+  "For your protection, sign out and sign in again, then enter your authenticator code. This is asked once after two-step verification is set up.": "Zu deinem Schutz: Melde dich ab und wieder an und gib dann deinen Authenticator-Code ein. Das wird nach dem Einrichten der Zwei-Schritt-Verifizierung einmal verlangt.",
+  "Bank or card ending {{last4}}": "Bank oder Karte mit Endung {{last4}}",
+  "Destination not recorded": "Ziel nicht erfasst",
+  "sent to the bank {{time}}": "an die Bank gesendet {{time}}",
+  "paid {{time}}": "ausgezahlt {{time}}",
+  "returned {{time}}": "zurückgegeben {{time}}",
+  "not sent {{time}}": "nicht gesendet {{time}}",
+  "Arrival time is set by your bank and is not known yet.": "Die Ankunftszeit legt deine Bank fest und ist noch nicht bekannt.",
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Es hat kein Geld dein Guthaben verlassen. Nichts wird automatisch erneut gesendet: Fordere für einen neuen Versuch eine neue Auszahlung an."
 }

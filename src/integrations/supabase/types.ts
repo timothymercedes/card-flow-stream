@@ -16581,6 +16581,8 @@ export type Database = {
           country: string | null
           dashboard: string | null
           delay_days: number | null
+          destination_changed_at: string | null
+          destination_ref: string | null
           environment: string
           observed_at: string
           owner_matches: boolean
@@ -16601,6 +16603,8 @@ export type Database = {
           country?: string | null
           dashboard?: string | null
           delay_days?: number | null
+          destination_changed_at?: string | null
+          destination_ref?: string | null
           environment: string
           observed_at?: string
           owner_matches?: boolean
@@ -16620,6 +16624,8 @@ export type Database = {
           country?: string | null
           dashboard?: string | null
           delay_days?: number | null
+          destination_changed_at?: string | null
+          destination_ref?: string | null
           environment?: string
           observed_at?: string
           owner_matches?: boolean
@@ -25537,6 +25543,16 @@ export type Database = {
           _status: string
         }
         Returns: string
+      }
+      payout_destination_observe: {
+        Args: {
+          _account: string
+          _environment: string
+          _ref: string
+          _seller: string
+          _source: string
+        }
+        Returns: Json
       }
       payout_lock_holds_money: { Args: { _order_id: string }; Returns: boolean }
       payout_restriction_reason_text: {

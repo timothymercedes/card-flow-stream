@@ -1,5 +1,9 @@
 import { createRouter, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { installPreviewWriteGuard } from "@/lib/previewReadOnly";
+
+// Before anything can save: a preview on the live records is view-only.
+installPreviewWriteGuard();
 import { QueryClient } from '@tanstack/react-query';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 

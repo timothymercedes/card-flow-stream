@@ -1,6 +1,6 @@
 import { FEE_RULES_RELEASE_SETTING, marketplaceProcessingMode } from "./processingPolicy";
 import { describePayoutDestination } from "./payoutDestination";
-import { twoStepFresh, TWO_STEP_STALE_MESSAGE } from "./twoStepFresh";
+import { assertPayoutStepUp } from "./payoutStepUp.server";
 import { createServerFn } from "@tanstack/react-start";
 import { privateShowTipAllowed, tipAmountProblem } from "@/lib/tipAmount";
 import { getRequest } from "@tanstack/react-start/server";
@@ -1089,7 +1089,7 @@ export const createConnectLoginLink = createServerFn({ method: "POST" })
     await assertCurrentPaymentActor(context.supabase, userId);
     // The Express dashboard can change the bank or card that receives payouts, so it needs the same fresh
     // authenticator check as "Update account details". Checked here, not only on the button.
-    if (!twoStepFresh((context as any).claims)) throw new Error(TWO_STEP_STALE_MESSAGE);
+    await assertPayoutStepUp((context as any).claims, userId, supabaseAdmin);
     const link = await stripe.accounts.createLoginLink((row as any).stripe_account_id);
     await recordPayoutSettingsOpened(supabaseAdmin, userId, env, "bank_and_payouts");
     return { url: link.url };
@@ -1100,6 +1100,8 @@ async function recordPayoutSettingsOpened(admin: any, userId: string, env: strin
   try {
     await admin.from("account_audit_log").insert({ subject_user_id: userId, actor_user_id: userId, event_type: "admin_note", severity: "info", summary: "Seller opened their own payout settings after two-step verification", details: { what, environment: env } });
     if (env === "live") await admin.rpc("notify_user", { _user_id: userId, _type: "security", _category: "account", _body: "Your bank and payout settings were opened from your account after two-step verification. If this was not you, change your password now and contact support.", _link: "/payouts" });
+    // Also by email, to the address already on the account, so the owner hears about it even when not in the app.
+    if (env === "live") await (await import("./eventEmails.server")).sendEventEmail(admin, userId, "security_alert", { eventId: `payout-settings-opened-${what}-${new Date().toISOString().slice(0, 13)}`, headline: "Your bank and payout settings were opened", detail: "Someone signed in to your account, passed two-step verification and opened the screen where the payout bank or card can be changed. If this was you, nothing else is needed.", path: "/payouts" });
   } catch (e) { console.error("[connect] payout settings audit failed", (e as Error)?.message); }
 }
 
@@ -1138,7 +1140,7 @@ export const createConnectUpdateLink = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const env = currentConnectEnv();
     assertAppReturnUrls(data, env === "test");
-    if (!twoStepFresh((context as any).claims)) throw new Error(TWO_STEP_STALE_MESSAGE);
+    await assertPayoutStepUp((context as any).claims, userId, supabaseAdmin);
     await assertCurrentPaymentActor(context.supabase, userId);
     const stripe = connectStripe(env);
     const { data: row } = await (supabaseAdmin as any)

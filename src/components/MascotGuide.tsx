@@ -226,7 +226,7 @@ function MascotBubble({
       <button
         onClick={onMaximize}
         aria-label={`Reopen ${m.name}'s tour`} data-testid="tour-guide-minimized"
-        className={`fixed bottom-24 right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br ${m.glow} shadow-xl ring-2 ring-white/20 backdrop-blur transition hover:scale-110 animate-bounce`}
+        className={`fixed bottom-24 right-4 z-50 flex h-14 w-14 lg:bottom-56 items-center justify-center rounded-full bg-gradient-to-br ${m.glow} shadow-xl ring-2 ring-white/20 backdrop-blur transition hover:scale-110 animate-bounce`}
         style={{ animationDuration: "2.4s" }}
       >
         <img src={m.image} alt={m.name} width={56} height={56} loading="lazy" className="h-14 w-14 rounded-full object-contain drop-shadow-lg" />

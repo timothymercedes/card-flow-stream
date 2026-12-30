@@ -133,3 +133,17 @@ Evidence (read-only, live database):
 Changes: masked payout destination + confirmation before a withdrawal; withdrawal sent at request time by the same sender; authenticator code at most 15 minutes old for both bank-settings links (server-enforced), audit record + account notice; staff login link to sellers' payout dashboards closed; provider-wide block makes later withdrawals wait; plain failure reasons; Shipping Reserve withdrawals closed in screen and server; overview shipping tile from the ledger; Tax Center excludes never-charged orders; labelled company withdrawal form; phone quick sign-in detection and plain errors.
 
 Blocked on the Owner: confirm API payouts in Stripe Dashboard (email/task from Stripe); rebuild both phone apps and test on devices; decisions on Instant Payouts and on the PB-001079 stamp credit.
+
+## Addendum — Dec 30 2026, 21:30 UTC (launch repairs, stage 3)
+
+Database (applied live): 0307 shipping_money_not_withdrawable (company withdrawable earnings exclude shipping_margin; request_platform_payout no longer executable by anon), 0308 payout_destination_watch (destination reference + destination_changed history; service-only observe step). No balance changed: commission 34 cents, no shipping_margin rows.
+
+Shipping Reserve: screen reads shipping_ledger. Live lines: PB-001083 buyer paid 80 (pi …fcYF0y), postage 78 (shp_4d82…) → 2 cents kept, shipped; PB-001085 buyer paid 80 (pi …6sSGI2), not shipped → 80 pending. Held 82 cents. Before the ledger: PB-001079 80 cents collected (pi …9tPrLy), postage unknown; PB-001002 99 cents refunded in full (pi …0qoRhu). Withdrawal server actions removed; candidate package marked superseded.
+
+Bank security: assertPayoutStepUp on both bank-settings links; authenticator-added, settings-opened and destination-changed notices (app + email); Owner-only lost-authenticator reset.
+
+Preview: view-only on the live database (server gate + browser guard + notice). Limitation: this is a safety net by action name and address; full separation needs a separate database for the preview, which the platform does not provide for the main preview. Drafts and the team test copy have their own.
+
+Stripe read-only (20:50 UTC): platform …cKUh and sellers …S9rlav, …g87npx, …HF0mnJ charges and payouts enabled, nothing due, manual schedule; balances 374 / 92 / 0 cents; all three destinations list "instant" as an available method. Instant Payouts not enabled; no fee policy chosen.
+
+Founder: seven switches off; 3 Legendary Founders unchanged; 0 applications, agreements, ledger rows; isolated rehearsal 123/123. No agreement text is published, so nobody can apply until the Owner approves one.

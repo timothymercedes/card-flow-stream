@@ -3712,5 +3712,16 @@
   "Not sent. Nothing left your balance. You can request it again.": "Não enviado. Nada saiu do seu saldo. Você pode solicitar novamente.",
   "This app is not yet linked to pullbidlive.com on this device, so the fingerprint or face check could not start. Update the app, then try again. Your password still works.": "Este app ainda não está vinculado a pullbidlive.com neste dispositivo, então a verificação por digital ou rosto não pôde começar. Atualize o app e tente de novo. Sua senha continua funcionando.",
   "This device could not use its fingerprint, face or screen lock here. Check that one is set up in the device settings. Your password still works.": "Este dispositivo não conseguiu usar aqui a digital, o rosto ou o bloqueio de tela. Verifique se há um configurado nos ajustes do dispositivo. Sua senha continua funcionando.",
-  "Quick sign-in could not be set up on this device. Your password still works.": "Não foi possível configurar o acesso rápido neste dispositivo. Sua senha continua funcionando."
+  "Quick sign-in could not be set up on this device. Your password still works.": "Não foi possível configurar o acesso rápido neste dispositivo. Sua senha continua funcionando.",
+  "Preview: view-only. Nothing you do here is saved.": "Pré-visualização: somente leitura. Nada do que você fizer aqui é salvo.",
+  "This is the preview, which is view-only because it shows the live site's real records. Nothing was saved. Make real changes on pullbidlive.com, or use the separate test copy to try things out.": "Esta é a pré-visualização, que é somente leitura porque mostra os registros reais do site ao vivo. Nada foi salvo. Faça alterações reais em pullbidlive.com ou use a cópia de teste separada para experimentar.",
+  "For your protection, sign out and sign in again, then enter your authenticator code. This is asked once after two-step verification is set up.": "Para sua proteção, saia e entre novamente e depois digite o código do autenticador. Isso é pedido uma vez depois de configurar a verificação em duas etapas.",
+  "Bank or card ending {{last4}}": "Banco ou cartão com final {{last4}}",
+  "Destination not recorded": "Destino não registrado",
+  "sent to the bank {{time}}": "enviado ao banco {{time}}",
+  "paid {{time}}": "pago {{time}}",
+  "returned {{time}}": "devolvido {{time}}",
+  "not sent {{time}}": "não enviado {{time}}",
+  "Arrival time is set by your bank and is not known yet.": "O prazo de chegada é definido pelo seu banco e ainda não é conhecido.",
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Nenhum dinheiro saiu do seu saldo. Nada é reenviado automaticamente: para tentar de novo, solicite um novo saque."
 }

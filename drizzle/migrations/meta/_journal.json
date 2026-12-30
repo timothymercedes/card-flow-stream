@@ -2150,6 +2150,20 @@
       "when": 1798655353732,
       "tag": "0306_label_reprint_and_job_history_read_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1798664416141,
+      "tag": "0307_shipping_money_not_withdrawable",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1798664536269,
+      "tag": "0308_payout_destination_watch",
+      "breakpoints": true
     }
   ]
 }

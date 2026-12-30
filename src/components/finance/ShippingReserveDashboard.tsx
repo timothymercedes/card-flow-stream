@@ -179,7 +179,7 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools }: 
           <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
             <Figure n={1} label="Total shipping collected" cents={v((x) => x.collectedCents)} tone="in" hint="Shipping buyers paid, less shipping refunded" />
             <Figure n={2} label="Actual shipping expenses" cents={v((x) => x.expensesCents)} tone="out" hint="Final label costs after carrier changes and refunds" />
-            <Figure n={3} label="Gross shipping surplus" cents={v((x) => x.surplusCents)} tone="in" hint="Earned once the package ships. PullBid Live revenue" />
+            <Figure n={3} label="Gross shipping surplus" cents={v((x) => x.surplusCents)} tone="in" hint="Collected less postage on shipped orders. Protected, not withdrawable" />
             <Figure n={4} label="Shipping Reserve balance" cents={v((x) => x.balanceCents)} tone="gold" hint="Recorded shipping earnings less completed withdrawals, to date" />
             <Figure n={5} label="Reconciled reserve balance" cents={v((x) => x.availableCents)} tone="in" hint="Protected: not withdrawable" />
             <Figure n={6} label="Pending reconciliation" cents={v((x) => x.pendingCents)} tone="gold" hint={k ? `${money(k.waitingToShipCents)} waiting to ship · ${money(k.underReviewCents + k.disputedCents)} under review · ${money(k.onHoldSurplusCents)} on hold` : undefined} />
@@ -188,7 +188,7 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools }: 
             <Figure n={9} label="Disputed shortfalls" cents={v((x) => x.disputedCents)} tone="out" hint="Nothing is deducted while a dispute is reviewed" />
             <Figure n={10} label="Excessive deduction corrections" cents={v((x) => x.correctionsCents)} tone="out" hint="Returned to sellers who were charged too much" />
             <Figure n={11} label="Carrier adjustments" cents={v((x) => x.carrierAdjustmentsCents)} tone="out" hint={k ? `Later carrier charges · ${money(k.labelRefundsCents)} refunded by carriers` : undefined} />
-            <Figure n={12} label="Total Owner withdrawals" cents={v((x) => x.withdrawnCents)} tone="out" hint={k ? `${money(k.withdrawalsPendingCents)} in progress` : undefined} />
+            <Figure n={12} label="Total Owner withdrawals" cents={v((x) => x.withdrawnCents)} tone="out" hint="None. Shipping money is protected" />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <ReserveChart title="Collections, label costs and surplus" entries={d?.entries ?? []} keys={["collected", "expenses", "surplus"]} lineKey="surplus" />
@@ -208,6 +208,18 @@ export function ShippingReserveView({ data, failed, from, to, onRange, tools }: 
               </dl>
             ) : <p className="text-xs text-muted-foreground">Balances appear here once shipping records are switched on.</p>}
           </Block>
+          {d && (d.differences ?? []).length > 0 && (
+            <Block title="Differences still to resolve" right={<span className="text-[11px] font-bold text-gold">{(d.differences ?? []).length}</span>}>
+              <ul className="text-xs">{(d.differences ?? []).map((x, i) => <li key={`${x.orderId}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border/40 py-1.5 last:border-b-0"><span className="min-w-0"><span className="font-bold">{x.orderNumber ?? x.orderId.slice(0, 8)}</span> · {x.problem}</span><span className="tabular-nums font-semibold">{x.cents == null ? "Unknown" : money(x.cents)}</span></li>)}</ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">Listed as recorded. Nothing is assumed, credited or moved from here.</p>
+            </Block>
+          )}
+          {d && d.entries.some((e) => e.preLedger) && (
+            <Block title={`Paid before the shipping ledger began${d.ledgerSince ? ` (${day(d.ledgerSince)})` : ""}`}>
+              <ul className="text-xs">{d.entries.filter((e) => e.preLedger).map((e) => <li key={e.orderId} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border/40 py-1.5 last:border-b-0"><span className="min-w-0"><span className="font-bold">{e.orderNumber ?? e.orderId.slice(0, 8)}</span> · {entryStatus(e)} · {stamp(e.firstLabelAt)}</span><span className="tabular-nums font-semibold">{e.closed ? "Refunded" : `${money(e.collectedCents)} collected`}</span></li>)}</ul>
+              <p className="mt-2 text-[11px] text-muted-foreground">Postage for these orders was never recorded, so its cost is unknown, not zero. They are kept out of every balance above.</p>
+            </Block>
+          )}
           <Block title="Recent shipping lines">{table("overview", "No shipping records in this period.")}</Block>
         </div>
       )}

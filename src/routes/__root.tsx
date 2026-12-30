@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { OAUTH_RETURN_KEY, safeAuthReturnTo } from "@/lib/authFlow";
 import { mustOpenResetForm, moveRecoveryLinkToResetPage, noteRecoveryEvent, recoveryLinkAtStartup } from "@/lib/recoveryLink";
 import { NavigationBack } from '@/components/NavigationBack';
+import { PreviewViewOnlyNotice } from '@/components/PreviewViewOnlyNotice';
 import { UploadManager } from '@/components/UploadManager';
 import { PrivateCallProvider } from '@/components/calls/PrivateCallProvider';
 
@@ -156,6 +157,7 @@ function RootComponent() {
             <SessionSignalRecorder />
             <KeepSignedInGuard />
             <QuickSignInPrompt />
+            <PreviewViewOnlyNotice />
             <BetaGate>
               <div data-navigation-root className="contents">
                 <NavigationBack />
