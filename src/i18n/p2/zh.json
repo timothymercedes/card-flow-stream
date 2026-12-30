@@ -4047,5 +4047,8 @@
   "Available to withdraw: {{amount}}.": "可提现：{{amount}}。",
   "Carrier-confirmed deliveries: {{count}}.": "承运商确认的送达：{{count}}。",
   "Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.": "无追踪完成（信封）：{{count}}。这些订单已完成但未经承运商确认，因此不计入送达里程碑。",
-  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "此预览显示的是单独的测试收款账户。您的真实收款账户及其验证状态仅在 pullbidlive.com 上显示。"
+  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "此预览显示的是单独的测试收款账户。您的真实收款账户及其验证状态仅在 pullbidlive.com 上显示。",
+  "Search products, stores and members…": "搜索商品、店铺和会员…",
+  "Browse the Marketplace to find something you like.": "浏览市场，找到你喜欢的商品。",
+  "More filters": "更多筛选"
 }

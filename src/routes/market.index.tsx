@@ -125,7 +125,7 @@ function Market() {
   useEffect(() => {
     const returning = !!entryKey && seenEntries.has(entryKey);
     if (entryKey) seenEntries.add(entryKey);
-    if (search.hero && !returning) toResults(false);
+    if ((search.hero || search.q || (search.department && search.department !== 'all') || (search.category && search.category !== 'all')) && !returning) toResults(false);
   }, []);
   useEffect(() => { if (!loading && alignAfterLoad.current) { alignAfterLoad.current = false; toResults(true); } }, [loading]);
   const [sortOpen, setSortOpen] = useState(false);
@@ -334,7 +334,7 @@ function Market() {
             </Button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <WatchTutorial routePath="/market" label="How it works" />
-              <Button asChild size="sm"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
+              <Button asChild size="sm" className="tap-area"><Link to="/sell"><Plus className="h-4 w-4" /> Sell an item</Link></Button>
             </div>
           </div>
         </div>
@@ -342,10 +342,10 @@ function Market() {
         {/* Category chips: the same categories as the hero tiles, to switch or clear without scrolling back up. */}
         <nav aria-label="Marketplace categories" className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:-mx-6 lg:px-6">
           <button type="button" aria-pressed={!tile} onClick={() => selectHero('more', 'chips')}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
+            className={`tap-area shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${!tile ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>All categories</button>
           {HERO_TILES.filter((t) => t.key !== 'more').map((t) => (
             <button key={t.key} type="button" aria-pressed={tile?.key === t.key} data-market-chip={t.key} onClick={() => selectHero(tile?.key === t.key ? 'more' : t.key, 'chips')}
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
+              className={`tap-area inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition ${tile?.key === t.key ? 'bg-gold text-gold-foreground ring-gold' : 'bg-card text-foreground ring-border hover:ring-gold/60'}`}>
               {t.label}{tile?.key === t.key && <X className="h-3 w-3" aria-label="Clear category" />}
             </button>
           ))}

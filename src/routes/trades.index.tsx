@@ -132,9 +132,9 @@ function TradesPage() {
         <MemberAttention only={["trades"]} className="" />
         <div className="pb-hero flex items-center justify-between gap-2 p-4 sm:p-5">
           <div>
-            <PageTitle icon={HeroIcon} title="Trade Center" subtitle="Swap cards from your vault with other collectors." />
+            <PageTitle icon={HeroIcon} title="Trade Center" subtitle="Swap items from your Vault with other members." />
           </div>
-          <Button asChild size="sm" variant="secondary" className="h-8 shrink-0">
+          <Button asChild size="sm" variant="secondary" className="tap-area h-8 shrink-0">
             <Link to="/trades/discover"><Sparkles className="mr-1 h-3.5 w-3.5" /> Discover</Link>
           </Button>
         </div>

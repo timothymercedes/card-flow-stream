@@ -54,7 +54,7 @@ export function FollowButton({ userId, size = "sm", className = "", onChange }: 
     <button
       onClick={toggle}
       disabled={loading}
-      className={`inline-flex items-center gap-1 rounded-full font-bold transition-all disabled:opacity-50 ${sizeCls} ${
+      className={`tap-area inline-flex items-center gap-1 rounded-full font-bold transition-all disabled:opacity-50 ${sizeCls} ${
         following ? "bg-muted text-foreground hover:bg-muted/80" : "bg-primary text-primary-foreground hover:bg-primary/90"
       } ${className}`}
     >

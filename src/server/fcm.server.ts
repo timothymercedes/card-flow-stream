@@ -197,6 +197,11 @@ export async function sendNativePush(
   const result = { sent: 0, invalidTokens: [] as string[], results: [] as NativeTokenResult[] };
   if (tokens.length === 0) return result;
   const { OUTBOUND_BLOCKED_REASON, outboundBlocked } = await import("@/lib/teamTestEnvironment");
+  const preview = await import("@/lib/paymentClients.server");
+  if (preview.previewOnLiveRecords()) {
+    result.results = tokens.map((token) => ({ token, ok: false, invalid: false, reason: preview.PREVIEW_NOT_SENT_REASON, detail: "Push alerts are not sent from a preview." }));
+    return result;
+  }
   if (outboundBlocked(process.env)) {
     result.results = tokens.map((token) => ({ token, ok: false, invalid: false, reason: OUTBOUND_BLOCKED_REASON, detail: "Push alerts are not sent from a test environment." }));
     return result;

@@ -55,7 +55,7 @@ function BazaarHome() {
   const loadedProducts = [...new Map((products.data?.pages.flatMap((pg) => pg.items) ?? []).map((p) => [p.id, p])).values()] as unknown as BazaarProductRow[];
   const activeFilters = (price ? 1 : 0) + (stock ? 1 : 0) + (sort !== "newest" ? 1 : 0);
   const productList = searchUpdating ? [] : loadedProducts;
-  const pill = (active: boolean) => `shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${active ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:text-foreground"}`;
+  const pill = (active: boolean) => `tap-area shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${active ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:text-foreground"}`;
   const photoKey: Record<string,string> = {Fashion:'fashion',Footwear:'footwear',Electronics:'electronics',Home:'home',Beauty:'beauty',Tools:'tools',Automotive:'automotive','Sports & Outdoors':'sports_outdoors','Toys & Hobbies':'collectibles',Collectibles:'collectibles'};
 
   return (

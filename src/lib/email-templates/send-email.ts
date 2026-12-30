@@ -17,7 +17,7 @@ const FROM_DOMAIN = "pullbidlive.com"
 
 export type SendTemplateEmailResult =
   | { sent: true }
-  | { sent: false; reason: 'recipient_suppressed' | 'test_backend_recipient_not_authorized' }
+  | { sent: false; reason: 'recipient_suppressed' | 'test_backend_recipient_not_authorized' | 'preview_not_sent' }
 
 /**
  * A draft or team test copy holds test accounts with made-up addresses. From such a backend an email goes out only to
@@ -70,6 +70,10 @@ export async function sendTemplateEmail(
   if (outsideProduction(process.env) && !testBackendEmailAllowed(recipient, process.env)) {
     return { sent: false, reason: 'test_backend_recipient_not_authorized' }
   }
+
+  // A preview works on the real member records: an email from there would reach a real inbox.
+  const { previewOnLiveRecords, PREVIEW_NOT_SENT_REASON } = await import('@/lib/paymentClients.server')
+  if (previewOnLiveRecords()) return { sent: false, reason: PREVIEW_NOT_SENT_REASON }
 
   const { emailSiteUrl } = await import('@/lib/emailLinks')
   // Buttons open the site this email was sent from (the official site, or a separate test copy).

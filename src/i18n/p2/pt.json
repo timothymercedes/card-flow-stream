@@ -3692,5 +3692,8 @@
   "Available to withdraw: {{amount}}.": "Disponível para saque: {{amount}}.",
   "Carrier-confirmed deliveries: {{count}}.": "Entregas confirmadas pela transportadora: {{count}}.",
   "Completed without tracking (letter envelope): {{count}}. These are complete but are not carrier-confirmed, so they do not count toward delivery milestones.": "Concluídas sem rastreamento (envelope de carta): {{count}}. Estão concluídas, mas não confirmadas pela transportadora, portanto não contam para as metas de entrega.",
-  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Esta prévia mostra uma conta de pagamento de teste separada. Sua conta de pagamento real e a verificação dela aparecem apenas em pullbidlive.com."
+  "This preview shows a separate test payout account. Your real payout account and its verification are shown only on pullbidlive.com.": "Esta prévia mostra uma conta de pagamento de teste separada. Sua conta de pagamento real e a verificação dela aparecem apenas em pullbidlive.com.",
+  "Search products, stores and members…": "Pesquisar produtos, lojas e membros…",
+  "Browse the Marketplace to find something you like.": "Explore o Marketplace para encontrar algo de que goste.",
+  "More filters": "Mais filtros"
 }

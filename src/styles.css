@@ -162,6 +162,12 @@
   }
 }
 
+/* 44px touch target for a small pill without making it taller on screen. */
+@utility tap-area {
+  position: relative;
+  &::after { content: ""; position: absolute; inset: -0.5rem -0.125rem; }
+}
+
 @utility live-pulse {
   animation: live-pulse 1.6s ease-in-out infinite;
 }

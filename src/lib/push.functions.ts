@@ -22,7 +22,7 @@ export const notifyGoingLive = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     try {
       const { outboundBlocked } = await import("./teamTestEnvironment");
-      if (outboundBlocked(process.env)) return { sent: 0, cleaned: 0, skipped: "test-environment" as const };
+      if (outboundBlocked(process.env) || (await import("./paymentClients.server")).previewOnLiveRecords()) return { sent: 0, cleaned: 0, skipped: "test-environment" as const };
       const sellerId = context.userId;
 
       const { data: stream } = await supabaseAdmin

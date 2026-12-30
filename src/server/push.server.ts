@@ -48,6 +48,8 @@ export async function sendPushToUsers(
   if (userIds.length === 0) return { sent: 0, cleaned: 0, skipped: 0 };
   // A draft or team test copy holds test accounts: no alert leaves it for any device.
   if (outboundBlocked(process.env)) return { sent: 0, cleaned: 0, skipped: userIds.length };
+  // A preview works on the real member records: no alert leaves it for a real device.
+  if ((await import("@/lib/paymentClients.server")).previewOnLiveRecords()) return { sent: 0, cleaned: 0, skipped: userIds.length };
   const webPushReady = await configure();
 
 

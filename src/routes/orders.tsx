@@ -240,7 +240,7 @@ function Orders() {
   if (!user) return (
     <AppShell>
       <div className="pb-hero mx-auto my-10 w-[calc(100%-2rem)] max-w-md px-6 py-10 text-center">
-        <h1 className="text-xl font-bold">{tx("My Orders")}</h1>
+        <h1 className="text-xl font-bold">{tx("My Purchases & Orders")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{tx("Sign in to view your orders.")}</p>
         <Link to="/auth" search={{ returnTo: "/orders" }} className="mt-6 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">{tx("Sign In")}</Link>
       </div>
@@ -278,10 +278,9 @@ function Orders() {
           <WatchTutorial routePath="/orders" label="Shipping help" />
         </div>
         <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
-        <nav aria-label={tx("Purchase sections")} className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} data-testid={`orders-section-${key}`} className={`pb-panel grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 text-sm font-bold ${section === key ? 'border-primary text-primary' : ''}`}><span className="min-w-0">{tx(label)}</span>{(() => { const n = sectionCount(key); return n === undefined || (!ordersRead && !loadFailed) || other.loading ? null : <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${n && key === 'payment' ? 'bg-destructive/15 text-destructive' : n ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}>{n ?? '—'}</span>; })()}</Link>)}
+        <nav aria-label={tx("Purchase sections")} className={section === 'home' ? "mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3" : "-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1"}>
+          {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} data-testid={`orders-section-${key}`} className={`pb-panel grid ${section === 'home' ? 'min-h-14 p-3 text-sm' : 'min-h-11 shrink-0 px-3 py-1.5 text-xs'} grid-cols-[minmax(0,1fr)_auto] items-center gap-2 font-bold ${section === key ? 'border-primary text-primary' : ''}`}><span className={section === 'home' ? "min-w-0" : "whitespace-nowrap"}>{tx(label)}</span>{(() => { const n = sectionCount(key); return n === undefined || (!ordersRead && !loadFailed) || other.loading ? null : <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${n && key === 'payment' ? 'bg-destructive/15 text-destructive' : n ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}>{n ?? '—'}</span>; })()}</Link>)}
         </nav>
-        {section !== 'home' && <Link to="/orders" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold">{tx("← Back to purchases")}</Link>}
         {(section === 'offers' || section === 'history') && <div className="mb-4 space-y-4">
           <MyOffers view={section === 'offers' ? 'active' : 'history'} />
           <MyListingOffers buyerId={user.id} view={section === 'offers' ? 'active' : 'history'} />
@@ -296,7 +295,8 @@ function Orders() {
             <button type="button" onClick={() => setList({ tab: "payment", src: "all" })} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Pay now")}</button>
           </div>
         )}
-        <div className="mb-2 grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <details data-testid="order-more-filters" open={division !== "all" || when !== "any" || undefined} className="mb-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-bold text-muted-foreground">{tx("More filters")}{(division !== "all" || when !== "any") && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{(division !== "all" ? 1 : 0) + (when !== "any" ? 1 : 0)}</span>}</summary>
+        <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={tx("Division")}>
             {PURCHASE_DIVISIONS.map((v) => (
               <button key={v} type="button" role="tab" aria-selected={division === v} data-testid={`order-source-${v}`} onClick={() => setList({ src: v })}
@@ -309,7 +309,7 @@ function Orders() {
               {PURCHASE_DATES.map((v) => <option key={v} value={v}>{tx(PURCHASE_DATE_LABEL[v])}</option>)}
             </select>
           </label>
-        </div>
+        </div></details>
         <ListControls sticky search={query} onSearch={(q) => setList({ q })} searchPlaceholder="Search product name, order number or tracking"
           tabs={PURCHASE_TABS.map((t) => ({ value: t, label: t === "awaiting" ? "Awaiting" : PURCHASE_TAB_LABEL[t], count: counts[t] }))} tab={tab} onTab={(t) => setList({ tab: t })}
           sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={sort} onSort={(v) => setList({ sort: v })}
@@ -325,7 +325,7 @@ function Orders() {
           <div className="rounded-2xl border border-dashed border-border/60 bg-card/40 py-12 text-center">
             <Package className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
             <p className="text-sm font-semibold">{other.loading && entries.length === 0 ? tx("Loading…") : entries.length === 0 ? (loadFailed ? tx("Some orders could not be loaded") : tx("No orders yet")) : tx("No orders match")}</p>
-            <p className="mt-1 px-4 text-xs text-muted-foreground">{entries.length === 0 ? (loadFailed ? tx("Please try again in a moment.") : tx("Browse the marketplace to find your next pull.")) : tx("Try another word, or clear the filters.")}</p>
+            <p className="mt-1 px-4 text-xs text-muted-foreground">{entries.length === 0 ? (loadFailed ? tx("Please try again in a moment.") : tx("Browse the Marketplace to find something you like.")) : tx("Try another word, or clear the filters.")}</p>
           </div>
         )}
         <ManagementPagination page={page.current} pages={page.pages} onPage={n => setList({ page: String(n) })} />

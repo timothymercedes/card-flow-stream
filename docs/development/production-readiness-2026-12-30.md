@@ -112,3 +112,11 @@ Settings were read in the build environment. The published site receives stored 
 - Signed-in screens for Seller, Admin and Owner, and staff-code screens.
 - Stripe dashboard settings (Express features, webhook events), carrier webhook delivery.
 - Shippo: public wording that still names Shippo (found in the earlier audit) is not changed here.
+
+## Addendum — Dec 30 2026, 18:43–19:00 UTC (Owner: "open withdrawals")
+
+- Withdrawal sender: `LIVE_WITHDRAWAL_SENDER_RELEASED` changed from testers-only to all sellers after these checks: no requested or in-flight withdrawal, no payout execution rows, three live payout accounts with charges and payouts enabled and on-request schedules (monitor read 18:12 UTC), no open locks, debts or payout restrictions. The one historical request ($9.50, May 22 2026) is `failed` and is never selected by `withdrawal_due`. The setting reaches the published site with the next publish. No payout was requested or sent; the Owner's $3.74 stays unrequested.
+- Shippo: the production records hold no Shippo label, refund or tracking event, and every purchase path is EasyPost-only. The stored Shippo keys are kept only because the Team Testing shipment check (`teamLiveShipping.ts`, `teamLiveTracking.server.ts`) and the isolated script `scripts/carrier-test-mode` still read them.
+- Preview: texts, push alerts and app emails are now refused from a preview on the real records (`previewOnLiveRecords`). Bell notices and other database writes from a preview are still possible because the preview shares the live database.
+- Demo and test records: 15 demo listings (none active, none searchable), 2 demo orders (cancelled, never charged, counted nowhere), 4 PB Bazaar test orders (separate collapsed list).
+- Founder program: enrollment, referrals, earnings, payouts, spins, buyer credit and seller bonus are all off; 3 Founders, 0 applications, 0 ledger rows, 0 withdrawals.

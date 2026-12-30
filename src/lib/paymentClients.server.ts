@@ -38,6 +38,16 @@ function currentRequestUrl(): string {
 export function onLiveSite(): boolean {
   try { return currentPaymentMode() === "live"; } catch { return false; }
 }
+/**
+ * True only when this request is positively known to come from a preview (or a local run) that works on the app's
+ * real records. There, nothing may reach a member's phone or inbox. An address that cannot be read answers false,
+ * so the published site's own background work is never silenced by doubt.
+ */
+export const PREVIEW_NOT_SENT_REASON = "preview_not_sent";
+export function previewOnLiveRecords(env: Record<string, string | undefined> = process.env): boolean {
+  if (!isProductionBackend(env["SUPABASE_URL"])) return false;
+  try { return currentPaymentMode() === "test"; } catch { return false; }
+}
 /** Every checkout entry point calls this: the published site refuses test payments, every other address refuses real ones. */
 export function assertCheckoutEnvironment(environment: "sandbox" | "live"): void {
   const problem = environmentProblem(currentPaymentMode(), environment);

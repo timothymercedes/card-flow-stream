@@ -367,7 +367,7 @@ function LiveList() {
                   onChange={(e) => setTcgFilter(e.target.value)}
                   className={selectClass(tcgFilter !== "all")}
                 >
-                  <option value="all">All TCGs</option>
+                  <option value="all">All card games</option>
                   {TCG_TAGS.map((t) => (
                     <option key={t.value} value={t.value}>{t.emoji} {t.label}</option>
                   ))}

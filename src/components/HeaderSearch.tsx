@@ -35,7 +35,7 @@ export function HeaderSearch({ className = "" }: { className?: string }) {
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-          placeholder={tx("Search cards, products, users, stores…")}
+          placeholder={tx("Search products, stores and members…")}
           className="h-11 min-w-0 w-full rounded-full border border-border bg-card py-2 pl-9 pr-11 text-base [&::-webkit-search-cancel-button]:hidden outline-none focus:border-primary sm:text-sm"
           aria-label={tx("Search")}
         />

@@ -10,6 +10,8 @@ export function smsConfigured(): boolean {
 
 export async function sendSms(to: string, body: string): Promise<{ sent: boolean; reason?: string }> {
   if (outboundBlocked(process.env)) return { sent: false, reason: OUTBOUND_BLOCKED_REASON };
+  // A preview works on the real member records: a text from there would reach a real phone.
+  { const { previewOnLiveRecords, PREVIEW_NOT_SENT_REASON } = await import("@/lib/paymentClients.server"); if (previewOnLiveRecords()) return { sent: false, reason: PREVIEW_NOT_SENT_REASON }; }
   if (!smsConfigured()) return { sent: false, reason: "not_configured" };
   if (!/^\+[1-9]\d{7,14}$/.test(to)) return { sent: false, reason: "invalid_number" };
   const res = await fetch(`${GATEWAY_URL}/Messages.json`, {
