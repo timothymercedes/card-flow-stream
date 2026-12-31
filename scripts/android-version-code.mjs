@@ -42,6 +42,11 @@ function expectedVersionCode() {
   const code = build + offset;
   if (!Number.isSafeInteger(code) || code < 2) fail(`computed version code ${code} is not above 1, which Google Play already holds.`);
   if (code > MAX_VERSION_CODE) fail(`computed version code ${code} is above Google Play's limit of ${MAX_VERSION_CODE}.`);
+  // The highest code Google Play already holds, when the build names it. A build at or below it would be refused on upload.
+  const uploaded = wholeNumber("ANDROID_HIGHEST_UPLOADED_VERSION_CODE", process.env.ANDROID_HIGHEST_UPLOADED_VERSION_CODE, 0);
+  if (code <= uploaded) {
+    fail(`computed version code ${code} is not above ${uploaded}, the highest Google Play already holds. Raise ANDROID_VERSION_CODE_OFFSET to at least ${uploaded - build + 1}.`);
+  }
   return code;
 }
 

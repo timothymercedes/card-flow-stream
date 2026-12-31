@@ -372,6 +372,9 @@ workflows:
         - keystore_credentials
       vars:
         PACKAGE_NAME: "com.pullbidlive.app"
+        # Highest version code Google Play already holds (Internal testing release "75 (1.0)", Dec 2026). A build whose
+        # code is not above it stops before Gradle. Raise this after each upload; it never lowers a code.
+        ANDROID_HIGHEST_UPLOADED_VERSION_CODE: "75"
     scripts:
       - name: Install dependencies
         script: |

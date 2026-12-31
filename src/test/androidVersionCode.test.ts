@@ -86,6 +86,16 @@ describe("Android version code", () => {
     expect(code(second)).toBeGreaterThan(code(first));
   });
 
+  it("stops the build when the code would not be above the highest one Google Play holds", () => {
+    const low = run(["set", project(GRADLE)], { PROJECT_BUILD_NUMBER: "74", ANDROID_HIGHEST_UPLOADED_VERSION_CODE: "75" });
+    expect(low.code).toBe(1);
+    expect(low.output).toContain("not above 75");
+    const dir = project(GRADLE);
+    const next = run(["set", dir], { PROJECT_BUILD_NUMBER: "75", ANDROID_HIGHEST_UPLOADED_VERSION_CODE: "75" });
+    expect(next.code).toBe(0);
+    expect(readFileSync(join(dir, "app", "build.gradle"), "utf8")).toContain("versionCode 76");
+  });
+
   it("stops the build when the build number is missing or not a number", () => {
     const dir = project(GRADLE);
     const missing = run(["set", dir], {});
