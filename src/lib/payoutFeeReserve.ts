@@ -79,16 +79,17 @@ export type ProposedEntry = { providerRef: string; at: string; kind: ReserveKind
  * active-account billing are proposed; everything else (tax calculations, card processing) belongs to other records and
  * is left out. Nothing is posted: the Owner approves historical accounting separately.
  */
-export function proposedHistoricalEntries(records: readonly ProviderFeeRecord[], alreadyRecorded: ReadonlySet<string>): { proposed: ProposedEntry[]; leftOut: number } {
-  const proposed: ProposedEntry[] = []; let leftOut = 0;
+export function proposedHistoricalEntries(records: readonly ProviderFeeRecord[], alreadyRecorded: ReadonlySet<string>): { proposed: ProposedEntry[]; leftOut: number; /** Connect charges Stripe billed under a name this record has no kind for (for example an account debit charge): shown to the Owner, never guessed into a kind. */ unrecognizedConnect: { providerRef: string; description: string; amountCents: number }[] } {
+  const proposed: ProposedEntry[] = []; const unrecognizedConnect: { providerRef: string; description: string; amountCents: number }[] = []; let leftOut = 0;
   for (const r of records) {
     const d = r.description ?? "";
     const connect = /^Connect \((\d{4}-\d{2})-\d{2} - \d{4}-\d{2}-\d{2}\): (.+)$/.exec(d);
     const kind: ReserveKind | null = !connect ? null : /^Active Account Billing$/i.test(connect[2]!) ? "provider_account_month" : /^Instant Payout/i.test(connect[2]!) ? "provider_instant_payout" : /^Payout Fee$/i.test(connect[2]!) ? "provider_standard_payout" : null;
+    if (connect && !kind && !alreadyRecorded.has(r.id)) unrecognizedConnect.push({ providerRef: r.id, description: d, amountCents: r.amountCents });
     if (!kind || r.currency !== "usd" || !(r.amountCents < 0) || alreadyRecorded.has(r.id)) { leftOut++; continue; }
     proposed.push({ providerRef: r.id, at: r.createdAt, kind, amountCents: r.amountCents, period: connect![1]!, description: d });
   }
-  return { proposed: proposed.sort((a, b) => a.at.localeCompare(b.at) || a.providerRef.localeCompare(b.providerRef)), leftOut };
+  return { proposed: proposed.sort((a, b) => a.at.localeCompare(b.at) || a.providerRef.localeCompare(b.providerRef)), leftOut, unrecognizedConnect };
 }
 
 /** Before and after, if the proposed lines were posted. Posting changes this reserve's record only; no seller or other balance. */

@@ -138,6 +138,28 @@ export function listPriceProviderCost(method: WithdrawalMethod, payoutCents: num
   return Math.max(p.instantMinimumCents, Math.floor((payoutCents * p.instantBps + 5000) / 10000));
 }
 
+/** Stripe's published Account Debits price (1.5% of the amount debited). Unverified for this account, like the rest. */
+export const LIST_PRICE_ACCOUNT_DEBIT_BPS_UNVERIFIED = 150;
+export type CostGapRow = { method: WithdrawalMethod; grossCents: number; feeCents: number; netCents: number; payoutCostCents: number; debitCostCents: number; providerEstimateCents: number; gapCents: number; covered: boolean };
+/**
+ * Where the proposed fee would not cover Stripe's published per-payout price. An estimate from list prices only: the
+ * monthly active-account charge is NOT included (it is per seller per month, not per payout), and a standard fee taken
+ * by account debit adds the published debit price on the fee itself. Reports the gap; sets no minimum and no extra fee.
+ */
+export function payoutCostGap(grossCents: number, method: WithdrawalMethod, policy: FeePolicy = WITHDRAWAL_FEE_POLICIES[0]!): CostGapRow {
+  const feeCents = feeForGross(grossCents, method === "standard" ? policy.standardBps : policy.instantBps), netCents = grossCents - feeCents;
+  const payoutCostCents = listPriceProviderCost(method, netCents);
+  const debitCostCents = method === "standard" && feeCents > 0 ? Math.floor((feeCents * LIST_PRICE_ACCOUNT_DEBIT_BPS_UNVERIFIED + 5000) / 10000) : 0;
+  const providerEstimateCents = payoutCostCents + debitCostCents, gapCents = Math.max(0, providerEstimateCents - feeCents);
+  return { method, grossCents, feeCents, netCents, payoutCostCents, debitCostCents, providerEstimateCents, gapCents, covered: gapCents === 0 };
+}
+/** The smallest withdrawal (whole cents) from which this and every larger amount up to the limit is covered by the fee, or null. */
+export function costCoveredFrom(method: WithdrawalMethod, policy: FeePolicy = WITHDRAWAL_FEE_POLICIES[0]!, limitCents = 100_000): number | null {
+  let from: number | null = null;
+  for (let g = limitCents; g >= 2; g--) { if (payoutCostGap(g, method, policy).covered) from = g; else break; }
+  return from;
+}
+
 /** Sample rows for the proposed rates (as if switched on). The provider cost is an estimate from list prices on the amount actually sent. */
 export function proposedSamples(grossList: readonly number[], policy: FeePolicy = WITHDRAWAL_FEE_POLICIES[0]!) {
   return grossList.flatMap((grossCents) => (["standard", "instant"] as const).map((method) => {

@@ -44,3 +44,25 @@ Not in this package (activation requirements)
 5. Marking the policy approved in `src/lib/withdrawalFee.ts` (the code refuses a draft whatever the settings say).
 6. Owner approval to apply `schema.sql` to the shared database, to post historical Stripe charges, and (separately, later)
    a reserve target and surplus policy.
+
+## Stripe adapters (prepared Dec 31 2026 18:30 UTC, NOT connected)
+
+`src/lib/withdrawalFeeStripe.server.ts` holds the two collectors behind the workflow's `FeeCollector`. No application
+file imports it (a test enforces that), so nothing can charge.
+
+- Standard 1%: `accountDebitCollector` = Stripe Account Debits (a Transfer made on the seller's account to the platform).
+  Refuses without the seller's acceptance of the exact debit authorization version, and when the seller's available
+  Stripe balance does not already cover the fee (never negative, never the seller's bank). A late retry finds the
+  earlier debit by its transfer group. The fee is returned with a platform-to-seller transfer, once per returned total.
+  `standardFeeReserved` is the check to run before sending the net payout.
+- Instant 2%: `nativeInstantCollector` + `instantQuote` = Stripe's platform pricing tool. The collector moves no money;
+  it accepts only the exact fee Stripe reports on the instant payout and records Stripe's application fee id. A missing
+  or different fee is refused and raised to the Owner, never topped up with a debit.
+- Stripe's own costs are never recorded from estimates; Connect charges billed under a name the reserve has no kind for
+  are listed for the Owner (`unrecognizedConnect`).
+- `payoutCostGap` / `costCoveredFrom` report where the fee would not cover Stripe's published per-payout price. They set
+  no minimum.
+
+Still unconfirmed by Stripe for this account (do not assume): contract rates, whether charges stack, what Stripe keeps
+on failed or returned payouts, whether Stripe keeps its 1.5% when a debited fee is returned, and on which amount the
+pricing tool computes the instant fee.

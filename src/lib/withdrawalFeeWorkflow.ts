@@ -21,8 +21,8 @@ export type CollectorAnswer =
 /** How the fee is actually taken from, and returned to, the seller. No production implementation exists. */
 export interface FeeCollector {
   readonly method: string;
-  collect(input: { requestId: string; sellerId: string; account: string; cents: number; currency: "usd"; idempotencyKey: string }): Promise<CollectorAnswer>;
-  refund(input: { requestId: string; sellerId: string; account: string; cents: number; currency: "usd"; idempotencyKey: string }): Promise<CollectorAnswer>;
+  collect(input: { requestId: string; sellerId: string; account: string; cents: number; currency: "usd"; idempotencyKey: string; payoutId?: string }): Promise<CollectorAnswer>;
+  refund(input: { requestId: string; sellerId: string; account: string; cents: number; currency: "usd"; idempotencyKey: string; payoutId?: string }): Promise<CollectorAnswer>;
 }
 type Rpc = { data: unknown; error: { message: string; code?: string } | null };
 export interface FeeDb { rpc(fn: string, args?: Record<string, unknown>): PromiseLike<Rpc>; from(table: string): any } // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -91,7 +91,7 @@ export async function applyPayoutToFee(deps: FeeDeps, requestId: string, ev: Pay
   if (ev.status === "paid") {
     if (charge.state !== "pending") return { outcome: "unchanged" };
     if (!deps.collector) { await alert(deps.db, "withdrawal_fee_uncollected", charge, { why: "no_collection_method" }); return { outcome: "needs_owner", reason: "fee_collection_not_connected", alert: true }; }
-    const a = await safely(() => deps.collector!.collect({ requestId, sellerId: charge.sellerId, account: ev.account, cents: charge.feeCents, currency: "usd", idempotencyKey: collectKey(requestId) }));
+    const a = await safely(() => deps.collector!.collect({ requestId, sellerId: charge.sellerId, account: ev.account, cents: charge.feeCents, currency: "usd", idempotencyKey: collectKey(requestId), payoutId: ev.payoutId }));
     if (a.status === "succeeded") {
       await call(deps.db, "withdrawal_fee_settle", { _request: requestId, _event: "paid", _provider_ref: a.ref });
       await recordProviderCost(deps.db, charge, a);
@@ -113,7 +113,7 @@ export async function applyPayoutToFee(deps: FeeDeps, requestId: string, ev: Pay
   let ref = ev.payoutId;
   if (owed > 0) {
     if (!deps.collector) { await alert(deps.db, "withdrawal_fee_refund_pending", charge, { why: "no_collection_method", cents: owed }); return { outcome: "needs_owner", reason: "fee_collection_not_connected", cents: owed, alert: true }; }
-    const a = await safely(() => deps.collector!.refund({ requestId, sellerId: charge.sellerId, account: ev.account, cents: owed, currency: "usd", idempotencyKey: refundKey(requestId, charge.refundedCents + owed) }));
+    const a = await safely(() => deps.collector!.refund({ requestId, sellerId: charge.sellerId, account: ev.account, cents: owed, currency: "usd", idempotencyKey: refundKey(requestId, charge.refundedCents + owed), payoutId: ev.payoutId }));
     if (a.status !== "succeeded") {
       const late = now - Date.parse(charge.createdAt) > FEE_COLLECTION_TIME_LIMIT_MS;
       if (a.status === "refused" || late) { await alert(deps.db, "withdrawal_fee_refund_pending", charge, { why: a.status, cents: owed, detail: a.reason.slice(0, 200) }); return { outcome: "needs_owner", reason: "refund_not_confirmed", cents: owed, alert: true }; }
