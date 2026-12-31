@@ -47,6 +47,12 @@ export function offerOrdersSince(offerCreatedAt: string | null | undefined): str
   return new Date(Number.isFinite(t) ? t : 0).toISOString();
 }
 
+/** True when an order was made since the offer was sent. An order whose time cannot be read is treated as the offer's own, so doubt never releases or re-sells anything. */
+export function orderBelongsToOffer(orderCreatedAt: string | null | undefined, offerCreatedAt: string | null | undefined): boolean {
+  const t = orderCreatedAt ? Date.parse(orderCreatedAt) : NaN;
+  return !Number.isFinite(t) || t >= Date.parse(offerOrdersSince(offerCreatedAt));
+}
+
 /**
  * After an accepted offer is paid, a fixed-price listing with units left goes back on sale for the remaining stock.
  * True only when the listing is still held for that buyer by an offer, the buyer's offer order is paid, it is not an

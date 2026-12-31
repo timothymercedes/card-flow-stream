@@ -1,6 +1,7 @@
 // Server-only: releasing an accepted Marketplace offer (buyer cancel, or the 3-hour window running out).
 // Order of work: check the offer, close every open payment page with the payment provider, and only then let the
 // database function release the listing. A payment that was taken, or is on its way, always stops the release.
+import { offerOrdersSince, orderBelongsToOffer } from "./acceptedOfferOrder";
 import {
   OFFER_PAY_WINDOW_MINUTES, OFFER_REMINDER_MINUTES, offerReminderDue, offerReminderLink, checkoutVerdict, intentBlocksRelease, parseExpiryStart, releaseFailureFromDb, sessionsForOrders,
   type CheckoutSessionLike, type ReleaseFailure, type ReleaseReason,
@@ -64,12 +65,13 @@ const missingFunction = (error: { code?: string; message?: string } | null) =>
 /** Releases one accepted offer. `buyerId` is the verified signed-in buyer for a cancel, and null for the timed release. */
 export async function releaseAcceptedOffer(admin: Db, p: { offerId: string; buyerId: string | null; reason: ReleaseReason; nowMs?: number }, stripes?: ReleaseStripe[]): Promise<ReleaseResult> {
   const nowMs = p.nowMs ?? Date.now();
-  const { data: offer } = await admin.from("offers").select("id,buyer_id,status,listing_id").eq("id", p.offerId).maybeSingle();
+  const { data: offer } = await admin.from("offers").select("id,buyer_id,status,listing_id,created_at").eq("id", p.offerId).maybeSingle();
   if (!offer) return { ok: false, code: "not_found" };
   if (p.reason === "buyer_cancelled" && (!p.buyerId || offer.buyer_id !== p.buyerId)) return { ok: false, code: "not_yours" };
   if (offer.status !== "accepted") return { ok: false, code: "not_accepted" };
   const { data: orders } = await admin.from("orders").select("id,payment_status,stripe_payment_intent_id")
-    .eq("listing_id", offer.listing_id).eq("buyer_id", offer.buyer_id);
+    .eq("listing_id", offer.listing_id).eq("buyer_id", offer.buyer_id).gte("created_at", offerOrdersSince(offer.created_at));
+  // Only orders made since this offer was sent are its own: an earlier purchase of another unit never blocks the release.
   const rows = (orders ?? []) as Array<{ id: string; payment_status: string; stripe_payment_intent_id: string | null }>;
   if (rows.some((o) => o.payment_status !== "awaiting_payment")) return { ok: false, code: "already_paid" };
   const intents = [...new Set(rows.map((o) => o.stripe_payment_intent_id).filter((v): v is string => !!v))];
@@ -114,14 +116,14 @@ export async function expireDueAcceptedOffers(admin: Db, opts: { nowMs?: number;
   if (!held.length) return out;
   const ids = held.map((l) => l.id);
   const [{ data: paid }, { data: offers }] = await Promise.all([
-    admin.from("orders").select("listing_id,buyer_id").in("listing_id", ids).neq("payment_status", "awaiting_payment"),
-    admin.from("offers").select("id,listing_id,buyer_id").in("listing_id", ids).eq("status", "accepted"),
+    admin.from("orders").select("listing_id,buyer_id,created_at").in("listing_id", ids).neq("payment_status", "awaiting_payment"),
+    admin.from("offers").select("id,listing_id,buyer_id,created_at").in("listing_id", ids).eq("status", "accepted").order("created_at", { ascending: false }),
   ]);
-  const settled = new Set(((paid ?? []) as Array<{ listing_id: string; buyer_id: string }>).map((o) => `${o.listing_id}:${o.buyer_id}`));
   for (const l of held) {
-    if (settled.has(`${l.id}:${l.closed_winner_id}`)) continue;
-    const offer = ((offers ?? []) as Array<{ id: string; listing_id: string; buyer_id: string }>).find((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
+    // The newest accepted offer is the one holding the listing; only orders made since it was sent are its own.
+    const offer = ((offers ?? []) as Array<{ id: string; listing_id: string; buyer_id: string; created_at: string }>).find((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
     if (!offer) continue;
+    if (((paid ?? []) as Array<{ listing_id: string; buyer_id: string; created_at: string }>).some((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id && orderBelongsToOffer(o.created_at, offer.created_at))) continue;
     out.checked++;
     const r = await releaseAcceptedOffer(admin, { offerId: offer.id, buyerId: null, reason: "expired", nowMs }, opts.stripes);
     if (r.ok) out.released++;
@@ -154,15 +156,15 @@ export async function remindUnpaidAcceptedOffers(admin: Db, opts: { nowMs?: numb
   if (!held.length) return out;
   const ids = held.map((l) => l.id);
   const [{ data: orders }, { data: offers }] = await Promise.all([
-    admin.from("orders").select("listing_id,buyer_id,payment_status").in("listing_id", ids),
-    admin.from("offers").select("id,listing_id,buyer_id").in("listing_id", ids).eq("status", "accepted"),
+    admin.from("orders").select("listing_id,buyer_id,payment_status,created_at").in("listing_id", ids),
+    admin.from("offers").select("id,listing_id,buyer_id,created_at").in("listing_id", ids).eq("status", "accepted").order("created_at", { ascending: false }),
   ]);
   for (const l of held) {
-    const mine = ((orders ?? []) as Array<{ listing_id: string; buyer_id: string; payment_status: string }>).filter((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
+    const offer = ((offers ?? []) as Array<{ id: string; listing_id: string; buyer_id: string; created_at: string }>).find((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
+    if (!offer) continue;
+    const mine = ((orders ?? []) as Array<{ listing_id: string; buyer_id: string; payment_status: string; created_at: string }>).filter((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id && orderBelongsToOffer(o.created_at, offer.created_at));
     // Only an order that is still simply waiting for payment gets a reminder.
     if (!mine.length || mine.some((o) => o.payment_status !== "awaiting_payment")) continue;
-    const offer = ((offers ?? []) as Array<{ id: string; listing_id: string; buyer_id: string }>).find((o) => o.listing_id === l.id && o.buyer_id === l.closed_winner_id);
-    if (!offer) continue;
     out.checked++;
     const link = offerReminderLink(offer.id);
     const { data: sent } = await admin.from("notifications").select("id").eq("user_id", offer.buyer_id).eq("link", link).limit(1);

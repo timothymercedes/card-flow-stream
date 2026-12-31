@@ -1,5 +1,5 @@
 // Server-only: the unpaid order behind an accepted Marketplace offer, and what the cart shows for it.
-import { acceptedOfferCartInfo, offerOrderAmounts, offerOrdersSince, offerOrderWithinOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
+import { acceptedOfferCartInfo, offerOrderAmounts, offerOrdersSince, offerOrderWithinOffer, orderBelongsToOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
 import { offerPastDeadline, offerPayDeadline } from "./acceptedOfferRelease";
 
 export const OFFER_EXPIRED_MESSAGE = "This accepted offer was not paid within 3 hours, so it has expired. You were not charged.";
@@ -89,14 +89,15 @@ export async function loadCartAcceptedOffers(admin: Db, userId: string): Promise
   if (!listings?.length) return out;
   const ids = listings.map((l: { id: string }) => l.id);
   const [{ data: offers }, { data: orders }] = await Promise.all([
-    admin.from("offers").select("id,listing_id,amount").in("listing_id", ids).eq("buyer_id", userId).eq("status", "accepted"),
-    admin.from("orders").select("id,listing_id,payment_status,amount,shipping_amount").in("listing_id", ids).eq("buyer_id", userId),
+    admin.from("offers").select("id,listing_id,amount,created_at").in("listing_id", ids).eq("buyer_id", userId).eq("status", "accepted").order("created_at", { ascending: false }),
+    admin.from("orders").select("id,listing_id,payment_status,amount,shipping_amount,created_at").in("listing_id", ids).eq("buyer_id", userId),
   ]);
   for (const l of listings) {
     const offer = (offers ?? []).find((o: { listing_id: string }) => o.listing_id === l.id);
     if (!offer) continue;
     const info = { ...acceptedOfferCartInfo(offer.amount, l), listingId: l.id as string, payBy: offerPayDeadline(l.closed_at, expirySetting())?.toISOString() ?? null };
-    const mine = (orders ?? []).filter((o: { listing_id: string }) => o.listing_id === l.id);
+    // Only orders made since this offer was sent are its own; an earlier purchase of another unit is a different sale.
+    const mine = (orders ?? []).filter((o: { listing_id: string; created_at: string }) => o.listing_id === l.id && orderBelongsToOffer(o.created_at, offer.created_at));
     let unpaid = mine.find((o: { payment_status: string }) => o.payment_status === "awaiting_payment");
     if (!unpaid && mine.length === 0) {
       const made = await ensureAcceptedOfferOrder(admin, userId, l.id, { onlyWhenNew: true });
