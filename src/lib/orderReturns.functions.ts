@@ -59,5 +59,7 @@ export const escalateOrderReturn = createServerFn({ method: "POST" }).middleware
   const db = context.supabase as any;
   const { data: changed, error } = await db.rpc("escalate_order_return", { _id: data.returnId });
   if (error) return { ok: false as const, error: textError(error) };
+  // Staff phones are alerted now; the bell notice was written with the request.
+  try { await (await import("./staffCaseAlerts.server")).deliverStaffCaseAlertsNow(); } catch { /* the hourly run retries */ }
   return { ok: true as const, changed: !!changed };
 });

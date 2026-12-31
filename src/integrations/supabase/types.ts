@@ -18626,6 +18626,43 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_case_notices: {
+        Row: {
+          body: string
+          case_key: string
+          cleared_at: string | null
+          created_at: string
+          id: string
+          link: string
+          notification_id: string
+          push_claimed_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          case_key: string
+          cleared_at?: string | null
+          created_at?: string
+          id?: string
+          link: string
+          notification_id: string
+          push_claimed_at?: string | null
+          user_id: string
+        }
+        Update: {
+          body?: string
+          case_key?: string
+          cleared_at?: string | null
+          created_at?: string
+          id?: string
+          link?: string
+          notification_id?: string
+          push_claimed_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       staff_idle_reviews: {
         Row: {
           created_at: string
@@ -27741,6 +27778,26 @@ export type Database = {
       }
       staff_break_end: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_break_start: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_case_clear: { Args: { _case_key: string }; Returns: number }
+      staff_case_notify: {
+        Args: {
+          _body: string
+          _case_key: string
+          _exclude?: string[]
+          _link: string
+          _roles: string[]
+        }
+        Returns: number
+      }
+      staff_case_push_claim: {
+        Args: { _limit?: number }
+        Returns: {
+          body: string
+          case_key: string
+          link: string
+          user_id: string
+        }[]
+      }
       staff_clock_in: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_clock_out: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_code_events: {

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { X, ShieldAlert, Send } from "lucide-react";
 import { cancelOrderAction } from "@/lib/order-actions.functions";
+import { announceStaffHelpRequest } from "@/lib/staffCaseAlerts.functions";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 type Msg = {
@@ -57,6 +58,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
   const { user, profile } = useAuth();
   const notifyActivity = useServerFn(notifyActivityFn);
   const cancelOrderServer = useServerFn(cancelOrderAction);
+  const announce = useServerFn(announceStaffHelpRequest);
   const [cancellation, setCancellation] = useState<CancellationRecord | null>(null);
   const [reason, setReason] = useState("");
   const [msg, setMsg] = useState("");
@@ -175,6 +177,7 @@ export function OrderCancellation({ order, role, onClose, onChanged }: Props) {
     setBusy(false);
     if (error) return toast.error(memberErrorText(error));
     toast.success(tx("Escalated to admin"));
+    void announce().catch(() => {});
     load();
   }
 

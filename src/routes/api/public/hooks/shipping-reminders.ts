@@ -125,13 +125,17 @@ export const Route = createFileRoute("/api/public/hooks/shipping-reminders")({
           if (r.error) { if (r.error.code !== "PGRST202") out.errors.push(`staff cases: ${r.error.message}`); }
           else staff_cases = r.data;
         } catch (e: any) { out.errors.push(`staff cases: ${e?.message ?? String(e)}`); }
+        // Phone alerts for the cases just opened (and any help request still waiting), each taken once.
+        let staff_alerts: unknown = null;
+        try { staff_alerts = await (await import("@/lib/staffCaseAlerts.server")).deliverStaffCaseAlertsNow(); }
+        catch (e: any) { out.errors.push(`staff alerts: ${e?.message ?? String(e)}`); }
 
         // Label refunds waiting on the carrier: a label cost only comes back once the carrier confirms.
         let label_refunds: unknown = null;
         try { const [{ syncPendingLabelRefunds }, { getShippoRefund }] = await Promise.all([import("@/lib/shippingMargin.server"), import("@/lib/shippoClient.server")]); label_refunds = await syncPendingLabelRefunds(supabaseAdmin as any, getShippoRefund); }
         catch (e: any) { out.errors.push(`label refunds: ${e?.message ?? String(e)}`); }
 
-        return new Response(JSON.stringify({ ok: true, ...out, staff_cases, label_refunds }), {
+        return new Response(JSON.stringify({ ok: true, ...out, staff_cases, staff_alerts, label_refunds }), {
           status: 200, headers: { "Content-Type": "application/json" },
         });
       }),

@@ -13,6 +13,10 @@ exists (`src/test/withdrawalFeeWorkflow.test.ts`). The sender holds any withdraw
 a fee collected by itself. Still missing for activation: a real collector for the method Stripe confirms, and a database
 step so `withdrawal_begin` / `withdrawal_apply_provider_state` (0202) accept the NET amount for a request with a fee.
 
+- `net-amount/` — NOT APPLIED (Dec 31 2026, 11:50 UTC): provider-neutral database step for the deposit amount
+  (`withdrawal_send_amount`, `withdrawal_apply_provider_state_net`); adds two service-only functions, replaces none.
+  `bash net-amount/run.sh` = 17 checks with stand-ins for the live payout steps. Apply only after the Owner approves the
+  fee and Stripe confirms a collection method; re-prove against the real payout steps first.
 - `schema.sql` — five new tables and their own functions. Additive: replaces no existing function, adds no rule to an
   existing table, changes no existing row or balance. Every switch starts off; the surplus transfer cannot be turned on.
 - `recovery.sql` — production switch-off that keeps every record.

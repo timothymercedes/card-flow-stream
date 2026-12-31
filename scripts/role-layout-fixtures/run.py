@@ -30,7 +30,9 @@ def session(p):
     token = '.'.join([b64({'alg': 'HS256', 'typ': 'JWT'}), b64({'sub': p['id'], 'role': 'authenticated', 'aud': 'authenticated', 'exp': exp, 'email': user['email']}), 'fixture'])
     return user, {'access_token': token, 'refresh_token': 'fixture', 'token_type': 'bearer', 'expires_in': 86400, 'expires_at': exp, 'user': user}
 
-async def check(browser, who, vp):
+EXTRA_ROWS = {}  # table -> fixture rows, set by a workflow script that imports this module
+
+async def open_context(browser, who, vp):
     p = PEOPLE[who]; user, sess = session(p); w, h = VIEWPORTS[vp]
     ctx = await browser.new_context(viewport={'width': w, 'height': h}, storage_state={'cookies': [], 'origins': [{'origin': APP, 'localStorage': [{'name': f'sb-{REF}-auth-token', 'value': json.dumps(sess)}]}]})
     left = []
@@ -51,7 +53,7 @@ async def check(browser, who, vp):
                 if req.method not in ('GET', 'HEAD'): return await route.fulfill(status=403, json={'message': 'Writes disabled for isolated check'}, headers=cors)
                 table = u.path.split('/rest/v1/')[-1]
                 rows = [{'id': p['id'], 'username': f'fixture_{who}', 'display_name': f'Fixture {who}', 'seller_status': p['seller_status'], 'interest_categories': [], 'tos_accepted': True, 'guidelines_accepted': True, 'agreements_version': '1.2', 'agreements_review_required': False}] if table == 'profiles' \
-                    else [{'user_id': p['id'], 'role': r} for r in p['roles']] if table == 'user_roles' else []
+                    else [{'user_id': p['id'], 'role': r} for r in p['roles']] if table == 'user_roles' else EXTRA_ROWS.get(table, [])
                 if 'vnd.pgrst.object' in (req.headers.get('accept') or ''):
                     return await route.fulfill(json=rows[0], headers=cors) if rows else await route.fulfill(status=406, json={'code': 'PGRST116', 'message': 'no rows', 'details': 'The result contains 0 rows'}, headers=cors)
                 return await route.fulfill(json=rows, headers={**cors, 'Content-Range': f'0-{max(0, len(rows) - 1)}/{len(rows)}'})
@@ -60,6 +62,10 @@ async def check(browser, who, vp):
         left.append(u.hostname); return await route.abort()
     await ctx.route('**/*', intercept)
     await ctx.route_web_socket(lambda url: urlparse(url).hostname not in ('localhost', '127.0.0.1'), lambda ws: ws.close())
+    return ctx, left
+
+async def check(browser, who, vp):
+    ctx, left = await open_context(browser, who, vp)
     results = []
     for path in PAGES[who]:
         page = await ctx.new_page(); errors = []
@@ -102,4 +108,4 @@ async def main():
     bad = [r for r in allr if r.get('failed') or r.get('crash') or r.get('overflow', 0) > 1 or r.get('clipped') or r.get('pageErrors')]
     print(f'{len(allr)} page loads, {len(bad)} with findings; hosts refused: {sorted(outside)}')
     for r in bad: print(json.dumps({k: v for k, v in r.items() if k not in ('h1', 'status')}))
-asyncio.run(main())
+if __name__ == '__main__': asyncio.run(main())
