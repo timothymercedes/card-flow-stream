@@ -7,6 +7,9 @@ export type WithdrawalMethod = "standard" | "instant";
 export type FeePolicy = {
   version: string;
   standardBps: number;
+  /** Owner's revised schedule (Dec 31 2026): standard withdrawals STRICTLY BELOW `standardSmallBelowCents` pay `standardSmallBps` instead. Both set or both absent. */
+  standardSmallBps?: number | null;
+  standardSmallBelowCents?: number | null;
   instantBps: number;
   basis: "gross_requested";
   /** Set only when the Owner has approved Stripe's written cost answers, the collection method and the Seller Agreement amendment. */
@@ -20,6 +23,9 @@ export type FeePolicy = {
 };
 
 export const WITHDRAWAL_FEE_POLICIES: readonly FeePolicy[] = [
+  // Current proposal: standard 2% under $100.00 requested, 1% from $100.00; instant 2% at any eligible amount. No minimum, no fixed fee.
+  { version: "wf-draft-2", standardBps: 100, standardSmallBps: 200, standardSmallBelowCents: 10000, instantBps: 200, basis: "gross_requested", approved: false, agreementVersion: null, collectionMethod: null, effectiveAt: null },
+  // Superseded proposal (flat 1% standard); kept because the installed database record names it.
   { version: "wf-draft-1", standardBps: 100, instantBps: 200, basis: "gross_requested", approved: false, agreementVersion: null, collectionMethod: null, effectiveAt: null },
 ];
 
@@ -63,7 +69,20 @@ export function withdrawalFeeState(env: Record<string, string | undefined>, now:
 }
 
 export function validPolicy(p: FeePolicy): boolean {
-  return [p.standardBps, p.instantBps].every((b) => Number.isInteger(b) && b >= 0 && b < 10000) && p.basis === "gross_requested";
+  const small = p.standardSmallBps ?? null, below = p.standardSmallBelowCents ?? null;
+  if ((small === null) !== (below === null)) return false;
+  if (below !== null && !(Number.isSafeInteger(below) && below > 0)) return false;
+  return [p.standardBps, p.instantBps, ...(small === null ? [] : [small])].every((b) => Number.isInteger(b) && b >= 0 && b < 10000) && p.basis === "gross_requested";
+}
+/** The rate for one withdrawal. The threshold compares whole cents: 9999 is below $100.00, 10000 is not. */
+export function policyBps(p: FeePolicy, method: WithdrawalMethod, grossCents: number): number {
+  if (method === "instant") return p.instantBps;
+  const below = p.standardSmallBelowCents ?? null, small = p.standardSmallBps ?? null;
+  return below !== null && small !== null && grossCents < below ? small : p.standardBps;
+}
+export type FeeTier = "standard_small" | "standard" | "instant";
+export function feeTier(p: FeePolicy | null, method: WithdrawalMethod, grossCents: number): FeeTier {
+  return method === "instant" ? "instant" : p && (p.standardSmallBelowCents ?? null) !== null && grossCents < p.standardSmallBelowCents! ? "standard_small" : "standard";
 }
 
 /** Deterministic: half a cent rounds up, computed in whole numbers only (never floating point money). */
@@ -91,7 +110,7 @@ export function quoteWithdrawal(input: { grossCents: number; method: WithdrawalM
   if (!Number.isSafeInteger(grossCents) || grossCents <= 0) return { ok: false, reason: "invalid_amount" };
   if (method === "instant" && !state.instantAvailable) return { ok: false, reason: "instant_unavailable" };
   const feeOn = method === "standard" ? state.standardFeeOn : state.instantFeeOn;
-  const bps = feeOn && state.policy ? (method === "standard" ? state.policy.standardBps : state.policy.instantBps) : 0;
+  const bps = feeOn && state.policy ? policyBps(state.policy, method, grossCents) : 0;
   const feeCents = bps ? feeForGross(grossCents, bps) : 0;
   const netCents = grossCents - feeCents;
   if (netCents <= 0) return { ok: false, reason: "nothing_left" };
@@ -147,7 +166,7 @@ export type CostGapRow = { method: WithdrawalMethod; grossCents: number; feeCent
  * by account debit adds the published debit price on the fee itself. Reports the gap; sets no minimum and no extra fee.
  */
 export function payoutCostGap(grossCents: number, method: WithdrawalMethod, policy: FeePolicy = WITHDRAWAL_FEE_POLICIES[0]!): CostGapRow {
-  const feeCents = feeForGross(grossCents, method === "standard" ? policy.standardBps : policy.instantBps), netCents = grossCents - feeCents;
+  const feeCents = feeForGross(grossCents, policyBps(policy, method, grossCents)), netCents = grossCents - feeCents;
   const payoutCostCents = listPriceProviderCost(method, netCents);
   const debitCostCents = method === "standard" && feeCents > 0 ? Math.floor((feeCents * LIST_PRICE_ACCOUNT_DEBIT_BPS_UNVERIFIED + 5000) / 10000) : 0;
   const providerEstimateCents = payoutCostCents + debitCostCents, gapCents = Math.max(0, providerEstimateCents - feeCents);
@@ -163,15 +182,27 @@ export function costCoveredFrom(method: WithdrawalMethod, policy: FeePolicy = WI
 /** Sample rows for the proposed rates (as if switched on). The provider cost is an estimate from list prices on the amount actually sent. */
 export function proposedSamples(grossList: readonly number[], policy: FeePolicy = WITHDRAWAL_FEE_POLICIES[0]!) {
   return grossList.flatMap((grossCents) => (["standard", "instant"] as const).map((method) => {
-    const feeCents = feeForGross(grossCents, method === "standard" ? policy.standardBps : policy.instantBps);
+    const feeCents = feeForGross(grossCents, policyBps(policy, method, grossCents));
     const netCents = grossCents - feeCents, providerEstimateCents = listPriceProviderCost(method, netCents);
     return { method, grossCents, feeCents, netCents, providerEstimateCents, reserveEffectCents: feeCents - providerEstimateCents };
   }));
 }
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 ? 2 : 0)}%`;
+/** The schedule in plain words, for the quote, the agreement and the Owner's screens. */
+export function feeScheduleText(p: FeePolicy): string {
+  const below = p.standardSmallBelowCents ?? null, small = p.standardSmallBps ?? null;
+  const standard = below !== null && small !== null ? `Standard withdrawals under ${usd(below)}: ${pct(small)}. Standard withdrawals of ${usd(below)} or more: ${pct(p.standardBps)}.` : `Standard withdrawals: ${pct(p.standardBps)}.`;
+  return `${standard} Instant withdrawals: ${pct(p.instantBps)}. The fee is calculated on the amount you ask to withdraw. There is no minimum fee and no fixed fee.`;
+}
 /** The confirmation wording. With no fee and the standard method it returns null, and today's wording is used unchanged. */
-export function feeDisclosure(quote: WithdrawalQuote): { amount: string; fee: string; net: string; method: WithdrawalMethod } | null {
+export function feeDisclosure(quote: WithdrawalQuote, policy: FeePolicy | null = null): { amount: string; fee: string; net: string; method: WithdrawalMethod; rate?: string; schedule?: string; note?: string } | null {
   if (quote.feeCents === 0 && quote.method === "standard") return null;
-  return { amount: usd(quote.grossCents), fee: usd(quote.feeCents), net: usd(quote.netCents), method: quote.method };
+  const base = { amount: usd(quote.grossCents), fee: usd(quote.feeCents), net: usd(quote.netCents), method: quote.method };
+  if (!policy || policy.version !== quote.policyVersion) return base;
+  const below = policy.standardSmallBelowCents ?? null;
+  // Shown before the seller confirms, so nobody pays the higher rate just under the threshold without knowing.
+  const note = quote.method === "standard" && below !== null && quote.grossCents < below ? `Withdrawals of ${usd(below)} or more are charged ${pct(policy.standardBps)} instead of ${pct(quote.bps)}. For example, ${usd(below)} would cost ${usd(feeForGross(below, policy.standardBps))}.` : undefined;
+  return { ...base, rate: pct(quote.bps), schedule: feeScheduleText(policy), ...(note ? { note } : {}) };
 }

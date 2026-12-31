@@ -9,7 +9,7 @@
 //   pending --payout failed / cancelled / never sent--> void (seller pays nothing)
 //   collected --payout returned or reversed--> refund through the collector --confirmed--> refunded (in proportion)
 //   an unclear provider answer decides nothing and is retried; past the time limit it is raised to the Owner.
-import type { WithdrawalMethod } from "./withdrawalFee";
+import { WITHDRAWAL_FEE_POLICIES, feeTier, type WithdrawalMethod } from "./withdrawalFee";
 
 export type FeeChargeState = "pending" | "collected" | "void" | "partially_refunded" | "refunded";
 export type FeeCharge = { requestId: string; sellerId: string; environment: "live" | "sandbox"; policyVersion: string; method: WithdrawalMethod; grossCents: number; feeCents: number; netCents: number; state: FeeChargeState; collectedCents: number; refundedCents: number; createdAt: string };
@@ -149,5 +149,6 @@ export function feeReceipt(c: FeeCharge): FeeReceipt {
 }
 /** The Owner's accounting line for one withdrawal fee: what was agreed, taken, returned and kept. */
 export function feeAccountingRow(c: FeeCharge) {
-  return { requestId: c.requestId, sellerId: c.sellerId, environment: c.environment, method: c.method, policyVersion: c.policyVersion, grossCents: c.grossCents, agreedFeeCents: c.feeCents, netCents: c.netCents, collectedCents: c.collectedCents, refundedCents: c.refundedCents, keptCents: Math.max(0, c.collectedCents - c.refundedCents), state: c.state, balanced: c.grossCents === c.feeCents + c.netCents && c.refundedCents <= c.collectedCents && c.collectedCents <= c.feeCents };
+  const policy = WITHDRAWAL_FEE_POLICIES.find((p) => p.version === c.policyVersion) ?? null;
+  return { requestId: c.requestId, sellerId: c.sellerId, environment: c.environment, method: c.method, policyVersion: c.policyVersion, tier: feeTier(policy, c.method, c.grossCents), rateBps: c.grossCents > 0 ? Math.round((c.feeCents * 10000) / c.grossCents) : 0, grossCents: c.grossCents, agreedFeeCents: c.feeCents, netCents: c.netCents, collectedCents: c.collectedCents, refundedCents: c.refundedCents, keptCents: Math.max(0, c.collectedCents - c.refundedCents), state: c.state, balanced: c.grossCents === c.feeCents + c.netCents && c.refundedCents <= c.collectedCents && c.collectedCents <= c.feeCents };
 }
