@@ -46,6 +46,10 @@ export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | 
       // A withdrawal fee is disclosed here only when a fee policy is in force (none is): the server works out the fee and
       // the deposit, and with no fee the wording below is exactly today's.
       const quoted = await readQuote({ data: { amountCents: cents, method: "standard" } }).catch(() => null);
+      if (quoted && !quoted.ok) {
+        toast.error(quoted.reason === "owner_exception_required" ? tx("This withdrawal needs an Owner-approved exception before any fee can apply. Nothing was requested.") : tx("The withdrawal details could not be confirmed. Nothing was requested."));
+        return;
+      }
       const fee = quoted?.ok ? feeDisclosure(quoted.quote, WITHDRAWAL_FEE_POLICIES.find((p) => p.version === quoted.quote.policyVersion) ?? null) : null;
       if (fee && !where) { toast.error(tx("Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.")); return; }
       const baseQuestion = fee && where

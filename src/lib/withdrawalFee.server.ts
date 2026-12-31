@@ -44,7 +44,7 @@ export async function readPayoutFeeReserve(userDb: Db, admin: Db, userId: string
     offBecause: state.offBecause,
     database: await databaseFeeSwitches(admin, input.environment),
     versions: WITHDRAWAL_FEE_POLICIES.map((p) => ({ ...p })),
-    samples: proposedSamples([374, 1000, 9999, 10000, 100000]),
+    samples: proposedSamples([1999, 2000, 9999, 10000, 100000]),
     listPrices: LIST_PRICE_UNVERIFIED,
   };
 

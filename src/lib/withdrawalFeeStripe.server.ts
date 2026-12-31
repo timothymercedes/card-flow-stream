@@ -1,6 +1,6 @@
 // Stripe adapters for the withdrawal fee (prepared Dec 31 2026; NOT CONNECTED: nothing in the app constructs these).
 // Built only on operations Stripe documents:
-//   standard 1%  -> Account Debits (docs.stripe.com/connect/account-debits): a Transfer made on the connected account
+//   standard fee -> Account Debits (docs.stripe.com/connect/account-debits): a Transfer made on the connected account
 //                   with the platform as destination. Stripe states it costs extra and needs the connected account's
 //                   legally binding consent. There is no payout-level application fee for standard payouts.
 //   instant 2%   -> the platform pricing tool (docs.stripe.com/connect/instant-payouts): Stripe itself takes the fee

@@ -9,7 +9,7 @@
 //   pending --payout failed / cancelled / never sent--> void (seller pays nothing)
 //   collected --payout returned or reversed--> refund through the collector --confirmed--> refunded (in proportion)
 //   an unclear provider answer decides nothing and is retried; past the time limit it is raised to the Owner.
-import { WITHDRAWAL_FEE_POLICIES, feeTier, type WithdrawalMethod } from "./withdrawalFee";
+import { WITHDRAWAL_FEE_POLICIES, feeTier, policyRate, type WithdrawalMethod } from "./withdrawalFee";
 
 export type FeeChargeState = "pending" | "collected" | "void" | "partially_refunded" | "refunded";
 export type FeeCharge = { requestId: string; sellerId: string; environment: "live" | "sandbox"; policyVersion: string; method: WithdrawalMethod; grossCents: number; feeCents: number; netCents: number; state: FeeChargeState; collectedCents: number; refundedCents: number; createdAt: string };
@@ -66,11 +66,12 @@ export async function acceptFeeQuote(db: FeeDb, i: AcceptInput): Promise<AcceptR
   return { ok: false, reason: (known as readonly string[]).includes(reason) ? (reason as (typeof known)[number]) : reason === "already_attached" ? "stale_quote" : "refused" };
 }
 
-export type PayoutPlan = { action: "send"; cents: number; feeCents: number } | { action: "hold"; reason: "fee_collection_not_connected" | "fee_record_mismatch" | "fee_closed" };
+export type PayoutPlan = { action: "send"; cents: number; feeCents: number } | { action: "hold"; reason: "fee_collection_not_connected" | "fee_record_mismatch" | "fee_closed" | "owner_exception_required" };
 /** What to send to the bank. With no fee attached this is the full amount, exactly as today. */
 export function payoutPlan(charge: FeeCharge | null, requestGrossCents: number, collectorConnected: boolean): PayoutPlan {
   if (!charge) return { action: "send", cents: requestGrossCents, feeCents: 0 };
   if (charge.grossCents !== requestGrossCents || charge.feeCents + charge.netCents !== charge.grossCents) return { action: "hold", reason: "fee_record_mismatch" };
+  if (charge.netCents <= 0) return { action: "hold", reason: "owner_exception_required" };
   if (charge.state !== "pending") return { action: "hold", reason: "fee_closed" };
   if (!collectorConnected) return { action: "hold", reason: "fee_collection_not_connected" };
   return { action: "send", cents: charge.netCents, feeCents: charge.feeCents };
@@ -145,10 +146,14 @@ export function feeReceipt(c: FeeCharge): FeeReceipt {
     : c.state === "collected" ? "Fee charged."
     : c.state === "void" ? "No fee charged: the payout did not go through."
     : c.state === "refunded" ? "Fee returned in full." : "Part of the fee was returned.";
-  return { requested: usd(c.grossCents), fee: usd(c.feeCents), deposited: usd(c.netCents), rate: `${((c.feeCents / c.grossCents) * 100).toFixed(2)}%`, policyVersion: c.policyVersion, method: c.method, status, feeReturned: c.refundedCents > 0 ? usd(c.refundedCents) : null, feeKept: usd(kept) };
+  const policy = WITHDRAWAL_FEE_POLICIES.find((p) => p.version === c.policyVersion) ?? null;
+  const rate = policy ? policyRate(policy, c.method, c.grossCents) : null;
+  const rateText = rate?.kind === "flat" ? `${usd(rate.cents)} flat` : `${((c.feeCents / c.grossCents) * 100).toFixed(2)}%`;
+  return { requested: usd(c.grossCents), fee: usd(c.feeCents), deposited: usd(c.netCents), rate: rateText, policyVersion: c.policyVersion, method: c.method, status, feeReturned: c.refundedCents > 0 ? usd(c.refundedCents) : null, feeKept: usd(kept) };
 }
 /** The Owner's accounting line for one withdrawal fee: what was agreed, taken, returned and kept. */
 export function feeAccountingRow(c: FeeCharge) {
   const policy = WITHDRAWAL_FEE_POLICIES.find((p) => p.version === c.policyVersion) ?? null;
-  return { requestId: c.requestId, sellerId: c.sellerId, environment: c.environment, method: c.method, policyVersion: c.policyVersion, tier: feeTier(policy, c.method, c.grossCents), rateBps: c.grossCents > 0 ? Math.round((c.feeCents * 10000) / c.grossCents) : 0, grossCents: c.grossCents, agreedFeeCents: c.feeCents, netCents: c.netCents, collectedCents: c.collectedCents, refundedCents: c.refundedCents, keptCents: Math.max(0, c.collectedCents - c.refundedCents), state: c.state, balanced: c.grossCents === c.feeCents + c.netCents && c.refundedCents <= c.collectedCents && c.collectedCents <= c.feeCents };
+  const rate = policy ? policyRate(policy, c.method, c.grossCents) : null;
+  return { requestId: c.requestId, sellerId: c.sellerId, environment: c.environment, method: c.method, policyVersion: c.policyVersion, tier: feeTier(policy, c.method, c.grossCents), rateBps: rate?.kind === "percent" ? rate.bps : null, flatFeeCents: rate?.kind === "flat" ? rate.cents : null, grossCents: c.grossCents, agreedFeeCents: c.feeCents, netCents: c.netCents, collectedCents: c.collectedCents, refundedCents: c.refundedCents, keptCents: Math.max(0, c.collectedCents - c.refundedCents), state: c.state, balanced: c.grossCents === c.feeCents + c.netCents && c.refundedCents <= c.collectedCents && c.collectedCents <= c.feeCents };
 }

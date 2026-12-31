@@ -1,9 +1,9 @@
 -- Run as ONE transaction (the migration tool does), so a refusal changes nothing.
 -- Puts the three steps back exactly as the fee package installed them. Keeps the added columns, the draft version and
--- every record. Refuses while a two-rate version is selected, because the earlier step would charge it a single rate.
+-- every record. Refuses while a tiered version is selected, because the earlier step would charge it a single rate.
 do $$ begin
-  if exists (select 1 from public.withdrawal_fee_settings s join public.withdrawal_fee_policies p on p.version = s.policy_version where p.standard_small_below_cents is not null) then
-    raise exception 'A two-rate fee version is selected. Switch the fee off first.' using errcode = 'P0001'; end if;
+  if exists (select 1 from public.withdrawal_fee_settings s join public.withdrawal_fee_policies p on p.version = s.policy_version where p.standard_small_below_cents is not null or p.standard_flat_below_cents is not null) then
+    raise exception 'A tiered fee version is selected. Switch the fee off first.' using errcode = 'P0001'; end if;
 end $$;
 create or replace function public.withdrawal_fee_policy_guard() returns trigger language plpgsql set search_path = public as $$
 begin

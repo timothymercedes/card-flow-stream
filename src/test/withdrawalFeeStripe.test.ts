@@ -144,8 +144,9 @@ describe("small withdrawals: where the fee would not cover Stripe's published pr
   it("reports the gap without changing the fee", () => {
     expect(payoutCostGap(1000, "instant")).toMatchObject({ feeCents: 20, payoutCostCents: 50, gapCents: 30, covered: false });
     expect(payoutCostGap(2500, "instant")).toMatchObject({ feeCents: 50, covered: true });
-    expect(payoutCostGap(1000, "standard")).toMatchObject({ feeCents: 20, netCents: 980, payoutCostCents: 27, debitCostCents: 0, gapCents: 7 });
-    expect(payoutCostGap(374, "standard")).toMatchObject({ feeCents: 7, gapCents: 19 });
+    expect(payoutCostGap(1000, "standard")).toMatchObject({ feeCents: 100, netCents: 900, payoutCostCents: 27, debitCostCents: 2, gapCents: 0, covered: true });
+    expect(payoutCostGap(374, "standard")).toMatchObject({ feeCents: 100, netCents: 274, payoutCostCents: 26, debitCostCents: 2, gapCents: 0, covered: true });
+    expect(payoutCostGap(100, "standard")).toMatchObject({ feeCents: 100, netCents: 0, covered: false });
     expect(payoutCostGap(10000, "standard")).toMatchObject({ feeCents: 100, payoutCostCents: 50, debitCostCents: 2, gapCents: 0, covered: true });
     expect(costCoveredFrom("instant")).toBe(2475);
     const s = costCoveredFrom("standard")!; expect(payoutCostGap(s, "standard").covered).toBe(true); expect(payoutCostGap(s - 1, "standard").covered).toBe(false);

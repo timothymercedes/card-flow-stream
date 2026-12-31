@@ -86,6 +86,7 @@ describe("withdrawal fee workflow: quote, acceptance and what is sent", () => {
     expect(payoutPlan(c, 10000, false)).toEqual({ action: "hold", reason: "fee_collection_not_connected" });
     expect(payoutPlan(c, 9000, true)).toEqual({ action: "hold", reason: "fee_record_mismatch" });
     expect(payoutPlan({ ...c, state: "void" }, 10000, true)).toEqual({ action: "hold", reason: "fee_closed" });
+    expect(payoutPlan({ ...c, feeCents: 10000, netCents: 0 }, 10000, true)).toEqual({ action: "hold", reason: "owner_exception_required" });
   });
   it("the sender holds a withdrawal that has a fee attached, and sends every other one", async () => {
     const w = world(); const deps = { db: w.db } as unknown as SenderDeps;

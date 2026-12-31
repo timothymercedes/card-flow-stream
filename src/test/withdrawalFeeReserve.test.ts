@@ -162,7 +162,7 @@ describe("nothing here can take money out or switch itself on", () => {
   });
   it("samples for the report", () => {
     expect(proposedSamples([374, 1000, 10000, 100000]).map((s) => `${s.method}:${s.grossCents}:${s.feeCents}:${s.netCents}:${s.providerEstimateCents}`)).toEqual([
-      "standard:374:7:367:26", "instant:374:7:367:50", "standard:1000:20:980:27", "instant:1000:20:980:50",
+      "standard:374:100:274:26", "instant:374:7:367:50", "standard:1000:100:900:27", "instant:1000:20:980:50",
       "standard:10000:100:9900:50", "instant:10000:200:9800:98", "standard:100000:1000:99000:273", "instant:100000:2000:98000:980",
     ]);
   });

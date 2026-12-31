@@ -65,7 +65,7 @@ export function PayoutFeeReserveCard() {
           <section>
             <h3 className="text-sm font-bold">Switches (view only)</h3>
             <ul className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-              <li className="flex items-center justify-between gap-2 rounded-md border p-2"><span>Standard withdrawal fee (proposed 2% under $100.00, 1% from $100.00)</span><Off on={d.policy.switches.standardFeeOn} /></li>
+              <li className="flex items-center justify-between gap-2 rounded-md border p-2"><span>Standard withdrawal fee (proposed $1.00 under $20.00, 2% to $99.99, 1% from $100.00)</span><Off on={d.policy.switches.standardFeeOn} /></li>
               <li className="flex items-center justify-between gap-2 rounded-md border p-2"><span>Instant withdrawals</span><Off on={d.policy.switches.instantAvailable} /></li>
               <li className="flex items-center justify-between gap-2 rounded-md border p-2"><span>Instant withdrawal fee (proposed 2%)</span><Off on={d.policy.switches.instantFeeOn} /></li>
               <li className="flex items-center justify-between gap-2 rounded-md border p-2"><span>Surplus transfer to company earnings</span><Off on={false} /></li>
@@ -83,7 +83,7 @@ export function PayoutFeeReserveCard() {
               </table>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">The Stripe cost column uses Stripe's published list prices (standard 0.25% + $0.25, instant 1% with a $0.50 minimum) on the amount sent. Stripe has not confirmed these as PullBid Live's contract rates, whether they stack, or whether they bill on the amount requested or sent. The $2.00 monthly charge per seller with a payout is not included in a row.</p>
-            <p className="mt-1 text-xs text-muted-foreground">Proposed schedule: standard withdrawals under $100.00 pay 2% and $100.00 or more pay 1%, so $99.99 costs $2.00 while $100.00 costs $1.00. Instant withdrawals pay 2% at any amount. There is no minimum fee, so very small withdrawals can still cost more than they bring in.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Proposed schedule: standard withdrawals under $20.00 pay a flat $1.00, $20.00 through $99.99 pay 2%, and $100.00 or more pay 1%. Thus $19.99 costs $1.00, $20.00 costs $0.40, $99.99 costs $2.00 and $100.00 costs $1.00. Instant withdrawals pay 2% at any amount. Amounts of $1.00 or less, or a net below Stripe's supported minimum, need an explicit Owner exception/minimum decision before any activation; no new minimum is set here.</p>
           </section>
 
           <section>

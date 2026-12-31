@@ -50,7 +50,7 @@ Not in this package (activation requirements)
 `src/lib/withdrawalFeeStripe.server.ts` holds the two collectors behind the workflow's `FeeCollector`. No application
 file imports it (a test enforces that), so nothing can charge.
 
-- Standard 1%: `accountDebitCollector` = Stripe Account Debits (a Transfer made on the seller's account to the platform).
+- Standard fee: `accountDebitCollector` = Stripe Account Debits (a Transfer made on the seller's account to the platform).
   Refuses without the seller's acceptance of the exact debit authorization version, and when the seller's available
   Stripe balance does not already cover the fee (never negative, never the seller's bank). A late retry finds the
   earlier debit by its transfer group. The fee is returned with a platform-to-seller transfer, once per returned total.
@@ -67,11 +67,13 @@ Still unconfirmed by Stripe for this account (do not assume): contract rates, wh
 on failed or returned payouts, whether Stripe keeps its 1.5% when a debited fee is returned, and on which amount the
 pricing tool computes the instant fee.
 
-## Revised standard schedule (Owner, Dec 31 2026 18:33 UTC; prepared, NOT applied)
+## Revised standard schedule (Owner, Dec 31 2026 18:41 UTC; prepared, NOT applied)
 
-Proposal `wf-draft-2`: standard 2% strictly below 10000 cents requested, 1% from 10000; instant 2%. No minimum, no fixed
-fee. App rules: `policyBps`, `feeTier`, `feeScheduleText`, `feeDisclosure` in src/lib/withdrawalFee.ts. Database change:
-`tiered-standard/` (two columns on the policy, `rate_bps` kept with each fee, a new draft version, and the guard, quote
-and confirmation steps replaced). `bash tiered-standard/run.sh` = 31 checks on a throwaway database, including the
-$99.99 / $100.00 boundary, rounding, partial returns and removal. Until it is applied, the live database knows only
+Proposal `wf-draft-3`: standard $1.00 flat strictly below 2000 cents requested, 2% from 2000 through 9999, 1% from
+10000; instant 2%. App rules: `policyRate`, `policyFeeCents`, `feeTier`, `feeScheduleText`, `feeDisclosure` in
+src/lib/withdrawalFee.ts. Database change: `tiered-standard/` (flat and percentage tier columns, `fee_kind`/`rate_bps`
+kept with each fee, new draft versions, and the guard, quote and confirmation steps replaced). `bash tiered-standard/run.sh`
+rehearses the $19.99 / $20.00 / $99.99 / $100.00 boundaries, rounding, small-amount exceptions, partial returns and removal
+on a throwaway database. Gross <= 100 cents or a net below a verified Stripe minimum is flagged for an explicit Owner
+exception/minimum policy before activation; no new minimum is created. Until applied, the live database knows only
 `wf-draft-1`, which is unapproved, so nothing can be charged either way. Apply it before approving any version.
