@@ -42,11 +42,27 @@ async function call<T = Record<string, unknown>>(db: WithdrawalDb, fn: string, a
 const note = (deps: SenderDeps, id: string, seller: string, reason: string, alert: boolean) =>
   call(deps.db, "withdrawal_note_hold", { _id: id, _seller: seller, _reason: reason, _alert: alert }).catch(() => null);
 
-function apply(deps: SenderDeps, id: string, account: string, p: ProviderPayout, eventId: string | null) {
-  return call<{ outcome: string; state: string }>(deps.db, "withdrawal_apply_provider_state", {
+async function apply(deps: SenderDeps, id: string, account: string, p: ProviderPayout, eventId: string | null) {
+  const applied = await call<{ outcome: string; state: string }>(deps.db, "withdrawal_apply_provider_state", {
     _id: id, _payout_id: p.id, _status: p.status, _amount_cents: p.amount, _currency: p.currency, _account: account,
     _livemode: p.livemode, _event_id: eventId, _failure: p.failure_message ?? p.failure_code ?? null,
   });
+  await settleWithdrawalFee(deps, id, p);
+  return applied;
+}
+
+/**
+ * Withdrawal fee record: a fee counts only once the provider confirms the payout as paid, and goes back exactly once
+ * if the payout fails, is cancelled or comes back. A withdrawal with no fee attached (every withdrawal today) is a
+ * no-op, and a failure here never changes what was applied to the withdrawal itself.
+ */
+export async function settleWithdrawalFee(deps: SenderDeps, id: string, p: ProviderPayout): Promise<void> {
+  const event = p.status === "paid" ? "paid" : p.status === "failed" ? "failed" : p.status === "canceled" ? "canceled" : null;
+  if (!event) return;
+  try {
+    const { error } = await deps.db.rpc("withdrawal_fee_settle", { _request: id, _event: event, _provider_ref: p.id });
+    if (error && !["PGRST202", "42883"].includes(error.code ?? "")) console.error("[withdrawal fee] settle failed", id, error.code, error.message);
+  } catch (e) { console.error("[withdrawal fee] settle failed", id, e instanceof Error ? e.message : e); }
 }
 
 /** Looks on the seller's account for a payout already created for this withdrawal by an earlier attempt. */

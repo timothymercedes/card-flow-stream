@@ -110,7 +110,8 @@ export const createOffer = createServerFn({ method: "POST" })
     { const { assertSellerPayoutControlled } = await import("./payoutControl.server"); await assertSellerPayoutControlled(item.host_id); }
     const stripe = getStripe();
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
-    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const { quoteOfferForBuyer, liveQuoteMetadata, offerSellerRouting, offerApplicationFeeCents } = await import("@/lib/liveOfferPayment.server");
+    const routing = await offerSellerRouting(supabaseAdmin, item.host_id);
     const quote = await quoteOfferForBuyer(supabaseAdmin, stripe, {
       buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
       paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${(item as any).id}`,
@@ -126,8 +127,10 @@ export const createOffer = createServerFn({ method: "POST" })
         confirm: true,
         off_session: true,
         description: `Offer on "${(item as any).title}"`,
+        // Routed to the seller like an auction win; the exact selling fee is set when the offer is accepted.
+        ...routing, application_fee_amount: offerApplicationFeeCents(liveQuoteMetadata(quote), quote.totalCents, null),
         metadata: { kind: "queue_offer", queue_item_id: data.queueItemId, buyer_id: userId, seller_id: item.host_id, ...liveQuoteMetadata(quote) },
-      }, { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` });
+      }, { idempotencyKey: `offer:create:r:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` });
       if (pi.status !== "requires_capture") {
         await stripe.paymentIntents.cancel(pi.id).catch(() => null);
         await logAbuse("auth_failed", data.queueItemId, null, { pi_status: pi.status });

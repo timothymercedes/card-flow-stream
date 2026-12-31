@@ -61,7 +61,7 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
     const shippingRevenue = shipReportMissing ? inactiveShippingRevenueReport : buildShippingRevenueReport(shipRevenue.data as any[]);
 
     // Sales tax is held for tax authorities: it never counts as gross, losses or net earnings.
-    const { byKind, grossCents, lossesCents, tax: periodTax } = splitRevenueSummary(revSummary.data as any[]);
+    const { byKind, grossCents, lossesCents, tax: periodTax, protectedShippingCents } = splitRevenueSummary(revSummary.data as any[]);
 
     const plat = Array.isArray(platformBalance.data) ? platformBalance.data[0] : platformBalance.data;
     const ship = Array.isArray(shipping.data) ? shipping.data[0] : shipping.data;
@@ -86,11 +86,23 @@ export const getOwnerFinanceOverviewFn = createServerFn({ method: "POST" })
       salesTax = fallbackSalesTaxReport(periodTax, allTimeTax);
     }
 
+    // Shipping adjustment fees are protected shipping money: taken out of company earnings and the available amount.
+    {
+      let allTimeProtected = protectedShippingCents;
+      if (since && protectedShippingCents > 0) {
+        const allTime = await supabase.rpc("admin_revenue_summary" as any, { _since: null });
+        if (allTime.error) throw new Error(allTime.error.message);
+        allTimeProtected = splitRevenueSummary(allTime.data as any[]).protectedShippingCents;
+      }
+      if (allTimeProtected > 0) platform = withoutHeldTax(platform, allTimeProtected);
+    }
+
     return {
       byKind,
       grossCents,
       lossesCents,
       netCents: grossCents + lossesCents,
+      protectedShippingCents,
       platform,
       salesTax,
       shippingRevenue,

@@ -161,7 +161,8 @@ export const createOffer = createServerFn({ method: "POST" })
     // Stripe pre-authorization (manual capture)
     const stripe = await getStripeClientForCharge(item.host_id);
     await verifyBuyerPayment(stripe, (pm as any).stripe_customer_id, (pm as any).stripe_payment_method_id, userId);
-    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const { quoteOfferForBuyer, liveQuoteMetadata, offerSellerRouting, offerApplicationFeeCents } = await import("@/lib/liveOfferPayment.server");
+    const routing = await offerSellerRouting(await getAdminClient(), item.host_id);
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: item.host_id, streamId: (item as any).stream_id, itemCents: amountCents,
       paymentMethodId: (pm as any).stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${(item as any).id}`,
@@ -178,6 +179,8 @@ export const createOffer = createServerFn({ method: "POST" })
           confirm: true,
           off_session: true,
           description: `Offer on "${(item as any).title}"`,
+          // Routed to the seller like an auction win; the exact selling fee is set when the offer is accepted.
+          ...routing, application_fee_amount: offerApplicationFeeCents(liveQuoteMetadata(quote), quote.totalCents, null),
           metadata: {
             kind: "queue_offer",
             queue_item_id: data.queueItemId,
@@ -186,7 +189,7 @@ export const createOffer = createServerFn({ method: "POST" })
             ...liveQuoteMetadata(quote),
           },
         },
-        { idempotencyKey: `offer:create:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` },
+        { idempotencyKey: `offer:create:r:${userId}:${data.queueItemId}:${amountCents}:${quote.totalCents}` },
       );
       if (pi.status !== "requires_capture") {
         // requires_action (3DS) etc — treat as failed for now
@@ -380,13 +383,23 @@ export const acceptOffer = createServerFn({ method: "POST" })
       metadata: { ...(authorized.metadata || {}), order_id: orderId, offer_id: o.id, buyer_id: o.buyer_id },
     });
 
+    // Selling fee first (as an auction win does); the capture then credits the seller the exact amount.
+    const itemCents = Math.round(Number(o.amount) * 100);
+    const { offerApplicationFeeCents } = await import("@/lib/liveOfferPayment.server");
+    let commissionCents = 0;
     let captured: any;
     try {
-      captured = await stripe.paymentIntents.capture(o.payment_intent_id, undefined, {
-        idempotencyKey: `offer:capture:${o.id}`,
+      // A hold made before seller routing existed cannot credit the seller; it is released, never captured.
+      if (!(authorized as any).transfer_data?.destination) throw new Error("This offer was held before seller routing; ask the buyer to send it again.");
+      const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
+      commissionCents = (await allocateOrderCommissions(await getAdminClient(), aq.host_id, [{ id: orderId, itemCents }], true)).get(orderId) ?? 0;
+      captured = await stripe.paymentIntents.capture(o.payment_intent_id, { application_fee_amount: offerApplicationFeeCents(authorized.metadata as any, authorized.amount, commissionCents) }, {
+        idempotencyKey: `offer:capture:r:${o.id}`,
       });
     } catch (e: any) {
       await failPendingOfferOrder(orderId);
+      // Nothing was taken: release the buyer's hold rather than leave it standing on a voided offer.
+      await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
       await (await getAdminClient())
         .from("queue_offers" as any)
         .update({
@@ -406,19 +419,6 @@ export const acceptOffer = createServerFn({ method: "POST" })
       throw new Error("Payment has not settled yet. The order will confirm once payment is verified.");
     }
 
-    // Weekly tiered commission via the shared row-locked, order-idempotent allocator.
-    const itemCents = Math.round(Number(o.amount) * 100);
-    const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
-    let commissionCents = 0;
-    try {
-      const commissionByOrder = await allocateOrderCommissions(
-        await getAdminClient(), aq.host_id, [{ id: orderId, itemCents }], true,
-      );
-      commissionCents = commissionByOrder.get(orderId) ?? 0;
-    } catch (e: any) {
-      console.error("offer commission allocation failed; order needs commission review", orderId, e?.message);
-      await logAbuse(o.buyer_id, "capture_failed", aq.id, o.id, { commission_allocation_failed: true, order_id: orderId });
-    }
     await (await getAdminClient())
       .from("orders")
       .update({
@@ -614,7 +614,8 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     await verifyBuyerPayment(stripe, o.stripe_customer_id, o.stripe_payment_method_id, userId);
     const counterCents = Math.round(Number(o.counter_amount) * 100);
     // A counteroffer is a different price: the buyer authorizes its complete total afresh; the earlier hold is never raised.
-    const { quoteOfferForBuyer, liveQuoteMetadata, orderFieldsFromQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const { quoteOfferForBuyer, liveQuoteMetadata, orderFieldsFromQuoteMetadata, offerSellerRouting, offerApplicationFeeCents } = await import("@/lib/liveOfferPayment.server");
+    const routing = await offerSellerRouting(await getAdminClient(), o.auction_queue.host_id);
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: o.auction_queue.host_id, streamId: o.auction_queue.stream_id, itemCents: counterCents,
       paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${o.id}`,
@@ -645,6 +646,15 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
     // Charge the counter total first; the earlier hold is released only once the new payment exists,
     // so a failed payment leaves the buyer's standing offer and hold exactly as they were.
     if (o.payment_intent_id) await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
+    // Selling fee first (as an auction win does), so the payment itself credits the seller the exact amount.
+    let counterCommissionCents: number;
+    try {
+      const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
+      counterCommissionCents = (await allocateOrderCommissions(await getAdminClient(), o.auction_queue.host_id, [{ id: orderId, itemCents: counterCents }], true)).get(orderId) ?? 0;
+    } catch (e) {
+      await failPendingOfferOrder(orderId);
+      throw e;
+    }
     let newPiId: string;
     try {
       const pi = await stripe.paymentIntents.create(
@@ -653,6 +663,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
           currency: "usd",
           customer: o.stripe_customer_id,
           payment_method: o.stripe_payment_method_id,
+          ...routing, application_fee_amount: offerApplicationFeeCents(quoteMd, quote.totalCents, counterCommissionCents),
           capture_method: "automatic",
           confirm: true,
           off_session: true,
@@ -667,7 +678,7 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
             ...quoteMd,
           },
         },
-        { idempotencyKey: `offer:counter_accept:${o.id}:${counterCents}:${quote.totalCents}` },
+        { idempotencyKey: `offer:counter_accept:r:${o.id}:${counterCents}:${quote.totalCents}` },
       );
       await (await getAdminClient()).from("orders")
         .update({ stripe_payment_intent_id: pi.id } as any).eq("id", orderId);
@@ -684,18 +695,10 @@ export const buyerAcceptCounter = createServerFn({ method: "POST" })
       throw new Error(e?.message || "Counter payment failed");
     }
     if (o.payment_intent_id) await stripe.paymentIntents.cancel(o.payment_intent_id).catch(() => {});
-    // Weekly commission through the same row-locked, order-idempotent allocator as every other sale.
-    try {
-      const { allocateOrderCommissions } = await import("@/lib/feePolicy.server");
-      const byOrder = await allocateOrderCommissions(await getAdminClient(), o.auction_queue.host_id, [{ id: orderId, itemCents: counterCents }], true);
-      const commissionCents = byOrder.get(orderId) ?? 0;
-      await (await getAdminClient()).from("orders").update({
-        commission_amount: commissionCents / 100,
-        seller_payout_amount: Math.max(0, counterCents - commissionCents - quote.sellerProcessingFeeCents) / 100,
-      } as any).eq("id", orderId);
-    } catch (e: any) {
-      console.error("counter commission allocation failed; order needs commission review", orderId, e?.message);
-    }
+    await (await getAdminClient()).from("orders").update({
+      commission_amount: counterCommissionCents / 100,
+      seller_payout_amount: Math.max(0, counterCents - counterCommissionCents - quote.sellerProcessingFeeCents) / 100,
+    } as any).eq("id", orderId);
     const order = { id: orderId };
 
     await (await getAdminClient())
@@ -815,7 +818,8 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
     // New hold for the new complete price first; the earlier hold is released only once the new one exists.
     if (o.payment_intent_id) await verifyOfferIntent(stripe, o, o.auction_queue.host_id);
     const { data: qi } = await (await getAdminClient()).from("auction_queue").select("stream_id").eq("id", o.queue_item_id).maybeSingle();
-    const { quoteOfferForBuyer, liveQuoteMetadata } = await import("@/lib/liveOfferPayment.server");
+    const { quoteOfferForBuyer, liveQuoteMetadata, offerSellerRouting, offerApplicationFeeCents } = await import("@/lib/liveOfferPayment.server");
+    const routing = await offerSellerRouting(await getAdminClient(), o.auction_queue.host_id);
     const quote = await quoteOfferForBuyer(await getAdminClient(), stripe, {
       buyerId: userId, sellerId: o.auction_queue.host_id, streamId: (qi as any)?.stream_id, itemCents: newCents,
       paymentMethodId: o.stripe_payment_method_id, expectedTotalCents: data.expectedTotalCents, orderRef: `live-offer:${o.id}`,
@@ -832,6 +836,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
           confirm: true,
           off_session: true,
           description: `Counter-back on "${o.auction_queue.title}"`,
+          ...routing, application_fee_amount: offerApplicationFeeCents(liveQuoteMetadata(quote), quote.totalCents, null),
           metadata: {
             kind: "queue_offer_counter_back",
             queue_item_id: o.queue_item_id,
@@ -841,7 +846,7 @@ export const buyerCounterBack = createServerFn({ method: "POST" })
             ...liveQuoteMetadata(quote),
           },
         },
-        { idempotencyKey: `offer:counter_back:${o.id}:${newCents}:${quote.totalCents}:${o.last_action_at ?? ""}` },
+        { idempotencyKey: `offer:counter_back:r:${o.id}:${newCents}:${quote.totalCents}:${o.last_action_at ?? ""}` },
       );
       if (pi.status !== "requires_capture") {
         await stripe.paymentIntents.cancel(pi.id).catch(() => {});

@@ -144,3 +144,29 @@ export async function quoteOfferForBuyer(admin: any, stripe: any, p: {
   if (Math.round(p.expectedTotalCents) !== q.totalCents) throw new Error(offerPriceChangedMessage(q.totalCents));
   return q;
 }
+
+/** Highest selling fee rate (8%), used only while an offer is a hold; the exact fee is set when the payment is taken. */
+export const OFFER_HOLD_COMMISSION_BPS = 800;
+
+/**
+ * What PullBid Live keeps from an offer payment, so the seller is credited exactly like an auction win:
+ * the seller receives item - selling fee - seller-paid processing; shipping, sales tax and buyer-paid
+ * processing stay with PullBid Live. `commissionCents` null = hold stage (highest rate, never overpays the seller).
+ */
+export function offerApplicationFeeCents(md: Record<string, string | undefined> | null | undefined, intentAmount: number, commissionCents: number | null): number {
+  const n = (k: string) => Math.max(0, Math.round(Number(md?.[k] ?? 0)) || 0);
+  const item = n("subtotal_cents");
+  if (!md?.["total_cents"] || n("total_cents") !== intentAmount || item <= 0) throw new Error("Offer payment could not be split for the seller.");
+  const commission = commissionCents == null ? Math.ceil((item * OFFER_HOLD_COMMISSION_BPS) / 10_000) : Math.max(0, Math.round(commissionCents));
+  const sellerShare = Math.max(0, item - commission - n("seller_processing_fee_cents"));
+  return Math.max(0, intentAmount - sellerShare);
+}
+
+/** Routes an offer payment to the seller's payment account (same account record an auction win uses), or refuses. */
+export async function offerSellerRouting(admin: any, sellerId: string): Promise<{ transfer_data: { destination: string } }> {
+  const { sellerAccountTable } = await import("./sellerSalesGate.server");
+  const { data, error } = await admin.from(sellerAccountTable()).select("stripe_account_id,charges_enabled").eq("seller_id", sellerId).maybeSingle();
+  if (error) throw new Error("Seller payment account could not be read.");
+  if (!data?.stripe_account_id || !data?.charges_enabled) throw new Error("Seller is not ready to accept payments");
+  return { transfer_data: { destination: String(data.stripe_account_id) } };
+}

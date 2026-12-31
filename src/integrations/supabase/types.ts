@@ -11888,6 +11888,52 @@ export type Database = {
           },
         ]
       }
+      payout_fee_reserve_ledger: {
+        Row: {
+          actor_id: string | null
+          amount_cents: number
+          created_at: string
+          environment: string
+          id: number
+          idempotency_key: string
+          kind: string
+          note: string | null
+          payout_request_id: string | null
+          period: string | null
+          provider_ref: string | null
+          seller_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          amount_cents: number
+          created_at?: string
+          environment: string
+          id?: never
+          idempotency_key: string
+          kind: string
+          note?: string | null
+          payout_request_id?: string | null
+          period?: string | null
+          provider_ref?: string | null
+          seller_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          amount_cents?: number
+          created_at?: string
+          environment?: string
+          id?: never
+          idempotency_key?: string
+          kind?: string
+          note?: string | null
+          payout_request_id?: string | null
+          period?: string | null
+          provider_ref?: string | null
+          seller_id?: string | null
+        }
+        Relationships: []
+      }
       payout_ledger_events: {
         Row: {
           actor_id: string | null
@@ -22228,6 +22274,182 @@ export type Database = {
         }
         Relationships: []
       }
+      withdrawal_fee_charges: {
+        Row: {
+          collected_cents: number
+          created_at: string
+          environment: string
+          fee_cents: number
+          gross_cents: number
+          method: string
+          net_cents: number
+          payout_request_id: string
+          policy_version: string
+          refunded_cents: number
+          seller_id: string
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          collected_cents?: number
+          created_at?: string
+          environment: string
+          fee_cents: number
+          gross_cents: number
+          method: string
+          net_cents: number
+          payout_request_id: string
+          policy_version: string
+          refunded_cents?: number
+          seller_id: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          collected_cents?: number
+          created_at?: string
+          environment?: string
+          fee_cents?: number
+          gross_cents?: number
+          method?: string
+          net_cents?: number
+          payout_request_id?: string
+          policy_version?: string
+          refunded_cents?: number
+          seller_id?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_fee_charges_policy_version_fkey"
+            columns: ["policy_version"]
+            isOneToOne: false
+            referencedRelation: "withdrawal_fee_policies"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
+      withdrawal_fee_policies: {
+        Row: {
+          agreement_version: string | null
+          approved_at: string | null
+          approved_by: string | null
+          basis: string
+          collection_method: string | null
+          created_at: string
+          effective_at: string | null
+          instant_bps: number
+          note: string | null
+          standard_bps: number
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreement_version?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          basis?: string
+          collection_method?: string | null
+          created_at?: string
+          effective_at?: string | null
+          instant_bps: number
+          note?: string | null
+          standard_bps: number
+          version: string
+        }
+        Update: {
+          agreement_version?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          basis?: string
+          collection_method?: string | null
+          created_at?: string
+          effective_at?: string | null
+          instant_bps?: number
+          note?: string | null
+          standard_bps?: number
+          version?: string
+        }
+        Relationships: []
+      }
+      withdrawal_fee_settings: {
+        Row: {
+          environment: string
+          instant_available: boolean
+          instant_fee_on: boolean
+          policy_version: string | null
+          reserve_target_cents: number | null
+          standard_fee_on: boolean
+          surplus_transfer_on: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          environment: string
+          instant_available?: boolean
+          instant_fee_on?: boolean
+          policy_version?: string | null
+          reserve_target_cents?: number | null
+          standard_fee_on?: boolean
+          surplus_transfer_on?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          environment?: string
+          instant_available?: boolean
+          instant_fee_on?: boolean
+          policy_version?: string | null
+          reserve_target_cents?: number | null
+          standard_fee_on?: boolean
+          surplus_transfer_on?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawal_fee_settings_policy_version_fkey"
+            columns: ["policy_version"]
+            isOneToOne: false
+            referencedRelation: "withdrawal_fee_policies"
+            referencedColumns: ["version"]
+          },
+        ]
+      }
+      withdrawal_fee_settings_history: {
+        Row: {
+          actor_id: string | null
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          created_at: string
+          environment: string
+          id: number
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          after: NonNullable<Json>
+          before: NonNullable<Json>
+          created_at?: string
+          environment: string
+          id?: never
+          reason: string
+        }
+        Update: {
+          actor_id?: string | null
+          after?: NonNullable<Json>
+          before?: NonNullable<Json>
+          created_at?: string
+          environment?: string
+          id?: never
+          reason?: string
+        }
+        Relationships: []
+      }
       xp_events: {
         Row: {
           amount: number
@@ -25207,6 +25429,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      owner_approve_withdrawal_fee_policy: {
+        Args: {
+          _agreement_version: string
+          _collection_method: string
+          _effective_at: string
+          _reason: string
+          _version: string
+        }
+        Returns: Json
+      }
       owner_bazaar_fulfillment: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -25227,6 +25459,52 @@ export type Database = {
       owner_pause_bazaar_fulfillment: {
         Args: { _note: string; _paused: boolean }
         Returns: boolean
+      }
+      owner_payout_reserve_adjust: {
+        Args: {
+          _amount_cents: number
+          _environment: string
+          _note: string
+          _request_id: string
+        }
+        Returns: Json
+      }
+      owner_payout_reserve_classify_surplus: {
+        Args: { _amount_cents: number; _environment: string; _note: string }
+        Returns: Json
+      }
+      owner_payout_reserve_lines: {
+        Args: {
+          _after_id?: number
+          _environment: string
+          _limit?: number
+          _since?: string
+          _until?: string
+        }
+        Returns: {
+          actor_id: string | null
+          amount_cents: number
+          created_at: string
+          environment: string
+          id: number
+          idempotency_key: string
+          kind: string
+          note: string | null
+          payout_request_id: string | null
+          period: string | null
+          provider_ref: string | null
+          seller_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "payout_fee_reserve_ledger"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      owner_payout_reserve_position: {
+        Args: { _environment: string; _since?: string; _until?: string }
+        Returns: Json
       }
       owner_pickup_payment_release: {
         Args: Record<PropertyKey, never>
@@ -25423,6 +25701,18 @@ export type Database = {
         Args: { _confirm?: string; _enabled: boolean; _reason: string }
         Returns: Json
       }
+      owner_set_withdrawal_fee_settings: {
+        Args: {
+          _environment: string
+          _instant_available: boolean
+          _instant_fee_on: boolean
+          _policy_version: string
+          _reason: string
+          _reserve_target_cents: number
+          _standard_fee_on: boolean
+        }
+        Returns: Json
+      }
       owner_tax_nexus_progress: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -25555,6 +25845,38 @@ export type Database = {
         Returns: Json
       }
       payout_lock_holds_money: { Args: { _order_id: string }; Returns: boolean }
+      payout_reserve_accrue: {
+        Args: {
+          _amount_cents: number
+          _environment: string
+          _note?: string
+          _period: string
+          _request?: string
+          _seller: string
+        }
+        Returns: Json
+      }
+      payout_reserve_integrity: {
+        Args: { _environment: string }
+        Returns: Json
+      }
+      payout_reserve_position_internal: {
+        Args: { _environment: string; _since: string; _until: string }
+        Returns: Json
+      }
+      payout_reserve_record_cost: {
+        Args: {
+          _amount_cents: number
+          _environment: string
+          _kind: string
+          _note?: string
+          _period: string
+          _provider_ref: string
+          _request?: string
+          _seller?: string
+        }
+        Returns: Json
+      }
       payout_restriction_reason_text: {
         Args: { _reasons: string[] }
         Returns: string
@@ -27975,6 +28297,68 @@ export type Database = {
           payout_request_id: string
           seller_id: string
         }[]
+      }
+      withdrawal_fee_amount: {
+        Args: { _bps: number; _gross_cents: number }
+        Returns: number
+      }
+      withdrawal_fee_attach: {
+        Args: {
+          _environment: string
+          _instant_eligible?: boolean
+          _method: string
+          _request: string
+          _seen_fee_cents: number
+          _seen_net_cents: number
+          _seen_version: string
+          _seller: string
+        }
+        Returns: Json
+      }
+      withdrawal_fee_is_owner: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      withdrawal_fee_policy_at: {
+        Args: { _at: string; _environment: string }
+        Returns: {
+          agreement_version: string | null
+          approved_at: string | null
+          approved_by: string | null
+          basis: string
+          collection_method: string | null
+          created_at: string
+          effective_at: string | null
+          instant_bps: number
+          note: string | null
+          standard_bps: number
+          version: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "withdrawal_fee_policies"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      withdrawal_fee_quote: {
+        Args: {
+          _environment: string
+          _gross_cents: number
+          _instant_eligible?: boolean
+          _method: string
+          _requested_at: string
+        }
+        Returns: Json
+      }
+      withdrawal_fee_settle: {
+        Args: {
+          _event: string
+          _provider_ref: string
+          _request: string
+          _reversed_gross_cents?: number
+        }
+        Returns: Json
       }
       withdrawal_log: {
         Args: {

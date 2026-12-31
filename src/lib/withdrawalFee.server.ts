@@ -10,6 +10,28 @@ const PAGE = 1000, MAX_PAGES = 20;
 
 export function feeStateHere(now = Date.now()): FeeState { return withdrawalFeeState(process.env, now); }
 
+export type DatabaseFeeSwitches = { standardFeeOn: boolean; instantAvailable: boolean; instantFeeOn: boolean; policyVersion: string | null };
+/** The switches the Owner sets in the database record. Unreadable is reported as null. */
+export async function databaseFeeSwitches(admin: Db, environment: "live" | "sandbox"): Promise<DatabaseFeeSwitches | null> {
+  let r: { data: any; error: unknown }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  try { r = await admin.from("withdrawal_fee_settings").select("standard_fee_on,instant_available,instant_fee_on,policy_version").eq("environment", environment).maybeSingle(); } catch { return null; }
+  if (r.error || !r.data) return null;
+  return { standardFeeOn: r.data.standard_fee_on === true, instantAvailable: r.data.instant_available === true, instantFeeOn: r.data.instant_fee_on === true, policyVersion: r.data.policy_version ?? null };
+}
+/**
+ * May a withdrawal go out free, as today? Only while every fee switch is off in BOTH places (the app's settings and the
+ * database record). Until the fee collection step is connected, any switch on stops new withdrawal requests rather than
+ * sending one with the wrong fee.
+ */
+export async function freeWithdrawalAllowed(admin: Db, environment: "live" | "sandbox", now = Date.now()): Promise<boolean> {
+  const app = feeStateHere(now);
+  if (app.standardFeeOn || app.instantAvailable || app.instantFeeOn) return false;
+  const db = await databaseFeeSwitches(admin, environment);
+  // A record that cannot be read just now must not stop today's free withdrawals: it can only be switched on by the
+  // Owner's approval step, which itself requires an approved policy, agreement version and collection method.
+  return !db || (!db.standardFeeOn && !db.instantAvailable && !db.instantFeeOn);
+}
+
 export type PayoutFeeReserveData = Awaited<ReturnType<typeof readPayoutFeeReserve>>;
 
 /** `userDb` is the caller's own client (the role check); `admin` reads the ledger no browser can read. Null unless the Owner asks. */
@@ -20,6 +42,7 @@ export async function readPayoutFeeReserve(userDb: Db, admin: Db, userId: string
   const policy = {
     switches: { standardFeeOn: state.standardFeeOn, instantAvailable: state.instantAvailable, instantFeeOn: state.instantFeeOn, surplusTransferOn: false as const },
     offBecause: state.offBecause,
+    database: await databaseFeeSwitches(admin, input.environment),
     versions: WITHDRAWAL_FEE_POLICIES.map((p) => ({ ...p })),
     samples: proposedSamples([374, 1000, 10000, 100000]),
     listPrices: LIST_PRICE_UNVERIFIED,

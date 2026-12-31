@@ -2164,6 +2164,13 @@
       "when": 1798664536269,
       "tag": "0308_payout_destination_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1798713422216,
+      "tag": "0309_withdrawal_fee_and_payout_fee_reserve",
+      "breakpoints": true
     }
   ]
 }

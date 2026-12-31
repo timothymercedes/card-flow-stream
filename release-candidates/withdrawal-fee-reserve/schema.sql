@@ -205,7 +205,8 @@ begin
     v_owed := v_out;
   end if;
   if v_owed > 0 then
-    v_key := 'fee-refund:' || _request || ':' || _provider_ref;
+    -- Keyed on the running total returned, so a later report with the same provider reference still returns what is owed.
+    v_key := 'fee-refund:' || _request || ':' || (c.refunded_cents + v_owed);
     insert into public.payout_fee_reserve_ledger (environment, kind, amount_cents, seller_id, payout_request_id, provider_ref, idempotency_key, period)
     values (c.environment, 'fee_refunded', -v_owed, c.seller_id, _request, _provider_ref, v_key, to_char(now() at time zone 'UTC', 'YYYY-MM'))
     on conflict (idempotency_key) do nothing returning id into v_id;

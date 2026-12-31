@@ -155,6 +155,31 @@ export async function taxRegisterDecision(p: { state: string; providerCollecting
   return decision;
 }
 
+/** How long Stripe's answer for exactly the same address and amounts is reused for a price shown before payment. */
+export const TAX_PREVIEW_REUSE_MS = 10 * 60 * 1000;
+const recentQuotes = new Map<string, { at: number; quote: Promise<TaxQuote> }>();
+export function taxQuoteKey(input: TaxQuoteInput, environment: "sandbox" | "live"): string {
+  const t = (v: string | null | undefined) => (v ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  return [environment, Math.max(0, Math.round(input.itemCents)), Math.max(0, Math.round(input.shippingCents)), t(input.buyerCountry), t(input.buyerState), t(input.buyerPostalCode), t(input.buyerLine1), t(input.buyerCity)].join("|");
+}
+/**
+ * Stripe bills every tax calculation. A price shown before payment (cart, bidding and offer screens) for exactly the
+ * same address and amounts reuses Stripe's own recent answer instead of asking again. A real payment attempt always
+ * asks Stripe afresh, and the Owner's state register is consulted every time, so no tax amount or obligation changes.
+ */
+async function providerQuote(input: TaxQuoteInput, environment: "sandbox" | "live", now = Date.now()): Promise<TaxQuote> {
+  const key = taxQuoteKey(input, environment);
+  if (input.preview) {
+    const hit = recentQuotes.get(key);
+    if (hit && now - hit.at < TAX_PREVIEW_REUSE_MS) { try { return { ...(await hit.quote) }; } catch { recentQuotes.delete(key); } }
+  }
+  const quote = getTaxProvider({ environment }).quoteTax(input);
+  recentQuotes.set(key, { at: now, quote });
+  quote.catch(() => { if (recentQuotes.get(key)?.quote === quote) recentQuotes.delete(key); });
+  if (recentQuotes.size > 500) for (const [k, v] of recentQuotes) { if (now - v.at >= TAX_PREVIEW_REUSE_MS || recentQuotes.size > 400) recentQuotes.delete(k); else break; }
+  return quote;
+}
+
 /** Used by every shipped-goods payment path. Throws the buyer's message when tax cannot be worked out; never returns a guess. */
 export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
   let country = (input.buyerCountry || "").trim().toUpperCase();
@@ -169,6 +194,6 @@ export async function quoteTax(input: TaxQuoteInput): Promise<TaxQuote> {
     const { currentPaymentMode } = await import("@/lib/paymentClients.server");
     environment = currentPaymentMode() === "live" ? "live" : "sandbox";
   }
-  const quote = await getTaxProvider({ environment }).quoteTax(input);
+  const quote = await providerQuote(input, environment);
   return applyRegisterDecision(quote, await registerDecision(quote, input, environment));
 }

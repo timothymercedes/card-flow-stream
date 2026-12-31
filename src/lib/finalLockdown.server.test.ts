@@ -11,7 +11,7 @@ vi.mock("@/lib/paymentClients.server", async () => { const pm = await import("./
 vi.mock("@/lib/stripe.server", () => ({ calculateFees: vi.fn(), calculateTipFees: vi.fn(), promotionDurationSeconds: vi.fn() }));
 vi.mock("@/lib/tax/taxProvider.server", () => ({ quoteTax: vi.fn() }));
 // The complete-price quote has its own journey (scripts/journeys/live_offers.py); here it is a fixed answer so the ownership checks are what is tested.
-vi.mock("@/lib/liveOfferPayment.server", () => ({ quoteOfferForBuyer: async () => ({ totalCents: 1000, sellerProcessingFeeCents: 0 }), liveQuoteMetadata: () => ({}), orderFieldsFromQuoteMetadata: () => null }));
+vi.mock("@/lib/liveOfferPayment.server", () => ({ quoteOfferForBuyer: async () => ({ totalCents: 1000, sellerProcessingFeeCents: 0 }), liveQuoteMetadata: () => ({}), orderFieldsFromQuoteMetadata: () => null, offerSellerRouting: async () => ({ transfer_data: { destination: "acct_fixture" } }), offerApplicationFeeCents: () => 180 }));
 import { getTradeDiscovery, getTradeBuilderData, createTrade, respondToTrade } from "./trades.functions";
 import { existsSync, readFileSync } from "node:fs";
 import { createConnectLoginLink, createConnectOnboardingLink, createConnectUpdateLink, adminCreateConnectLoginLink } from "./stripe-connect.functions";
@@ -310,6 +310,8 @@ describe("actual sibling offer payment paths", () => {
   it.each([createOfferExtracted, createOfferLegacy])("retains authorized offer creation for the saved card owner", async (fn) => {
     offerFixtures(); expect(await run(fn, { queueItemId: "item", amount: 10 })).toMatchObject({ ok: true });
     expect(state.provider.paymentIntents.create).toHaveBeenCalledOnce();
+    // The hold is routed to the seller like an auction win, with PullBid Live's share set on the payment itself.
+    expect(state.provider.paymentIntents.create.mock.calls[0]![0]).toMatchObject({ transfer_data: { destination: "acct_fixture" }, application_fee_amount: 180, capture_method: "manual" });
   });
   it.each([buyerAcceptCounter, buyerCounterBack])("denies a corrupted counter payment reference before cancelling or charging", async (fn) => {
     offerFixtures("other"); state.rows["queue_offers"] = [{ id: "offer", buyer_id: "caller", status: "countered", turn: "buyer", amount: 5, counter_amount: 15, stripe_customer_id: "cus_fixture", stripe_payment_method_id: "pm_fixture", payment_intent_id: "pi_fixture", auction_queue: { sold_to: null, host_id: "seller" } }];

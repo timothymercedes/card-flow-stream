@@ -93,10 +93,14 @@ select settle('d', 'paid', 'po_d');
 select ck('a quarter of the payout reversed: a quarter of the fee goes back', (settle('d', 'partially_reversed', 'rev_d1', 2500)->>'cents') || '/' || st('d'), '25/partially_refunded:100:25');
 select ck('the same reversal reported again returns nothing more', (settle('d', 'partially_reversed', 'rev_d1', 2500)->>'cents') || (settle('d', 'partially_reversed', 'rev_d1b', 2500)->>'cents'), '00');
 select ck('the rest reversed: the remaining fee goes back, never more than was taken', (settle('d', 'partially_reversed', 'rev_d2', 99999)->>'cents') || '/' || (settle('d', 'returned', 'rev_d3')->>'cents') || '/' || st('d'), '75/0/refunded:100:100');
+select mk_req('rsame', 's3', 10000, now() + interval '1 day');
+select attach('rsame', 's3', 'standard', 'wf-draft-1', 100, 9900);
+select settle('rsame', 'paid', 'po_rsame');
+select ck('part reversed then fully returned under the SAME provider reference: the whole fee still goes back, once', (settle('rsame', 'partially_reversed', 'po_rsame', 2500)->>'cents') || '/' || (settle('rsame', 'returned', 'po_rsame')->>'cents') || '/' || (settle('rsame', 'returned', 'po_rsame')->>'cents') || '/' || st('rsame'), '25/75/0/refunded:100:100');
 select ck('a reversal reported for a payout never paid is flagged', settle('e', 'partially_reversed', 'rev_e', 100)->>'reason', 'provider_mismatch');
 select ck('an unknown event and a missing reference are refused', (settle('e', 'reversed_twice', 'x')->>'reason') || '/' || (settle('e', 'paid', ' ')->>'reason'), 'invalid_event/no_provider_reference');
 select ck('fee records and the reserve agree', svc($$select payout_reserve_integrity('live')::text$$)::jsonb, '{"balanced":true,"double_collected":0,"fee_without_paid_payout":0}'::jsonb);
-select ck('fees: collected $2.20, returned $1.20', (select (j->>'fees_collected_cents') || '/' || (j->>'fees_refunded_cents') || '/' || (j->>'balance_cents') from (select own($$select owner_payout_reserve_position('live')::text$$)::jsonb j) x), '220/120/100');
+select ck('fees: collected $3.20, returned $2.20', (select (j->>'fees_collected_cents') || '/' || (j->>'fees_refunded_cents') || '/' || (j->>'balance_cents') from (select own($$select owner_payout_reserve_position('live')::text$$)::jsonb j) x), '320/220/100');
 
 -- 7. Provider costs: by Stripe's id, once, whether or not the payout succeeded; monthly account charge once per month.
 create function public.cost(_kind text, _cents integer, _period text, _ref text, _seller text default null, _r text default null) returns text language sql as $$

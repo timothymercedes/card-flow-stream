@@ -1,6 +1,10 @@
-# Withdrawal fee policy + Seller Payout & Connect Fee Reserve — RELEASE CANDIDATE, NOT APPLIED
+# Withdrawal fee policy + Seller Payout & Connect Fee Reserve — APPLIED LIVE Dec 31 2026 (migration 0309), every switch off
 
-Owner approved BUILD ONLY on Dec 31 2026. Nothing here is installed in the shared database and no fee is charged.
+Owner approved the build on Dec 31 2026 10:12 UTC and installing/finishing it at 10:33 UTC. schema.sql was applied byte for byte as drizzle migration 0309 (124-check rehearsal). No fee is charged: no policy is approved and every switch is off. Switch off only with recovery.sql (keeps every record).
+
+Posted with Owner approval (accounting only): reserve lines 1-2 = Stripe's May 2026 Connect charges (txn_1TdOgmEFKvOVcKUhGspkncis $2.00 account month, txn_1TdON0EFKvOVcKUhME4AIIN6 $0.25 payout fee).
+
+Connected in the app: the payout sender reports paid/failed/cancelled to `withdrawal_fee_settle` (a no-op without an attached fee); new withdrawal requests are refused if a fee switch is on in the app settings or in `withdrawal_fee_settings` until collection is connected.
 
 - `schema.sql` — five new tables and their own functions. Additive: replaces no existing function, adds no rule to an
   existing table, changes no existing row or balance. Every switch starts off; the surplus transfer cannot be turned on.

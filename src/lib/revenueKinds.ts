@@ -6,6 +6,15 @@ export function isTaxLiabilityKind(kind: string): boolean {
   return (TAX_LIABILITY_KINDS as readonly string[]).includes(kind);
 }
 
+/**
+ * Shipping adjustment fees collected from members are shipping money: protected in the Shipping Reserve, never company
+ * income and never withdrawable (Owner, Dec 31 2026). Carrier adjustment LOSSES (negative) stay a company cost.
+ */
+export const PROTECTED_SHIPPING_KINDS = ["shipping_adjustment_fee"] as const;
+export function isProtectedShippingRow(kind: string, cents: number): boolean {
+  return (PROTECTED_SHIPPING_KINDS as readonly string[]).includes(kind) && cents > 0;
+}
+
 export type RevenueKindRow = { kind: string; total_cents?: number | string | null; count?: number | string | null };
 export type KindTotals = Record<string, { total_cents: number; count: number }>;
 export type LedgerTaxTotals = { collectedCents: number; refundedCents: number; heldCents: number; entryCount: number };
@@ -16,6 +25,7 @@ export function splitRevenueSummary(rows: RevenueKindRow[] | null | undefined) {
   const tax: LedgerTaxTotals = { collectedCents: 0, refundedCents: 0, heldCents: 0, entryCount: 0 };
   let grossCents = 0;
   let lossesCents = 0;
+  let protectedShippingCents = 0;
   for (const r of rows ?? []) {
     const cents = Number(r.total_cents || 0);
     const count = Number(r.count || 0);
@@ -26,11 +36,12 @@ export function splitRevenueSummary(rows: RevenueKindRow[] | null | undefined) {
       tax.entryCount += count;
       continue;
     }
+    if (isProtectedShippingRow(r.kind, cents)) { protectedShippingCents += cents; continue; }
     byKind[r.kind] = { total_cents: cents, count };
     if (cents >= 0) grossCents += cents;
     else lossesCents += cents;
   }
-  return { byKind, grossCents, lossesCents, netCents: grossCents + lossesCents, tax };
+  return { byKind, grossCents, lossesCents, netCents: grossCents + lossesCents, tax, protectedShippingCents };
 }
 
 export type PlatformBalance = {
