@@ -4,14 +4,13 @@ set -euo pipefail
 test "$(psql -Atc 'SELECT inet_server_addr()')" = '127.0.0.1'
 test -n "$SUPABASE_SERVICE_ROLE_KEY"
 test -n "$PAYMENTS_SANDBOX_WEBHOOK_SECRET"
-test ! -e db/seed.sql
-mkdir -p db
 cleanup() {
   python3 scripts/cleanup-marketplace-accounting.py
 }
 trap cleanup EXIT
-# Plain INSERT fixture rows go through db/seed.sql, then one transaction.
-cat > db/seed.sql <<'SQL'
+# The made-up rows below are data for scripts/isolated-verification/accounting_fixtures.py, which loads them through
+# the draft's own trusted data address (today's order rules refuse a plain database insert).
+: <<'SQL'
 INSERT INTO auth.users (id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,confirmation_token,recovery_token,email_change,email_change_token_new,raw_app_meta_data,raw_user_meta_data) VALUES
 ('aaaa1122-1111-4000-8000-000000000001','00000000-0000-0000-0000-000000000000','authenticated','authenticated','accounting-buyer@example.com',extensions.crypt('DraftOnly-Accounting-2026!',extensions.gen_salt('bf')),now(),now(),now(),'','','','','{"provider":"email","providers":["email"]}','{"username":"accounting_buyer"}'),
 ('aaaa1122-1111-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','accounting-seller@example.com',extensions.crypt('DraftOnly-Accounting-2026!',extensions.gen_salt('bf')),now(),now(),now(),'','','','','{"provider":"email","providers":["email"]}','{"username":"accounting_seller","is_seller":true}');
@@ -31,5 +30,5 @@ INSERT INTO public.platform_revenue(kind,amount_cents,buyer_id,seller_id,order_i
 ('marketplace_commission',100,'aaaa1122-1111-4000-8000-000000000001','aaaa1122-1111-4000-8000-000000000002','aaaa1122-0000-4000-8000-000000000004','pi_isolated_accounting_legacy','evt_isolated_accounting_legacy:commission:aaaa1122-0000-4000-8000-000000000004');
 INSERT INTO public.processed_webhook_events(provider,event_id,event_type) VALUES('stripe','evt_isolated_accounting_legacy','payment_intent.succeeded');
 SQL
-psql -v ON_ERROR_STOP=1 -1 -f db/seed.sql
+python3 scripts/isolated-verification/accounting_fixtures.py
 RUN_ISOLATED_FULFILLMENT=1 bunx vitest run src/lib/stripeFulfillment.isolated.test.ts

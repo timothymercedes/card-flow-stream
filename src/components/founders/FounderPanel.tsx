@@ -76,7 +76,7 @@ export function FounderPanel({ userId, standalone = false }: { userId: string; s
           <Stat label="Being paid" value={money(b.processingCents)} />
           <Stat label="Paid" value={money(b.paidCents)} />
           <Stat label="Reversed" value={money(b.reversedCents)} note="Refunds and chargebacks" />
-          {b.owedCents > 0 ? <Stat label="Owed back" value={money(b.owedCents)} tone="bad" note="Repaid from future earnings" /> : <Stat label="Complimentary spins" value={f.spinsGranted} note="Recorded. Not usable yet." />}
+          {b.owedCents > 0 ? <Stat label="Owed back" value={money(b.owedCents)} tone="bad" note="Repaid from future earnings" /> : <Stat label="Complimentary spins" value={program.spinsEnabled ? f.spinsGranted : "—"} note={program.spinsEnabled ? "Recorded on your account." : "Spins are switched off. Nothing can be used."} />}
         </div>
       </Section>
 
@@ -92,7 +92,7 @@ export function FounderPanel({ userId, standalone = false }: { userId: string; s
 
       <Section title="This month" about={`Eastern calendar month ${p.month.slice(0, 7)}. Any one of the three ways qualifies, together with a new converting referral in the last ${program.conversionDays} days.`} actions={<span className={`rounded-full px-2 py-0.5 text-xs font-bold ring-1 ${p.qualified ? "bg-emerald-500/15 text-emerald-700 ring-emerald-500/40 dark:text-emerald-300" : "bg-muted text-muted-foreground ring-border"}`}>{p.qualified ? "Qualified" : "Not yet qualified"}</span>}>
         <div className="grid gap-3 sm:grid-cols-3">{ways.map((w) => <div key={w.label} className="rounded-xl border border-border p-3"><p className="text-sm font-semibold">{w.label}</p><Progress value={w.value * 100} className="mt-2" aria-label={w.label} /><p className="mt-1 text-xs text-muted-foreground">{w.detail}</p></div>)}</div>
-        <p className="text-sm text-muted-foreground">{p.convertedRecently ? "You have a recent converting referral." : `No new referral has bought or sold in the last ${program.conversionDays} days, so this month does not qualify yet.`}</p>
+        <p className="text-sm text-muted-foreground">{p.convertedRecently && p.newReferrals + p.purchasers + p.sellers > 0 ? "You have a recent converting referral." : `No new referral has bought or sold in the last ${program.conversionDays} days, so this month does not qualify yet.`}</p>
         {d.months.length ? <DataTable label="Past months" empty="" head={["Month", "New referrals", "Buyers", "Sellers", "Referred sales", "Result"]} rows={d.months.map((m) => [m.month.slice(0, 7), m.newReferrals, m.purchasers, m.sellers, money(m.salesCents), m.qualified ? "Qualified" : "Missed"])} /> : null}
       </Section>
 

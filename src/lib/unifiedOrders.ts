@@ -88,17 +88,21 @@ export function purchaseInTab(p: Purchase, tab: PurchaseTab): boolean {
   if (tab === "all") return true;
   return p.kind === "order" ? orderInPurchaseTab(p.order, tab, p.pickup) : p.tab === tab;
 }
-/** A chosen status always opens all of its matching records, never an unrelated active/history subset. */
+/**
+ * Which purchases a section holds. "My Orders" holds every purchase in every state, so its All count is the whole
+ * list under the same division, date and search; the narrower sections hold only their own purchases.
+ */
 export function purchaseInSection(p: Purchase, section: string, endedUnpaidWin = false): boolean {
   const terminal = purchaseInTab(p, "delivered") || purchaseInTab(p, "cancelled") || purchaseInTab(p, "refunded") || endedUnpaidWin;
   if (section === "history") return terminal;
   if (section === "payment") return !terminal && (purchaseInTab(p, "awaiting") || purchaseInTab(p, "payment"));
   if (section === "tracking") return !terminal && purchaseInTab(p, "shipped");
   if (section === "pickup") return !terminal && p.division === "pickup";
-  return !terminal;
+  return true;
 }
 export function visiblePurchases<P extends Purchase>(rows: P[], section: string, tab: PurchaseTab, ended: (p: P) => boolean = () => false): P[] {
-  return rows.filter(p => tab === "all" ? purchaseInSection(p, section, ended(p)) : purchaseInTab(p, tab));
+  // All and every status are counted from the same rows, so All is never smaller than a status beside it.
+  return rows.filter(p => purchaseInSection(p, section, ended(p)) && (tab === "all" || purchaseInTab(p, tab)));
 }
 export function purchaseMatches(p: Purchase, f: { division: PurchaseDivision; tab: PurchaseTab; date: PurchaseDate; query: string; nowMs: number }, extra: (string | null | undefined)[] = []): boolean {
   if (f.division !== "all" && p.division !== f.division) return false;

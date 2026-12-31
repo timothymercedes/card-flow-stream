@@ -1,5 +1,5 @@
 // Server-only: the unpaid order behind an accepted Marketplace offer, and what the cart shows for it.
-import { acceptedOfferCartInfo, offerOrderAmounts, offerOrderWithinOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
+import { acceptedOfferCartInfo, offerOrderAmounts, offerOrdersSince, offerOrderWithinOffer, validateAcceptedOffer, type CartAcceptedOffers } from "./acceptedOfferOrder";
 import { offerPastDeadline, offerPayDeadline } from "./acceptedOfferRelease";
 
 export const OFFER_EXPIRED_MESSAGE = "This accepted offer was not paid within 3 hours, so it has expired. You were not charged.";
@@ -27,7 +27,7 @@ async function syncSellerShipping(admin: Db, userId: string, sellerId: string) {
 export async function ensureAcceptedOfferOrder(admin: Db, userId: string, listingId: string, opts: { onlyWhenNew?: boolean } = {}):
   Promise<{ error: string; needsAddress?: boolean } | { orderId: string; alreadyPaid: boolean }> {
   const { data: listing } = await admin.from("listings").select(LISTING_COLUMNS).eq("id", listingId).maybeSingle();
-  const { data: offer } = await admin.from("offers").select("id,buyer_id,status,amount,listing_id")
+  const { data: offer } = await admin.from("offers").select("id,buyer_id,status,amount,listing_id,created_at")
     .eq("listing_id", listingId).eq("buyer_id", userId).eq("status", "accepted")
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   const check = validateAcceptedOffer({ offer, listing, callerId: userId });
@@ -35,9 +35,12 @@ export async function ensureAcceptedOfferOrder(admin: Db, userId: string, listin
   // Once the 3-hour payment time has run out the offer can no longer be paid; the timed release puts the item back on sale.
   if (offerPastDeadline(listing.closed_at, expirySetting(), Date.now())) return { error: OFFER_EXPIRED_MESSAGE };
 
+  // Only orders made since this offer was sent belong to it: an earlier purchase of another unit of the same listing
+  // is a different sale and must never make this offer look paid.
+  const since = offerOrdersSince(offer.created_at);
   const { data: existing } = await admin.from("orders")
     .select("id,payment_status,amount,shipping_amount").eq("listing_id", listingId).eq("buyer_id", userId)
-    .in("payment_status", ["awaiting_payment", "paid"]).limit(1).maybeSingle();
+    .in("payment_status", ["awaiting_payment", "paid"]).gte("created_at", since).limit(1).maybeSingle();
   if (existing) {
     // The item part of an unpaid offer order is always exactly the accepted offer, never the listing price.
     if (existing.payment_status === "awaiting_payment" && !offerOrderWithinOffer(existing, check.amount)) {
@@ -47,7 +50,7 @@ export async function ensureAcceptedOfferOrder(admin: Db, userId: string, listin
     return { orderId: existing.id as string, alreadyPaid: existing.payment_status === "paid" };
   }
   if (opts.onlyWhenNew) {
-    const { count } = await admin.from("orders").select("id", { count: "exact", head: true }).eq("listing_id", listingId).eq("buyer_id", userId);
+    const { count } = await admin.from("orders").select("id", { count: "exact", head: true }).eq("listing_id", listingId).eq("buyer_id", userId).gte("created_at", since);
     if ((count ?? 0) > 0) return { error: "This offer already has an order" };
   }
 

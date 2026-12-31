@@ -16,6 +16,8 @@
 export type SfxName = "bid" | "sold" | "promote" | "shoutout" | "join";
 
 const MUTE_KEY = "pbl:sfx-muted";
+/** Sounds whose file is in public/sounds today. A name not listed here is never requested, so no missing-file request is made. */
+const AVAILABLE: ReadonlySet<SfxName> = new Set<SfxName>([]);
 const cache = new Map<SfxName, HTMLAudioElement>();
 const missing = new Set<SfxName>();
 
@@ -43,7 +45,7 @@ export function setSfxMuted(muted: boolean) {
 export function playSfx(name: SfxName, volume = 0.6) {
   if (typeof window === "undefined") return;
   if (isMutedSync()) return;
-  if (missing.has(name)) return;
+  if (!AVAILABLE.has(name) || missing.has(name)) return;
   let el = cache.get(name);
   if (!el) {
     el = new Audio(`/sounds/${name}.mp3`);

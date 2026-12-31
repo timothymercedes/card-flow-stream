@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AcceptedOfferCard, NegotiationCard } from "@/components/NegotiationCard";
+import { ProceedsEstimate } from "@/components/seller/ProceedsEstimate";
 import { OfferHistory } from "@/components/OfferHistory";
 import { counterCheck, type OfferLength } from "@/lib/listingCounter";
 import { OfferDurationPicker } from "@/components/OfferDurationPicker";
@@ -116,6 +117,7 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
                   <NegotiationCard offerId={r.offerId} viewer="seller" status={r.awaitingBuyer ? "countered" : "pending"} listedCents={r.listedCents} offeredCents={r.offeredCents} counterCents={r.counterCents}
                     deadline={r.offerExpiresAt} version={`${r.awaitingBuyer}-${r.offeredCents}-${r.counterCents ?? 0}`} onExpire={() => void refresh()} />
                 )}
+                {r.tab === "incoming" && r.offerId && !r.awaitingBuyer && <ProceedsEstimate priceCents={r.offeredCents} />}
                 {r.tab === "awaiting_payment" && r.offerId && r.payBy && (
                   <AcceptedOfferCard viewer="seller" offerId={r.offerId} listedCents={r.listedCents} agreedCents={r.acceptedCents} payBy={r.payBy} onExpire={() => void refresh()} />
                 )}
@@ -199,6 +201,7 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
                   {counterText && counterState && !counterState.ok ? memberErrorText(counterState.message) : tx("Must be higher than the buyer's offer.")}
                 </p>
               </div>
+              {counterState?.ok && <ProceedsEstimate priceCents={counterState.cents} label={tx("If the buyer accepts {{price}}", { price: money(counterState.cents) })} />}
               <OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={busy !== null} />
               <ul className="list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">
                 <li>{tx("Each counteroffer starts a fresh window with the length you choose.")}</li>

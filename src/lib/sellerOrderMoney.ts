@@ -21,9 +21,13 @@ const PROCESSING_RATE = 0.029, PROCESSING_FIXED = 0.30;
 export function sellerOrderMoney(o: OrderMoneyInput, defaultRate = 0.05) {
   const shipping = Number(o.shipping_amount ?? 0) || (o.shipping_cents ?? 0) / 100;
   const item = Math.max(0, Number(o.amount || 0) - shipping);
-  // The commission recorded on the paid order is what was charged; the rate is only an estimate for an unpaid one.
+  // The commission recorded on the paid order is what was charged. Without a recorded figure the amount is only an
+  // estimate at the caller's rate: the order's own rate column is filled with 5% by default before any fee is decided,
+  // so it is used only when it differs from that default.
+  const commissionRecorded = o.commission_amount != null || o.platform_fee_cents != null;
+  const ownRate = o.commission_rate != null && Number(o.commission_rate) !== 0.05 ? Number(o.commission_rate) : null;
   const commission = o.commission_amount != null ? Number(o.commission_amount)
-    : o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : item * Number(o.commission_rate ?? defaultRate);
+    : o.platform_fee_cents != null ? Number(o.platform_fee_cents) / 100 : item * (ownRate ?? defaultRate);
   // Older Live orders without a recorded figure: the seller's half of the estimated card processing.
   const processing = o.seller_processing_fee_cents != null ? Number(o.seller_processing_fee_cents) / 100
     : o.stream_id && item > 0 ? (item * PROCESSING_RATE + PROCESSING_FIXED) / 2 : 0;
@@ -31,7 +35,7 @@ export function sellerOrderMoney(o: OrderMoneyInput, defaultRate = 0.05) {
   const stored = o.seller_payout_amount != null ? Number(o.seller_payout_amount) : null;
   // The stored amount is what payouts use. A difference from the parts is shown, never corrected here.
   const gapCents = stored == null ? 0 : cents(item) - cents(commission) - cents(processing) - cents(stored);
-  return { item, shipping, commission, processing, net: stored ?? computed, gapCents };
+  return { item, shipping, commission, processing, net: stored ?? computed, gapCents, commissionRecorded };
 }
 
 /** Payment states in which no money has been taken: nothing in them is a sale, a fee or earnings yet. */
@@ -70,14 +74,14 @@ type SummaryOrder = OrderMoneyInput & { status?: string | null; payment_status?:
  *  - grossPaid: item value of every order whose payment was taken, refunded ones included (history is never rewritten);
  *  - refunds: item value given back on those orders;
  *  - netSales: grossPaid minus refunds;
- *  - fees and earnings: commission plus seller-paid processing, and what the seller keeps, on sales that still stand;
+ *  - fees and earnings: commission plus seller-paid processing (also given apart as commission and processing), and what the seller keeps, on sales that still stand;
  *  - pending: earnings on standing sales not delivered yet;
  *  - shippingCollected: shipping the buyers paid on standing sales (never part of gross sales or commission);
  *  - processingNotCharged: recorded card processing on standing sales that the seller did not pay (the buyer or PullBid Live did).
  * Orders never paid (waiting, failed, expired, cancelled before payment) are in none of them.
  */
 export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate = 0.05) {
-  let grossPaid = 0, refunds = 0, fees = 0, earnings = 0, pending = 0, shippingCollected = 0, processingNotCharged = 0;
+  let grossPaid = 0, refunds = 0, fees = 0, commission = 0, processing = 0, earnings = 0, pending = 0, shippingCollected = 0, processingNotCharged = 0;
   for (const o of orders) {
     if (!orderWasPaid(o)) continue;
     const m = sellerOrderMoney(o, defaultRate);
@@ -85,12 +89,12 @@ export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate 
     if (o.payment_status === "refunded") { refunds += cents(m.item); continue; }
     if (o.payment_status === "partial_refund" || o.payment_status === "partially_refunded") refunds += Math.min(cents(m.item), cents(Number(o.refunded_amount || 0)));
     if (!orderIsRealizedSale(o)) continue;
-    fees += cents(m.commission) + cents(m.processing);
+    fees += cents(m.commission) + cents(m.processing); commission += cents(m.commission); processing += cents(m.processing);
     earnings += cents(m.net);
     shippingCollected += cents(m.shipping);
     processingNotCharged += Math.max(0, Number(o.processing_fee_cents ?? 0) - cents(m.processing));
     if (o.status !== "delivered") pending += cents(m.net);
   }
   const d = (c: number) => c / 100;
-  return { grossPaid: d(grossPaid), refunds: d(refunds), netSales: d(grossPaid - refunds), fees: d(fees), earnings: d(earnings), pending: d(pending), shippingCollected: d(shippingCollected), processingNotCharged: d(processingNotCharged) };
+  return { grossPaid: d(grossPaid), refunds: d(refunds), netSales: d(grossPaid - refunds), fees: d(fees), commission: d(commission), processing: d(processing), earnings: d(earnings), pending: d(pending), shippingCollected: d(shippingCollected), processingNotCharged: d(processingNotCharged) };
 }

@@ -94,5 +94,5 @@ export function ExportButtons({ label, make }: { label: string; make: (format: "
 }
 export function GateMessage({ error }: { error: unknown }) {
   const text = error instanceof Error ? error.message : "This could not be loaded.";
-  return <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm"><p className="font-bold">{text}</p>{text.includes("staff authorization code") ? <p className="mt-1 text-muted-foreground">Open the Owner Portal, enter your personal code, then come back to this page.</p> : null}</div>;
+  return <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm"><p className="font-bold">{text}</p>{text.includes("staff authorization code") ? <p className="mt-1 text-muted-foreground">Your personal code is entered in the Owner Portal. <a href="/admin" className="font-semibold text-primary underline">Open the Owner Portal</a>, enter your code, then come back to this page.</p> : null}</div>;
 }

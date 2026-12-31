@@ -14,6 +14,7 @@ import type { OfferLength } from "@/lib/listingCounter";
 import { OfferDurationPicker } from "@/components/OfferDurationPicker";
 import { tx } from "@/lib/phase2Text";
 import { OfferHistory } from "@/components/OfferHistory";
+import { ProceedsEstimate } from "@/components/seller/ProceedsEstimate";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
 const CLOSED: Record<Exclude<VaultOfferState, "open">, string> = { accepted: tx("Accepted — waiting for payment"), paid: tx("Paid"), declined: tx("Declined"), cancelled: tx("Withdrawn"), expired: tx("Expired") };
@@ -97,6 +98,7 @@ export function VaultOffersPanel({ userId, side, view = "all" }: { userId: strin
                   <Button size="sm" disabled={busy === r.id} onClick={() => void pay(r)}>{busy === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <>Pay {money(r.amountCents)} now</>}</Button>
                 </div>
               )}
+              {r.state === "open" && side === "owner" && can.accept && <ProceedsEstimate priceCents={r.amountCents} />}
               {r.state === "open" && (
                 <div className="mt-2 flex flex-wrap justify-end gap-2">
                   {can.decline && <Button size="sm" variant="outline" disabled={busy === r.id} onClick={() => void act(r, "decline")}><X className="mr-1 h-3 w-3" />{r.myTurn ? tx("Decline") : tx("Withdraw and decline")}</Button>}
@@ -124,6 +126,7 @@ export function VaultOffersPanel({ userId, side, view = "all" }: { userId: strin
                 <Input id="vault-counter-amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={text} onChange={(e) => setText(e.target.value)} />
                 {text && counterCheck && !counterCheck.ok && <p className="mt-1 text-[11px] text-destructive">{counterCheck.message}</p>}
               </div>
+              {counterFor.role === "owner" && counterCheck?.ok && <ProceedsEstimate priceCents={counterCheck.cents} label={tx("If the buyer accepts {{price}}", { price: money(counterCheck.cents) })} />}
               <OfferDurationPicker value={counterHours} onChange={setCounterHours} disabled={busy !== null} />
               <p className="text-[11px] text-muted-foreground">{tx("This counteroffer starts a fresh window with the length you choose. Nothing is held or charged until an offer is accepted.")}</p>
               <div className="flex justify-end gap-2">

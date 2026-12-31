@@ -1,3 +1,4 @@
+import { notPreviewOrUnknown } from "./paymentClients.server";
 import { carrierKey } from "./teamTestEnvironment";
 // Server-only minimal Shippo client for background registrations.
 export function shippoCarrierToken(carrier: string): string | null {
@@ -10,7 +11,7 @@ export function shippoCarrierToken(carrier: string): string | null {
 }
 
 export async function registerShippoTrack(carrier: string, trackingNumber: string, metadata: string): Promise<boolean> {
-  const key = carrierKey(process.env);
+  const key = carrierKey(process.env, notPreviewOrUnknown());
   const token = shippoCarrierToken(carrier);
   if (!key || !token) return false;
   try {
@@ -25,7 +26,7 @@ export async function registerShippoTrack(carrier: string, trackingNumber: strin
 
 /** Current state of a carrier label refund (QUEUED, PENDING, SUCCESS or ERROR). Null when unreachable. */
 export async function getShippoRefund(refundId: string): Promise<{ status?: string } | null> {
-  const key = carrierKey(process.env);
+  const key = carrierKey(process.env, notPreviewOrUnknown());
   if (!key) return null;
   try {
     const res = await fetch(`https://api.goshippo.com/refunds/${encodeURIComponent(refundId)}`, {
@@ -39,7 +40,7 @@ export async function getShippoRefund(refundId: string): Promise<{ status?: stri
 
 /** Carrier's answer about whether an address exists. Null when the carrier cannot be reached. */
 export async function validateShippoAddress(address: { name: string; street1: string; city: string; state: string; zip: string; country: string }): Promise<unknown | null> {
-  const key = carrierKey(process.env);
+  const key = carrierKey(process.env, notPreviewOrUnknown());
   if (!key) return null;
   try {
     const res = await fetch("https://api.goshippo.com/addresses/", {

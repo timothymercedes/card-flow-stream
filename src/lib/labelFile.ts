@@ -25,6 +25,8 @@ async function loadLabel(id: string, kind: LabelKind): Promise<{ url: string; na
   if (!response) return { error: TRY_AGAIN };
   if (!response.ok) return { error: (await response.text().catch(() => "")).slice(0, 300) || TRY_AGAIN };
   const blob = await response.blob();
+  // The server recorded the hand-over; open screens show it at once.
+  if (kind === "order" && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("pbl:label-opened", { detail: id }));
   const url = URL.createObjectURL(blob);
   // Kept long enough to print or save from the opened tab, then released.
   window.setTimeout(() => URL.revokeObjectURL(url), 15 * 60_000);

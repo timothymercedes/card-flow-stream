@@ -34,12 +34,14 @@ export function BuyerDeliveryChoices({ orderIds, environment = "sandbox", onCont
     return () => { cancelled = true; clearTimeout(giveUp); };
   }, [ids, refresh, getChoices, environment]);
   const option = quote?.options.find((o) => o.id === selected) ?? null;
+  // An accepted Vault offer or a live-show win ships by the seller's shipping rules: there is nothing to choose and nothing to retry.
+  const noChoices = !!error && error.startsWith("Delivery choices are available for");
   return <section className="space-y-3" aria-label="Choose delivery">
     <h3 className="flex items-center gap-2 font-semibold"><Truck className="size-4 text-primary" /> {tx("Delivery")}</h3>
     <p className="text-xs text-muted-foreground">{live ? tx("Choose standard shipping or pay for a faster service at the carrier's real rate. Delivery times are carrier estimates, not guarantees.") : tx("Test checkout only. Delivery times are carrier estimates, not guarantees.")}</p>
     {loading ? <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" /> <span>{tx("Checking for faster delivery options…")} {tx("You can continue with standard shipping now.")}</span></div> : error ? <>
-      <p role="status" className="text-sm text-muted-foreground">{live ? tx("Faster delivery services are not available for this order. It ships with the standard shipping shown in your cart.") : error}</p>
-      <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}><RotateCw /> Retry</Button>
+      <p role="status" className="text-sm text-muted-foreground">{live || noChoices ? tx("Faster delivery services are not available for this order. It ships with the standard shipping shown in your cart.") : error}</p>
+      {!noChoices && <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}><RotateCw /> Retry</Button>}
     </> : <fieldset className="max-h-72 space-y-2 overflow-y-auto">
       <legend className="sr-only">Delivery service</legend>
       {quote?.options.map((o) => <label key={o.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-accent">

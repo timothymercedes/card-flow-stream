@@ -32,7 +32,7 @@ export const ownerResetMemberTwoStep = createServerFn({ method: "POST" }).middle
     if (roleError || !roles?.length) return { ok: false as const, error: "Only the Owner can reset a member's two-step verification." };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
-    const { data: member } = await admin.from("profiles").select("id,username").ilike("username", data.username.replace(/^@/, "").replace(/[%_\\]/g, "")).maybeSingle();
+    const { data: member } = await admin.from("profiles").select("id,username").ilike("username", (await import("./vaultPublic")).exactUsernamePattern(data.username.replace(/^@/, ""))).maybeSingle();
     if (!member) return { ok: false as const, error: "No member has that username. Nothing was changed." };
     if (member.id === context.userId) return { ok: false as const, error: "You cannot reset your own two-step verification here. Nothing was changed." };
     const { data: account, error } = await admin.auth.admin.getUserById(member.id);

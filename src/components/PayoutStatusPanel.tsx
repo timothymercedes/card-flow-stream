@@ -70,7 +70,7 @@ export function PayoutStatusPanel(props: {
       {(props.releasedCents ?? props.availableCents) > props.availableCents && (
         <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground" data-testid="payout-restrictions">
           {tx("Released earnings: {{released}}.", { released: usd(props.releasedCents ?? 0) })}
-          {(props.lockedCents ?? 0) > 0 ? ` ${tx("Open refund lock: −{{amount}}.", { amount: usd(props.lockedCents ?? 0) })}` : ""}
+          {(props.lockedCents ?? 0) > 0 ? ` ${tx("Held for open order issues (a late shipment, refund or dispute): −{{amount}}.", { amount: usd(props.lockedCents ?? 0) })}` : ""}
           {(props.inFlightCents ?? 0) > 0 ? ` ${tx("Withdrawal in progress: −{{amount}}.", { amount: usd(props.inFlightCents ?? 0) })}` : ""}
           {(props.owedCents ?? 0) > 0 ? ` ${tx("Amount owed: −{{amount}}.", { amount: usd(props.owedCents ?? 0) })}` : ""}
           {` ${tx("Available to withdraw: {{amount}}.", { amount: usd(props.availableCents) })}`}

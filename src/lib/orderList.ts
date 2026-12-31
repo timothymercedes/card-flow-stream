@@ -60,18 +60,20 @@ export function orderProgress(o: OrderListRow, pickup = false): ProgressStep[] {
     const mailed = !!o.envelope_mailed_at;
     raw = [
       { key: "paid", label: payLabel, done: paid, at: o.paid_at },
-      { key: "prepared", label: "Preparing shipment", done: paid && !!o.packed_at, at: o.packed_at },
+      // A mailed envelope was prepared, even when the seller never pressed "Mark packed".
+      { key: "prepared", label: "Preparing shipment", done: paid && (!!o.packed_at || mailed), at: o.packed_at },
       { key: "mailed", label: "Mailed by seller", done: paid && mailed, at: o.envelope_mailed_at ?? o.shipped_at },
       { key: "delivered", label: "Received", done: paid && !!o.buyer_received_at, at: o.buyer_received_at },
       { key: "completed", label: "Completed", done: paid && !!o.buyer_received_at, at: o.buyer_received_at },
     ];
   } else {
     const scanned = !!o.first_scan_at;
-    const moving = o.shipping_status === "in_transit";
+    // A package the carrier delivered has necessarily travelled: "In transit" must not reopen once delivery is recorded.
+    const moving = o.shipping_status === "in_transit" || (scanned && !!o.carrier_delivered_at);
     const labelled = !!o.label_purchased_at || !!o.label_url || !!o.tracking_number;
     raw = [
       { key: "paid", label: payLabel, done: paid, at: o.paid_at },
-      { key: "prepared", label: "Preparing shipment", done: paid && !!o.packed_at, at: o.packed_at },
+      { key: "prepared", label: "Preparing shipment", done: paid && (!!o.packed_at || scanned), at: o.packed_at },
       { key: "label", label: "Label created", done: paid && labelled, at: o.label_purchased_at },
       { key: "accepted", label: "Carrier accepted", done: paid && scanned, at: o.first_scan_at },
       { key: "transit", label: "In transit", done: paid && moving },

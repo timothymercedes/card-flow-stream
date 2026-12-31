@@ -85,7 +85,7 @@ describe("seller figures", () => {
   const base = { shipping_amount: 0, commission_amount: 0.15 };
   it("keeps unpaid orders out of every figure", () => {
     const s = sellerSalesSummary([{ ...base, amount: 3, status: "pending", payment_status: "awaiting_payment" }, { ...base, amount: 3, status: "pending", payment_status: "failed" }]);
-    expect(s).toEqual({ grossPaid: 0, refunds: 0, netSales: 0, fees: 0, earnings: 0, pending: 0, shippingCollected: 0, processingNotCharged: 0 });
+    expect(s).toEqual({ grossPaid: 0, refunds: 0, netSales: 0, fees: 0, commission: 0, processing: 0, earnings: 0, pending: 0, shippingCollected: 0, processingNotCharged: 0 });
   });
   it("retains the current and historical partial refund status in paid sales", () => {
     for (const payment_status of ["partial_refund", "partially_refunded"]) {

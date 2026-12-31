@@ -79,6 +79,15 @@ export const envelopePostagePrintedFn = createServerFn({ method: "POST" }).middl
     return envelopePostagePrinted(supabaseAdmin, context.userId, data.orderIds);
   });
 
+/** Which of the caller's own orders had their label file opened or saved, so "Print & Attach Label" rests on a record. Reads only. */
+export const labelFilesOpenedFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderIds: z.array(z.string().uuid()).max(100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { labelFilesOpened } = await import("./shippingProviders.server");
+    return labelFilesOpened(supabaseAdmin, context.userId, data.orderIds);
+  });
+
 export const reprintEnvelopePostageFn = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(orderInput)
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

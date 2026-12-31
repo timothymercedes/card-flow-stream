@@ -44,6 +44,14 @@ export function toPublicVaultItem(row: Record<string, unknown>, extra: { ownerNa
   };
 }
 
+/**
+ * A case-insensitive match for exactly this username. The characters a pattern treats specially are escaped,
+ * never removed: removing them turned "card_fan" into "cardfan", so members with an underscore had an empty Vault.
+ */
+export function exactUsernamePattern(username: string): string {
+  return username.replace(/[\\%_*]/g, (c) => (c === "*" ? "" : `\\${c}`));
+}
+
 /** True when an object, at any depth, carries a private Vault field. */
 export function hasPrivateVaultField(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(hasPrivateVaultField);

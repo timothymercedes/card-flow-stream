@@ -10,7 +10,8 @@ export const SHIPPING_STAGES = [
   { key: "dropoff", label: "Drop-Off & Carrier Acceptance" },
 ] as const;
 export type ShippingStageKey = (typeof SHIPPING_STAGES)[number]["key"];
-export type ShippingStage = { key: ShippingStageKey; label: string; state: "done" | "current" | "todo" };
+/** "unrecorded": a later step is recorded but this one has no record of its own. It is never ticked on a guess. */
+export type ShippingStage = { key: ShippingStageKey; label: string; state: "done" | "current" | "todo" | "unrecorded" };
 
 export type ShippingStageFacts = {
   payment_status?: string | null; status?: string | null; shipping_status?: string | null;
@@ -54,17 +55,22 @@ export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: bool
  * Empty for an order that is unpaid, cancelled or refunded: there is nothing to ship.
  * postagePrinted: envelope postage exists for the order. It is kept in the order's shipping history, not on the order,
  * so the caller passes it; without it an envelope with printed postage would still read "Generate Shipping Label".
+ * labelOpened: the seller opened or saved the label file through this site (kept in the order's shipping history).
+ * That record is the only thing that ticks "Print & Attach Label"; a scan or a delivery never ticks it for them.
  */
-export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean } = {}): ShippingStage[] {
+export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean; labelOpened?: boolean } = {}): ShippingStage[] {
   if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
   const prep = String(o.prep_status ?? "");
   const accepted = !!(o.first_scan_at || o.envelope_mailed_at);
   const scanned = !!o.dropoff_scanned_at;
   const label = hasShippingLabel(o) || !!ui.postagePrinted;
-  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing, label, print: !!o.label_printed_at, scan: scanned, dropoff: accepted };
+  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing, label, print: label && (!!o.label_printed_at || !!ui.labelOpened), scan: scanned, dropoff: accepted };
+  const lastDone = SHIPPING_STAGES.reduce((at, s, i) => (done[s.key] ? i : at), 0);
   let seenCurrent = false;
-  return SHIPPING_STAGES.map((s) => {
+  return SHIPPING_STAGES.map((s, i) => {
     if (done[s.key]) return { ...s, state: "done" as const };
+    // A step passed over without its own record is shown as not recorded; the current step is the first one still ahead.
+    if (i < lastDone) return { ...s, state: "unrecorded" as const };
     if (!seenCurrent) { seenCurrent = true; return { ...s, state: "current" as const }; }
     return { ...s, state: "todo" as const };
   });

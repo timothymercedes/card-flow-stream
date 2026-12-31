@@ -94,6 +94,15 @@ export function withdrawalFailureText(reason: string | null | undefined): string
   return "Not sent. Nothing left your balance. You can request it again.";
 }
 
+export const WITHDRAWAL_NEEDS_VERIFICATION = "Finish payout identity verification in Bank & Stripe Express before requesting a withdrawal. Nothing was requested.";
+export const WITHDRAWAL_TEST_COPY_REFUSAL = "Withdrawals cannot be requested on this test copy: test payout accounts are kept apart from real ones, and the withdrawal rule reads only real payout accounts. Nothing was requested.";
+/** The reason a member reads when the database refuses a withdrawal request. Other refusals keep their own wording. */
+export function withdrawalRefusalText(databaseMessage: string | null | undefined, outsideProduction: boolean): string {
+  const m = String(databaseMessage ?? "");
+  if (/identity verification required/i.test(m)) return outsideProduction ? WITHDRAWAL_TEST_COPY_REFUSAL : WITHDRAWAL_NEEDS_VERIFICATION;
+  return m;
+}
+
 export const isRequestId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
 /** What a seller sees. "Paid" appears only once the bank payout is confirmed. */

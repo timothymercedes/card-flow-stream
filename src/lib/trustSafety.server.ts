@@ -1,3 +1,4 @@
+import { exactUsernamePattern } from "./vaultPublic";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ALERT_PAGE_SIZE, openTotals, sessionForEvent, summariseAccounts, type AlertKind, type AlertRow, type SecurityEvent } from "./signInAlerts";
 import { riskScore, SIGNAL_WEIGHTS, type RiskSignal, type RiskTier, classifySearch } from "./trustRisk";
@@ -210,7 +211,7 @@ export async function securityAlerts(adminId: string, f: SecurityAlertQuery) {
   let accountIds: Set<string> | null = null;
   if (term) {
     accountIds = new Set(rows.map((r) => r.user_id ?? "unknown").filter((id) => id.toLowerCase().startsWith(term)));
-    const found = await db.from("profiles").select("id").ilike("username", `%${term.replace(/[%_\\]/g, "")}%`).limit(200);
+    const found = await db.from("profiles").select("id").ilike("username", `%${exactUsernamePattern(term)}%`).limit(200);
     for (const p of (found.data ?? []) as { id: string }[]) accountIds.add(p.id);
   }
   const all = summariseAccounts(rows, { status: f.status, kind: f.kind, severity: f.severity, sinceDays: f.sinceDays, accountIds });

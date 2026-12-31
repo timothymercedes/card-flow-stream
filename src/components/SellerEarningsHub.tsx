@@ -1,3 +1,4 @@
+import { STANDARD_RATE_BPS } from "@/lib/sellerTiers";
 import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
@@ -21,7 +22,8 @@ import { TrustTierCard, type TrustTier } from "@/components/TrustTierCard";
 import { PayoutStatusPanel } from "@/components/PayoutStatusPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const PLATFORM_FEE = 0.05;
+// Used only to estimate an order whose fee is not recorded yet: the Standard rate, the highest any seller pays.
+const PLATFORM_FEE = STANDARD_RATE_BPS / 10_000;
 const PAYOUT_ETA_BIZ_DAYS = "1–2 business days";
 // Days after delivery before an order moves to "Completed" (refund window closed)
 const COMPLETION_WINDOW_DAYS = 14;
@@ -315,12 +317,15 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
     const owed = (hold?.balance_owed_cents ?? 0) / 100;
     const processingPayout = processingPayoutCents / 100;
     const sales = sellerSalesSummary(orders, PLATFORM_FEE);
-    gross = sales.grossPaid; net = sales.earnings;
+    // Every line of the summary comes from the one sales summary, so gross minus the lines below it gives net.
+    gross = sales.grossPaid; net = sales.earnings; refund = sales.refunds; platformFee = sales.commission; processingFee = sales.processing; shipping = sales.shippingCollected;
+    // Stored seller amounts are what payouts use; a difference from the parts is shown, never hidden or corrected here.
+    const unexplained = Math.round((gross - refund - platformFee - processingFee - net) * 100) / 100;
     const available = serverPayable ? serverPayable.payable_cents / 100 : 0;
     const pending = serverPayable ? serverPayable.pending_cents / 100 : 0;
     const locked = serverPayable ? serverPayable.on_hold_cents / 100 : 0;
     return { gross, platformFee, processingFee, shipping, promo, refund, recovery, net,
-             available, pending, locked, owed, processingPayout, processingNotCharged: sales.processingNotCharged };
+             available, pending, locked, owed, processingPayout, processingNotCharged: sales.processingNotCharged, unexplained };
   }, [breakdowns, orders, hold, processingPayoutCents, serverPayable]);
 
   // ----- Build category buckets -----
@@ -511,13 +516,16 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
           {/* Summary breakdown */}
           <div className="space-y-1.5">
             <Row label={tx("Gross sales")} value={fmt(totals.gross)} />
+            <Row label={tx("Refunded item value")} value={`−${fmt(totals.refund)}`} negative />
             <Row label={tx("Platform fee")} value={`−${fmt(totals.platformFee)}`} negative />
             <Row label={tx("Payment processing")} value={`−${fmt(totals.processingFee)}`} negative />
-            <Row label={tx("Shipping / labels")} value={`−${fmt(totals.shipping)}`} negative />
-            <Row label={tx("Promotions")} value={`−${fmt(totals.promo)}`} negative />
-            <Row label={tx("Refunds")} value={`−${fmt(totals.refund)}`} negative />
-            <Row label={tx("Negative balance recovery")} value={`−${fmt(totals.recovery)}`} negative />
+            {Math.abs(totals.unexplained) >= 0.01 && <Row label={tx("Other recorded adjustments")} value={`${totals.unexplained > 0 ? "−" : "+"}${fmt(Math.abs(totals.unexplained))}`} negative={totals.unexplained > 0} />}
             <Row label={tx("Net earnings")} value={fmt(totals.net)} primary />
+            <p className="px-1 text-[11px] text-muted-foreground" data-testid="earnings-summary-note">
+              {tx("Shipping your buyers paid ({{shipping}}) is not part of gross sales. Refunded item value covers the items only; shipping and tax returned to buyers appear on the Refunds card.", { shipping: fmt(totals.shipping) })}
+              {totals.promo > 0 ? ` ${tx("Promotions: {{amount}}.", { amount: fmt(totals.promo) })}` : ""}
+              {totals.recovery > 0 ? ` ${tx("Negative balance recovery: {{amount}}.", { amount: fmt(totals.recovery) })}` : ""}
+            </p>
             {totals.processingNotCharged > 0 && (
               <p className="px-1 text-[11px] text-muted-foreground" data-testid="processing-not-charged">
                 {tx("Card processing recorded on these sales that you did not pay: {{amount}}. It was paid by the buyer or by PullBid Live and is not taken from your earnings.", { amount: fmt(totals.processingNotCharged) })}

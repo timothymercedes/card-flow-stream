@@ -1,5 +1,6 @@
 // Server-only: which postage provider serves an order, EasyPost quotes and purchases for orders, prepaid letter
 // postage for envelopes, and the Owner's provider overview. Shippo's own calls stay in shippo.functions.ts.
+import { notPreviewOrUnknown } from "./paymentClients.server";
 import { carrierKey } from "./teamTestEnvironment";
 import { stateCode } from "./tax/taxAddress";
 import { quotedFromSelectedAddress } from "./shippoRateBinding";
@@ -43,7 +44,7 @@ export async function readProviderSettings(db: Db): Promise<{ settings: Provider
 }
 /** A provider with a test key is left out while the other provider holds a live key, so a real order never gets test postage. */
 export const usableProviders = (env: Record<string, string | undefined> = process.env): Record<ProviderKey, boolean> => {
-  const shippo = carrierKey(env);
+  const shippo = carrierKey(env, env === process.env ? notPreviewOrUnknown() : null);
   return usableByMode({ easypost: easyPostKey(env)?.mode ?? null, shippo: !shippo ? null : shippo.startsWith("shippo_test_") ? "test" : "production" });
 };
 
@@ -452,6 +453,26 @@ export async function sellerLabelSource(db: Db, userId: string, orderId: string)
   const url = s.body?.postage_label?.label_url;
   if (!s.ok || !url) return { ok: false, missing: false, error: `EasyPost could not return this label: ${s.error ?? "no label on the shipment"}. Nothing was bought. Please try again.` };
   return { ok: true, url, orderNumber: order.order_number ?? null, ...reprint };
+}
+
+/** Shipping-history mark written when the seller's label file is handed to them through this site. */
+export const LABEL_OPENED_SOURCE = "label_file_opened";
+/** Records, once per order, that the label file was handed to its seller. Never fails the hand-over. */
+export async function recordLabelOpened(db: Db, orderId: string): Promise<void> {
+  try {
+    const seen = await db.from("shipment_events").select("id").eq("order_id", orderId).eq("source", LABEL_OPENED_SOURCE).limit(1);
+    if (seen.error || seen.data?.length) return;
+    await db.from("shipment_events").insert({ order_id: orderId, source: LABEL_OPENED_SOURCE, message: "The seller opened or saved the label file. This shows the file was handed over; it does not prove it was printed or attached.", raw: { kind: "label_file" } });
+  } catch { /* evidence only */ }
+}
+/** Which of the caller's own orders have that mark. Reads only. */
+export async function labelFilesOpened(db: Db, userId: string, orderIds: string[]): Promise<string[]> {
+  if (orderIds.length === 0) return [];
+  const { data: own } = await db.from("orders").select("id").eq("seller_id", userId).in("id", orderIds);
+  const mine = ((own ?? []) as { id: string }[]).map((o) => o.id);
+  if (mine.length === 0) return [];
+  const { data } = await db.from("shipment_events").select("order_id").in("order_id", mine).eq("source", LABEL_OPENED_SOURCE).limit(1000);
+  return [...new Set(((data ?? []) as { order_id: string }[]).map((r) => r.order_id))];
 }
 
 /** Which of the seller's own orders have envelope postage printed and not cancelled. Reads only. */

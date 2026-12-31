@@ -200,6 +200,13 @@ describe("order stages", () => {
     expect(now({ shipping_status: "in_transit", status: "shipped", label_purchased_at: "2026-12-19T00:01:00Z", first_scan_at: "2026-12-19T00:05:00Z" })).toBe("delivered");
     expect(orderProgress(row({ shipping_status: "delivered", status: "delivered", carrier_delivered_at: "2026-12-20T00:00:00Z" })).find(s => s.key === "delivered")?.state).toBe("done");
     expect(orderProgress(row({ shipping_status: "delivered", status: "delivered", payout_paid_at: "2026-12-25T00:00:00Z" })).find(s => s.key === "completed")?.state).toBe("done");
+    // A delivered package that the carrier accepted never reads "In transit" as its current step.
+    const arrived = orderProgress(row({ packed_at: "2026-12-19T00:00:00Z", tracking_number: "9400", first_scan_at: "2026-12-19T10:00:00Z", shipping_status: "delivered", status: "delivered", carrier_delivered_at: "2026-12-20T00:00:00Z" }));
+    expect(arrived.find(s => s.key === "transit")?.state).toBe("done");
+    expect(arrived.find(s => s.state === "current")?.key).toBe("completed");
+    // A mailed envelope or a carrier-accepted package never reads "Preparing shipment", packed mark or not.
+    expect(orderProgress(row({ carrier: "USPS (untracked)", envelope_mailed_at: "2026-12-19T00:13:58Z", status: "shipped" })).find(s => s.state === "current")?.key).toBe("delivered");
+    expect(orderProgress(row({ tracking_number: "9400", first_scan_at: "2026-12-19T10:00:00Z", shipping_status: "shipped", status: "shipped" })).find(s => s.state === "current")?.key).toBe("transit");
   });
   it("an untracked envelope moves only on the seller's and the buyer's confirmations", () => {
     expect(isUntrackedEnvelope(row({ carrier: "USPS (untracked)" }))).toBe(true);

@@ -1,3 +1,4 @@
+import { SellerCostNote } from "@/components/seller/ProceedsEstimate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Award } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -48,6 +49,7 @@ function SellerTiersPage() {
         <PageHero icon={Award} tone="gold" eyebrow={tx("Buy & Sell")} title={tx("Seller Tiers & Benefits")} subtitle={tx("One simple table for every seller and every category. Reach a tier and your lower selling fee starts at once, protected for {{days}} days.", v)}
           actions={<><Link to="/sell" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground">{tx("Start selling")}</Link><a href="#calculator" className="inline-flex min-h-11 items-center rounded-lg border border-gold/60 px-5 text-sm font-bold text-gold">{tx("Earnings calculator")}</a></>} />
         <TierStatusNote />
+        <SellerCostNote withLink={false} />
         <section aria-label={tx("The seven seller tiers")}><SellerTierTable /></section>
 
         <div className="grid gap-6 lg:grid-cols-2">

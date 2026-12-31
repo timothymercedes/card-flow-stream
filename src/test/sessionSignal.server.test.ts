@@ -80,6 +80,12 @@ describe("new-device sign-in alerts", () => {
     await sign("d2", { country: "BR" });
     expect(alerts()).toBe(1); expect(state.events[0]).toMatchObject({ event: "new_device_new_country", risk_level: "medium" });
   });
+  it("does not call a country new when no earlier sign-in has a known country", async () => {
+    await sign("d1", { country: null });
+    await sign("d2", { country: "US" });
+    expect(alerts()).toBe(0);
+    expect(state.events.some((e: { event?: string }) => e.event === "new_device_new_country")).toBe(false);
+  });
   it("records travel on a known device without an alert or a staff review", async () => {
     await sign("d1");
     for (const r of state.signals) r["created_at"] = new Date(Date.now() - 30 * 3_600_000).toISOString();

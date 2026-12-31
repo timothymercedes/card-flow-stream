@@ -7,6 +7,7 @@ import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { getMySellingRate } from "@/lib/sellerRate.functions";
 import { ratePct, tierByKey } from "@/lib/sellerTiers";
 import { INTRO_PROMO_DAYS, PROMO_SUMMARY } from "@/lib/introPromotion";
+import { SellerCostNote } from "./ProceedsEstimate";
 import { Bar, Figure, PreviewNote, RateAlerts, RateFigures, RateHistory, day, usd, usd0 } from "./SellerRateParts";
 
 export const PROMO_STATUS: Record<string, string> = { eligible: "Waiting to start", awaiting_first_sale: "Waiting for your first sale", active: "Active", extended: "Extended", cap_reached: "Limit reached", expired: "Ended", revoked: "Ended" };
@@ -48,6 +49,7 @@ export function SellerRatePanel() {
         {!r.tiersActive && <div className="px-4 pb-4 sm:px-6"><PreviewNote /></div>}
       </section>
 
+      <SellerCostNote withLink={false} />
       <RateAlerts r={r} />
 
       <section className="pb-panel p-4 sm:p-6" aria-label={tx("Tier progress and rate protection")}>

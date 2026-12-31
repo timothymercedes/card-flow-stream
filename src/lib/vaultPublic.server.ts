@@ -2,7 +2,7 @@ import { recordMediaReference } from './storageMedia';
 // Server-only: visitor reads of Vault items. Rows are chosen by the database's own visibility rules for the
 // caller (public, followers, blocks), and only the visitor-safe columns are ever requested or returned.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { VAULT_PUBLIC_COLUMNS, buildVaultDiscovery, hasPrivateVaultField, toPublicVaultItem, type PublicVaultItem, type VaultDiscovery } from "./vaultPublic";
+import { VAULT_PUBLIC_COLUMNS, buildVaultDiscovery, exactUsernamePattern, hasPrivateVaultField, toPublicVaultItem, type PublicVaultItem, type VaultDiscovery } from "./vaultPublic";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any>;
@@ -66,7 +66,7 @@ export type ProfileVault = { ok: boolean; found: boolean; mine: boolean; signedI
 export async function readProfileVault(request: Request, admin: Db, username: string): Promise<ProfileVault> {
   const empty: ProfileVault = { ok: true, found: false, mine: false, signedIn: false, items: [], heartsOn: false, wholeVaultOffers: null };
   const { db, signedIn } = callerClient(request);
-  const { data: owner } = await admin.from("profiles").select("id").ilike("username", username.replace(/[%_\\]/g, "")).maybeSingle();
+  const { data: owner } = await admin.from("profiles").select("id").ilike("username", exactUsernamePattern(username)).maybeSingle();
   if (!owner?.id) return { ...empty, signedIn };
   const viewer = signedIn ? (await db.auth.getUser((request.headers.get("authorization") ?? "").slice(7))).data.user?.id ?? null : null;
   const { data, error } = await db.from("vault_cards").select(VAULT_PUBLIC_COLUMNS).eq("user_id", owner.id).eq("is_sold", false).order("created_at", { ascending: false }).limit(300);

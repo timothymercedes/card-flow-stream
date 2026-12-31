@@ -1,3 +1,4 @@
+import { notPreviewOrUnknown } from "./paymentClients.server";
 import { sellerLabelAccessProblem } from "@/lib/shippingStages";
 import { readCountedPage } from "./managementLists";
 import { labelPurchaseProblem } from "./labelEligibility";
@@ -84,7 +85,7 @@ async function chargeHostForGiveawayLabel(opts: {
 const SHIPPO_BASE = "https://api.goshippo.com";
 
 function shippoHeaders() {
-  const key = carrierKey(process.env);
+  const key = carrierKey(process.env, notPreviewOrUnknown());
   if (!key) throw new Error("SHIPPO_API_KEY not configured");
   return {
     Authorization: `ShippoToken ${key}`,

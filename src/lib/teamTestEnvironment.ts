@@ -67,12 +67,37 @@ export function outsideProduction(env: Record<string, string | undefined>): bool
 export const OUTBOUND_BLOCKED_REASON = "test_environment_blocked";
 export function outboundBlocked(env: Record<string, string | undefined>): boolean { return outsideProduction(env); }
 
-/** The carrier key this backend may use: outside the app's own backend only a carrier TEST key, so no real label is bought. */
-export function carrierKey(env: Record<string, string | undefined>): string | undefined {
+/**
+ * The carrier key this backend may use: outside the app's own backend only a carrier TEST key, so no real label is bought.
+ * servedFromLiveSite (the running app passes it): a real key is also refused when the request is positively known not to
+ * come from the published site, so a preview can never buy or void real postage. Unknown (null) keeps the earlier answer,
+ * so the published site's own scheduled work is never stopped by doubt.
+ */
+export function carrierKey(env: Record<string, string | undefined>, servedFromLiveSite: boolean | null = null): string | undefined {
   const key = env["SHIPPO_API_KEY"];
   if (!key) return undefined;
-  if (outsideProduction(env) && !key.startsWith("shippo_test_")) return undefined;
+  const test = key.startsWith("shippo_test_");
+  if (outsideProduction(env) && !test) return undefined;
+  if (servedFromLiveSite === false && !test) return undefined;
   return key;
+}
+
+/**
+ * Names (never values) of real-money or real-contact credentials present on a backend that is not the app's own.
+ * Every one of them is refused at run time there; a non-empty answer means the copy's configuration should be cleaned,
+ * not that anything real can happen. Used by the sealed start check and by tests.
+ */
+export const REAL_EFFECT_SETTINGS = ["STRIPE_SECRET_KEY", "STRIPE_LIVE_API_KEY", "PAYMENTS_LIVE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET", "EASYPOST_API_KEY", "SHIPPO_API_KEY", "SHIPPO_LIVE_API_KEY", "TWILIO_API_KEY", "FCM_SERVICE_ACCOUNT", "VAPID_PRIVATE_KEY", "CJ_API_KEY"] as const;
+const TEST_VALUE: Record<string, RegExp> = { STRIPE_SECRET_KEY: /^(sk|rk)_test_/, SHIPPO_API_KEY: /^shippo_test_/, EASYPOST_API_KEY: /^EZTK/ };
+export function realCredentialsOutsideProduction(env: Record<string, string | undefined>): string[] {
+  if (!outsideProduction(env)) return [];
+  return REAL_EFFECT_SETTINGS.filter((name) => { const v = env[name]; return !!v && !(TEST_VALUE[name]?.test(v)); });
+}
+/** Release switches that only the published site should carry. Reported by name when set on another backend. */
+export const LIVE_ONLY_SWITCHES = ["LIVE_SELLER_SALES_RELEASED", "LIVE_WITHDRAWAL_SENDER_RELEASED", "EASYPOST_LIVE_RELEASED", "PERSONAL_PROFILE_VISITORS_RELEASED", "CJ_ORDERS_ENABLED"] as const;
+export function liveSwitchesOutsideProduction(env: Record<string, string | undefined>): string[] {
+  if (!outsideProduction(env)) return [];
+  return LIVE_ONLY_SWITCHES.filter((name) => env[name] === "true");
 }
 
 /**

@@ -126,6 +126,8 @@ export async function processStripeEvent(event: Stripe.Event): Promise<Response>
               const duplicate = data && typeof data === "object" && !Array.isArray(data) && data["duplicate"] === true;
               // Shipping the buyer paid goes on the shipping ledger; a repeat of the same notice writes nothing twice.
               await (await import("./shippingLedger.server")).recordBuyerShippingPaid(supabaseAdmin, eligibleIds, event.livemode === true ? "production" : "test", pi.id);
+              // A paid accepted offer sells one unit: the remaining units of a multi-quantity listing go back on sale.
+              await (await import("./acceptedOfferRestock.server")).reopenListingsAfterOfferSale(supabaseAdmin, eligibleIds);
               if (!duplicate) await (await import("./orderReceipts.server")).sendMarketplaceReceipts(eligibleIds);
               return Response.json(duplicate ? { received: true, duplicate: true } : { received: true });
             }

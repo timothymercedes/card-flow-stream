@@ -1,3 +1,4 @@
+import { STANDARD_RATE_BPS } from "@/lib/sellerTiers";
 import { sellerWorkTab } from "@/lib/orderList";
 import { CountBadge } from "@/components/CountBadge";
 import { useQuery } from '@tanstack/react-query';
@@ -81,7 +82,7 @@ import { PackageScanner } from "@/components/PackageScanner";
 import { LabelActions } from "@/components/seller/LabelActions";
 import { manageSearchAfter, type ManageSearchPatch } from "@/lib/sellerManageSearch";
 import { useOpenLabelReprints } from "@/hooks/useLabelReprints";
-import { envelopePostagePrintedFn } from "@/lib/shippingProviders.functions";
+import { envelopePostagePrintedFn, labelFilesOpenedFn } from "@/lib/shippingProviders.functions";
 import { ShippingStages } from "@/components/seller/ShippingStages";
 import { ReturnAddressPicker } from "@/components/seller/ReturnAddressPicker";
 import { sellerLabelAccessProblem, hasShippingLabel, sellerShippingActions } from "@/lib/shippingStages";
@@ -94,7 +95,8 @@ import { winDisplayTitle } from "@/lib/paymentRecovery";
 import { MoreHorizontal } from "lucide-react";
 import { Award } from "lucide-react";
 
-const COMMISSION = 0.05;
+// Used only to estimate an order whose fee is not recorded yet: the Standard rate, the highest any seller pays.
+const COMMISSION = STANDARD_RATE_BPS / 10_000;
 /** What the buyer was charged for this order: the recorded charge, else the order amount (which already includes shipping). */
 const orderChargedDollars = (o: { final_charged_total_cents?: number | null; amount?: number | string | null }) => (Number(o.final_charged_total_cents) > 0 ? Number(o.final_charged_total_cents) / 100 : Number(o.amount || 0));
 
@@ -463,6 +465,15 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
   const [packageScanner, setPackageScanner] = useState<{ orderId: string; captureMode: "tracked" | "untracked" } | null>(null);
   const [envelopePrinted, setEnvelopePrinted] = useState<Record<string, boolean>>({});
   const loadEnvelopePrinted = useServerFn(envelopePostagePrintedFn);
+  // Open cancel requests from buyers on the seller's own orders, so the order card itself says one is waiting.
+  const [cancelRequests, setCancelRequests] = useState<Record<string, "pending" | "escalated">>({});
+  const [labelOpened, setLabelOpened] = useState<Record<string, boolean>>({});
+  const loadLabelOpened = useServerFn(labelFilesOpenedFn);
+  useEffect(() => {
+    const on = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) setLabelOpened((m) => ({ ...m, [id]: true })); };
+    window.addEventListener("pbl:label-opened", on);
+    return () => window.removeEventListener("pbl:label-opened", on);
+  }, []);
   // Packaging: the package the seller picked per order, and what is known about each ordered product.
   const [pkg, setPkg] = useState<Record<string, LabelPackageKey>>({});
   const [listingFacts, setListingFacts] = useState<Record<string, any>>({});
@@ -484,10 +495,12 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
         toast.success("Refund issued — buyer notified");
         load();
       } else {
-        toast.error(res?.reason ?? "Refund failed");
+        console.warn("refund not completed", res?.reason);
+        toast.error("The refund did not go through, and the buyer was not refunded. Nothing changed on the order. Please try again; if it keeps failing, contact support.");
       }
     } catch (e: any) {
-      toast.error(e?.message ?? "Refund failed");
+      console.warn("refund not completed", e?.message);
+      toast.error("The refund did not go through, and the buyer was not refunded. Nothing changed on the order. Please try again; if it keeps failing, contact support.");
     } finally {
       setRefunding(null);
     }
@@ -593,7 +606,8 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     const tn = tracking[o.id];
     if (!tn) return toast.error("Add tracking number");
     if (!isPlausibleTracking(tn)) return toast.error("That doesn't look like a real tracking number. Copy it from your shipping label.");
-    const c = carrier[o.id] || null;
+    // The carrier shown in the list is the one saved, even when the seller never touched the list.
+    const c = carrier[o.id] || MANUAL_CARRIER_OPTIONS[0]?.value || null;
     const { data: shippedRows, error } = await supabase.from("orders").update({
       status: "shipped", tracking_number: tn, carrier: c, shipped_at: new Date().toISOString(),
     }).eq("id", o.id).select("id");
@@ -789,6 +803,35 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
       const has = new Set(printed);
       setEnvelopePrinted((m) => ({ ...m, ...Object.fromEntries(ids.map((id) => [id, has.has(id)])) }));
     }).catch(() => undefined);
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
+  useEffect(() => {
+    const ids = orders.filter((o) => hasShippingLabel(o) && o.payment_status === "paid").map((o) => o.id as string).slice(0, 500);
+    if (ids.length === 0 || inspection || tutorial) return;
+    let live = true;
+    (async () => {
+      const opened: string[] = [];
+      for (let i = 0; i < ids.length; i += 100) opened.push(...await loadLabelOpened({ data: { orderIds: ids.slice(i, i + 100) } }));
+      if (live) setLabelOpened((m) => ({ ...m, ...Object.fromEntries(opened.map((id) => [id, true])) }));
+    })().catch(() => undefined);
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
+  useEffect(() => {
+    const ids = orders.filter((o) => o.payment_status === "paid" && (o.status === "pending" || o.status === "shipped")).map((o) => o.id as string).slice(0, 300);
+    if (!user || ids.length === 0 || inspection || tutorial) { setCancelRequests({}); return; }
+    let live = true;
+    (async () => {
+      const found: Record<string, "pending" | "escalated"> = {};
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data } = await supabase.from("order_cancellations").select("order_id,status,requested_by").in("order_id", ids.slice(i, i + 100)).in("status", ["pending", "escalated"]);
+        for (const r of (data ?? []) as { order_id: string; status: "pending" | "escalated"; requested_by: string | null }[]) if (r.requested_by !== user.id) found[r.order_id] = r.status;
+      }
+      if (live) setCancelRequests(found);
+    })().catch(() => undefined);
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders]);
@@ -1098,7 +1141,13 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
                         <OrderStatusPill order={o} viewer="seller" pickup={isPickup(o)} />
                       </div>
                     </div>
-                    {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} postagePrinted={!!envelopePrinted[o.id]} />}
+                    {cancelRequests[o.id] && (
+                      <div role="status" data-testid="order-cancel-request" className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-[11px]">
+                        <p className="min-w-0"><span className="font-bold">The buyer asked to cancel this order.</span> {cancelRequests[o.id] === "escalated" ? "It is with PullBid Live staff for a decision." : "Answer it before you buy postage or ship."}</p>
+                        <button type="button" onClick={() => setCancelOrder(o)} className="min-h-9 shrink-0 rounded-lg bg-primary px-3 text-[11px] font-bold text-primary-foreground">Review request</button>
+                      </div>
+                    )}
+                    {!isPickup(o) && <ShippingStages order={o} preparing={!!labelOpen[o.id]} postagePrinted={!!envelopePrinted[o.id]} labelOpened={!!labelOpened[o.id]} />}
                     {shipping.canGenerate && !labelOpen[o.id] && (
                       <button type="button" data-testid="generate-label" onClick={() => { setExpandedSellerOrders((p) => ({ ...p, [o.id]: true })); setLabelOpen((m) => ({ ...m, [o.id]: true })); if (!rates[o.id]?.length) void fetchRates(o); }}
                         className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground"><Box className="h-4 w-4" /> Generate Shipping Label</button>

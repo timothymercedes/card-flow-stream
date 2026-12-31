@@ -3,6 +3,7 @@ import {
   identityProblem, isProductionBackend, isTestSecretKey, paymentModeFor,
   environmentProblem, LIVE_ONLY_MESSAGE, SHARED_RECORDS_MESSAGE, TEST_NOT_ON_LIVE_SITE_MESSAGE, TEST_NOT_SET_UP_MESSAGE, type PaymentMode,
 } from "./paymentMode";
+import { outsideProduction } from "./teamTestEnvironment";
 
 /**
  * The one place a payment client is built.
@@ -48,6 +49,8 @@ export function previewOnLiveRecords(env: Record<string, string | undefined> = p
   if (!isProductionBackend(env["SUPABASE_URL"])) return false;
   try { return currentPaymentMode() === "test"; } catch { return false; }
 }
+/** For carrier keys: false when this request is positively a preview on the app's real records, otherwise unknown (null). */
+export function notPreviewOrUnknown(): false | null { return previewOnLiveRecords() ? false : null; }
 /** Every checkout entry point calls this: the published site refuses test payments, every other address refuses real ones. */
 export function assertCheckoutEnvironment(environment: "sandbox" | "live"): void {
   const problem = environmentProblem(currentPaymentMode(), environment);
@@ -93,6 +96,8 @@ export function getStripe(): Stripe {
     if (isProductionBackend(process.env["SUPABASE_URL"])) throw new Error(SHARED_RECORDS_MESSAGE);
     return testStripe("2024-12-18.acacia");
   }
+  // Fail-safe: a backend positively known not to be the app's own never gets the real account, whatever address serves it.
+  if (outsideProduction(process.env)) throw new Error(LIVE_ONLY_MESSAGE);
   if (!_stripe) {
     const key = process.env.STRIPE_SECRET_KEY;
     if (!key) throw new Error("STRIPE_SECRET_KEY is not configured");
@@ -121,7 +126,7 @@ const GATEWAY_STRIPE_BASE = 'https://connector-gateway.lovable.dev/stripe';
  */
 export function createStripeClient(env: StripeEnv): Stripe {
   if (env === 'sandbox') return testStripe('2026-03-25.dahlia');
-  if (currentPaymentMode() !== 'live') throw new Error(LIVE_ONLY_MESSAGE);
+  if (currentPaymentMode() !== 'live' || outsideProduction(process.env)) throw new Error(LIVE_ONLY_MESSAGE);
   const connectionApiKey = getEnv('STRIPE_LIVE_API_KEY');
   const lovableApiKey = getEnv('LOVABLE_API_KEY');
   return new Stripe(connectionApiKey, {

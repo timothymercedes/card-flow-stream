@@ -23,8 +23,12 @@ describe("My Purchases & Orders", () => {
     ];
     expect(visiblePurchases(rows, "orders", "delivered").map(p => p.key)).toEqual(["delivered"]);
     expect(visiblePurchases(rows, "orders", "refunded").map(p => p.key)).toEqual(["refunded"]);
-    expect(visiblePurchases(rows, "orders", "all").map(p => p.key)).toEqual(["active"]);
+    // All holds every state, counted from the same rows as each status beside it.
+    expect(visiblePurchases(rows, "orders", "all").map(p => p.key)).toEqual(["delivered", "refunded", "active"]);
     expect(visiblePurchases(rows, "history", "all").map(p => p.key)).toEqual(["delivered", "refunded"]);
+    for (const section of ["orders", "history", "tracking", "payment", "pickup"]) for (const tab of ["processing", "shipped", "delivered", "cancelled", "refunded"] as const)
+      expect(visiblePurchases(rows, section, "all").length).toBeGreaterThanOrEqual(visiblePurchases(rows, section, tab).length);
+    expect(visiblePurchases(rows, "tracking", "delivered")).toEqual([]);
   });
   it("keeps each order in one status group", () => {
     expect(orderInPurchaseTab(order(), "processing", false)).toBe(true);

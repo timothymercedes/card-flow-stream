@@ -78,7 +78,13 @@ export const requestPayout = createServerFn({ method: "POST" })
       } catch { /* The accepted request remains durable for a safe retry. */ }
       return { payoutRequestId };
     }
-    if (!["PGRST202", "42883"].includes(requested.error.code ?? "")) throw new Error(requested.error.message);
+    if (!["PGRST202", "42883"].includes(requested.error.code ?? "")) {
+      // Test-mode payout accounts are kept apart from real ones, and the withdrawal rule reads only the real records. On a
+      // separate test copy that refusal is expected, so it is named plainly instead of a bare "could not start".
+      const { withdrawalRefusalText } = await import("./withdrawalExecution");
+      const { outsideProduction } = await import("./teamTestEnvironment");
+      throw new Error(withdrawalRefusalText(requested.error.message, outsideProduction(process.env)));
+    }
     // Databases without that step yet: the insert rule (assert_payout_within_available_balance) still decides.
     const { data: row, error } = await supabaseAdmin
       .from("payout_requests")

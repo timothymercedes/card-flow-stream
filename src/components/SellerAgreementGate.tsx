@@ -1,3 +1,4 @@
+import { SellerCostNote } from "@/components/seller/ProceedsEstimate";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ShieldCheck, CheckCircle2 } from "lucide-react";
@@ -83,6 +84,7 @@ export function SellerAgreementGate({ children, mode = "block", force = false, o
           </ul>
           {update && <p className="mt-3 rounded-lg bg-muted/40 p-2 text-xs">{tx("You don't need to reapply or verify your identity again. Your orders, withdrawals and support stay available while you decide.")}</p>}
 
+          {!update && <div className="mt-3"><SellerCostNote /></div>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Link to="/legal/seller-agreement" target="_blank" className="rounded-full border border-border px-3 py-1.5 text-xs text-primary underline">{tx("Read the full Seller Agreement")}</Link>
             <Link to="/legal/seller-host-agreement" target="_blank" className="rounded-full border border-border px-3 py-1.5 text-xs text-primary underline">{tx("Read the full Seller & Host Agreement")}</Link>

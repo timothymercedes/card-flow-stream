@@ -68,7 +68,7 @@ export async function recordSessionSignal(s: SignalInput) {
   const onNetwork = (q: any) => (network_hash ? q.eq("network_hash", network_hash) : q.is("network_hash", null));
   // Each question is asked of the account's whole history, never of a recent window: a busy account's older
   // devices used to fall outside the last 200 records and were announced as new again.
-  const [recent, any, device, browser, country, located, forgotten] = await Promise.all([
+  const [recent, any, device, browser, country, located, forgotten, anyCountry] = await Promise.all([
     signals().eq("device_hash", device_hash).gte("created_at", since6h).limit(1),
     signals().limit(1),
     db.from("account_security_signals").select("created_at").eq("user_id", s.userId).eq("device_hash", device_hash).order("created_at", { ascending: false }).limit(1),
@@ -77,6 +77,8 @@ export async function recordSessionSignal(s: SignalInput) {
     db.from("account_security_signals").select("country,lat,lon,created_at").eq("user_id", s.userId).not("lat", "is", null).not("lon", "is", null).order("created_at", { ascending: false }).limit(1),
     // A device the member removed from their recognised devices is announced again on its next sign-in.
     db.from("security_events").select("created_at").eq("user_id", s.userId).eq("event", FORGOTTEN_EVENT).eq("details->>device", device_hash).order("created_at", { ascending: false }).limit(1),
+    // Whether any earlier sign-in has a known country at all: without one there is nothing to call a country "new" against.
+    signals().not("country", "is", null).limit(1),
   ]);
   if (recent.error) throw new Error("signal_history_unreadable");
   if (recent.data?.length) return { recorded: false };
@@ -89,10 +91,11 @@ export async function recordSessionSignal(s: SignalInput) {
   if (first.error || first.data?.[0]?.id !== added.data.id) return { recorded: true };
 
   // A history that could not be read is "unknown": the sign-in is recorded, and nobody is told a device is new on a guess.
-  if (any.error || device.error || browser.error || country.error || forgotten.error || located.error) {
+  if (any.error || device.error || browser.error || country.error || forgotten.error || located.error || anyCountry.error) {
     console.error("sign-in history unreadable; no alert decided", s.userId);
   } else {
-    const newCountry = !!any.data?.length && !!s.country && !country.data?.length;
+    // "New country" needs an earlier sign-in with a known country to compare with; records that hold no country prove nothing.
+    const newCountry = !!anyCountry.data?.length && !!s.country && !country.data?.length;
     const lastSeen = ((device.data ?? []) as { created_at: string }[]).map((r) => r.created_at).sort().pop() ?? null;
     const forgottenAt = ((forgotten.data ?? []) as { created_at: string }[]).map((r) => r.created_at).sort().pop() ?? null;
     const verdict = signInVerdict({ hasHistory: !!any.data?.length, deviceKnown: !!device.data?.length, browserKnownOnNetwork: !!browser.data?.length, newCountry, deviceForgotten: forgottenSince(lastSeen, forgottenAt) });

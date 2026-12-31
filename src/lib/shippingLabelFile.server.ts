@@ -56,12 +56,14 @@ export async function releaseSellerLabel(request: Request, orderId: string): Pro
   const userId = await callerId(request);
   if (!userId) return SIGN_IN;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { sellerLabelSource, closeLabelReprint } = await import("./shippingProviders.server");
+  const { sellerLabelSource, closeLabelReprint, recordLabelOpened } = await import("./shippingProviders.server");
   const source = await sellerLabelSource(supabaseAdmin, userId, orderId);
   if (!source.ok) return { ok: false, status: source.forbidden ? 403 : source.missing ? 404 : 502, error: source.error };
   const file = await passOn(source.url, source.orderNumber, orderId);
   // A staff-authorized reprint is used up by the first file handed over.
   if (file.ok && source.reprintId && !await closeLabelReprint(supabaseAdmin, source.reprintId)) return { ok: false, status: 403, error: "This reprint authorization expired or was already used. Ask support for another authorization." };
+  // Evidence for the "Print & Attach Label" step. A preview works on the real records and writes nothing.
+  if (file.ok && !(await import("./paymentClients.server")).previewOnLiveRecords()) await recordLabelOpened(supabaseAdmin, orderId);
   return file;
 }
 

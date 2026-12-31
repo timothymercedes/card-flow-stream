@@ -37,6 +37,27 @@ export type AcceptedOfferCartInfo = {
   listingId?: string; payBy?: string | null;
 };
 
+/**
+ * From when an order for the same listing and buyer can belong to this offer: the moment the offer was sent.
+ * Purchases before it (another unit of a multi-quantity listing) are separate sales. An unreadable time keeps
+ * the earlier behaviour of looking at every order.
+ */
+export function offerOrdersSince(offerCreatedAt: string | null | undefined): string {
+  const t = offerCreatedAt ? Date.parse(offerCreatedAt) : NaN;
+  return new Date(Number.isFinite(t) ? t : 0).toISOString();
+}
+
+/**
+ * After an accepted offer is paid, a fixed-price listing with units left goes back on sale for the remaining stock.
+ * True only when the listing is still held for that buyer by an offer, the buyer's offer order is paid, it is not an
+ * auction, and stock remains. One unit sold by offer must never take the other units off sale.
+ */
+export function offerSaleLeavesStock(l: { closed_at?: string | null; closed_by?: string | null; closed_winner_id?: string | null; is_auction?: boolean | null; quantity?: number | null; sold_count?: number | null } | null | undefined, paidBuyerId: string | null | undefined): boolean {
+  if (!l || !paidBuyerId || !l.closed_at || l.closed_by !== "offer" || l.closed_winner_id !== paidBuyerId || l.is_auction) return false;
+  const stock = Math.max(1, Number(l.quantity ?? 1) || 1), sold = Math.max(0, Number(l.sold_count ?? 0) || 0);
+  return sold >= 1 && stock - sold >= 1;
+}
+
 /** An accepted-offer order may never be charged more than the offer for the item itself. */
 export function offerOrderWithinOffer(order: { amount: number | string; shipping_amount?: number | string | null }, offerAmount: number | string): boolean {
   return orderItemCents(order) <= Math.round(Number(offerAmount) * 100);
