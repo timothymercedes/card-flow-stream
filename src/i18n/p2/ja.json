@@ -3712,5 +3712,7 @@
   "returned {{time}}": "返金 {{time}}",
   "not sent {{time}}": "未送信 {{time}}",
   "Arrival time is set by your bank and is not known yet.": "着金時刻は銀行によって決まり、まだ分かりません。",
-  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "残高からお金は出ていません。自動的に再送信されることはありません。もう一度試すには、新しい出金をリクエストしてください。"
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "残高からお金は出ていません。自動的に再送信されることはありません。もう一度試すには、新しい出金をリクエストしてください。",
+  "Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.": "出金先を表示できなかったため、出金手数料を確認できませんでした。何もリクエストされていません。",
+  "Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.": "{{amount}} を {{destination}} に出金しますか？出金手数料：{{fee}}。受取額：{{net}}。通常の銀行振込で送金されます。送金が失敗または返金された場合、手数料はかかりません。キャンセルすると何も送金されません。"
 }

@@ -3723,5 +3723,7 @@
   "returned {{time}}": "devolvido {{time}}",
   "not sent {{time}}": "não enviado {{time}}",
   "Arrival time is set by your bank and is not known yet.": "O prazo de chegada é definido pelo seu banco e ainda não é conhecido.",
-  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Nenhum dinheiro saiu do seu saldo. Nada é reenviado automaticamente: para tentar de novo, solicite um novo saque."
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Nenhum dinheiro saiu do seu saldo. Nada é reenviado automaticamente: para tentar de novo, solicite um novo saque.",
+  "Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.": "Não foi possível mostrar seu destino de pagamento, então a taxa de saque não pôde ser confirmada. Nada foi solicitado.",
+  "Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.": "Sacar {{amount}} para {{destination}}? Taxa de saque: {{fee}}. Você recebe {{net}}. O envio é um pagamento bancário padrão. Nenhuma taxa é retida se o pagamento falhar ou for devolvido. Nada é enviado se você cancelar."
 }

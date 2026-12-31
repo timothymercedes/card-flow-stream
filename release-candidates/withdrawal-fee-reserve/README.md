@@ -1,0 +1,31 @@
+# Withdrawal fee policy + Seller Payout & Connect Fee Reserve — RELEASE CANDIDATE, NOT APPLIED
+
+Owner approved BUILD ONLY on Dec 31 2026. Nothing here is installed in the shared database and no fee is charged.
+
+- `schema.sql` — five new tables and their own functions. Additive: replaces no existing function, adds no rule to an
+  existing table, changes no existing row or balance. Every switch starts off; the surplus transfer cannot be turned on.
+- `recovery.sql` — production switch-off that keeps every record.
+- `run.sh` — rehearsal on a throwaway local Postgres built from the structure-only copy (123 checks, including five
+  eight-way races). Run: `bash release-candidates/withdrawal-fee-reserve/run.sh`.
+
+Rules the package enforces
+- Fee basis is the GROSS amount requested; deposit = gross - fee; whole cents, half a cent rounds up; no PullBid minimum.
+- One fee per withdrawal request. It is counted only when the provider confirms the payout as paid and is returned exactly
+  once (in proportion for a partial reversal) if the payout fails, is cancelled, is never sent or comes back.
+- A request made before a policy's effective date never pays a fee. Approval requires a future effective date, a Seller
+  Agreement version and a confirmed collection method. An approved version can never be edited.
+- Stripe's charges are recorded by Stripe's own transaction id, once, whether or not a payout succeeded. This package holds
+  no Stripe rate; expected charges are entered with the amount Stripe has confirmed.
+- Reserve lines are permanent. Nothing can be withdrawn from the reserve, by screen, server or database step.
+
+Not in this package (activation requirements)
+1. Stripe's written answers on PullBid Live's actual payout and account pricing, stacking, and gross vs net billing.
+2. A Stripe-supported way to take the fee from the seller. Candidates Stripe documents: Account Debits (extra cost,
+   needs the seller's legally binding consent) for standard withdrawals; the Platform pricing tool for Instant Payouts.
+   Neither is chosen or wired. Until one is, `payouts.functions.ts` refuses a withdrawal if a fee switch is on.
+3. The sender must send the net amount and call `withdrawal_fee_attach` / `withdrawal_fee_settle`; the Stripe payout
+   notices must call `withdrawal_fee_settle`. Not wired, on purpose.
+4. The approved Seller Agreement amendment and notice (draft in docs/policy-register/withdrawal-fee-amendment-DRAFT.md).
+5. Marking the policy approved in `src/lib/withdrawalFee.ts` (the code refuses a draft whatever the settings say).
+6. Owner approval to apply `schema.sql` to the shared database, to post historical Stripe charges, and (separately, later)
+   a reserve target and surplus policy.

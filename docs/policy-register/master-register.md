@@ -254,3 +254,13 @@ Source for thresholds: Sales Tax Institute economic nexus state guide, read Dec 
 | Real evidence still required | One controlled New York purchase must show the real local tax, then delivery, release and withdrawal | Owner physical test |
 
 The register now reads: 47 no current obligation, 4 no state sales tax, 1 registered and 4 Not reviewed. No tax registration, return, remittance, charge, payout or Stripe setting was made. The 78 tax/readiness tests pass. Readiness remains 11 of 18 systems and 68 of 79 checks because the real New York purchase is still outstanding.
+
+## Withdrawal fee policy and Seller Payout & Connect Fee Reserve (Dec 31 2026)
+
+| Item | Version / previous rule | Status |
+| --- | --- | --- |
+| Withdrawal fee policy | `wf-draft-1`: 1% standard, 2% optional instant, on the gross amount requested. Previous and current rule: withdrawals are free | DRAFT. Built and switched off. Owner approved build only; not in effect |
+| Seller Agreement amendment (withdrawal fees) | Draft v0 at docs/policy-register/withdrawal-fee-amendment-DRAFT.md | NOT APPROVED, not published, no seller notified. Needs legal review, notice plan and renewed acceptance |
+| Seller Payout & Connect Fee Reserve | New internal record (release-candidates/withdrawal-fee-reserve) | Prepared and rehearsed (123 checks); NOT installed. Confidential: Owner only |
+| Surplus transfer to company earnings | None | Disabled; needs separate approval of target, policy and reconciliation |
+| Historical Stripe payout/account charges | Two May 2026 charges proposed, not posted | Separate approval |

@@ -3720,5 +3720,7 @@
   "returned {{time}}": "renvoyé {{time}}",
   "not sent {{time}}": "non envoyé {{time}}",
   "Arrival time is set by your bank and is not known yet.": "La date d'arrivée dépend de votre banque et n'est pas encore connue.",
-  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Aucun argent n'a quitté votre solde. Rien n'est renvoyé automatiquement : pour réessayer, demandez un nouveau retrait."
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Aucun argent n'a quitté votre solde. Rien n'est renvoyé automatiquement : pour réessayer, demandez un nouveau retrait.",
+  "Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.": "Votre destination de paiement n'a pas pu être affichée, les frais de retrait n'ont donc pas pu être confirmés. Rien n'a été demandé.",
+  "Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.": "Retirer {{amount}} vers {{destination}} ? Frais de retrait : {{fee}}. Vous recevez {{net}}. L'envoi se fait par virement bancaire standard. Aucun frais n'est conservé si le virement échoue ou est renvoyé. Rien n'est envoyé si vous annulez."
 }

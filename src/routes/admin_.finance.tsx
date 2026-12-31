@@ -47,6 +47,7 @@ import { ShippingReserveDashboard } from "@/components/finance/ShippingReserveDa
 import { ShippingFundsPanel } from "@/components/finance/ShippingFundsPanel";
 import { BuyerFeeNameCard } from "@/components/finance/BuyerFeeNameCard";
 import { ProcessingReserveCard } from "@/components/finance/ProcessingReserveCard";
+import { PayoutFeeReserveCard } from "@/components/finance/PayoutFeeReserveCard";
 import { SellerPricingCard } from "@/components/finance/SellerPricingCard";
 
 
@@ -317,6 +318,7 @@ function OwnerFinanceDashboard() {
         {financeErrors.length === 0 && tab === "payouts" && (
           <PayoutsTab platform={platformPayouts.data?.rows ?? []} personal={personalPayouts.data?.rows ?? []} />
         )}
+        {financeErrors.length === 0 && tab === "payouts" && <div className="mt-4"><PayoutFeeReserveCard /></div>}
         {financeErrors.length === 0 && tab === "streams" && <StreamsTab rows={streams.data?.rows ?? []} loading={streams.isLoading} />}
         {financeErrors.length === 0 && tab === "sellers" && <div className="mt-4 space-y-4"><SellerPricingCard /><SellersTab rows={sellers.data?.rows ?? []} loading={sellers.isLoading} /></div>}
         {financeErrors.length === 0 && tab === "shipping" && <ShippingTab overview={overview.data} />}

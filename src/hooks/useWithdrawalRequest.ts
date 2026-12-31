@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { getSellerPayableFn, requestPayoutFn } from "@/lib/payouts.functions";
 import { getMyPayoutDestination } from "@/lib/stripe-connect.functions";
 import { payoutDestinationLabel } from "@/lib/payoutDestination";
+import { getWithdrawalQuoteFn } from "@/lib/withdrawalFee.functions";
+import { feeDisclosure } from "@/lib/withdrawalFee";
 import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
 import { memberErrorText, tx } from "@/lib/phase2Text";
 import { refuseSellerInspectionWrite, useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
@@ -20,6 +22,7 @@ export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | 
   const getPayable = useServerFn(getSellerPayableFn);
   const requestPayoutCall = useServerFn(requestPayoutFn);
   const readDestination = useServerFn(getMyPayoutDestination);
+  const readQuote = useServerFn(getWithdrawalQuoteFn);
   const [submitting, setSubmitting] = useState(false);
 
   async function request(state: WithdrawalState) {
@@ -40,7 +43,14 @@ export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | 
       const dest = await readDestination().catch(() => ({ state: "unavailable" as const }));
       if (dest.state === "none" || (dest.state === "ok" && !dest.kind)) { toast.error(tx("Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.")); return; }
       const where = dest.state === "ok" ? payoutDestinationLabel(dest) : null;
-      const question = where
+      // A withdrawal fee is disclosed here only when a fee policy is in force (none is): the server works out the fee and
+      // the deposit, and with no fee the wording below is exactly today's.
+      const quoted = await readQuote({ data: { amountCents: cents, method: "standard" } }).catch(() => null);
+      const fee = quoted?.ok ? feeDisclosure(quoted.quote) : null;
+      if (fee && !where) { toast.error(tx("Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.")); return; }
+      const question = fee && where
+        ? tx("Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.", { amount, destination: where, fee: fee.fee, net: fee.net })
+        : where
         ? tx("Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.", { amount, destination: where })
         : tx("Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.", { amount });
       if (!confirm(question)) { toast(tx("Nothing was requested.")); return; }

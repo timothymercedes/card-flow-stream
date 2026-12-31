@@ -48,6 +48,14 @@ export const requestPayout = createServerFn({ method: "POST" })
       try { mode = currentPaymentMode(); } catch { mode = null; }
       if (!withdrawalRequestsOpen({ mode, backendUrl: process.env["SUPABASE_URL"] })) throw new Error("Seller withdrawals are disabled in preview. No payout was requested.");
     }
+    // Withdrawal fees (built, switched off): no fee policy is approved, so this never refuses today. If a fee or instant
+    // withdrawals were ever switched on before the collection step is installed, refuse rather than send an unfee'd or
+    // wrongly fee'd payout.
+    {
+      const { withdrawalFeeState, FEE_NOT_READY_MESSAGE } = await import("./withdrawalFee");
+      const fee = withdrawalFeeState(process.env, Date.now());
+      if (fee.standardFeeOn || fee.instantAvailable) throw new Error(FEE_NOT_READY_MESSAGE);
+    }
     // Local Pickup protection (inert until that package is installed and switched on): earnings already available are
     // applied to anything the seller owes PullBid Live before a withdrawal is considered. A missing step is not an error.
     const settled = await supabaseAdmin.rpc("pickup_settle_debt_from_available" as any, { _seller: userId, _key: `payout-request:${userId}:${crypto.randomUUID()}` });

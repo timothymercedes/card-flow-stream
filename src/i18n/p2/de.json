@@ -3683,5 +3683,7 @@
   "returned {{time}}": "zurückgegeben {{time}}",
   "not sent {{time}}": "nicht gesendet {{time}}",
   "Arrival time is set by your bank and is not known yet.": "Die Ankunftszeit legt deine Bank fest und ist noch nicht bekannt.",
-  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Es hat kein Geld dein Guthaben verlassen. Nichts wird automatisch erneut gesendet: Fordere für einen neuen Versuch eine neue Auszahlung an."
+  "No money left your balance. Nothing is sent again automatically: to try again, request a new withdrawal.": "Es hat kein Geld dein Guthaben verlassen. Nichts wird automatisch erneut gesendet: Fordere für einen neuen Versuch eine neue Auszahlung an.",
+  "Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.": "Dein Auszahlungsziel konnte nicht angezeigt werden, daher konnte die Auszahlungsgebühr nicht bestätigt werden. Es wurde nichts angefordert.",
+  "Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.": "{{amount}} an {{destination}} auszahlen? Auszahlungsgebühr: {{fee}}. Du erhältst {{net}}. Die Auszahlung erfolgt als Standard-Banküberweisung. Schlägt die Auszahlung fehl oder kommt sie zurück, wird keine Gebühr einbehalten. Bei Abbruch wird nichts gesendet."
 }
