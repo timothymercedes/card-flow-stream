@@ -2,7 +2,7 @@
 # Rehearses the staff privilege separation on a throwaway local Postgres. Recreates the live rules and the live access step
 # (live-staff_access_open.sql, read from the live database Dec 17 2026), applies apply.sql, tests every role, then proves rollback.sql.
 set -euo pipefail
-export PATH=/nix/store/g34jfcy2rxdyiikz77hvcl8a9z4bnvj2-postgresql-17.12/bin:$PATH
+export PATH="$(dirname "$(readlink -f "$(command -v initdb)")"):$PATH"
 unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ "$(id -u)" = 0 ]; then

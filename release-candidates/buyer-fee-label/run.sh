@@ -1,5 +1,5 @@
 set -euo pipefail
-export PATH=/nix/store/g34jfcy2rxdyiikz77hvcl8a9z4bnvj2-postgresql-17.12/bin:$PATH
+export PATH="$(dirname "$(readlink -f "$(command -v initdb)")"):$PATH"
 unset PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE PGSSLMODE
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ "$(id -u)" = 0 ]; then
