@@ -59,10 +59,34 @@ async function apply(deps: SenderDeps, id: string, account: string, p: ProviderP
 export async function settleWithdrawalFee(deps: SenderDeps, id: string, p: ProviderPayout): Promise<void> {
   const event = p.status === "paid" ? "paid" : p.status === "failed" ? "failed" : p.status === "canceled" ? "canceled" : null;
   if (!event) return;
+  if (event === "paid") {
+    // A fee is counted only after it has really been collected. No collection method is connected, so a paid payout
+    // never marks a fee as collected here: an attached fee (impossible while every switch is off) goes to the Owner.
+    try {
+      const { applyPayoutToFee } = await import("./withdrawalFeeWorkflow");
+      await applyPayoutToFee({ db: deps.db, collector: null }, id, { status: "paid", payoutId: p.id, account: "" });
+    } catch (e) { console.error("[withdrawal fee] paid check failed", id, e instanceof Error ? e.message : e); }
+    return;
+  }
   try {
     const { error } = await deps.db.rpc("withdrawal_fee_settle", { _request: id, _event: event, _provider_ref: p.id });
     if (error && !["PGRST202", "42883"].includes(error.code ?? "")) console.error("[withdrawal fee] settle failed", id, error.code, error.message);
   } catch (e) { console.error("[withdrawal fee] settle failed", id, e instanceof Error ? e.message : e); }
+}
+
+/** Null when the withdrawal has no fee attached (every withdrawal today); otherwise why it must wait. */
+export async function feeHold(deps: SenderDeps, id: string): Promise<string | null> {
+  let r: { data?: { payout_request_id?: unknown } | null; error?: { code?: string } | null } | null;
+  try { r = await deps.db.from("withdrawal_fee_charges").select("payout_request_id").eq("payout_request_id", id).maybeSingle(); }
+  catch { return null; } // no such record store here (older database copy): nothing can be attached
+  if (r?.error) {
+    if (["PGRST205", "42P01"].includes(r.error.code ?? "")) return null;
+    // Unreadable just now: today's free withdrawals carry on; once any fee switch is on, the withdrawal waits instead.
+    const { feeStateHere } = await import("./withdrawalFee.server");
+    const s = feeStateHere();
+    return s.standardFeeOn || s.instantAvailable || s.instantFeeOn ? "fee_record_unreadable" : null;
+  }
+  return typeof r?.data?.payout_request_id === "string" ? "fee_collection_not_connected" : null;
 }
 
 /** Looks on the seller's account for a payout already created for this withdrawal by an earlier attempt. */
@@ -104,6 +128,11 @@ export async function sendWithdrawal(id: string, sellerId: string, deps: SenderD
   const account = await deps.provider.accounts.retrieve(accountId);
   const dest = chooseDestination(account, sellerId, accountId);
   if (!dest.ok) { await note(deps, id, sellerId, dest.reason, dest.alert); return { id, outcome: "held", reason: dest.reason }; }
+
+  // A withdrawal with a fee attached is never sent until the Owner-approved way of collecting that fee is connected
+  // (none is today, and no fee can be attached while every switch is off). An unreadable record also waits.
+  const hold = await feeHold(deps, id);
+  if (hold) { await note(deps, id, sellerId, hold, true); return { id, outcome: "held", reason: hold }; }
 
   type Plan = { outcome: string; reason?: string; reconcile_first?: boolean; idempotency_key: string; amount_cents: number; currency: string; account: string; destination: string; started_at: string };
   const peek = await deps.db.from("payout_requests").select("amount_cents,status").eq("id", id).maybeSingle();

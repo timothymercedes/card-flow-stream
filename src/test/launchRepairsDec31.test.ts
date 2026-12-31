@@ -73,12 +73,11 @@ describe("Stripe Tax is not asked twice for the same price preview", () => {
 describe("withdrawal fee record follows the payout result", () => {
   const deps = (rpc: (fn: string, a: unknown) => unknown) => ({ db: { rpc: async (fn: string, a: unknown) => rpc(fn, a), from: () => ({}) }, provider: {}, mode: "live", worker: "t" }) as unknown as SenderDeps;
   const po = (status: string) => ({ id: "po_1", amount: 374, currency: "usd", status, livemode: true });
-  it("reports paid, failed and cancelled; says nothing while the payout is still on its way", async () => {
+  it("reports failed and cancelled; a paid payout never marks a fee collected by itself; nothing while the payout is on its way", async () => {
     const seen: unknown[] = [];
     const d = deps((fn, a) => { seen.push([fn, a]); return { data: { ok: true }, error: null }; });
     for (const s of ["pending", "in_transit", "paid", "failed", "canceled"]) await settleWithdrawalFee(d, "req-1", po(s));
     expect(seen).toEqual([
-      ["withdrawal_fee_settle", { _request: "req-1", _event: "paid", _provider_ref: "po_1" }],
       ["withdrawal_fee_settle", { _request: "req-1", _event: "failed", _provider_ref: "po_1" }],
       ["withdrawal_fee_settle", { _request: "req-1", _event: "canceled", _provider_ref: "po_1" }],
     ]);

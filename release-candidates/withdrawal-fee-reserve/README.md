@@ -6,6 +6,13 @@ Posted with Owner approval (accounting only): reserve lines 1-2 = Stripe's May 2
 
 Connected in the app: the payout sender reports paid/failed/cancelled to `withdrawal_fee_settle` (a no-op without an attached fee); new withdrawal requests are refused if a fee switch is on in the app settings or in `withdrawal_fee_settings` until collection is connected.
 
+Workflow (Dec 31 2026, 11:15 UTC): `src/lib/withdrawalFeeWorkflow.ts` is the whole fee transaction (accept with agreement
+version, net amount to send, collect after paid with one retry key, actual provider cost, void/return/partial return,
+time limit to the Owner, seller receipt, Owner line). Its provider is an injected `FeeCollector`; only a test double
+exists (`src/test/withdrawalFeeWorkflow.test.ts`). The sender holds any withdrawal with a fee attached and never marks
+a fee collected by itself. Still missing for activation: a real collector for the method Stripe confirms, and a database
+step so `withdrawal_begin` / `withdrawal_apply_provider_state` (0202) accept the NET amount for a request with a fee.
+
 - `schema.sql` — five new tables and their own functions. Additive: replaces no existing function, adds no rule to an
   existing table, changes no existing row or balance. Every switch starts off; the surplus transfer cannot be turned on.
 - `recovery.sql` — production switch-off that keeps every record.

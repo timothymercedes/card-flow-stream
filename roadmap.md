@@ -2192,3 +2192,11 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] Owner decision: remove the stored Shippo and test keys (code still reads the Shippo key for old tracking notices and label-refund checks).
 - [ ] Not done from the layout audit: buyer order filter layers, Marketplace first screen, phone fixed bars, small tap targets, card-only wording, overlapping management tools.
 - [ ] Preview shares the live database; only payments and postage are isolated there. Posts, messages and notices made in preview are real.
+
+## Dec 31 2026 — 11:06 UTC work order
+- [x] Withdrawal fee workflow built against a made-up provider (accept, net amount, collect once, retries, time limit, return, partial return, receipt, Owner line); sender holds fee-attached withdrawals; 18 new tests.
+- [x] Stripe support questions and one Owner decision list (Founder 6 + seller amendment 6) saved in Files.
+- [ ] Fee activation: Stripe's written answers, real collector for the confirmed method, database step for net payout amount (0202 compares the full amount), approved amendment + notice + effective date.
+- [ ] Signed-in workflow tests on real records: refresh draft "Phase 1 buyer and seller workflow verification (isolated)" to the saved build, then run inside that draft.
+- [ ] Staff bell/push the moment a member asks for help (still only in the attention panel).
+- [ ] Phone apps: Codemagic builds and physical device tests (Owner).
