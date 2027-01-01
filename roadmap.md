@@ -2200,3 +2200,11 @@ Credit cost recorded during this request: 15.80 credits so far (not a final bill
 - [ ] Signed-in workflow tests on real records: refresh draft "Phase 1 buyer and seller workflow verification (isolated)" to the saved build, then run inside that draft.
 - [ ] Staff bell/push the moment a member asks for help (still only in the attention panel).
 - [ ] Phone apps: Codemagic builds and physical device tests (Owner).
+
+# Operational repairs — Jan 1 2027
+- [x] PB Bazaar catalog scan: cause found in live logs (one call lost its client, then the unreleased lease blocked the next minute); repaired with tests. CJ's daily request allowance was also used up on Dec 22 (their limit, not a fault).
+- [x] Postage quotes and claims carry the delivery-address counter; inert until the database change is applied.
+- [x] Retired 5% fallback fee rate replaced by the Standard rate (fees charged unchanged).
+- [ ] Database package release-candidates/operational-repairs-jan1 (offer release, fee-rate stamp, address counter): rehearsed 53/53, waits on the Owner's approval of schema.sql as written.
+- [ ] Sealed signed-in run in draft "Sealed verification Jan 1" (never to be accepted): waits on its report.
+- [ ] Local Pickup: off on purpose (programme, real payments and real ID checks are three Owner switches); needs the Owner's decisions on paid ID checks and the failed-check limit, then a sealed run.
