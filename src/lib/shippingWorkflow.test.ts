@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addressSnapshot, pickReturnAddress, profileToReturnAddress, returnAddressProblem, NO_RETURN_ADDRESS, RETURN_ADDRESS_GONE, type SavedReturnAddressRow } from "./returnAddresses";
 import { deliveryAddressLocked, sellerShippingActions, sellerShippingStages, sellerLabelAccessProblem, SHIPPING_STAGES } from "./shippingStages";
-import { addressCorrectionProblem } from "./orderAddressCorrection";
+import { addressCorrectionProblem, ADDRESS_CORRECTION_MESSAGES } from "./orderAddressCorrection";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
 
 const row = (over: Partial<SavedReturnAddressRow>): SavedReturnAddressRow => ({ id: "a", label: "Home", name: "Sam Seller", street1: "1 Main St", street2: null, city: "Buffalo", state: "NY", zip: "14201", country: "US", phone: null, is_default: false, validated_at: "2026-12-25T00:00:00Z", ...over });
@@ -128,7 +128,7 @@ describe("delivery address lock", () => {
     expect(deliveryAddressLocked({ payment_status: "paid" })).toBe(false);
   });
   it("locks the address once a label is generated or its purchase has started, envelopes included", () => {
-    const locked = "This order can no longer change its delivery address.";
+    const locked = ADDRESS_CORRECTION_MESSAGES.locked;
     expect(addressCorrectionProblem({ ...order, label_url: "https://x/label.pdf" }, "b", "NY", "US")).toBe(locked);
     expect(addressCorrectionProblem({ ...order, label_purchase_started_at: "2026-12-25T00:00:00Z" }, "b", "NY", "US")).toBe(locked);
     expect(addressCorrectionProblem({ ...order, envelope_mailed_at: "2026-12-25T00:00:00Z" }, "b", "NY", "US")).toBe(locked);

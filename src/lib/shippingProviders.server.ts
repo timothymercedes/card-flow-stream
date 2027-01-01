@@ -347,6 +347,14 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
     if (!claim.data) { await release(); return { ok: false, error: "Postage already exists or another purchase is in progress. Do not buy again." }; }
     claimed.push(id);
   }
+  // The claims now stop any further address correction. One saved between reading the orders and claiming them is
+  // caught here, before anything is priced or bought, so the envelope never carries the earlier address.
+  {
+    const { data: fresh, error: freshError } = await db.from("orders").select("id,ship_name,ship_address,ship_city,ship_state,ship_zip,ship_country").in("id", ids);
+    const byId = new Map(((fresh ?? []) as Record<string, unknown>[]).map((o) => [o["id"] as string, o]));
+    const moved = freshError || all.some((o) => { const f = byId.get(o.id as string); return !f || ["ship_name", "ship_address", "ship_city", "ship_state", "ship_zip", "ship_country"].some((k) => (f[k] ?? null) !== ((o as Record<string, unknown>)[k] ?? null)); });
+    if (moved) { await release(); return { ok: false, error: "The buyer updated the delivery address. Prepare this envelope again. Nothing was bought." }; }
+  }
 
   const created = await envelopeShipment(order, ret, input.weightOz, decision.nonmachinable, `envelope:${order.id}`);
   // Nothing was bought yet, so the claim can be released on any failure up to here.

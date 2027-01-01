@@ -440,6 +440,15 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       .maybeSingle();
     if (claimError) throw new Error("The label purchase could not be locked. Do not retry until the order is checked.");
     if (!purchaseClaim) throw new Error("A label already exists or another purchase is in progress. Do not buy another label.");
+    // The claim now stops any further address correction. One that was saved between the check above and the claim
+    // is caught here, before anything is bought, and the claim is given back.
+    {
+      const { data: corrected, error: correctedError } = await supabaseAdmin.from("shipment_events").select("created_at").eq("order_id", order.id).eq("source", "buyer_address_correction").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (correctedError || quoteOlderThanCorrection(quotedAt, (corrected as { created_at?: string } | null)?.created_at)) {
+        await supabaseAdmin.from("orders").update({ label_purchase_started_at: null } as any).eq("id", order.id).eq("shipping_status", "pending_shipment").is("tracking_number", null);
+        throw new Error("The buyer updated the delivery address. Refresh rates and try again.");
+      }
+    }
 
     let tx: any;
     if (ep) {

@@ -17,6 +17,8 @@ const STATE_CODES: Record<string, string> = {
   "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
   virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY", "puerto rico": "PR", guam: "GU", "u.s. virgin islands": "VI", "us virgin islands": "VI", "american samoa": "AS", "northern mariana islands": "MP",
 };
+/** Every code a US delivery address may carry: states, DC, territories and military mail. */
+export const US_STATE_CODE_SET: ReadonlySet<string> = new Set([...Object.values(STATE_CODES), "AA", "AE", "AP"]);
 /** "New york" -> "NY"; a two-letter code is kept; anything unknown is passed on unchanged so the tax step refuses it instead of guessing. */
 export function stateCode(v: unknown): string | null {
   const raw = t(v);

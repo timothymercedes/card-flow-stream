@@ -3734,5 +3734,15 @@
   "Lower selling costs can give you more flexibility to negotiate with buyers, make competitive offers and grow your business.": "販売コストが低いほど、購入者との交渉、競争力のあるオファー、ビジネスの成長に、より柔軟に取り組めます。",
   "Your selling fee is a percentage of the item price only, and it goes down as your delivered sales grow. Before you accept or counter an offer, you see an estimate of what you would keep. It is an estimate, not a guarantee of profit.": "販売手数料は商品価格のみに対する割合で、配達済みの売上が増えるほど下がります。オファーを承諾またはカウンターする前に、受け取り見込み額の概算が表示されます。これは概算であり、利益を保証するものではありません。",
   "This withdrawal needs an Owner-approved exception before any fee can apply. Nothing was requested.": "この出金には、手数料が適用される前にオーナーが承認した例外が必要です。何も申請されていません。",
-  "The withdrawal details could not be confirmed. Nothing was requested.": "出金の詳細を確認できませんでした。何も申請されていません。"
+  "The withdrawal details could not be confirmed. Nothing was requested.": "出金の詳細を確認できませんでした。何も申請されていません。",
+  "This order could not be found on your account. Refresh your orders and try again.": "この注文はお客様のアカウントで見つかりませんでした。注文一覧を更新して、もう一度お試しください。",
+  "Shipping has already started for this order, so its address can no longer be changed here. Contact Support right away if the package must go somewhere else.": "この注文の発送はすでに始まっているため、ここでは住所を変更できません。荷物を別の場所に送る必要がある場合は、すぐにサポートへご連絡ください。",
+  "This order was taxed for a different state or country, so its address cannot be changed here. Nothing was charged. Request a cancellation on this order and buy again with the new address, or contact Support.": "この注文は別の州または国の税で計算されているため、ここでは住所を変更できません。請求は発生していません。この注文のキャンセルを依頼して新しい住所で購入し直すか、サポートへご連絡ください。",
+  "Enter a US state name or its two-letter code, for example NY.": "米国の州名または2文字のコード(例:NY)を入力してください。",
+  "Enter a 5-digit ZIP code or a ZIP+4 such as 14202-4228.": "5桁の郵便番号、または 14202-4228 のような ZIP+4 を入力してください。",
+  "Sales tax for the new address could not be confirmed right now, so the order address was not changed and nothing was charged. Try again in a moment, or contact Support.": "新しい住所の売上税を現在確認できなかったため、注文の住所は変更されず、請求も発生していません。しばらくしてからもう一度お試しいただくか、サポートへご連絡ください。",
+  "Sales tax at the new address is different from the tax paid on this order, so the address was not changed and nothing was charged. Request a cancellation on this order and buy again with the new address, or contact Support.": "新しい住所の売上税がこの注文で支払われた税と異なるため、住所は変更されず、請求も発生していません。この注文のキャンセルを依頼して新しい住所で購入し直すか、サポートへご連絡ください。",
+  "You paid for a delivery service priced for the original ZIP code, so the address was not changed and nothing was charged. Request a cancellation on this order and buy again with the new address, or contact Support.": "元の郵便番号向けの料金で配送サービスをお支払い済みのため、住所は変更されず、請求も発生していません。この注文のキャンセルを依頼して新しい住所で購入し直すか、サポートへご連絡ください。",
+  "This order changed while you were editing. What you entered is still here; check the order and save again.": "編集中にこの注文が変更されました。入力内容は残っています。注文を確認して、もう一度保存してください。",
+  "The order address could not be corrected. Nothing was changed or charged. Check your connection and try again, or contact Support.": "注文の住所を修正できませんでした。変更も請求も行われていません。接続を確認してもう一度お試しいただくか、サポートへご連絡ください。"
 }
