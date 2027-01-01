@@ -1,0 +1,5 @@
+# Hashes of the live definitions, read Jan 1 2027 (md5 of pg_get_functiondef).
+public.release_accepted_offer(uuid,uuid,text,text)=41584d2efa896c1903d3ae876af4bc27
+public.is_seller_verified(uuid)=62c9e5a408772b330fb0014164be1331
+public.assert_seller_verified_for_payout()=5a6a8cf3d3e27369652cde638ff78514
+public.seller_request_withdrawal(uuid,integer,text)=7c26d47c0a89732d81e004aa74c2fec2

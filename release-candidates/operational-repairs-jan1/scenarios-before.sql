@@ -1,0 +1,1 @@
+SELECT public.t($n$BEFORE the defect: an earlier purchase of another unit blocks the timed release$n$, 'service_role', NULL, $q$SELECT public.release_accepted_offer('00000000-0000-0000-0000-000000003240', NULL, 'expired', NULL)->>'reason'$q$, 'already_paid');

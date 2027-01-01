@@ -314,6 +314,23 @@ describe("EasyPost purchases", () => {
     answer = () => ({ status: 200, body: boughtShipment() });
     await expect(s.bindEasyPostRate(fakeDb(), order(), seller, ep)).rejects.toThrow(/already exists/);
   });
+  it("reports the address counter a quote was priced for, and refuses a counter-carrying quote made for another order", async () => {
+    const s = await server(), seller = { address_zip: "10118", address_country: "US" };
+    answer = () => ({ status: 200, body: shipment() });
+    expect((await s.bindEasyPostRate(fakeDb(), order(), seller, ep)).quotedRevision).toBeNull();
+    answer = () => ({ status: 200, body: shipment({ reference: `order:${ORDER}:r2` }) });
+    expect((await s.bindEasyPostRate(fakeDb(), order(), seller, ep)).quotedRevision).toBe(2);
+    answer = () => ({ status: 200, body: shipment({ reference: "order:33333333-3333-4333-8333-333333333333:r2" }) });
+    await expect(s.bindEasyPostRate(fakeDb(), order(), seller, ep)).rejects.toThrow(/doesn't match/);
+  });
+  it("names the order and the address counter on a new quote, and only the order while the database has no counter", async () => {
+    const s = await server(), addr = { name: "n", street1: "1 A St", city: "c", state: "NY", zip: "10118", country: "US" }, parcel = { weightOz: 4, lengthIn: 6, widthIn: 4, heightIn: 1 };
+    answer = () => ({ status: 200, body: shipment() });
+    calls.length = 0;
+    await s.quoteEasyPostOrder({ orderId: ORDER, addressRevision: 3, from: addr as never, to: addr as never, parcel, signature: false });
+    await s.quoteEasyPostOrder({ orderId: ORDER, addressRevision: null, from: addr as never, to: addr as never, parcel, signature: false });
+    expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/shipments")).map((c) => c.body.shipment.reference)).toEqual([`order:${ORDER}:r3`, `order:${ORDER}`]);
+  });
   it("gives a buyer who paid for a faster service that service only", async () => {
     answer = () => ({ status: 200, body: shipment() });
     const s = await server(), seller = { address_zip: "10118", address_country: "US" }, paid = order({ delivery_choice: { environment: "live", carrier: "USPS", service: "Priority Mail", days: 2 } });

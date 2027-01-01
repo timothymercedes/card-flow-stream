@@ -220,3 +220,42 @@ describe("catalog scan when CJ's daily request allowance is used up", () => {
     expect(cjQuotaPausedUntil({ lastError: QUOTA, lastRunAt: "2027-01-01T00:00:00Z", now })).toBeNull();
   });
 });
+
+describe("catalog scan with the real client's method shape (Jan 1 2027: the scan failed every other minute)", () => {
+  /** Like the real client: its methods need the client itself, so a detached copy throws exactly as it did live. */
+  function clientLike(f: ReturnType<typeof fakeDb>) {
+    const inner = f.db as unknown as { from: (t: string) => unknown; rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown> };
+    return {
+      rest: {},
+      from(this: { rest?: unknown } | undefined, table: string) { if (!this?.rest) throw new TypeError("Cannot read properties of undefined (reading 'rest')"); return inner.from(table); },
+      rpc(this: { rest?: unknown } | undefined, fn: string, args: Record<string, unknown>) { if (!this?.rest) throw new TypeError("Cannot read properties of undefined (reading 'rest')"); return inner.rpc(fn, args); },
+    } as never;
+  }
+  const run = async (f: ReturnType<typeof fakeDb>, db: never, c: ReturnType<typeof fakeCj>) => {
+    Date.now = () => f.clock.now;
+    try { return await runHostedTick(db, { budgetMs: 50_000, cj: c.cj }) as Record<string, unknown>; } finally { Date.now = realNow; }
+  };
+
+  it("asks which products are popular without throwing, finishes the run and gives the lease back", async () => {
+    const f = fakeDb({ noLinks: true }), c = fakeCj({ exhausted: false });
+    const r = await run(f, clientLike(f), c);
+    expect(r).toMatchObject({ ran: true, error: null });
+    expect(f.rpcs.some((x) => x.fn === "bazaar_popular_product_ids")).toBe(true);
+    expect(f.leaseHeld()).toBe(false);
+    // The next minute runs again instead of finding the lease still held.
+    f.clock.now += 60_000;
+    expect(await run(f, clientLike(f), c)).toMatchObject({ ran: true });
+  });
+
+  it("a fault while choosing the next product is recorded and the lease is still returned", async () => {
+    const f = fakeDb({ noLinks: true }), c = fakeCj({ exhausted: false });
+    const db = clientLike(f) as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown> };
+    const rpc = db.rpc;
+    db.rpc = function (this: unknown, fn: string, args: Record<string, unknown>) { if (fn === "bazaar_popular_product_ids") return Promise.resolve({ data: null, error: { code: "XX000", message: "popular list unreadable" } }); return rpc.call(this, fn, args); };
+    const r = await run(f, db as never, c);
+    expect(r).toMatchObject({ ran: true });
+    expect(String(r["error"])).toContain("popular list unreadable");
+    expect(f.leaseHeld()).toBe(false);
+    expect(f.writes()).toEqual([]);
+  });
+});

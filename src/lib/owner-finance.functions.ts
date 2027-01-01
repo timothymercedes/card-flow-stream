@@ -1,3 +1,4 @@
+import { TRUSTED_MARKETPLACE_COMMISSION_RATE } from "./marketplaceCommission";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { auditRange, orderAuditFilter } from "./orderAuditSecurity";
@@ -321,7 +322,8 @@ export const getOrdersAuditFn = createServerFn({ method: "POST" })
       const subtotalCents = Math.max(0, amountCents - shippingCents);
       const commissionCents = Math.round(Number(o.commission_amount || 0) * 100);
       const payoutCents = Math.round(Number(o.seller_payout_amount || 0) * 100);
-      const rate = Number(o.commission_rate || 0.05);
+      // The order's own recorded rate (0 for company retail). Only a missing rate falls back, to the Standard rate.
+      const rate = o.commission_rate != null && Number.isFinite(Number(o.commission_rate)) ? Number(o.commission_rate) : TRUSTED_MARKETPLACE_COMMISSION_RATE;
       const expectedCommission = Math.round(subtotalCents * rate);
       const expectedPayout = subtotalCents - expectedCommission;
       const commissionDrift = commissionCents - expectedCommission;

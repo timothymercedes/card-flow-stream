@@ -4,6 +4,8 @@ import { readCountedPage } from "./managementLists";
 import { labelPurchaseProblem } from "./labelEligibility";
 import { stateCode } from "./tax/taxAddress";
 import { quotedFromSelectedAddress, quoteOlderThanCorrection } from "./shippoRateBinding";
+import { addressMovedSinceQuote, claimRevision, ADDRESS_MOVED_LABEL } from "./addressRevision";
+import { readAddressRevision } from "./addressRevision.server";
 import { resolveReturnAddress, recordShipmentAddresses, recordTradeShipmentAddresses } from "./returnAddresses.server";
 import { carrierKey } from "./teamTestEnvironment";
 import { createServerFn } from "@tanstack/react-start";
@@ -122,6 +124,8 @@ export const getShippoRates = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context;
 
+    // Read before the address itself, so the quote can never name a newer counter than the address it was priced for.
+    const addressRevision = await readAddressRevision(supabaseAdmin, data.orderId);
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .select("id, seller_id, title, amount, shipping_amount, quantity, signature_waived, is_giveaway, payment_status, status, ship_name, ship_address, ship_city, ship_state, ship_zip, ship_country, delivery_choice")
@@ -180,7 +184,7 @@ export const getShippoRates = createServerFn({ method: "POST" })
     let easyPostVerified = false;
     if (plan[0] === "easypost") {
       const q = await quoteEasyPostOrder({
-        orderId: order.id, from: addressFrom as any, to: addressTo as any,
+        orderId: order.id, addressRevision, from: addressFrom as any, to: addressTo as any,
         parcel: { weightOz: data.weightOz, lengthIn: data.lengthIn, widthIn: data.widthIn, heightIn: data.heightIn },
         signature: protection.signature,
       });
@@ -357,6 +361,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
   .inputValidator((data) => BuyInput.parse(data))
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const revisionBeforeRead = await readAddressRevision(supabaseAdmin, data.orderId);
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .select("id, seller_id, buyer_id, title, amount, shipping_amount, tracking_number, insurance_status, insurance_coverage_cents, is_giveaway, payment_status, status, ship_zip, ship_country, signature_waived, delivery_choice")
@@ -378,6 +383,7 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
     const ret = await resolveReturnAddress(supabaseAdmin, order.seller_id, data.returnAddressId);
     const origin = { address_zip: ret.zip, address_country: ret.country, street1: ret.street1 };
     let quotedAt: string | null = null;
+    let quotedRevision: number | null = null;
     let labelAddresses: { from?: unknown; to?: unknown } = {};
     if (ep) {
       const { data: sellerAddr } = await supabaseAdmin.from("profiles").select("address_zip, address_country, allow_signature_waiver").eq("id", order.seller_id).single();
@@ -385,6 +391,9 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       const bound = await bindEasyPostRate(supabaseAdmin, order as any, origin, ep);
       quotedRate = bound.quotedRate;
       quotedAt = bound.quotedAt;
+      quotedRevision = bound.quotedRevision;
+      // The quote was priced for an earlier address: refuse before anything is locked or bought.
+      if (addressMovedSinceQuote(quotedRevision, revisionBeforeRead)) throw new Error(ADDRESS_MOVED_LABEL);
       shipmentExtra = bound.signature ? { signature_confirmation: "STANDARD" } : {};
     }
 
@@ -428,18 +437,24 @@ export const buyShippoLabel = createServerFn({ method: "POST" })
       const { data: corrected } = await supabaseAdmin.from("shipment_events").select("created_at").eq("order_id", order.id).eq("source", "buyer_address_correction").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (quoteOlderThanCorrection(quotedAt, (corrected as { created_at?: string } | null)?.created_at)) throw new Error("The buyer updated the delivery address. Refresh rates and try again.");
     }
-    const { data: purchaseClaim, error: claimError } = await supabaseAdmin
+    // The claim and the address are one step in the database: it succeeds only while the order still carries the
+    // address counter the quote was priced for, so a correction saved at any earlier moment makes it fail.
+    const revisionToClaim = claimRevision(quotedRevision, revisionBeforeRead);
+    let claiming = supabaseAdmin
       .from("orders")
       .update({ label_purchase_started_at: new Date().toISOString() } as any)
       .eq("id", order.id)
       .eq("seller_id", userId)
       .eq("shipping_status", "pending_shipment")
       .is("tracking_number", null)
-      .is("label_purchase_started_at", null)
-      .select("id")
-      .maybeSingle();
+      .is("label_purchase_started_at", null);
+    if (revisionToClaim != null) claiming = claiming.eq("ship_address_revision" as any, revisionToClaim);
+    const { data: purchaseClaim, error: claimError } = await claiming.select("id").maybeSingle();
     if (claimError) throw new Error("The label purchase could not be locked. Do not retry until the order is checked.");
-    if (!purchaseClaim) throw new Error("A label already exists or another purchase is in progress. Do not buy another label.");
+    if (!purchaseClaim) {
+      if (revisionToClaim != null && addressMovedSinceQuote(revisionToClaim, await readAddressRevision(supabaseAdmin, order.id))) throw new Error(ADDRESS_MOVED_LABEL);
+      throw new Error("A label already exists or another purchase is in progress. Do not buy another label.");
+    }
     // The claim now stops any further address correction. One that was saved between the check above and the claim
     // is caught here, before anything is bought, and the claim is given back.
     {

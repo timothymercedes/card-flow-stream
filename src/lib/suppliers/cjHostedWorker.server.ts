@@ -203,8 +203,8 @@ type PopularRpc = (fn: string, args: Record<string, unknown>) => Promise<{ data:
 
 /** Orders/checkouts rank first and views second inside the approved database step; older databases keep the order-only behavior. */
 async function readPopularProductIds(ctx: Ctx): Promise<string[]> {
-  const rpc = ctx.db.rpc as unknown as PopularRpc;
-  const { data, error } = await rpc("bazaar_popular_product_ids", { _supplier_id: ctx.supplierId, _days: POPULAR_WINDOW_DAYS, _limit: POPULAR_DAILY_LIMIT });
+  // Called on the client itself: a detached copy of this method loses the client and throws before asking anything.
+  const { data, error } = await (ctx.db as unknown as { rpc: PopularRpc }).rpc("bazaar_popular_product_ids", { _supplier_id: ctx.supplierId, _days: POPULAR_WINDOW_DAYS, _limit: POPULAR_DAILY_LIMIT });
   if (!error) return (data ?? []).map((r) => r.product_id);
   if (error.code !== "PGRST202" && error.code !== "42883") throw new Error(error.message ?? "Could not read popular products");
   const since = new Date(Date.now() - POPULAR_WINDOW_DAYS * 86_400_000).toISOString();
@@ -296,7 +296,11 @@ export async function runHostedTick(db: Db, opts: { budgetMs: number; cj?: CJDro
   const empty = { draft: false, published: false };
   const qualify = async (until: number) => {
     while (!quota && Date.now() < until) {
-      const id = await nextToQualify(ctx, tried, qualifyTurn(turns++), empty);
+      // A fault while choosing the next product is recorded and ends this round; it must never leave the run
+      // without saving its progress and giving the lease back (that froze the scan for every other minute).
+      let id: string | null;
+      try { id = await nextToQualify(ctx, tried, qualifyTurn(turns++), empty); }
+      catch (e) { if (!hitQuota(e, "qualify: ")) error = error ?? `qualify: ${(e as Error).message.slice(0, 200)}`; break; }
       if (!id) break;
       tried.add(id);
       try { const r = await qualifyOne(ctx, id); if (r === "published") published++; else if (r === "hidden") hidden++; }

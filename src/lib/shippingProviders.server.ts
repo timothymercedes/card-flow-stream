@@ -15,6 +15,8 @@ import { labelPurchaseProblem } from "./labelEligibility";
 import { sellerLabelAccessProblem, labelReprintEligible } from "./shippingStages";
 import { appendShippingLine } from "./shippingLedger.server";
 import { postageLine, postageRefundLine, SHIPPING_LEDGER_SINCE, type LedgerEnvironment } from "./shippingLedger";
+import { orderQuoteReference, quoteReferenceFor, ADDRESS_MOVED_ENVELOPE } from "./addressRevision";
+import { readAddressRevisions } from "./addressRevision.server";
 import { createShipment, getShipment, buyShipment, refundShipment, easyPost, easyPostKey, shipmentCostCents, refundStatus, type EasyPostAddress, type EasyPostShipment } from "./easypost.server";
 import { DEFAULT_PROVIDER_SETTINGS, PROVIDERS, PROVIDER_NAME, easyPostCarrierName, easyPostRateId, easyPostServiceName, letterDecision, usableByMode, tradeReference, normalizeProviderSettings, providerOfTransaction, providerPlan, purchaseOutcome, type ProviderKey, type ProviderSettings, type ShipmentKind } from "./shippingProviders";
 
@@ -92,8 +94,8 @@ export type OrderQuote =
   | { kind: "address"; message: string }
   | { kind: "unavailable"; reason: string };
 /** Real EasyPost rates for one order's package. "unavailable" lets the caller ask the backup; nothing is bought here. */
-export async function quoteEasyPostOrder(input: { orderId: string; from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number }; signature: boolean }): Promise<OrderQuote> {
-  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: `order:${input.orderId}`, signature: input.signature, verifyDelivery: true });
+export async function quoteEasyPostOrder(input: { orderId: string; addressRevision?: number | null; from: EasyPostAddress; to: EasyPostAddress; parcel: { weightOz: number; lengthIn: number; widthIn: number; heightIn: number }; signature: boolean }): Promise<OrderQuote> {
+  const r = await createShipment({ from: input.from, to: input.to, parcel: input.parcel, reference: orderQuoteReference(input.orderId, input.addressRevision), signature: input.signature, verifyDelivery: true });
   if (!r.ok || !r.body) { console.error("[easypost] quote failed", { orderId: input.orderId, status: r.status, error: r.error }); return { kind: "unavailable", reason: r.error ?? "no answer" }; }
   const check = r.body.to_address?.verifications?.delivery;
   const refused = addressRefusal(r.body);
@@ -115,7 +117,9 @@ export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { addr
   const s = await getShipment(ep.shipmentId);
   if (!s.ok || !s.body) throw refresh;
   const sh = s.body;
-  if (sh.reference !== `order:${order.id}`) throw refresh;
+  // The quote names its order and, once the database counts address changes, the address it was priced for.
+  const quotedFor = quoteReferenceFor(sh.reference, order.id);
+  if (!quotedFor.ok) throw refresh;
   const bound = rateBoundToOrder({ rateShipmentId: ep.shipmentId, shipment: { object_id: sh.id, address_from: sh.from_address ?? null, address_to: sh.to_address ?? null }, order, seller });
   if (!bound.ok) throw refresh;
   // Same ZIP is not enough: the quote must come from the return address selected for this label.
@@ -134,7 +138,7 @@ export async function bindEasyPostRate(db: Db, order: LabelOrder, seller: { addr
       throw new Error("That delivery option isn't available for this order. Refresh the options and pick again.");
     }
   }
-  return { quotedAt: (sh as { created_at?: string | null }).created_at ?? null, signature: sh.options?.["delivery_confirmation"] === "SIGNATURE", quotedRate: { object_id: chosen.objectId, amount: chosen.amount, provider: chosen.provider, servicelevel: { name: chosen.service } } };
+  return { quotedRevision: quotedFor.revision, quotedAt: (sh as { created_at?: string | null }).created_at ?? null, signature: sh.options?.["delivery_confirmation"] === "SIGNATURE", quotedRate: { object_id: chosen.objectId, amount: chosen.amount, provider: chosen.provider, servicelevel: { name: chosen.service } } };
 }
 
 export type ProviderTx = { status: "SUCCESS" | "ERROR"; messages?: { text: string }[]; object_id?: string; tracking_number?: string | null; tracking_url_provider?: string | null; label_url?: string | null; rate?: { object_id: string; amount: string; provider: string; servicelevel: { name: string } } };
@@ -331,6 +335,8 @@ export async function quoteEnvelopePostage(db: Db, userId: string, input: Envelo
  * mail scan never counts as delivery.
  */
 export async function buyEnvelopePostage(db: Db, userId: string, input: EnvelopeInput): Promise<EnvelopeResult> {
+  // Read before the orders themselves: a correction saved at any moment after this makes the claim below fail.
+  const revisions = await readAddressRevisions(db, [input.orderId, ...(input.withOrderIds ?? [])]);
   const prep = await prepareEnvelope(db, userId, input);
   if (!prep.ok) return prep;
   const { order, all, decision, declaredStiff, ret } = prep;
@@ -341,10 +347,18 @@ export async function buyEnvelopePostage(db: Db, userId: string, input: Envelope
   const claimed: string[] = [];
   const release = async () => { if (claimed.length) await db.from("orders").update({ label_purchase_started_at: null }).in("id", claimed).is("tracking_number", null); };
   for (const id of ids) {
-    const claim = await db.from("orders").update({ label_purchase_started_at: new Date().toISOString() }).eq("id", id).eq("seller_id", userId)
-      .eq("shipping_status", "pending_shipment").is("tracking_number", null).is("label_purchase_started_at", null).is("envelope_mailed_at", null).select("id").maybeSingle();
+    const revision = revisions?.get(id) ?? null;
+    let claiming = db.from("orders").update({ label_purchase_started_at: new Date().toISOString() }).eq("id", id).eq("seller_id", userId)
+      .eq("shipping_status", "pending_shipment").is("tracking_number", null).is("label_purchase_started_at", null).is("envelope_mailed_at", null);
+    if (revision != null) claiming = claiming.eq("ship_address_revision", revision);
+    const claim = await claiming.select("id").maybeSingle();
     if (claim.error) { await release(); return { ok: false, error: "The postage purchase could not be locked. Do not retry until the order is checked." }; }
-    if (!claim.data) { await release(); return { ok: false, error: "Postage already exists or another purchase is in progress. Do not buy again." }; }
+    if (!claim.data) {
+      await release();
+      const now = revision == null ? null : (await readAddressRevisions(db, [id]))?.get(id) ?? null;
+      if (revision != null && now != null && now !== revision) return { ok: false, error: ADDRESS_MOVED_ENVELOPE };
+      return { ok: false, error: "Postage already exists or another purchase is in progress. Do not buy again." };
+    }
     claimed.push(id);
   }
   // The claims now stop any further address correction. One saved between reading the orders and claiming them is

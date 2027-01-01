@@ -1,0 +1,55 @@
+== Operational repairs, Jan 1 2027 (database level)
+PASS   1  rehearsed copy is identical to the live step: public.release_accepted_offer(uuid,uuid,text,text)
+PASS   2  rehearsed copy is identical to the live step: public.is_seller_verified(uuid)
+PASS   3  rehearsed copy is identical to the live step: public.assert_seller_verified_for_payout()
+PASS   4  BEFORE the defect: an earlier purchase of another unit blocks the timed release -> already_paid
+PASS   5  applying the change rewrote no existing order (fingerprint of the fixture orders)
+PASS   6  applying the change left the live withdrawal eligibility step untouched
+PASS   7  A.1 the timed release now ends the accepted offer although the buyer bought another unit earlier -> true
+PASS   8  A.2 the earlier paid purchase is untouched -> paid|100
+PASS   9  A.3 the unpaid order of the expired offer is removed, and only that one -> 1
+PASS  10  A.4 the listing is back on sale and the offer reads expired -> true|expired
+PASS  11  A.5 an offer that WAS paid (order made since the offer) is still never released -> already_paid
+PASS  12  A.6 a payment that has started still stops the release -> payment_started
+PASS  13  A.7 the release goes through once the caller names that same payment -> 1
+PASS  14  A.8 another member cannot cancel the buyer's accepted offer -> ERROR: Only the buyer can cancel this offer
+PASS  15  A.9 the buyer cancels an accepted offer although they own an earlier purchase -> true
+PASS  16  A.10 after all of this the earlier purchase is still the buyer's one paid order -> 00000000-0000-0000-0000-000000007101:paid
+PASS  17  A.11 the timed release is still refused before the three hours have passed -> not_due
+PASS  18  C.1 a seller with no recorded tier gets the Standard rate, not 5% -> 0.08000000000000000000
+PASS  19  C.2 a Gold seller's new order carries the seller's recorded 5% -> 0.05000000000000000000
+PASS  20  C.3 a lower personal agreement in force is used -> 0.04000000000000000000
+PASS  21  C.4 a revoked agreement is ignored -> 0.05000000000000000000
+PASS  22  C.5 an agreement above the seller's own rate never raises it -> 0.05000000000000000000
+PASS  23  C.6 a rate supplied with the order and no charged fee is replaced by the recorded one -> 0.05000000000000000000
+PASS  24  C.7 a fee already charged is left exactly as written -> 0.03
+PASS  25  C.8 editing an order later never restamps its rate -> 0.05000000000000000000
+PASS  26  C.9 a fault inside the stamp never stops an order: it is created at the Standard default -> 0.08
+PASS  27  C.10 members cannot call the stamp or the counter step -> false
+PASS  28  D.1 an existing order starts at zero -> 0
+PASS  29  D.2 the owner's exact correction (state written out -> NY, ZIP+4, apartment in the street) moves the counter to 1 -> 1
+PASS  30  D.3 a change that is not the address leaves it alone -> 1
+PASS  31  D.4 writing the same address again does not count as a change -> 1
+PASS  32  D.5 nobody can set the counter by hand -> 1
+PASS  33  D.6 a postage claim made for the address as it was before the correction is refused -> no row
+PASS  34  D.7 a claim for the current address succeeds -> 1
+PASS  35  D.8 once claimed, the buyer's correction can no longer be saved -> no row
+PASS  36  D.9 a second claim is refused -> no row
+PASS  37  D.10 giving the claim back (carrier refused) does not move the counter -> 1
+PASS  38  RACE 1 correction in flight, claim waits then is refused (claimed rows: 0)
+PASS  39  RACE 1 the corrected address stands and no postage lock is left behind
+PASS  40  RACE 2 claim in flight, correction waits then is refused (saved rows: 0)
+PASS  41  RACE 2 the label is bought for the address the claim saw
+PASS  42  I.1 the test-only withdrawal step refuses a database that holds a real enabled payout account
+PASS  43  I.2 with the live rule a test payout account does not count (the refusal the sealed run recorded) -> false
+PASS  44  I.2b and a withdrawal request is refused for identity, exactly as on the app -> ERROR: Stripe identity verification required before requesting payouts
+PASS  45  I.3 on a test copy a fully enabled TEST payout account may request a withdrawal -> true
+PASS  46  I.4 an unfinished test payout account still may not -> false
+PASS  47  I.5 the withdrawal request passes the identity step; every other rule still judges it -> identity step passed: requested
+PASS  48  I.5b that answer is not the identity refusal
+PASS  49  I.6 the moment a real enabled payout account exists, test accounts stop counting again -> false|true
+PASS  50  UNDO the release step is identical to the live one again
+PASS  51  UNDO removed no order
+PASS  52  UNDO the stamp and the counter triggers are gone, the default is 0.05 again, stamped rates stay
+PASS  53  the change applies cleanly again after an undo
+ALL 53 CHECKS PASSED
