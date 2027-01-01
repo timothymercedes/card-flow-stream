@@ -11297,6 +11297,7 @@ export type Database = {
           seller_processing_fee_cents: number | null
           seller_stripe_account_id: string | null
           ship_address: string
+          ship_address_revision: number
           ship_address_validated_at: string | null
           ship_city: string
           ship_country: string
@@ -11421,6 +11422,7 @@ export type Database = {
           seller_processing_fee_cents?: number | null
           seller_stripe_account_id?: string | null
           ship_address: string
+          ship_address_revision?: number
           ship_address_validated_at?: string | null
           ship_city: string
           ship_country?: string
@@ -11536,6 +11538,7 @@ export type Database = {
           seller_processing_fee_cents?: number | null
           seller_stripe_account_id?: string | null
           ship_address?: string
+          ship_address_revision?: number
           ship_address_validated_at?: string | null
           ship_city?: string
           ship_country?: string
