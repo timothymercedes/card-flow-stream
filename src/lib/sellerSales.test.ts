@@ -12,7 +12,7 @@ describe("Seller Hub offers and sales", () => {
     const o = { id: "a", listing_id: "l1", buyer_id: buyer, amount: 60, created_at: minsAgo(5) };
     expect(offerTab({ ...o, status: "pending", expires_at: new Date(now + 1000).toISOString() }, now)).toBe("incoming");
     expect(offerTab({ ...o, status: "pending", expires_at: minsAgo(1) }, now)).toBe("expired");
-    expect(offerTab({ ...o, status: "accepted" }, now)).toBe("accepted");
+    expect(offerTab({ ...o, status: "accepted" }, now)).toBe("awaiting_payment");
     expect(offerTab({ ...o, status: "rejected" }, now)).toBe("declined");
     expect(offerTab({ ...o, status: "expired" }, now)).toBe("expired");
     expect(offerTab({ ...o, status: "cancelled" }, now)).toBe("cancelled");
@@ -69,12 +69,13 @@ describe("Seller Hub offers and sales", () => {
     const rows = buildSalesRows({ sellerId: seller, nowMs: now, buyerNames: { [buyer]: "timmy" }, lastReminders: {},
       offers: [{ id: "of1", listing_id: "l1", buyer_id: buyer, amount: 60, status: "accepted", created_at: minsAgo(40) }, { id: "of2", listing_id: "l1", buyer_id: buyer, amount: 50, status: "rejected", created_at: minsAgo(50) }],
       orders: [order], listings: [listing] });
-    const accepted = rows.find((r) => r.key === "offer:of1")!;
-    expect(accepted).toMatchObject({ tab: "accepted", listedCents: 10_000, offeredCents: 6_000, acceptedCents: 6_000, paymentStatus: "awaiting_payment", buyerName: "timmy" });
+    // One entry per sale: the unpaid order is the entry, so the accepted offer is not listed a second time.
+    expect(rows.find((r) => r.key === "offer:of1")).toBeUndefined();
     const waiting = rows.find((r) => r.key === "order:of1")!;
-    expect(waiting).toMatchObject({ tab: "awaiting_payment", acceptedCents: 6_000, canCancel: true });
+    expect(waiting).toMatchObject({ tab: "awaiting_payment", listedCents: 10_000, offeredCents: 6_000, acceptedCents: 6_000, paymentStatus: "awaiting_payment", buyerName: "timmy", canCancel: true });
     expect(waiting.payBy).toBe(new Date(Date.parse(listing.closed_at) + 180 * 60_000).toISOString());
-    expect(tabCounts(rows)).toMatchObject({ accepted: 1, awaiting_payment: 1, declined: 1, completed: 0, repost: 0 });
+    expect(tabCounts(rows)).toMatchObject({ awaiting_payment: 1, declined: 1, completed: 0, repost: 0 });
+    expect(tabCounts(rows)).not.toHaveProperty("accepted");
   });
 });
 

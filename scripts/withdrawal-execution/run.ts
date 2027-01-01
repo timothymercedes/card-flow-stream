@@ -88,7 +88,13 @@ async function seller(tag: string, dollars = 100, acctId?: string): Promise<Sell
   return { ...u, acct, orders: [o.id] };
 }
 const rpc = async (fn: string, args: Record<string, unknown>) => sb.rpc(fn as never, args as never);
-async function request(s: Seller, cents: number) { const r = await rpc("seller_request_withdrawal", { _seller: s.id, _amount_cents: cents, _key: crypto.randomUUID() }); if (r.error) throw new Error(r.error.message); return (r.data as { id: string }).id; }
+// As the app does: what the seller confirmed (masked destination, same account) is recorded before the request exists;
+// the sender refuses to pay a withdrawal without it.
+async function request(s: Seller, cents: number) {
+  const key = crypto.randomUUID();
+  must(await sb.from("audit_logs" as never).insert({ actor_id: s.id, action: "withdrawal.destination_confirmed", target_type: "payout_request", meta: { request_key: key, account: s.acct, kind: "bank", last4: "6789", amount_cents: cents, environment: "test" } } as never));
+  const r = await rpc("seller_request_withdrawal", { _seller: s.id, _amount_cents: cents, _key: key }); if (r.error) throw new Error(r.error.message); return (r.data as { id: string }).id;
+}
 const reqRow = async (id: string) => must(await sb.from("payout_requests").select("status,stripe_transfer_id,failure_reason,reversed_at" as never).eq("id", id).single()) as unknown as { status: string; stripe_transfer_id: string | null; failure_reason: string | null; reversed_at: string | null };
 const exRow = async (id: string) => (await sb.from("payout_executions" as never).select("*").eq("payout_request_id", id).maybeSingle()).data as unknown as { state: string; provider_payout_id: string | null; attempts: number; last_error: string | null; idempotency_key: string } | null;
 const events = async (id: string) => ((await sb.from("payout_execution_events" as never).select("event,alert,details").eq("payout_request_id", id).order("id")).data ?? []) as unknown as Array<{ event: string; alert: boolean; details: Record<string, unknown> }>;

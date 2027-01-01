@@ -19,16 +19,16 @@ import { sellerCounterOffer } from "@/lib/listingCounter.functions";
 import { SellerOffersInbox } from "@/components/SellerOffersInbox";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { SALES_TABS, tabCounts, type SalesRow, type SalesTab } from "@/lib/sellerSales";
-import { getSellerSales, sellerAcceptOffer, sellerCancelUnpaidSale, sellerDeclineOffer, sellerRemindBuyer, sellerRepostItem } from "@/lib/sellerSales.functions";
+import { getSellerSales, sellerAcceptOffer, sellerCancelUnpaidSale, sellerDeclineOffer, sellerRemindBuyer, sellerRepostItem, sellerRepostRefundedUnit } from "@/lib/sellerSales.functions";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 
 const money = (c: number | null) => (c == null ? "—" : `$${(c / 100).toFixed(2)}`);
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
-const PAYMENT: Record<string, string> = { awaiting_payment: "Awaiting payment", paid: "Paid", cancelled: "Cancelled", failed: "Payment failed", processing: "Processing", refunded: "Refunded" };
+const PAYMENT: Record<string, string> = { awaiting_payment: "Awaiting payment", paid: "Paid", cancelled: "Cancelled", failed: "Payment failed", processing: "Processing", refunded: "Refunded", partial_refund: "Partly refunded" };
 const EMPTY: Record<SalesTab, string> = {
-  incoming: "No offers are waiting for your answer.", accepted: "No accepted offers yet.", awaiting_payment: "No sales are waiting for payment.",
+  incoming: "No offers are waiting for your answer.", awaiting_payment: "No sales are waiting for payment.",
   completed: "No completed sales in this period.", declined: "No declined offers.", cancelled: "No cancelled orders.", expired: "No expired offers.",
-  repost: "No items are waiting to be reposted. An item appears here after you cancel its unpaid sale.",
+  repost: "No items are waiting to be reposted. An item appears here after you cancel its unpaid sale, or after a paid order is cancelled and refunded before shipping.",
 };
 
 /** Seller Hub: every offer and sale in one place, with the actions a seller may take. Notifications are a copy of this, not the source. */
@@ -36,7 +36,7 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
   useTxLanguage();
   const load = useServerFn(getSellerSales);
   const accept = useServerFn(sellerAcceptOffer), decline = useServerFn(sellerDeclineOffer), remind = useServerFn(sellerRemindBuyer);
-  const cancel = useServerFn(sellerCancelUnpaidSale), repost = useServerFn(sellerRepostItem), counter = useServerFn(sellerCounterOffer);
+  const cancel = useServerFn(sellerCancelUnpaidSale), repost = useServerFn(sellerRepostItem), repostRefunded = useServerFn(sellerRepostRefundedUnit), counter = useServerFn(sellerCounterOffer);
   const [counterFor, setCounterFor] = useState<SalesRow | null>(null);
   const [counterText, setCounterText] = useState("");
   const [counterHours, setCounterHours] = useState<OfferLength>(24);
@@ -135,13 +135,13 @@ export function SellerOffersSales({ sellerId, focusOfferId }: { sellerId: string
                       <button type="button" disabled={!r.canCancel || busy === r.key} onClick={() => setConfirm(r)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-destructive px-3 text-xs font-bold text-destructive-foreground disabled:opacity-50">{tx("Review and cancel unpaid sale")}</button>
                     </>}
                     {r.tab === "repost" && r.listingId && (
-                      <button type="button" disabled={!r.canRepost || busy === r.key} onClick={() => run(r.key, () => repost({ data: { listingId: r.listingId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />{tx("Repost item")}</button>
+                      <button type="button" disabled={!r.canRepost || busy === r.key} onClick={() => run(r.key, () => r.orderId ? repostRefunded({ data: { orderId: r.orderId } }) : repost({ data: { listingId: r.listingId! } }))} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />{tx("Repost item")}</button>
                     )}
                   </div>
                 )}
-                {r.cancelNote && <p className="mt-2 text-[11px] text-muted-foreground">{r.cancelNote}</p>}
+                {r.cancelNote && <p className="mt-2 text-[11px] text-muted-foreground">{tx(r.cancelNote)}</p>}
                 {r.offerId && <OfferHistory offerId={r.offerId} viewer="seller" defaultOpen={r.tab === "incoming"} />}
-                {r.tab === "repost" && <p className="mt-2 text-[11px] text-muted-foreground">{tx("Not on sale. Reposting puts back the same listing with its original price, photos, description, condition, shipping and selling options.")}</p>}
+                {r.tab === "repost" && <p className="mt-2 text-[11px] text-muted-foreground">{r.orderId ? tx("Cancelled and refunded before shipping, so this unit is still with you. It is not on sale. Reposting adds it back to the same listing's stock; nothing goes back on sale until you choose.") : tx("Not on sale. Reposting puts back the same listing with its original price, photos, description, condition, shipping and selling options.")}</p>}
               </li>
             ))}</PagedRecords>
           </ul>

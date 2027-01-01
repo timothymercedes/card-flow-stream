@@ -1,13 +1,34 @@
 // Server-only: Seller Hub "Offers & Sales". Every action re-reads the real records and re-checks that the
 // caller is the seller; the browser only names the record. Cancelling and reposting are separate steps.
-import { buildSalesRows, canCancelUnpaid, canRemind, canRepost, isOfferOrder, type ListingLike, type OfferLike, type OrderLike, type RepostNote, type SalesRow } from "./sellerSales";
+import { buildSalesRows, canCancelUnpaid, canRemind, canRepost, isOfferOrder, REFUND_REPOST, refundReposted, refundRepostPlan, refundedUnitProblem, type ListingLike, type OfferLike, type OrderLike, type RepostNote, type SalesRow } from "./sellerSales";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 type Result = { ok: true; message: string } | { ok: false; message: string };
 
 const ORDER_COLS = "id,seller_id,buyer_id,listing_id,stream_id,amount,shipping_amount,status,payment_status,created_at,paid_at,title,item_image_url,idempotency_key,stripe_payment_intent_id";
-const LISTING_COLS = "id,seller_id,title,image_url,price,buy_now_price,quantity,closed_at,closed_by,closed_winner_id,expires_at,product_details";
+// What decides whether a refunded unit is still with the seller. Every column is one the seller may already read.
+const SHIPMENT_COLS = "quantity,refunded_at,refunded_amount,company_retail,tracking_number,label_url,label_transaction_id,label_purchased_at,envelope_mailed_at,shipped_at,first_scan_at,dropoff_scanned_at,carrier_delivered_at,delivered_at,shipping_status,prep_status";
+const LISTING_COLS = "id,seller_id,title,image_url,price,buy_now_price,quantity,sold_count,is_auction,vault_card_id,closed_at,closed_by,closed_winner_id,expires_at,product_details";
+/** Shipping-history marks that mean postage or a label exists (or its file was opened) for the order. */
+const POSTAGE_SOURCES = ["easypost_label_purchase", "easypost_envelope_attempt", "easypost_envelope_postage", "label_file_opened"];
+const refundCandidate = (o: OrderLike) => o.status === "cancelled" && o.payment_status === "refunded" && !!o.paid_at && !!o.listing_id;
+
+/** Orders among `ids` that have a dispute or postage on record. `read` is false when either could not be read. */
+async function refundBlocks(db: Db, ids: string[]): Promise<{ read: boolean; disputed: Set<string>; postage: Set<string> }> {
+  const disputed = new Set<string>(), postage = new Set<string>();
+  if (!ids.length) return { read: true, disputed, postage };
+  try {
+    const [d, p] = await Promise.all([
+      db.from("disputes").select("order_id").in("order_id", ids),
+      db.from("shipment_events").select("order_id").in("order_id", ids).in("source", POSTAGE_SOURCES),
+    ]);
+    if (d.error || p.error) return { read: false, disputed, postage };
+    for (const r of (d.data ?? []) as Array<{ order_id: string | null }>) if (r.order_id) disputed.add(r.order_id);
+    for (const r of (p.data ?? []) as Array<{ order_id: string | null }>) if (r.order_id) postage.add(r.order_id);
+    return { read: true, disputed, postage };
+  } catch { return { read: false, disputed, postage }; }
+}
 const reminderBody = (title: string | null | undefined) => `Reminder: “${(title || "your item").slice(0, 80)}” is waiting for payment in your cart.`;
 const REMINDER_TYPE = "payment_pending";
 
@@ -29,7 +50,7 @@ export async function loadSellerSales(db: Db, admin: Db, sellerId: string, nowMs
   const since = new Date(nowMs - 120 * 86_400_000).toISOString();
   const [offers, orders, waiting] = await Promise.all([
     db.from("offers").select("*").eq("seller_id", sellerId).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
-    db.from("orders").select(ORDER_COLS).eq("seller_id", sellerId).not("listing_id", "is", null).is("stream_id", null).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
+    db.from("orders").select(`${ORDER_COLS},${SHIPMENT_COLS}`).eq("seller_id", sellerId).not("listing_id", "is", null).is("stream_id", null).gte("created_at", since).order("created_at", { ascending: false }).limit(300),
     db.from("listings").select(LISTING_COLS).eq("seller_id", sellerId).eq("product_details->repost->>eligible", "true").limit(200),
   ]);
   if (offers.error || orders.error) return { rows: [], failed: true };
@@ -47,7 +68,8 @@ export async function loadSellerSales(db: Db, admin: Db, sellerId: string, nowMs
   }
   const unpaid = orderRows.filter((o) => o.payment_status === "awaiting_payment");
   const reminders = await lastReminders(admin, unpaid).catch(() => ({}));
-  return { rows: buildSalesRows({ sellerId, offers: offerRows, orders: orderRows, listings: [...listings.values()], buyerNames: names, lastReminders: reminders, nowMs }), failed: false };
+  const blocks = await refundBlocks(db, orderRows.filter(refundCandidate).map((o) => o.id));
+  return { rows: buildSalesRows({ sellerId, offers: offerRows, orders: orderRows, listings: [...listings.values()], buyerNames: names, lastReminders: reminders, nowMs, disputedOrderIds: blocks.disputed, postageOrderIds: blocks.postage, refundChecksRead: blocks.read }), failed: false };
 }
 
 export async function acceptOfferAsSeller(db: Db, offerId: string): Promise<Result> {
@@ -152,4 +174,42 @@ export async function repostItem(admin: Db, sellerId: string, listingId: string,
   const { data, error } = await admin.from("listings").update({ expires_at: check.expiresAt, product_details: pd }).eq("id", listingId).eq("seller_id", sellerId).is("closed_at", null).select("id");
   if (error || !data?.length) return { ok: false, message: "The item could not be reposted. Nothing was changed." };
   return { ok: true, message: "Item reposted with its original price, photos, description and selling options." };
+}
+
+/**
+ * The seller's choice to put a refunded, never-shipped unit back into its listing's stock. Everything is re-read with
+ * the trusted client: the order must be the seller's, cancelled and fully refunded, with no label, postage, shipment or
+ * dispute. The listing is changed in one conditional update that repeats the values it read, records the order so the
+ * same refund is never credited twice, and never lowers the sold count below the sales that still stand.
+ * No money, refund record or ledger entry is read for writing or changed here.
+ */
+export async function repostRefundedUnit(admin: Db, sellerId: string, orderId: string, nowMs = Date.now()): Promise<Result> {
+  const { data: order, error } = await admin.from("orders").select(`${ORDER_COLS},${SHIPMENT_COLS},label_purchase_started_at`).eq("id", orderId).maybeSingle();
+  if (error) return { ok: false, message: REFUND_REPOST.unread };
+  if (!order || order.seller_id !== sellerId) return { ok: false, message: REFUND_REPOST.notYours };
+  if (!order.listing_id) return { ok: false, message: REFUND_REPOST.otherKind };
+  const [listed, blocks, others] = await Promise.all([
+    admin.from("listings").select(LISTING_COLS).eq("id", order.listing_id).maybeSingle(),
+    refundBlocks(admin, [order.id]),
+    admin.from("orders").select("id,quantity").eq("listing_id", order.listing_id).not("paid_at", "is", null).neq("id", order.id).limit(1000),
+  ]);
+  const listing = listed.data as (ListingLike & { seller_id?: string | null }) | null;
+  if (listed.error || others.error || !blocks.read || !listing) return { ok: false, message: REFUND_REPOST.unread };
+  const problem = refundedUnitProblem(order, listing, sellerId, { disputed: blocks.disputed.has(order.id), postage: blocks.postage.has(order.id) });
+  if (problem) return { ok: false, message: problem };
+  // Every other sale that was ever paid still counts as sold, except units the seller already chose to repost.
+  const credited = new Set(refundReposted(listing));
+  const standing = ((others.data ?? []) as Array<{ id: string; quantity: number | null }>).filter((o) => !credited.has(o.id)).reduce((n, o) => n + Math.max(1, Number(o.quantity ?? 1) || 1), 0);
+  const plan = refundRepostPlan(listing, order, standing, nowMs);
+  if (!plan.ok) return plan;
+  let q = admin.from("listings").update({
+    sold_count: plan.soldCount, product_details: plan.productDetails,
+    ...(plan.reopen ? { closed_at: null, closed_by: null, closed_winner_id: null } : {}),
+    ...(plan.expiresAt ? { expires_at: plan.expiresAt } : {}),
+  }).eq("id", listing.id).eq("seller_id", sellerId).eq("sold_count", Number(listing.sold_count ?? 0));
+  q = listing.closed_at ? q.eq("closed_at", listing.closed_at).eq("closed_by", "buy_now") : q.is("closed_at", null);
+  const saved = await q.select("id");
+  if (saved.error) { console.error("[refund-repost] listing not changed", listing.id, saved.error.code); return { ok: false, message: REFUND_REPOST.changed }; }
+  if (!saved.data?.length) return { ok: false, message: REFUND_REPOST.changed };
+  return { ok: true, message: REFUND_REPOST.done };
 }

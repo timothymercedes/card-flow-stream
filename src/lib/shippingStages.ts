@@ -19,7 +19,18 @@ export type ShippingStageFacts = {
   dropoff_scanned_at?: string | null; first_scan_at?: string | null; shipped_at?: string | null; envelope_mailed_at?: string | null;
   prep_status?: string | null; carrier_delivered_at?: string | null;
   shipment_verified_at?: string | null; packed_at?: string | null; label_printed_at?: string | null;
+  parcel_weight_oz?: number | string | null; parcel_dims?: unknown;
 };
+
+/**
+ * The package was prepared on record: a label was bought through this site, and the weight and size the seller entered
+ * for that label are saved on the order. A tracking number typed by hand, a scan or a delivery proves none of this.
+ */
+export function packageDetailsConfirmed(o: ShippingStageFacts): boolean {
+  if (!(o.label_transaction_id || o.label_purchased_at)) return false;
+  const d = (o.parcel_dims && typeof o.parcel_dims === "object" ? o.parcel_dims : null) as { lengthIn?: unknown; widthIn?: unknown; heightIn?: unknown } | null;
+  return Number(o.parcel_weight_oz) > 0 && !!d && [d.lengthIn, d.widthIn, d.heightIn].every((v) => Number(v) > 0);
+}
 
 const ACCEPTED = new Set(["shipped", "in_transit", "delivered"]);
 
@@ -57,6 +68,7 @@ export function sellerShippingActions(o: ShippingStageFacts, ui: { pickup?: bool
  * so the caller passes it; without it an envelope with printed postage would still read "Generate Shipping Label".
  * labelOpened: the seller opened or saved the label file through this site (kept in the order's shipping history).
  * That record is the only thing that ticks "Print & Attach Label"; a scan or a delivery never ticks it for them.
+ * "Prepare Package" is ticked by the packed mark, or by a label bought here for package details saved on the order.
  */
 export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: boolean; postagePrinted?: boolean; labelOpened?: boolean } = {}): ShippingStage[] {
   if (o.payment_status !== "paid" || o.status === "cancelled" || o.status === "canceled" || o.status === "refunded") return [];
@@ -64,7 +76,7 @@ export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: bo
   const accepted = !!(o.first_scan_at || o.envelope_mailed_at);
   const scanned = !!o.dropoff_scanned_at;
   const label = hasShippingLabel(o) || !!ui.postagePrinted;
-  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing, label, print: label && (!!o.label_printed_at || !!ui.labelOpened), scan: scanned, dropoff: accepted };
+  const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing || packageDetailsConfirmed(o), label, print: label && (!!o.label_printed_at || !!ui.labelOpened), scan: scanned, dropoff: accepted };
   const lastDone = SHIPPING_STAGES.reduce((at, s, i) => (done[s.key] ? i : at), 0);
   let seenCurrent = false;
   return SHIPPING_STAGES.map((s, i) => {

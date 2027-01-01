@@ -47,6 +47,14 @@ export function NotifyPrompt() {
     };
   }, [user]);
 
+  // Keyboard: Escape closes the prompt, the same as its Close button.
+  useEffect(() => {
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (mode === "enable") localStorage.setItem(DISMISS_KEY, "1"); setMode(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode]);
+
   if (!mode || !user) return null;
 
   async function enable() {
@@ -77,7 +85,7 @@ export function NotifyPrompt() {
   if (mode === "status") {
     const granted = status === "granted";
     return (
-      <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] lg:bottom-auto lg:top-[calc(var(--app-header-h,8.5rem)_+_0.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
+      <div role="region" aria-label="Notifications" data-testid="notify-prompt" className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] lg:bottom-auto lg:top-[calc(var(--app-header-h,8.5rem)_+_0.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
         <div className="flex items-start gap-3">
           <div
             className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${
@@ -98,12 +106,7 @@ export function NotifyPrompt() {
                   : "Re-enable them anytime from Settings → Notifications."}
             </p>
           </div>
-          <button
-            onClick={dismiss}
-            className="flex-shrink-0 rounded-full p-1 text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <CloseButton onClick={dismiss} />
         </div>
       </div>
     );
@@ -111,7 +114,7 @@ export function NotifyPrompt() {
 
   // ── Permission prompt (web + native iOS/Android) ──
   return (
-    <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] lg:bottom-auto lg:top-[calc(var(--app-header-h,8.5rem)_+_0.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
+    <div role="region" aria-label="Notifications" data-testid="notify-prompt" className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] lg:bottom-auto lg:top-[calc(var(--app-header-h,8.5rem)_+_0.5rem)] left-1/2 z-40 w-[92%] max-w-md -translate-x-1/2 rounded-2xl border border-border bg-card p-3 shadow-lg">
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
           <Bell className="h-4 w-4" />
@@ -125,24 +128,34 @@ export function NotifyPrompt() {
           </p>
           <div className="mt-2 flex gap-2">
             <button
+              type="button"
               onClick={enable}
               disabled={busy}
-              className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground disabled:opacity-60"
+              className="min-h-11 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-60"
             >
               {busy ? "Enabling…" : "Turn on"}
             </button>
-            <button onClick={dismiss} className="rounded-full bg-muted px-3 py-1 text-[11px] font-semibold">
+            <button type="button" onClick={dismiss} className="min-h-11 rounded-full bg-muted px-4 text-xs font-semibold">
               Not now
             </button>
           </div>
         </div>
-        <button
-          onClick={dismiss}
-          className="flex-shrink-0 rounded-full p-1 text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        <CloseButton onClick={dismiss} />
       </div>
     </div>
+  );
+}
+
+/** 44px target with a spoken name; the icon alone says nothing to a screen reader. */
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Close notification prompt"
+      className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <X className="h-4 w-4" aria-hidden="true" />
+    </button>
   );
 }

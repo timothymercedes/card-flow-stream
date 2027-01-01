@@ -22,7 +22,8 @@ export function SiteLink({ link, preview, className }: { link: Pick<FooterLink, 
 export function SiteFooter({ content, preview }: { content?: SiteContent; preview?: boolean }) {
   const published = useSiteContent(), c = content ?? published;
   const columns = c.footer.columns.filter((col) => col.show && col.links.some((l) => l.show));
-  const linkCls = "inline-block py-1 text-sm text-foreground/80 underline-offset-4 hover:text-gold hover:underline focus-visible:text-gold";
+  // 44px touch targets on every footer link.
+  const linkCls = "inline-flex min-h-11 items-center text-sm text-foreground/80 underline-offset-4 hover:text-gold hover:underline focus-visible:text-gold";
   return (
     <footer data-testid="site-footer" className="@container border-t border-gold/25 bg-card/40 text-foreground">
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 @3xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @3xl:px-6 @3xl:py-10">

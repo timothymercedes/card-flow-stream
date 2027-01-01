@@ -53,3 +53,8 @@ export function lockWait(until: string, now = Date.now()): string {
 }
 export type StaffCodeOverviewRow = { user_id: string; staff_role: string | null; has_code: boolean; was_reset: boolean; locked_until: string | null; set_at: string | null; username?: string | null };
 export type StaffCodeResetRequest = { id: number; user_id: string; staff_role: string | null; status: "pending" | "approved" | "declined"; requested_at: string; decided_at: string | null; username?: string | null };
+
+/** The server's sentence when a staff page is opened before the personal code was entered. */
+export const STAFF_CODE_SENTENCE = "Enter your staff authorization code to continue.";
+/** True when a failed read was the server asking for the staff code, not a loading fault. */
+export const staffCodeRequested = (message: string | null | undefined): boolean => !!message && message.toLowerCase().includes("staff authorization code");

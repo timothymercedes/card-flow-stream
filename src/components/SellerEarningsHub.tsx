@@ -2,6 +2,7 @@ import { STANDARD_RATE_BPS } from "@/lib/sellerTiers";
 import { PagedRecords } from '@/components/admin/ManagementKit';
 import { useOwnerSellerInspection } from "@/lib/ownerSellerPreview";
 import { tx, useTxLanguage, memberErrorText } from "@/lib/phase2Text";
+import { deductionText } from "@/lib/sellerOrderMoney";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { withdrawalFailureText, withdrawalLabel } from "@/lib/withdrawalExecution";
 import { canRequestWithdrawal } from "@/lib/withdrawalPolicy";
@@ -79,6 +80,8 @@ type Hold = { id: string; balance_owed_cents: number };
 type ProfileRow = { id: string; username: string | null; full_name?: string | null };
 
 const fmt = (n: number) => `$${n.toFixed(2)}`;
+/** A deduction line: a zero amount reads "$0.00", never "−$0.00". */
+const minus = (n: number) => deductionText(n);
 
 // ---------- Lifecycle status ----------
 type Lifecycle =
@@ -516,9 +519,9 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
           {/* Summary breakdown */}
           <div className="space-y-1.5">
             <Row label={tx("Gross sales")} value={fmt(totals.gross)} />
-            <Row label={tx("Refunded item value")} value={`−${fmt(totals.refund)}`} negative />
-            <Row label={tx("Platform fee")} value={`−${fmt(totals.platformFee)}`} negative />
-            <Row label={tx("Payment processing")} value={`−${fmt(totals.processingFee)}`} negative />
+            <Row label={tx("Refunded item value")} value={minus(totals.refund)} negative />
+            <Row label={tx("Platform fee")} value={minus(totals.platformFee)} negative />
+            <Row label={tx("Payment processing")} value={minus(totals.processingFee)} negative />
             {Math.abs(totals.unexplained) >= 0.01 && <Row label={tx("Other recorded adjustments")} value={`${totals.unexplained > 0 ? "−" : "+"}${fmt(Math.abs(totals.unexplained))}`} negative={totals.unexplained > 0} />}
             <Row label={tx("Net earnings")} value={fmt(totals.net)} primary />
             <p className="px-1 text-[11px] text-muted-foreground" data-testid="earnings-summary-note">
@@ -564,13 +567,13 @@ export function SellerEarningsHub({ orders, initialTab = "financials", focusPayo
                 {isOpen && (
                   <div className="space-y-1 border-t border-border px-3 py-2">
                     <Row small label={tx("Gross")} value={fmt(b.gross)} />
-                    <Row small label={tx("Platform fee")} value={`−${fmt(b.platformFee)}`} negative />
-                    <Row small label={tx("Processing")} value={`−${fmt(b.processingFee)}`} negative />
-                    {b.shipping > 0 && <Row small label={tx("Shipping")} value={`−${fmt(b.shipping)}`} negative />}
-                    {b.promo > 0 && <Row small label={tx("Promo")} value={`−${fmt(b.promo)}`} negative />}
-                    {b.refund > 0 && <Row small label={tx("Refund")} value={`−${fmt(b.refund)}`} negative />}
-                    {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={`−${fmt(b.recovery)}`} negative />}
-                    <Row small label={tx("Total deductions")} value={`−${fmt(b.totalDeductions)}`} negative />
+                    <Row small label={tx("Platform fee")} value={minus(b.platformFee)} negative />
+                    <Row small label={tx("Processing")} value={minus(b.processingFee)} negative />
+                    {b.shipping > 0 && <Row small label={tx("Shipping")} value={minus(b.shipping)} negative />}
+                    {b.promo > 0 && <Row small label={tx("Promo")} value={minus(b.promo)} negative />}
+                    {b.refund > 0 && <Row small label={tx("Refund")} value={minus(b.refund)} negative />}
+                    {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={minus(b.recovery)} negative />}
+                    <Row small label={tx("Total deductions")} value={minus(b.totalDeductions)} negative />
                     <Row small label={tx("Net to you")} value={fmt(b.net)} primary />
                   </div>
                 )}
@@ -887,12 +890,12 @@ function OrderDetailModal({
             <div className="space-y-1 rounded-xl bg-card p-3">
               <p className="text-[10px] uppercase text-muted-foreground">{tx("Financial breakdown")}</p>
               <Row small label={tx("Gross")} value={fmt(b.gross)} />
-              <Row small label={tx("Platform fee")} value={`−${fmt(b.platformFee)}`} negative />
-              <Row small label={tx("Processing")} value={`−${fmt(b.processingFee)}`} negative />
-              {b.shipping > 0 && <Row small label={tx("Shipping")} value={`−${fmt(b.shipping)}`} negative />}
-              {b.promo > 0 && <Row small label={tx("Promo")} value={`−${fmt(b.promo)}`} negative />}
-              {b.refund > 0 && <Row small label={tx("Refund")} value={`−${fmt(b.refund)}`} negative />}
-              {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={`−${fmt(b.recovery)}`} negative />}
+              <Row small label={tx("Platform fee")} value={minus(b.platformFee)} negative />
+              <Row small label={tx("Processing")} value={minus(b.processingFee)} negative />
+              {b.shipping > 0 && <Row small label={tx("Shipping")} value={minus(b.shipping)} negative />}
+              {b.promo > 0 && <Row small label={tx("Promo")} value={minus(b.promo)} negative />}
+              {b.refund > 0 && <Row small label={tx("Refund")} value={minus(b.refund)} negative />}
+              {b.recovery > 0 && <Row small label={tx("Hold recovery")} value={minus(b.recovery)} negative />}
               <Row small label={tx("Net to you")} value={fmt(b.net)} primary />
             </div>
           )}

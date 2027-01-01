@@ -1112,17 +1112,11 @@ async function recordPayoutSettingsOpened(admin: any, userId: string, env: strin
 export const getMyPayoutDestination = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const env = currentConnectEnv();
-    const { data: row } = await (supabaseAdmin as any).from(connectTable(env)).select("stripe_account_id").eq("seller_id", userId).maybeSingle();
-    if (!row) return { state: "none" as const };
-    try {
-      const stripe = connectStripe(env);
-      const account: any = await stripe.accounts.retrieve((row as any).stripe_account_id);
-      if (account?.metadata?.["seller_id"] !== userId) return { state: "unavailable" as const };
-      return { state: "ok" as const, ...describePayoutDestination(account) };
-    } catch { return { state: "unavailable" as const }; }
+    const { readSellerPayoutDestination } = await import("./payoutDestination.server");
+    // The account reference stays on the server; the seller's browser gets only the masked destination.
+    const { account: _account, ...shown } = await readSellerPayoutDestination(supabaseAdmin, context.userId);
+    return shown;
   });
 
 /**

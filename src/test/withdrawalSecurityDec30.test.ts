@@ -47,7 +47,7 @@ describe("masked payout destination", () => {
   ] } };
   it("returns only the name, kind and last four digits", () => {
     const d = describePayoutDestination(account);
-    expect(d).toEqual({ kind: "bank", name: "STRIPE TEST BANK", last4: "6789", schedule: "manual", instantListed: false });
+    expect(d).toEqual({ kind: "bank", name: "STRIPE TEST BANK", last4: "6789", schedule: "manual", instantListed: false, payoutsEnabled: false });
     expect(JSON.stringify(d)).not.toContain("110000000");
     expect(JSON.stringify(d)).not.toContain("ba_1");
     expect(payoutDestinationLabel(d)).toBe("STRIPE TEST BANK ···· 6789 (bank account)");

@@ -98,3 +98,9 @@ export function sellerSalesSummary(orders: readonly SummaryOrder[], defaultRate 
   const d = (c: number) => c / 100;
   return { grossPaid: d(grossPaid), refunds: d(refunds), netSales: d(grossPaid - refunds), fees: d(fees), commission: d(commission), processing: d(processing), earnings: d(earnings), pending: d(pending), shippingCollected: d(shippingCollected), processingNotCharged: d(processingNotCharged) };
 }
+
+/** A deduction line in a money summary: "−$3.20", and "$0.00" (never "−$0.00") when nothing is deducted. */
+export function deductionText(amount: number): string {
+  const cents = Math.round(Math.abs(Number(amount) || 0) * 100);
+  return cents === 0 ? "$0.00" : `−$${(cents / 100).toFixed(2)}`;
+}

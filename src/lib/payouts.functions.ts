@@ -57,6 +57,20 @@ export const requestPayout = createServerFn({ method: "POST" })
       const { currentPaymentMode } = await import("./paymentClients.server");
       if (!(await freeWithdrawalAllowed(supabaseAdmin, currentPaymentMode() === "live" ? "live" : "sandbox"))) throw new Error(FEE_NOT_READY_MESSAGE);
     }
+    // Where the money goes: the seller must have confirmed the masked destination, and it must be the destination on the
+    // seller's own account right now. Unreadable, missing or changed: nothing is requested and no money moves. What was
+    // confirmed is recorded (staff-only) before the request exists, and the sender checks it again before paying.
+    const requestKey = data.requestKey ?? crypto.randomUUID();
+    {
+      const { destinationRequestProblem, DESTINATION_MESSAGES } = await import("./payoutDestination");
+      const { readSellerPayoutDestination, recordDestinationConfirmed } = await import("./payoutDestination.server");
+      const { currentPaymentMode } = await import("./paymentClients.server");
+      const current = await readSellerPayoutDestination(supabaseAdmin, userId);
+      const problem = destinationRequestProblem(data.destination, current);
+      if (problem) throw new Error(problem);
+      const account = current.state === "ok" ? current.account : undefined;
+      if (!account || !data.destination || !(await recordDestinationConfirmed(supabaseAdmin, { sellerId: userId, requestKey, account, destination: data.destination, amountCents: data.amountCents, environment: currentPaymentMode() }))) throw new Error(DESTINATION_MESSAGES.unavailable);
+    }
     // Local Pickup protection (inert until that package is installed and switched on): earnings already available are
     // applied to anything the seller owes PullBid Live before a withdrawal is considered. A missing step is not an error.
     const settled = await supabaseAdmin.rpc("pickup_settle_debt_from_available" as any, { _seller: userId, _key: `payout-request:${userId}:${crypto.randomUUID()}` });
@@ -66,7 +80,7 @@ export const requestPayout = createServerFn({ method: "POST" })
     await (await import("./sellerPostage.server")).collectSellerPostage(supabaseAdmin, userId, `payout-request:${userId}:${crypto.randomUUID()}`);
     // One database step decides: it locks the seller, counts withdrawals already in progress and returns the same
     // withdrawal when the same request is repeated. The seller always comes from the signed-in session.
-    const requested = await supabaseAdmin.rpc("seller_request_withdrawal" as any, { _seller: userId, _amount_cents: data.amountCents, _key: data.requestKey ?? crypto.randomUUID() });
+    const requested = await supabaseAdmin.rpc("seller_request_withdrawal" as any, { _seller: userId, _amount_cents: data.amountCents, _key: requestKey });
     if (!requested.error) {
       const payoutRequestId = (requested.data as any).id as string;
       // Send it now instead of waiting for the next scheduled run. Same sender, same checks and retry key; it sends
@@ -88,7 +102,7 @@ export const requestPayout = createServerFn({ method: "POST" })
     // Databases without that step yet: the insert rule (assert_payout_within_available_balance) still decides.
     const { data: row, error } = await supabaseAdmin
       .from("payout_requests")
-      .insert({ user_id: userId, amount_cents: data.amountCents, status: "requested" } as any)
+      .insert({ user_id: userId, amount_cents: data.amountCents, status: "requested", request_key: requestKey } as any)
       .select("id")
       .single();
     if (error) throw new Error(error.message);

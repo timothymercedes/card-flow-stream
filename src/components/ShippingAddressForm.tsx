@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { ShippingAddress, validateAddress } from "@/lib/address";
+import { ShippingAddress, validateAddress, submitCheckedAddress } from "@/lib/address";
 import { AlertTriangle, CheckCircle2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,9 +22,17 @@ import { tx, useTxLanguage } from "@/lib/phase2Text";
 export function ShippingAddressForm({
   onSaved,
   compact,
+  profileSave = true,
+  busy = false,
+  saveLabel,
 }: {
   onSaved?: (addr: ShippingAddress) => void;
   compact?: boolean;
+  /** false: the address is carrier-checked and handed to onSaved only. The member's saved profile address is never written. */
+  profileSave?: boolean;
+  /** The caller is still working on the address it was handed. */
+  busy?: boolean;
+  saveLabel?: string;
 }) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -94,10 +102,10 @@ export function ShippingAddressForm({
     }
     setSaving(true);
     try {
-      const saved = await addressMutation.mutateAsync({ data: { name: a.full_name ?? "", street: a.address_line1 ?? "", city: a.address_city ?? "", state: a.address_state ?? "", zip: a.address_zip ?? "", country: a.address_country ?? "US", phone: a.phone ?? "" } });
-      setA(saved);
-      toast.success("Shipping address saved");
-      onSaved?.(saved);
+      // An order-specific correction (profileSave false) hands the checked address to the caller; the saved profile address stays as it is.
+      const done = await submitCheckedAddress(a, { profileSave, saveProfile: (x) => addressMutation.mutateAsync({ data: { name: x.full_name ?? "", street: x.address_line1 ?? "", city: x.address_city ?? "", state: x.address_state ?? "", zip: x.address_zip ?? "", country: x.address_country ?? "US", phone: x.phone ?? "" } }) });
+      if (done.profileSaved) { setA(done.address); toast.success("Shipping address saved"); }
+      onSaved?.(done.address);
     } catch (e: any) {
       toast.error(e.message || "Couldn't save");
     } finally {
@@ -172,10 +180,10 @@ export function ShippingAddressForm({
 
       <button
         onClick={save}
-        disabled={saving || checking || !v.ok || (carrierCheckApplies(a.address_country) && carrierNote?.status === "unconfirmed")}
+        disabled={saving || busy || checking || !v.ok || (carrierCheckApplies(a.address_country) && carrierNote?.status === "unconfirmed")}
         className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-40"
       >
-        {checking ? tx("Checking address…") : saving ? "Saving…" : "Save shipping address"}
+        {checking ? tx("Checking address…") : saving || busy ? "Saving…" : saveLabel ?? "Save shipping address"}
       </button>
     </div>
   );

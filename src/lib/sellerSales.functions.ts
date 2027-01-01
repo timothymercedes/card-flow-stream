@@ -47,3 +47,12 @@ export const sellerRepostItem = createServerFn({ method: "POST" }).middleware([r
   const { repostItem } = await import("./sellerSales.server");
   return repostItem(supabaseAdmin, context.userId, data["listingId"]!);
 });
+
+/** The seller reposts a unit whose paid order was cancelled and fully refunded before anything shipped. */
+// Approved by the Owner on Jan 1 2027 as its own repair. It is one conditional listing update that moves no money, so
+// it does not wait for the switch that keeps cancelling unpaid sales closed.
+export const sellerRepostRefundedUnit = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(id("orderId")).handler(async ({ data, context }) => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { repostRefundedUnit } = await import("./sellerSales.server");
+  return repostRefundedUnit(supabaseAdmin, context.userId, data["orderId"]!);
+});

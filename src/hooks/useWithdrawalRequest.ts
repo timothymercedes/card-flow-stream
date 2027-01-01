@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { getSellerPayableFn, requestPayoutFn } from "@/lib/payouts.functions";
 import { getMyPayoutDestination } from "@/lib/stripe-connect.functions";
-import { payoutDestinationLabel } from "@/lib/payoutDestination";
+import { confirmableDestination } from "@/lib/payoutDestination";
 import { getWithdrawalQuoteFn } from "@/lib/withdrawalFee.functions";
 import { feeDisclosure, WITHDRAWAL_FEE_POLICIES } from "@/lib/withdrawalFee";
 import { isUnansweredFailure, settleWithdrawalKey, withdrawalRetryKey } from "@/lib/withdrawalKey";
@@ -40,9 +40,12 @@ export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | 
       if (cents <= 0 || !(fresh as { requests_enabled?: boolean }).requests_enabled) { toast.error(tx("No earnings are available to withdraw here.")); return; }
       // Nothing is requested until the seller has seen the exact amount and where it goes, and said yes.
       const amount = `$${(cents / 100).toFixed(2)}`;
+      // The destination is read fresh for every request. Without a verified bank or card and its last four digits
+      // there is no question to confirm: nothing is requested and the seller is told what to do.
       const dest = await readDestination().catch(() => ({ state: "unavailable" as const }));
-      if (dest.state === "none" || (dest.state === "ok" && !dest.kind)) { toast.error(tx("Add a bank account or debit card in Bank & Stripe Express before withdrawing. Nothing was requested.")); return; }
-      const where = dest.state === "ok" ? payoutDestinationLabel(dest) : null;
+      const target = confirmableDestination(dest);
+      if (!target.ok) { toast.error(tx(target.message), { duration: 9000 }); return; }
+      const where = target.label;
       // A withdrawal fee is disclosed here only when a fee policy is in force (none is): the server works out the fee and
       // the deposit, and with no fee the wording below is exactly today's.
       const quoted = await readQuote({ data: { amountCents: cents, method: "standard" } }).catch(() => null);
@@ -51,18 +54,15 @@ export function useWithdrawalRequest(onDone?: (fresh: Payable | null) => void | 
         return;
       }
       const fee = quoted?.ok ? feeDisclosure(quoted.quote, WITHDRAWAL_FEE_POLICIES.find((p) => p.version === quoted.quote.policyVersion) ?? null) : null;
-      if (fee && !where) { toast.error(tx("Your payout destination could not be shown, so the withdrawal fee could not be confirmed. Nothing was requested.")); return; }
-      const baseQuestion = fee && where
+      const baseQuestion = fee
         ? tx("Withdraw {{amount}} to {{destination}}? Withdrawal fee: {{fee}}. You receive {{net}}. It is sent as a standard bank payout. No fee is kept if the payout fails or is returned. Nothing is sent if you cancel.", { amount, destination: where, fee: fee.fee, net: fee.net })
-        : where
-        ? tx("Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.", { amount, destination: where })
-        : tx("Withdraw {{amount}} to the payout destination saved in Bank & Stripe Express? Its details could not be shown right now. Nothing is sent if you cancel.", { amount });
+        : tx("Withdraw {{amount}} to {{destination}}? It is sent as a standard bank payout. Nothing is sent if you cancel.", { amount, destination: where });
       // The rate and, just under a threshold, what the next rate would cost: shown before the seller confirms.
       // (Dormant while no fee is in force; the note still needs its six translations before a fee is switched on.)
       const rateLine = fee?.rate ? ` (${fee.rate})${fee.note ? ` ${fee.note}` : ""}` : "";
       const question = baseQuestion + rateLine;
       if (!confirm(question)) { toast(tx("Nothing was requested.")); return; }
-      try { await requestPayoutCall({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents) } }); settleWithdrawalKey(cents); }
+      try { await requestPayoutCall({ data: { amountCents: cents, requestKey: withdrawalRetryKey(cents), destination: target.destination } }); settleWithdrawalKey(cents); }
       catch (err) { if (!isUnansweredFailure(err)) settleWithdrawalKey(cents); throw err; }
       toast.success(tx("Withdrawal of {{amount}} requested. Bank status appears in payout history.", { amount: `$${(cents / 100).toFixed(2)}` }));
     } catch (e) {

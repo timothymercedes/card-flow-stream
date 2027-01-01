@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/public/hooks/expire-offers")({
           let result: Record<string, unknown> = {}, liveError: string | null = null;
           try { result = (await expireOffersInternal()) as Record<string, unknown>; }
           catch (e) { console.error("expire-offers cron failed", e); liveError = e instanceof Error ? e.message : "unknown"; }
-          // Marketplace accepted offers left unpaid for 30 minutes go back on sale. A problem here never stops the check above.
+          // Marketplace accepted offers left unpaid for 3 hours go back on sale (only once its server setting holds a switch-on time). A problem here never stops the check above.
           let acceptedOffers: unknown = { enabled: false };
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

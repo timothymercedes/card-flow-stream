@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
+import { deliveryQuoteSchema, verifyDeliveryChoice, carrierDeliveryLabel, upgradedBuyerShippingCents, buyerDeliveryOption, type DeliverySelection, type DeliveryQuote, type DeliveryOption } from "./buyerDelivery";
 import { classifyShipItem, quoteShipping, resolveShipMode, resolveCardShip, resolveEnvelopeStiff, type ShipLine } from "./shippingRules";
 import { isBulkLot } from "./bulkLots";
 import { stateCode } from "./tax/taxAddress";
@@ -15,12 +15,27 @@ function key() {
   if (!value) throw new Error("Carrier delivery choices are unavailable");
   return value;
 }
-function sign(quote: DeliveryQuote) {
-  const body = Buffer.from(JSON.stringify(quote)).toString("base64url");
-  return `${body}.${createHmac("sha256",key()).update(`buyer-delivery:v1:${body}`).digest("hex")}`;
+// The quote travels through the buyer's browser, so it is encrypted as well as tamper-proof: it carries what the
+// postage costs, which is the seller's and PullBid Live's private figure and never the buyer's to read.
+async function sealKey(): Promise<CryptoKey> {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`buyer-delivery:v2:${key()}`));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
-function decode(token: string): DeliveryQuote {
-  const [body, signature, extra] = token.split(".");
+async function sign(quote: DeliveryQuote): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await sealKey(), new TextEncoder().encode(JSON.stringify(quote)));
+  return `v2.${Buffer.from(iv).toString("base64url")}.${Buffer.from(new Uint8Array(sealed)).toString("base64url")}`;
+}
+async function decode(token: string): Promise<DeliveryQuote> {
+  const parts = token.split(".");
+  if (parts[0] === "v2" && parts.length === 3) {
+    try {
+      const opened = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Buffer.from(parts[1] ?? "", "base64url") }, await sealKey(), Buffer.from(parts[2] ?? "", "base64url"));
+      return deliveryQuoteSchema.parse(JSON.parse(new TextDecoder().decode(opened)));
+    } catch { throw new Error("Invalid delivery quote"); }
+  }
+  // Quotes issued before the change stay valid until they expire (15 minutes).
+  const [body, signature, extra] = parts;
   if (!body || !signature || extra) throw new Error("Invalid delivery quote");
   const expected = createHmac("sha256",key()).update(`buyer-delivery:v1:${body}`).digest("hex");
   const a = Buffer.from(signature), b = Buffer.from(expected);
@@ -96,14 +111,15 @@ export async function quoteBuyerDelivery(db: Db,buyerId: string,orderIds: string
   // On a real payment a faster service must be a real upgrade: the same price as standard is not offered twice.
   const offered = opts.live ? options.filter((o)=>o.id==="standard" || o.buyerCents>standardCents) : options;
   const quote: DeliveryQuote = {buyerId,sellerId:c.first.seller_id,orderIds:[...orderIds].sort(),fingerprint:c.fingerprint,expiresAt:Date.now()+15*60*1000,options:offered,...(opts.live?{basis:"orders" as const}:{})};
-  if (opts.live) return {token:sign(quote),options:offered,expiresAt:quote.expiresAt};
-  return {token:sign(quote),options,expiresAt:quote.expiresAt};
+  // The buyer's browser gets each choice without its postage cost.
+  if (opts.live) return {token:await sign(quote),options:offered.map(buyerDeliveryOption),expiresAt:quote.expiresAt};
+  return {token:await sign(quote),options:options.map(buyerDeliveryOption),expiresAt:quote.expiresAt};
 }
 /** Sandbox-only: do not alter shared payment, amount, payout or fulfillment fields. */
 export async function applySandboxBuyerDelivery(db: Db,buyerId: string,orderRows: any[],selection: DeliverySelection,persistAmounts = false) {
   const orderIds = orderRows.map((o)=>String(o.id));
   const c = await deliveryContext(db,buyerId,orderIds);
-  const quote = decode(selection.token);
+  const quote = await decode(selection.token);
   const option = verifyDeliveryChoice(quote,{buyerId,sellerId:c.first.seller_id,orderIds,fingerprint:c.fingerprint,nowMs:Date.now(),optionId:selection.optionId});
   const firstId = [...orderRows].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
   for (const o of orderRows) { const merch = cents(o.amount)-cents(o.shipping_amount); o.shipping_amount=o.id===firstId?option.buyerCents/100:0; o.amount=merch/100+o.shipping_amount; }
@@ -132,12 +148,13 @@ export async function applyLiveBuyerDelivery(db: Db,buyerId: string,orderRows: a
     return "standard";
   }
   const c = await deliveryContext(db,buyerId,orderIds);
-  const quote = decode(selection.token);
+  const quote = await decode(selection.token);
   if (quote.basis !== "orders") throw new Error("Delivery quote changed or expired. Refresh delivery choices.");
   const option = verifyDeliveryChoice(quote,{buyerId,sellerId:c.first.seller_id,orderIds,fingerprint:c.fingerprint,nowMs:Date.now(),optionId:selection.optionId});
   if (!option.carrier || !option.service || !option.tracked) throw new Error("Delivery option unavailable");
   const firstId = [...orderRows].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]?.id;
-  const choice = {optionId:option.id,environment:"live",carrier:option.carrier,service:option.service,days:option.days,buyerCents:option.buyerCents,postageCents:option.postageCents,label:option.label,chosenAt:new Date().toISOString()};
+  // The buyer can read their own order's delivery choice, so what the postage costs is not kept in it.
+  const choice = {optionId:option.id,environment:"live",carrier:option.carrier,service:option.service,days:option.days,buyerCents:option.buyerCents,label:option.label,chosenAt:new Date().toISOString()};
   for (const o of orderRows) {
     const standardShippingCents = o.delivery_choice?.standardShippingCents ?? cents(o.shipping_amount);
     const merch = cents(o.amount)-cents(o.shipping_amount);

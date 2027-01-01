@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { refundPickupFn } from "@/lib/pickupCheckout.functions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
+import { ProgrammeNotice, SimpleTable, StaffCodePrompt, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { decidePickupCaseFn, getPickupStaffFn, reviewPickupSuspensionFn } from "@/lib/pickupCenter.functions";
 import { grantRescheduleFn, requireReverificationFn } from "@/lib/pickupSelling.functions";
@@ -124,7 +124,7 @@ function PickupProtectionCenter() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const read = useServerFn(getPickupStaffFn);
-  const { data, failed, reload } = useServerLoad(() => read(), !!user);
+  const { data, failed, needsStaffCode, reload } = useServerLoad(() => read(), !!user);
   const view = VIEWS.some(([k]) => k === search.view) ? search.view! : "open";
   const cases = (rows: StaffCase[], decide: boolean) => (
     <SimpleTable rows={rows} rowKey={(c) => c.id} empty="Nothing here." columns={[
@@ -143,6 +143,7 @@ function PickupProtectionCenter() {
         <PageTitle icon={ShieldCheck} tone="gold" title="Pickup Protection Center" subtitle="Every report is decided by a person. Confirming a no-show applies the approved penalty; nothing is automatic." />
         {!user ? <EmptyPanel title={loading ? "Loading…" : "Sign in as the Owner or an Admin"} />
           : data === null ? <p role="alert" className="pb-panel p-6 text-sm">The Pickup Protection Center is available to the Owner and Admins only.</p>
+          : !data && needsStaffCode ? <StaffCodePrompt onRetry={reload} />
           : !data ? <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load the queue" : "Loading…"} /> : (() => {
             const open = data.cases.filter((c) => c.status === "awaiting_response" || c.status === "under_review");
             const known = data.state.installed;

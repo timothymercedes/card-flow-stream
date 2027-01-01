@@ -129,6 +129,17 @@ export async function sendWithdrawal(id: string, sellerId: string, deps: SenderD
   const dest = chooseDestination(account, sellerId, accountId);
   if (!dest.ok) { await note(deps, id, sellerId, dest.reason, dest.alert); return { id, outcome: "held", reason: dest.reason }; }
 
+  // The destination about to be paid must be the one the seller confirmed for this withdrawal, on the same account.
+  // No confirmation, or a destination changed since: nothing is sent and the Owner is alerted. Unreadable: it waits.
+  {
+    const { confirmedDestinationFor } = await import("./payoutDestination.server");
+    const { destinationSendProblem } = await import("./payoutDestination");
+    const confirmed = await confirmedDestinationFor(deps.db, id, sellerId);
+    if (confirmed === "unreadable") { await note(deps, id, sellerId, "destination_confirmation_unreadable", false); return { id, outcome: "held", reason: "destination_confirmation_unreadable" }; }
+    const problem = destinationSendProblem(confirmed, { account: accountId, destination: dest.destination, last4: dest.last4 });
+    if (problem) { await note(deps, id, sellerId, problem, true); return { id, outcome: "held", reason: problem }; }
+  }
+
   // A withdrawal with a fee attached is never sent until the Owner-approved way of collecting that fee is connected
   // (none is today, and no fee can be attached while every switch is off). An unreadable record also waits.
   const hold = await feeHold(deps, id);

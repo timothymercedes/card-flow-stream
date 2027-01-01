@@ -7,10 +7,10 @@
 export const ORDER_ADDRESS_FIELDS = ["ship_name", "ship_address", "ship_city", "ship_zip"] as const;
 
 /**
- * Columns only the server reads: the label-purchase lock, why an order closed without a sale, and when a charge was
- * last started. Members hold no read permission on them, so listing one refuses the whole order read.
+ * Columns only the server reads: the label-purchase lock, why an order closed without a sale, when a charge was
+ * last started, and the delivery-address counter. Members hold no read permission on them, so listing one refuses the whole order read.
  */
-export const ORDER_SERVER_ONLY_FIELDS = ["label_purchase_started_at", "cancel_reason", "payment_attempt_at"] as const;
+export const ORDER_SERVER_ONLY_FIELDS = ["label_purchase_started_at", "cancel_reason", "payment_attempt_at", "ship_address_revision"] as const;
 
 export type OrderAddress = { [K in (typeof ORDER_ADDRESS_FIELDS)[number]]: string | null };
 

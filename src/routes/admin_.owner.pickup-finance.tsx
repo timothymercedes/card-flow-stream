@@ -7,7 +7,7 @@ import { EmptyPanel, MetricCard, PageTitle, Panel } from "@/components/PageKit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ProgrammeNotice, SimpleTable, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
+import { ProgrammeNotice, SimpleTable, StaffCodePrompt, shortId, useRun, useServerLoad, when } from "@/components/pickup/PickupKit";
 import { useAuth } from "@/hooks/useAuth";
 import { getPickupOwnerFinanceFn, recordFundOutflowFn, setPickupSettingsFn } from "@/lib/pickupCenter.functions";
 import { DEBT_LABELS, FUND_LABELS, money, type OwnerFinanceView } from "@/lib/pickupCenter";
@@ -150,7 +150,7 @@ function PickupFinance() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const read = useServerFn(getPickupOwnerFinanceFn);
-  const { data: d, failed, reload } = useServerLoad(() => read(), !!user);
+  const { data: d, failed, needsStaffCode, reload } = useServerLoad(() => read(), !!user);
   const view = VIEWS.some(([k]) => k === search.view) ? search.view! : "fund";
   const known = !!d?.state.installed;
   const f = (k: string) => (known ? money(d?.fund[k]) : null);
@@ -163,6 +163,7 @@ function PickupFinance() {
         <PageTitle icon={Landmark} tone="gold" title="Verification Fund and Pickup Finance" subtitle="Confidential. These are records of money PullBid Live holds or is owed; a ledger is not a bank account, and withdrawals are recorded here after you move the money." />
         {!user ? <EmptyPanel title={loading ? "Loading…" : "Sign in as the Owner"} />
           : d === null ? <p role="alert" className="pb-panel p-6 text-sm">These dashboards are available to the platform Owner only.</p>
+          : !d && needsStaffCode ? <StaffCodePrompt onRetry={reload} />
           : !d ? <EmptyPanel compact role="status" tone={failed ? "error" : "primary"} title={failed ? "Couldn't load the figures" : "Loading…"} /> : (
           <>
             <ProgrammeNotice state={d.state} />

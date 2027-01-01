@@ -9,7 +9,7 @@ import { FinalSaleNotice } from "@/components/FinalSaleNotice";
 import { Loader2 } from "lucide-react";
 import { BuyerDeliveryChoices } from "@/components/BuyerDeliveryChoices";
 import { Button } from "@/components/ui/button";
-import type { DeliverySelection, DeliveryOption } from "@/lib/buyerDelivery";
+import type { DeliverySelection, BuyerDeliveryOption as DeliveryOption } from "@/lib/buyerDelivery";
 import { chargeTotalCents, type ChargeLine } from "@/lib/checkoutBreakdown";
 import { memberErrorText, tx, useTxLanguage } from "@/lib/phase2Text";
 import { useBuyerFeeLabel } from "@/hooks/useBuyerFeeLabel";

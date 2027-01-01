@@ -1,10 +1,12 @@
 import { PagedRecords } from '@/components/admin/ManagementKit';
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import { EmptyPanel } from "@/components/PageKit";
 import type { ProgrammeState } from "@/lib/pickupCenter";
 import { tx } from "@/lib/phase2Text";
+import { StaffCodeGate } from "@/components/security/StaffCodeGate";
+import { staffCodeRequested } from "@/lib/staffCode";
 
 export const when = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
 export const shortId = (id: string | null | undefined) => id ? id.slice(0, 8) : "—";
@@ -14,14 +16,37 @@ export function useServerLoad<T>(load: () => Promise<T>, enabled: boolean) {
   const fn = useRef(load); fn.current = load;
   const [data, setData] = useState<T | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  // The server's own sentence, kept so a staff-code request is not shown as a loading failure.
+  const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    fn.current().then((d) => { if (live) { setData(d); setFailed(false); } }).catch(() => { if (live) setFailed(true); });
+    fn.current().then((d) => { if (live) { setData(d); setFailed(false); setError(null); } }).catch((e: unknown) => { if (live) { setFailed(true); setError(e instanceof Error ? e.message : null); } });
     return () => { live = false; };
   }, [enabled, tick]);
-  return { data, failed, reload: () => setTick((t) => t + 1) };
+  return { data, failed, error, needsStaffCode: staffCodeRequested(error), reload: () => setTick((t) => t + 1) };
+}
+
+/**
+ * Shown in place of "Couldn't load" when the server asked for the personal staff code: the usual staff code screen.
+ * Anyone without a staff role is told "Staff access required." by that screen; nothing is shown and no access changes.
+ * After the code is accepted the page's figures are asked for again, once.
+ */
+export function StaffCodePrompt({ onRetry }: { onRetry: () => void }) {
+  const retry = useRef(onRetry); retry.current = onRetry;
+  const asked = useRef(false);
+  const onUnlocked = useCallback((unlocked: boolean) => { if (unlocked && !asked.current) { asked.current = true; retry.current(); } }, []);
+  return (
+    <div data-testid="staff-code-prompt">
+      <StaffCodeGate onUnlockedChange={onUnlocked}>
+        <div role="alert" className="pb-panel space-y-2 p-4 text-sm">
+          <p className="font-bold">This page could not be loaded yet.</p>
+          <button type="button" onClick={() => retry.current()} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-bold">Try again</button>
+        </div>
+      </StaffCodeGate>
+    </div>
+  );
 }
 
 /** Runs one action, shows what the server answered, then refreshes. */

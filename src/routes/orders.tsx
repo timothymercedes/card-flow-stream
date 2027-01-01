@@ -14,6 +14,7 @@ import { useRef, useEffect, useState } from "react";
 import { recallPage, rememberPage } from "@/lib/pageMemory";
 import { supabase } from "@/integrations/supabase/client";
 import { ORDER_MEMBER_COLUMNS, attachOrderAddresses } from "@/lib/orderAddresses";
+import { deliveryAddressLocked } from "@/lib/shippingStages";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { Package, Truck, CheckCircle2, CreditCard, Clock, Star } from "lucide-react";
@@ -422,9 +423,9 @@ function Orders() {
                   <button onClick={() => setReceiptShow(o.stream_id)} className="mt-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px] font-semibold text-foreground">{tx("View show receipt")}</button>
                 )}
                 {isPickup(o) ? <p className="mt-2 text-[11px] text-muted-foreground">{tx("Local Pickup — no shipping. The meeting place is shown in the pickup steps below.")}</p> : <p className="mt-2 text-[11px] text-muted-foreground">Ship to: {o.ship_address ? addressLine([o.ship_name, o.ship_address, addressLine([o.ship_city, o.ship_state, o.ship_zip]).replace(/, /g, " ")]) : `${[o.ship_state, o.ship_country].filter(Boolean).join(", ") || "address"} (full address unavailable right now)`}</p>}
-                {pay === 'paid' && o.status === 'pending' && !o.tracking_number && !o.label_transaction_id && !isPickup(o) && <>
+                {pay === 'paid' && o.status === 'pending' && !deliveryAddressLocked(o) && !isPickup(o) && <>
                   <button type="button" disabled={correctingAddress === o.id} onClick={() => setEditingAddress(editingAddress === o.id ? null : o.id)} className="mt-1 text-[11px] font-semibold text-primary underline">{editingAddress === o.id ? 'Close address correction' : 'Correct delivery address'}</button>
-                  {editingAddress === o.id && <div className="mt-2 rounded-xl border border-border p-3"><p className="mb-2 text-[11px] text-muted-foreground">Same state and country only. The carrier checks the address, and tax is compared with what you paid. Nothing is charged.</p><ShippingAddressForm compact onSaved={a => { void saveAddressCorrection(o, a); }} />{addressError[o.id] && <p role="alert" className="mt-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs font-medium text-destructive">{addressError[o.id]}</p>}</div>}
+                  {editingAddress === o.id && <div className="mt-2 rounded-xl border border-border p-3"><p className="mb-2 text-[11px] text-muted-foreground">{tx('Same state and country only. The carrier checks the address, and tax is compared with what you paid. Nothing is charged. This changes this order only; your saved address stays as it is.')}</p><ShippingAddressForm compact profileSave={false} busy={correctingAddress === o.id} saveLabel={tx('Correct this order’s address')} onSaved={a => { void saveAddressCorrection(o, a); }} />{addressError[o.id] && <p role="alert" className="mt-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs font-medium text-destructive">{addressError[o.id]}</p>}</div>}
                 </>}
                 {o.tracking_number && (
                   <p className="text-[11px] text-primary">

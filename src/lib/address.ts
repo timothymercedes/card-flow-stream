@@ -74,3 +74,19 @@ export function validateAddress(a: ShippingAddress | null | undefined): AddressV
 export function isValidShippingAddress(a: ShippingAddress | null | undefined): boolean {
   return validateAddress(a).ok;
 }
+
+/** What was typed, trimmed, with the country as a two-letter code. */
+export function typedAddress(a: ShippingAddress): ShippingAddress {
+  const t = (v: string | null | undefined) => (v ?? "").trim();
+  return { full_name: t(a.full_name), address_line1: t(a.address_line1), address_city: t(a.address_city), address_state: t(a.address_state), address_zip: t(a.address_zip), address_country: (t(a.address_country) || "US").toUpperCase(), phone: t(a.phone) };
+}
+
+/**
+ * The last step of the address form, after the carrier check. With profileSave false (an order-specific correction)
+ * the member's saved profile address is never written, whatever the caller then does with the address: the order
+ * correction may be accepted or refused and the profile stays exactly as it was.
+ */
+export async function submitCheckedAddress(a: ShippingAddress, opts: { profileSave: boolean; saveProfile: (a: ShippingAddress) => Promise<ShippingAddress> }): Promise<{ address: ShippingAddress; profileSaved: boolean }> {
+  if (!opts.profileSave) return { address: typedAddress(a), profileSaved: false };
+  return { address: await opts.saveProfile(a), profileSaved: true };
+}

@@ -7,6 +7,12 @@ export const deliveryOptionSchema = z.object({
   carrier: z.string().max(80).nullable(), service: z.string().max(120).nullable(),
 });
 export type DeliveryOption = z.infer<typeof deliveryOptionSchema>;
+/** What the buyer's browser receives: the price the buyer pays, never what the postage costs the seller. */
+export type BuyerDeliveryOption = Omit<DeliveryOption, "postageCents">;
+export function buyerDeliveryOption(o: DeliveryOption): BuyerDeliveryOption {
+  const { postageCents: _private, ...shown } = o;
+  return shown;
+}
 export const deliverySelectionSchema = z.object({ token: z.string().min(1).max(24000), optionId: z.string().min(1).max(100) });
 export type DeliverySelection = z.infer<typeof deliverySelectionSchema>;
 export const deliveryQuoteSchema = z.object({

@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Truck, RotateCw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getBuyerDeliveryChoices } from "@/lib/buyerDelivery.functions";
-import type { DeliveryOption, DeliverySelection } from "@/lib/buyerDelivery";
+import type { BuyerDeliveryOption as DeliveryOption, DeliverySelection } from "@/lib/buyerDelivery";
 import { tx, useTxLanguage } from "@/lib/phase2Text";
 import { DELIVERY_CHECK_LIMIT_MS } from "@/lib/checkoutWait";
 
@@ -48,7 +48,6 @@ export function BuyerDeliveryChoices({ orderIds, environment = "sandbox", onCont
         <input type="radio" name="buyer-delivery" value={o.id} checked={selected === o.id} onChange={() => setSelected(o.id)} className="mt-1 shrink-0 accent-primary" />
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{o.label}</span>
           {o.carrier && <span className="block break-words text-xs text-muted-foreground">{o.carrier} · {o.service}</span>}
-          {o.postageCents > o.buyerCents && <span className="block text-xs text-muted-foreground">Seller shipping contribution: ${((o.postageCents - o.buyerCents) / 100).toFixed(2)}</span>}
         </span>
         <span className="shrink-0 text-sm font-semibold">{o.buyerCents === 0 ? "Free" : `$${(o.buyerCents / 100).toFixed(2)}`}</span>
       </label>)}

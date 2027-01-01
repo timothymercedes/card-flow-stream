@@ -32,7 +32,11 @@ describe("signed server delivery flow",()=>{
   expect(calls.length).toBe(1);expect(calls[0]).toContain("easypost.com");
   expect(q.options.find(o=>o.id==="standard")?.buyerCents).toBe(80);
   // Letter postage is never offered as a tracked delivery choice.
-  expect(q.options.some(o=>o.postageCents===165 || /first/i.test(o.service ?? ""))).toBe(false);
+  expect(q.options.some(o=>/first/i.test(o.service ?? ""))).toBe(false);
+  // What the postage costs never reaches the buyer: not in a choice, and not readable from the quote they carry.
+  expect(q.options.every(o=>!("postageCents" in o))).toBe(true);
+  expect(q.token.startsWith("v2.")).toBe(true);
+  expect(Buffer.from(q.token.split(".")[2] ?? "","base64url").toString("latin1")).not.toContain("postageCents");
   const fast=q.options.find(o=>o.days===2);
   expect(fast?.carrier).toBe("USPS");expect(fast?.service).toBe("Priority Mail");expect(fast?.buyerCents).toBe(825);
  });
