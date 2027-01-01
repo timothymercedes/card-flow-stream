@@ -157,8 +157,15 @@ describe("5. a unit refunded before shipping waits for the seller's choice", () 
     expect(refundRepostPlan({ ...listing, quantity: 2, closed_at: ago(150), closed_by: "buy_now", expires_at: ago(5) }, refunded, 1, now)).toMatchObject({ ok: true, soldCount: 1, reopen: true, expiresAt: new Date(now + 30 * 86_400_000).toISOString() });
     expect(refundRepostPlan({ ...listing, closed_at: ago(5), closed_by: "offer" }, refunded, 1, now)).toEqual({ ok: false, message: REFUND_REPOST.held });
     expect(refundRepostPlan({ ...listing, closed_at: ago(5), closed_by: "seller" }, refunded, 1, now)).toEqual({ ok: false, message: REFUND_REPOST.closed });
+    // The last unit was sold by an accepted offer, then refunded: that buyer's spent hold is cleared on repost.
+    const spent = { ...listing, quantity: 1, sold_count: 1, closed_at: ago(205), closed_by: "offer", closed_winner_id: buyer };
+    expect(refundRepostPlan(spent, refunded, 0, now)).toMatchObject({ ok: true, soldCount: 0, reopen: true });
+    // Never a hold for another buyer, one made after the payment, or one with an unpaid sale waiting.
+    expect(refundRepostPlan({ ...spent, closed_winner_id: "other" }, refunded, 0, now)).toEqual({ ok: false, message: REFUND_REPOST.held });
+    expect(refundRepostPlan({ ...spent, closed_at: ago(50) }, refunded, 0, now)).toEqual({ ok: false, message: REFUND_REPOST.held });
+    expect(refundRepostPlan(spent, refunded, 0, now, true)).toEqual({ ok: false, message: REFUND_REPOST.held });
     // Two units in one order.
-    expect(refundRepostPlan({ ...listing, quantity: 5, sold_count: 4 }, { id: "o9", quantity: 2 }, 2, now)).toMatchObject({ ok: true, soldCount: 2 });
+    expect(refundRepostPlan({ ...listing, quantity: 5, sold_count: 4 }, { id: "o9", quantity: 2, buyer_id: buyer }, 2, now)).toMatchObject({ ok: true, soldCount: 2 });
   });
 
   // A small stand-in for the database: one listing row, conditional updates, and the reads the action makes.
@@ -205,6 +212,11 @@ describe("5. a unit refunded before shipping waits for the seller's choice", () 
     expect(f.state.listing.sold_count).toBe(1);
     // Only the listing was written: no order, refund, ledger or payout record is touched.
     expect(new Set(f.state.writes)).toEqual(new Set(["listings"]));
+  });
+  it("reopens a single-unit listing whose paid offer was refunded, repeating the hold it read", async () => {
+    const f = fakeDb({ ...listing, quantity: 1, sold_count: 1, closed_at: ago(205), closed_by: "offer", closed_winner_id: buyer as never }, [refunded]);
+    expect(await repostRefundedUnit(f.db, seller, "o9", now)).toEqual({ ok: true, message: REFUND_REPOST.done });
+    expect(f.state.listing).toMatchObject({ sold_count: 0, closed_at: null, closed_by: null, closed_winner_id: null });
   });
   it("two refunded units are each credited once", async () => {
     const second = { ...refunded, id: "o10" };

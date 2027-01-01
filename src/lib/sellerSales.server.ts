@@ -188,26 +188,29 @@ export async function repostRefundedUnit(admin: Db, sellerId: string, orderId: s
   if (error) return { ok: false, message: REFUND_REPOST.unread };
   if (!order || order.seller_id !== sellerId) return { ok: false, message: REFUND_REPOST.notYours };
   if (!order.listing_id) return { ok: false, message: REFUND_REPOST.otherKind };
-  const [listed, blocks, others] = await Promise.all([
+  const [listed, blocks, others, unpaid] = await Promise.all([
     admin.from("listings").select(LISTING_COLS).eq("id", order.listing_id).maybeSingle(),
     refundBlocks(admin, [order.id]),
     admin.from("orders").select("id,quantity").eq("listing_id", order.listing_id).not("paid_at", "is", null).neq("id", order.id).limit(1000),
+    admin.from("orders").select("id").eq("listing_id", order.listing_id).in("payment_status", ["awaiting_payment", "processing"]).neq("status", "cancelled").neq("id", order.id).limit(1),
   ]);
   const listing = listed.data as (ListingLike & { seller_id?: string | null }) | null;
-  if (listed.error || others.error || !blocks.read || !listing) return { ok: false, message: REFUND_REPOST.unread };
+  if (listed.error || others.error || unpaid.error || !blocks.read || !listing) return { ok: false, message: REFUND_REPOST.unread };
   const problem = refundedUnitProblem(order, listing, sellerId, { disputed: blocks.disputed.has(order.id), postage: blocks.postage.has(order.id) });
   if (problem) return { ok: false, message: problem };
   // Every other sale that was ever paid still counts as sold, except units the seller already chose to repost.
   const credited = new Set(refundReposted(listing));
   const standing = ((others.data ?? []) as Array<{ id: string; quantity: number | null }>).filter((o) => !credited.has(o.id)).reduce((n, o) => n + Math.max(1, Number(o.quantity ?? 1) || 1), 0);
-  const plan = refundRepostPlan(listing, order, standing, nowMs);
+  const plan = refundRepostPlan(listing, order, standing, nowMs, ((unpaid.data ?? []) as unknown[]).length > 0);
   if (!plan.ok) return plan;
   let q = admin.from("listings").update({
     sold_count: plan.soldCount, product_details: plan.productDetails,
     ...(plan.reopen ? { closed_at: null, closed_by: null, closed_winner_id: null } : {}),
     ...(plan.expiresAt ? { expires_at: plan.expiresAt } : {}),
   }).eq("id", listing.id).eq("seller_id", sellerId).eq("sold_count", Number(listing.sold_count ?? 0));
-  q = listing.closed_at ? q.eq("closed_at", listing.closed_at).eq("closed_by", "buy_now") : q.is("closed_at", null);
+  // The close markers are repeated exactly as read, so a new hold or sale made meanwhile wins.
+  if (!listing.closed_at) q = q.is("closed_at", null);
+  else { q = q.eq("closed_at", listing.closed_at).eq("closed_by", listing.closed_by); q = listing.closed_winner_id ? q.eq("closed_winner_id", listing.closed_winner_id) : q.is("closed_winner_id", null); }
   const saved = await q.select("id");
   if (saved.error) { console.error("[refund-repost] listing not changed", listing.id, saved.error.code); return { ok: false, message: REFUND_REPOST.changed }; }
   if (!saved.data?.length) return { ok: false, message: REFUND_REPOST.changed };

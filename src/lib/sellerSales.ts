@@ -147,6 +147,15 @@ export function refundedUnitProblem(o: OrderLike & { seller_id?: string | null }
   if (refundReposted(listing).includes(o.id)) return REFUND_REPOST.already;
   return null;
 }
+/**
+ * The listing is still marked as held by the very offer this refunded order paid (the last unit was sold, so nothing
+ * reopened it). That hold is spent. A hold for another buyer, one made after this order was paid, or one with an unpaid
+ * sale still waiting, is a live hold and is never cleared here.
+ */
+export function ownSpentHold(listing: ListingLike, order: Pick<OrderLike, "buyer_id" | "paid_at">, otherUnpaid: boolean): boolean {
+  const closed = ms(listing.closed_at), paid = ms(order.paid_at);
+  return !otherUnpaid && listing.closed_by === "offer" && !!order.buyer_id && listing.closed_winner_id === order.buyer_id && closed !== null && paid !== null && closed <= paid;
+}
 /** Order ids whose refunded unit was already added back to this listing. */
 export function refundReposted(listing: ListingLike): string[] {
   const list = (listing.product_details as { refund_reposts?: unknown } | null | undefined)?.refund_reposts;
@@ -156,10 +165,10 @@ export function refundReposted(listing: ListingLike): string[] {
  * The listing change for one refunded unit. The sold count never drops below the units whose sales still stand
  * (`standingUnits`), so a repeated request or a lost record can never put a sold unit back on sale.
  */
-export function refundRepostPlan(listing: ListingLike, order: Pick<OrderLike, "id" | "quantity">, standingUnits: number, nowMs: number):
+export function refundRepostPlan(listing: ListingLike, order: Pick<OrderLike, "id" | "quantity" | "buyer_id" | "paid_at">, standingUnits: number, nowMs: number, otherUnpaid = false):
   { ok: true; soldCount: number; reopen: boolean; expiresAt: string | null; productDetails: Record<string, unknown> } | { ok: false; message: string } {
-  if (listing.closed_at && listing.closed_by === "offer") return { ok: false, message: REFUND_REPOST.held };
-  if (listing.closed_at && listing.closed_by !== "buy_now") return { ok: false, message: REFUND_REPOST.closed };
+  if (listing.closed_at && listing.closed_by === "offer" && !ownSpentHold(listing, order, otherUnpaid)) return { ok: false, message: REFUND_REPOST.held };
+  if (listing.closed_at && listing.closed_by !== "buy_now" && listing.closed_by !== "offer") return { ok: false, message: REFUND_REPOST.closed };
   const stock = Math.max(1, Number(listing.quantity ?? 1) || 1), sold = Math.max(0, Number(listing.sold_count ?? 0) || 0);
   const units = Math.max(1, Number(order.quantity ?? 1) || 1);
   const soldCount = Math.min(stock, Math.max(Math.max(0, standingUnits), sold - units));
@@ -234,7 +243,7 @@ export function buildSalesRows(input: { sellerId: string; offers: OfferLike[]; o
     const l = o.listing_id ? listings.get(o.listing_id) ?? null : null;
     if (refundedUnitProblem(o, l, sellerId, { disputed: !!input.disputedOrderIds?.has(o.id), postage: !!input.postageOrderIds?.has(o.id) })) continue;
     rows.push({ ...base, key: `refund:${o.id}`, tab: "repost", listingId: o.listing_id, offerId: null, orderId: o.id, title: o.title ?? l?.title ?? "Item", imageUrl: o.item_image_url ?? l?.image_url ?? null,
-      buyerName: null, listedCents: listed(l), createdAt: o.refunded_at ?? o.created_at, paymentStatus: "refunded", canRepost: !(l?.closed_at && l.closed_by !== "buy_now") });
+      buyerName: null, listedCents: listed(l), createdAt: o.refunded_at ?? o.created_at, paymentStatus: "refunded", canRepost: !!l && refundRepostPlan(l, o, 0, nowMs, input.orders.some((x) => x.listing_id === l.id && x.id !== o.id && x.payment_status === "awaiting_payment" && x.status !== "cancelled")).ok });
   }
   for (const l of input.listings) {
     const note = repostNote(l); if (!note) continue;
