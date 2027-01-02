@@ -28,7 +28,7 @@ import { BatchLabelPrinter } from "@/components/BatchLabelPrinter";
 import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { isPlausibleTracking } from "@/lib/listingScreening";
 import { registerOrderTrackingFn } from "@/lib/orderTracking.functions";
-import { MANUAL_CARRIER_OPTIONS } from "@/lib/carrierTracking";
+import { MANUAL_CARRIER_OPTIONS, resolveManualCarrier } from "@/lib/carrierTracking";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { SellerCommissionCard } from "@/components/SellerCommissionCard";
 import { useEffect, useMemo, useState } from "react";
@@ -606,8 +606,10 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     const tn = tracking[o.id];
     if (!tn) return toast.error("Add tracking number");
     if (!isPlausibleTracking(tn)) return toast.error("That doesn't look like a real tracking number. Copy it from your shipping label.");
-    // The carrier shown in the list is the one saved, even when the seller never touched the list.
-    const c = carrier[o.id] || MANUAL_CARRIER_OPTIONS[0]?.value || null;
+    // A carrier is always saved: the one the seller chose, or the one the number itself names. Nothing is guessed.
+    const found = resolveManualCarrier(tn, carrier[o.id]);
+    if (!found.ok) return toast.error(found.message, { duration: 10000 });
+    const c = found.carrier;
     const { data: shippedRows, error } = await supabase.from("orders").update({
       status: "shipped", tracking_number: tn, carrier: c, shipped_at: new Date().toISOString(),
     }).eq("id", o.id).select("id");
@@ -616,7 +618,8 @@ export function SellerHub({ initialSection }: { initialSection?: string } = {}) 
     // The buyer's "shipped" alert comes from the database when the status changes.
     // Delivery is confirmed only by the carrier, so subscribe this number to carrier updates.
     const reg = await registerOrderTracking({ data: { orderId: o.id } }).catch(() => ({ status: "provider_failed" as const }));
-    if (reg.status === "registered") toast.success("Marked shipped. Carrier delivery updates will arrive automatically.");
+    if (reg.status === "registered") toast.success(found.source === "tracking_number_format" ? `Marked shipped with ${c}, recognised from the tracking number. Carrier delivery updates will arrive automatically.` : "Marked shipped. Carrier delivery updates will arrive automatically.");
+    else if (reg.status === "carrier_needed") toast.warning("Marked shipped, but no carrier is saved. Choose the carrier and tap Mark as Shipped again.", { duration: 10000 });
     else if (reg.status === "unsupported_carrier") toast.warning("Marked shipped, but we can't follow this carrier automatically. Choose USPS, UPS, FedEx or DHL Express, or buy the label here, so delivery is confirmed and your payout can release.", { duration: 10000 });
     else if (reg.status === "test_mode") toast.warning("Marked shipped. Carrier tracking is still in test mode, so delivery updates won't arrive until live shipping is turned on.", { duration: 10000 });
     else toast.warning("Marked shipped, but carrier updates couldn't be turned on, so delivery won't confirm automatically yet. Tap Mark as Shipped again later or contact support.", { duration: 10000 });

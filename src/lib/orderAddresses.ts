@@ -8,9 +8,10 @@ export const ORDER_ADDRESS_FIELDS = ["ship_name", "ship_address", "ship_city", "
 
 /**
  * Columns only the server reads: the label-purchase lock, why an order closed without a sale, when a charge was
- * last started, and the delivery-address counter. Members hold no read permission on them, so listing one refuses the whole order read.
+ * last started, the delivery-address counter, and what a label cost and the shipping margin (owner accounting only:
+ * never a buyer's or a seller's figure). Members hold no read permission on them, so listing one refuses the whole order read.
  */
-export const ORDER_SERVER_ONLY_FIELDS = ["label_purchase_started_at", "cancel_reason", "payment_attempt_at", "ship_address_revision"] as const;
+export const ORDER_SERVER_ONLY_FIELDS = ["label_purchase_started_at", "cancel_reason", "payment_attempt_at", "ship_address_revision", "label_cost_cents", "shipping_margin_cents"] as const;
 
 export type OrderAddress = { [K in (typeof ORDER_ADDRESS_FIELDS)[number]]: string | null };
 
@@ -27,7 +28,7 @@ export const ORDER_MEMBER_COLUMNS: string = [
   "dropoff_scanned_at, shipping_amount, fee_index, fee_absorbed_by, platform_fee_cents, processing_fee_cents",
   "buyer_processing_fee_cents, seller_processing_fee_cents, fee_split_mode, tax_cents, taxable_subtotal_cents, tax_rate_bps",
   "tax_jurisdiction, tax_provider, tax_country, tax_state, final_charged_total_cents, refunded_tax_cents",
-  "tax_reconciliation_status, tax_reconciliation_details, order_number, label_cost_cents, shipping_margin_cents, shipping_status",
+  "tax_reconciliation_status, tax_reconciliation_details, order_number, shipping_status",
   "label_purchased_at, first_scan_at, payout_eligible_at, lost_marked_at, payout_paid_at, payout_paid_amount_cents",
   "insurance_status, insurance_provider, insurance_coverage_cents, insurance_fee_cents, insurance_paid_by, insurance_purchased_at",
   "insurance_provider_ref, insurance_added_post_purchase, carrier_delivered_at, payout_hold_reason, label_transaction_id, label_refund_status",

@@ -20,6 +20,11 @@ export const registerOrderTrackingFn = createServerFn({ method: "POST" })
         return o;
       },
       register: (_carrier, tracking) => existingEasyPostTracking(shipmentId, tracking),
+      // Only an order still saved with this number and no carrier is touched; a label bought here is never rewritten.
+      saveCarrier: async (orderId, carrier, tracking) => {
+        const { data: rows, error } = await supabaseAdmin.from("orders").update({ carrier }).eq("id", orderId).eq("seller_id", context.userId).eq("tracking_number", tracking).is("carrier", null).is("label_transaction_id", null).select("id");
+        return !error && !!rows?.length;
+      },
       testMode: easyPostKey(process.env)?.mode !== "production",
       logEvent: async (orderId, message, raw) => {
         const { error } = await supabaseAdmin.from("shipment_events").insert({ order_id: orderId, source: "seller_tracking_registration", message, raw } as any);

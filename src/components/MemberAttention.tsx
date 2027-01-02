@@ -10,7 +10,7 @@ import { tx, useTxLanguage } from "@/lib/phase2Text";
  * everything is done and stays out of the way while the counts are still loading.
  */
 const FIRST = 4;
-export function MemberAttention({ only, className = "mb-4" }: { only?: readonly MemberCountKey[]; className?: string }) {
+export function MemberAttention({ only, className = "mb-4", quietWhenClear = false }: { only?: readonly MemberCountKey[]; className?: string; /** Nothing waiting: show nothing on a phone, where the panel would only push the page's own list down. */ quietWhenClear?: boolean }) {
   useTxLanguage();
   const { counts, signedIn, ready } = useMemberAttention();
   const [all, setAll] = useState(false);
@@ -18,7 +18,7 @@ export function MemberAttention({ only, className = "mb-4" }: { only?: readonly 
   if (!signedIn) return null;
   const items = memberAttentionItems(counts, only);
   if (!items.length && !(ready && memberCaughtUp(counts, only))) return null;
-  return <section aria-label={tx("Needs Your Attention")} data-testid="member-attention" className={`rounded-xl border border-primary/40 bg-card px-3 py-2 ${className}`}>
+  return <section aria-label={tx("Needs Your Attention")} data-testid="member-attention" className={`rounded-xl border border-primary/40 bg-card px-3 py-2 ${!items.length && quietWhenClear ? "hidden sm:block" : ""} ${className}`}>
     <h2 className="text-sm font-semibold text-primary">{tx("Needs Your Attention")}</h2>
     {!items.length ? <p data-testid="member-attention-clear" className="pb-1 text-sm text-muted-foreground">{tx("You’re all caught up")}</p>
       : <ul className="mt-1.5 grid gap-1.5 pb-1 sm:grid-cols-2">{(all ? items : items.slice(0, FIRST)).map((i) => <li key={i.key} data-testid={`member-attention-${i.key}`} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border py-1 pl-2 pr-1">

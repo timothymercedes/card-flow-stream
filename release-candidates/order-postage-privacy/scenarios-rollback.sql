@@ -1,0 +1,1 @@
+SELECT public.t('AFTER UNDO: buyer reads the label cost again, as before', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT label_cost_cents::text FROM public.orders WHERE id='00000000-0000-0000-0000-000000000103'$q$, '512');

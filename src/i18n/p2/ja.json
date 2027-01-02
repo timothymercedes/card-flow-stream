@@ -3768,5 +3768,7 @@
   "Check again": "もう一度確認",
   "A withdrawal cannot be requested until the destination can be shown. Nothing is requested and no money moves meanwhile.": "振込先を表示できるまで、出金は申請できません。その間、何も申請されず、お金も動きません。",
   "Same state and country only. The carrier checks the address, and tax is compared with what you paid. Nothing is charged. This changes this order only; your saved address stays as it is.": "同じ州・同じ国のみ変更できます。配送業者が住所を確認し、税額はお支払い済みの額と照合されます。請求は発生しません。変更されるのはこの注文だけで、保存済みの住所はそのままです。",
-  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "まだ PullBid Live で販売していないため、このウォレットは空です。承認された出品者になると、ご自身の販売による収益がここに表示されます。購入した商品は「マイオーダー」にあります。"
+  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "まだ PullBid Live で販売していないため、このウォレットは空です。承認された出品者になると、ご自身の販売による収益がここに表示されます。購入した商品は「マイオーダー」にあります。",
+  "Own label, not generated here": "自分のラベル（ここでは作成されていません）",
+  "You marked it shipped. Waiting for the carrier's first scan.": "発送済みにしました。配送業者の最初のスキャンを待っています。"
 }

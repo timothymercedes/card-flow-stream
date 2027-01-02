@@ -279,15 +279,17 @@ function Orders() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-7xl px-4 py-4">
-        <MemberAttention only={["payment", "cart", "buyerOffers", "buyerDisputes"]} />
-        <div className="pb-hero mb-4 flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <div>
+        {/* Only what needs the buyer: payment, a seller's counteroffer, a dispute. Routine orders and the cart are not attention. */}
+        <MemberAttention only={["payment", "buyerOffers", "buyerDisputes"]} quietWhenClear className="mb-2 sm:mb-4" />
+        <div data-testid="orders-heading" className="pb-hero mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:mb-4 sm:flex sm:flex-wrap sm:justify-between sm:gap-3 sm:p-5 [&_h1]:text-lg sm:[&_h1]:text-3xl max-sm:[&_h1+p]:hidden max-sm:[&_h1]:truncate">
+          <div className="min-w-0">
             <PageTitle icon={HeroIcon} tone="primary" title={<>{tx("My Purchases & Orders")}</>} subtitle={<>{tx("Everything you bought across PullBid Live, in one place")}</>} />
           </div>
           <WatchTutorial routePath="/orders" label="Shipping help" />
         </div>
-        <div className="mb-3"><FinalSaleNotice variant="compact" context="receipt" /></div>
-        <nav aria-label={tx("Purchase sections")} className={section === 'home' ? "mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3" : "-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1"}>
+        {/* On a phone the policy notice sits under the list, so the first order is not pushed down by it. */}
+        <div className="mb-3 hidden sm:block"><FinalSaleNotice variant="compact" context="receipt" /></div>
+        <nav aria-label={tx("Purchase sections")} className={section === 'home' ? "mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3" : "-mx-1 mb-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mb-3"}>
           {([['payment','Payment Required'],['offers','Active Offers'],['orders','My Orders'],['tracking','Track Packages'],['pickup','Local Pickup'],['history','Purchase and Offer History']] as const).map(([key,label]) => <Link key={key} to="/orders" search={{ section: key }} aria-current={section === key ? 'page' : undefined} data-testid={`orders-section-${key}`} className={`pb-panel grid ${section === 'home' ? 'min-h-14 p-3 text-sm' : 'min-h-11 shrink-0 px-3 py-1.5 text-xs'} grid-cols-[minmax(0,1fr)_auto] items-center gap-2 font-bold ${section === key ? 'border-primary text-primary' : ''}`}><span className={section === 'home' ? "min-w-0" : "whitespace-nowrap"}>{tx(label)}</span>{(() => { const n = sectionCount(key); return n === undefined || (!ordersRead && !loadFailed) || other.loading ? null : <span className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs tabular-nums ${n && key === 'payment' ? 'bg-destructive/15 text-destructive' : n ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}>{n ?? '—'}</span>; })()}</Link>)}
         </nav>
         {(section === 'offers' || section === 'history') && <div className="mb-4 space-y-4">
@@ -301,25 +303,25 @@ function Orders() {
         {unpaidWins.length > 0 && tab !== "payment" && (
           <div data-testid="payment-required-banner" className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm">
             <p className="min-w-0"><span className="font-bold">{tx("Payment Required")}: {unpaidWins.length}.</span> <span className="text-muted-foreground">{tx("An auction you won is waiting for payment. Your win is kept until the payment time ends.")}</span></p>
-            <button type="button" onClick={() => setList({ tab: "payment", src: "all" })} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Pay now")}</button>
+            <button type="button" onClick={() => setList({ tab: "payment", src: "all" })} className="min-h-11 shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">{tx("Pay now")}</button>
           </div>
         )}
-        <details data-testid="order-more-filters" open={division !== "all" || when !== "any" || undefined} className="mb-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-bold text-muted-foreground">{tx("More filters")}{(division !== "all" || when !== "any") && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{(division !== "all" ? 1 : 0) + (when !== "any" ? 1 : 0)}</span>}</summary>
+        <details data-testid="order-more-filters" open={division !== "all" || when !== "any" || undefined} className="mb-0 sm:mb-2"><summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-bold text-muted-foreground">{tx("More filters")}{(division !== "all" || when !== "any") && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{(division !== "all" ? 1 : 0) + (when !== "any" ? 1 : 0)}</span>}</summary>
         <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={tx("Division")}>
             {PURCHASE_DIVISIONS.map((v) => (
               <button key={v} type="button" role="tab" aria-selected={division === v} data-testid={`order-source-${v}`} onClick={() => setList({ src: v })}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${division === v ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>{tx(PURCHASE_DIVISION_LABEL[v])}</button>
+                className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${division === v ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`}>{tx(PURCHASE_DIVISION_LABEL[v])}</button>
             ))}
           </div>
           <label className="shrink-0">
             <span className="sr-only">{tx("Purchase date")}</span>
-            <select data-testid="order-date-filter" value={when} onChange={(e) => setList({ when: e.target.value })} className="h-9 w-full rounded-lg bg-input px-2 text-xs font-semibold outline-hidden ring-1 ring-border/60 focus:ring-2 focus:ring-ring sm:w-auto">
+            <select data-testid="order-date-filter" value={when} onChange={(e) => setList({ when: e.target.value })} className="h-11 w-full rounded-lg bg-input px-2 text-xs font-semibold outline-hidden ring-1 ring-border/60 focus:ring-2 focus:ring-ring sm:w-auto">
               {PURCHASE_DATES.map((v) => <option key={v} value={v}>{tx(PURCHASE_DATE_LABEL[v])}</option>)}
             </select>
           </label>
         </div></details>
-        <ListControls sticky search={query} onSearch={(q) => setList({ q })} searchPlaceholder="Search product name, order number or tracking"
+        <ListControls sticky compact search={query} onSearch={(q) => setList({ q })} searchPlaceholder="Search product name, order number or tracking"
           tabs={PURCHASE_TABS.map((t) => ({ value: t, label: t === "awaiting" ? "Awaiting" : PURCHASE_TAB_LABEL[t], count: counts[t] }))} tab={tab} onTab={(t) => setList({ tab: t })}
           sorts={ORDER_SORTS.map((v) => ({ value: v, label: ORDER_SORT_LABEL[v] }))} sort={sort} onSort={(v) => setList({ sort: v })}
           shown={filtered.length} total={entries.length} noun={entries.length === 1 ? "order" : "orders"} canClear={filtering} onClear={() => setList({ tab: "all", sort: "newest", q: "", src: "all", when: "any" })} />
@@ -567,6 +569,7 @@ function Orders() {
           })}
         </div>
         </>}
+        <div className="mt-4 sm:hidden"><FinalSaleNotice variant="compact" context="receipt" /></div>
         <FixPaymentModal order={recover} onClose={() => setRecover(null)} onResolved={() => { setRecover(null); void load(); }} />
         <LiveShowReceipt open={!!receiptShow} onClose={() => setReceiptShow(null)} evidence={evidence} orders={orders.filter((x) => x.stream_id && x.stream_id === receiptShow)} />
         {cancelOrder && (

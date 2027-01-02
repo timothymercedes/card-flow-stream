@@ -41,7 +41,7 @@ describe("2. Prepare Package rests on a record after a reload", () => {
     expect(state(bought).print).toBe("current");
   });
   it("is not ticked by a hand-typed tracking number, a scan, a delivery or incomplete details", () => {
-    expect(state({ payment_status: "paid", tracking_number: "9400", parcel_weight_oz: 8, parcel_dims: bought.parcel_dims }).prepare).toBe("unrecorded");
+    expect(state({ payment_status: "paid", tracking_number: "9400", parcel_weight_oz: 8, parcel_dims: bought.parcel_dims }).prepare).not.toBe("done");
     expect(state({ ...bought, parcel_dims: { lengthIn: 9, widthIn: 0, heightIn: 1 } }).prepare).toBe("unrecorded");
     expect(state({ ...bought, parcel_weight_oz: null }).prepare).toBe("unrecorded");
     expect(state({ payment_status: "paid", tracking_number: "9400", dropoff_scanned_at: "x", first_scan_at: "x", carrier_delivered_at: "x" }).prepare).toBe("unrecorded");

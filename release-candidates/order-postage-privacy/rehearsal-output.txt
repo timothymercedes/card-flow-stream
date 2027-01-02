@@ -1,0 +1,151 @@
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+PASS  1  BEFORE: buyer reads the label cost of their own order -> 512
+PASS  2  BEFORE: buyer reads the shipping margin of their own order -> 288
+PASS  3  buyer reads the label cost of their own order -> ERROR: permission denied for table orders
+PASS  4  buyer reads the shipping margin of their own order -> ERROR: permission denied for table orders
+PASS  5  buyer filters their orders by label cost -> ERROR: permission denied for table orders
+PASS  6  buyer sorts their orders by shipping margin -> ERROR: permission denied for table orders
+PASS  7  buyer sums label costs -> ERROR: permission denied for table orders
+PASS  8  buyer asks an update to hand back the label cost -> ERROR: permission denied for table orders
+PASS  9  buyer reads the whole order as one record -> ERROR: permission denied for table orders
+PASS 10  buyer reaches the label cost through a nested read from another table -> ERROR: permission denied for table orders
+PASS 11  seller reads the label cost of their own sale -> ERROR: permission denied for table orders
+PASS 12  seller reads the shipping margin of their own sale -> ERROR: permission denied for table orders
+PASS 13  unrelated member reads label costs -> ERROR: permission denied for table orders
+PASS 14  administrator browser reads the label cost straight from orders (staff figures come from the server) -> ERROR: permission denied for table orders
+PASS 15  signed-out visitor sees no order at all -> 0
+PASS 16  signed-out visitor gets no label cost -> 0
+PASS 17  buyer still reads what they paid for shipping -> 8.00
+PASS 18  buyer still reads every column the screens list, on all 14 orders -> 14
+PASS 19  seller still reads every column the screens list, on all 13 sales -> 13
+PASS 20  unrelated member still sees no orders -> 0
+PASS 21  buyer still updates their own order (row rules and triggers intact) -> 1
+PASS 22  server still reads label cost and margin (accounting, reconciliation) -> 1024/576
+PASS 23  the stored figures were not changed -> 512/288
+PASS 24  the row rules on orders are the same seven -> 7
+PASS 25  AFTER UNDO: buyer reads the label cost again, as before -> 512
+ALL 25 CHECKS PASSED

@@ -82,7 +82,7 @@ describe("member screens never read the address from orders directly", () => {
     expect(tableColumns.length).toBeGreaterThan(100);
     const hidden: readonly string[] = [...ORDER_ADDRESS_FIELDS, ...ORDER_SERVER_ONLY_FIELDS];
     const expected = tableColumns.filter((c) => !hidden.includes(c)).sort();
-    expect(ORDER_SERVER_ONLY_FIELDS).toEqual(["label_purchase_started_at", "cancel_reason", "payment_attempt_at", "ship_address_revision"]);
+    expect(ORDER_SERVER_ONLY_FIELDS).toEqual(["label_purchase_started_at", "cancel_reason", "payment_attempt_at", "ship_address_revision", "label_cost_cents", "shipping_margin_cents"]);
     expect(ORDER_MEMBER_COLUMNS.split(",").sort()).toEqual(expected);
   });
   it("has no screen that selects whole orders or an address field", () => {

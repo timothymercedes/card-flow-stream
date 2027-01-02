@@ -11,7 +11,8 @@ export const SHIPPING_STAGES = [
 ] as const;
 export type ShippingStageKey = (typeof SHIPPING_STAGES)[number]["key"];
 /** "unrecorded": a later step is recorded but this one has no record of its own. It is never ticked on a guess. */
-export type ShippingStage = { key: ShippingStageKey; label: string; state: "done" | "current" | "todo" | "unrecorded" };
+/** "not_applicable": the seller shipped with a label of their own, so no label was generated or printed here. */
+export type ShippingStage = { key: ShippingStageKey; label: string; state: "done" | "current" | "todo" | "unrecorded" | "not_applicable"; note?: string };
 
 export type ShippingStageFacts = {
   payment_status?: string | null; status?: string | null; shipping_status?: string | null;
@@ -33,6 +34,19 @@ export function packageDetailsConfirmed(o: ShippingStageFacts): boolean {
 }
 
 const ACCEPTED = new Set(["shipped", "in_transit", "delivered"]);
+
+/** A label bought through this site, on record: its file, its purchase reference or its purchase time. A tracking number alone is not one. */
+export function hasPurchasedLabel(o: ShippingStageFacts): boolean {
+  return !!(o.label_url || o.label_transaction_id || o.label_purchased_at);
+}
+
+/** The seller shipped with a label of their own and typed its tracking number: no label or envelope postage was bought here. */
+export function sellerOwnLabel(o: ShippingStageFacts, ui: { postagePrinted?: boolean } = {}): boolean {
+  return !!o.tracking_number && !hasPurchasedLabel(o) && !ui.postagePrinted;
+}
+
+export const OWN_LABEL_NOTE = "Own label, not generated here";
+export const OWN_LABEL_SHIPPED_NOTE = "You marked it shipped. Waiting for the carrier's first scan.";
 
 export function hasShippingLabel(o: ShippingStageFacts): boolean {
   return !!(o.label_url || o.label_transaction_id || o.tracking_number || o.label_purchased_at);
@@ -75,14 +89,20 @@ export function sellerShippingStages(o: ShippingStageFacts, ui: { preparing?: bo
   const prep = String(o.prep_status ?? "");
   const accepted = !!(o.first_scan_at || o.envelope_mailed_at);
   const scanned = !!o.dropoff_scanned_at;
-  const label = hasShippingLabel(o) || !!ui.postagePrinted;
+  // Only a label bought here, or envelope postage printed here, ticks the label step. A typed tracking number never does.
+  const label = hasPurchasedLabel(o) || !!ui.postagePrinted;
+  const own = sellerOwnLabel(o, ui);
+  const ownShipped = own && (!!o.shipped_at || o.status === "shipped");
   const done: Record<ShippingStageKey, boolean> = { received: true, prepare: !!o.packed_at || !!ui.preparing || packageDetailsConfirmed(o), label, print: label && (!!o.label_printed_at || !!ui.labelOpened), scan: scanned, dropoff: accepted };
-  const lastDone = SHIPPING_STAGES.reduce((at, s, i) => (done[s.key] ? i : at), 0);
+  // The seller's own shipped mark proves no packing or scan here; it only moves the order on to waiting for the carrier.
+  const lastDone = Math.max(SHIPPING_STAGES.reduce((at, s, i) => (done[s.key] ? i : at), 0), ownShipped && !accepted ? 4 : 0);
   let seenCurrent = false;
   return SHIPPING_STAGES.map((s, i) => {
     if (done[s.key]) return { ...s, state: "done" as const };
+    if (own && (s.key === "label" || s.key === "print")) return { ...s, state: "not_applicable" as const, note: OWN_LABEL_NOTE };
+    if (ownShipped && s.key === "dropoff" && !seenCurrent) { seenCurrent = true; return { ...s, state: "current" as const, note: OWN_LABEL_SHIPPED_NOTE }; }
     // A step passed over without its own record is shown as not recorded; the current step is the first one still ahead.
-    if (i < lastDone) return { ...s, state: "unrecorded" as const };
+    if (i < lastDone || (ownShipped && !accepted && i <= 4)) return { ...s, state: "unrecorded" as const };
     if (!seenCurrent) { seenCurrent = true; return { ...s, state: "current" as const }; }
     return { ...s, state: "todo" as const };
   });

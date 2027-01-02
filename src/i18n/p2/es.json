@@ -3743,5 +3743,7 @@
   "Check again": "Comprobar de nuevo",
   "A withdrawal cannot be requested until the destination can be shown. Nothing is requested and no money moves meanwhile.": "No se puede solicitar un retiro hasta que se pueda mostrar el destino. Mientras tanto no se solicita nada ni se mueve dinero.",
   "Same state and country only. The carrier checks the address, and tax is compared with what you paid. Nothing is charged. This changes this order only; your saved address stays as it is.": "Solo el mismo estado y país. El transportista comprueba la dirección y el impuesto se compara con lo que pagaste. No se cobra nada. Esto cambia solo este pedido; tu dirección guardada queda como está.",
-  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "Todavía no vendes en PullBid Live, así que esta cartera está vacía. Muestra las ganancias de tus propias ventas cuando seas un vendedor aprobado. Tus compras están en Mis pedidos."
+  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "Todavía no vendes en PullBid Live, así que esta cartera está vacía. Muestra las ganancias de tus propias ventas cuando seas un vendedor aprobado. Tus compras están en Mis pedidos.",
+  "Own label, not generated here": "Etiqueta propia, no generada aquí",
+  "You marked it shipped. Waiting for the carrier's first scan.": "Lo marcaste como enviado. Esperando el primer escaneo del transportista."
 }

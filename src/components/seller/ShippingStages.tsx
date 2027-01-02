@@ -14,9 +14,9 @@ export function ShippingStages({ order, preparing = false, postagePrinted = fals
         {steps.map((s, i) => (
           <li key={s.key} data-state={s.state} aria-current={s.state === "current" ? "step" : undefined} className="flex min-w-0 items-center gap-1.5">
             <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${s.state === "done" ? "bg-primary text-primary-foreground" : s.state === "current" ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400" : "bg-muted text-muted-foreground"}`}>
-              {s.state === "done" ? <Check className="h-3 w-3" /> : s.state === "unrecorded" ? "–" : i + 1}
+              {s.state === "done" ? <Check className="h-3 w-3" /> : s.state === "unrecorded" || s.state === "not_applicable" ? "–" : i + 1}
             </span>
-            <span className={`min-w-0 text-[10px] leading-tight ${s.state === "current" ? "font-bold text-foreground" : s.state === "done" ? "text-foreground" : "text-muted-foreground"}`}>{tx(s.label)}{s.state === "unrecorded" ? <span className="block text-[9px] font-normal">{tx("Not recorded")}</span> : null}</span>
+            <span className={`min-w-0 text-[10px] leading-tight ${s.state === "current" ? "font-bold text-foreground" : s.state === "done" ? "text-foreground" : "text-muted-foreground"}`}>{tx(s.label)}{s.state === "unrecorded" ? <span className="block text-[9px] font-normal">{tx("Not recorded")}</span> : s.note ? <span className="block text-[9px] font-normal text-muted-foreground">{tx(s.note)}</span> : null}</span>
           </li>
         ))}
       </ol>

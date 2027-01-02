@@ -4133,5 +4133,7 @@
   "Check again": "重新检查",
   "A withdrawal cannot be requested until the destination can be shown. Nothing is requested and no money moves meanwhile.": "在能够显示收款账户之前,无法申请提现。在此期间不会提交任何申请,也不会有资金变动。",
   "Same state and country only. The carrier checks the address, and tax is compared with what you paid. Nothing is charged. This changes this order only; your saved address stays as it is.": "仅限同一州和同一国家。承运商会核对地址,税额会与您已支付的金额比较。不会收取任何费用。此操作只更改此订单;您保存的地址保持不变。",
-  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "您尚未在 PullBid Live 上销售,因此此钱包为空。成为获批卖家后,这里会显示您自己的销售收入。您的购买记录在“我的订单”中。"
+  "You are not selling on PullBid Live yet, so this wallet is empty. It shows earnings from your own sales once you are an approved seller. Your purchases are in My Orders.": "您尚未在 PullBid Live 上销售,因此此钱包为空。成为获批卖家后,这里会显示您自己的销售收入。您的购买记录在“我的订单”中。",
+  "Own label, not generated here": "自备标签，非在此生成",
+  "You marked it shipped. Waiting for the carrier's first scan.": "您已标记为已发货。正在等待承运商首次扫描。"
 }
