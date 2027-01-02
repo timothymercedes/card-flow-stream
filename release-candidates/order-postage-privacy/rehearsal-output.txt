@@ -1,3 +1,105 @@
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:2: NOTICE:  column "id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:3: NOTICE:  column "listing_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:4: NOTICE:  column "buyer_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:5: NOTICE:  column "seller_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:6: NOTICE:  column "title" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:7: NOTICE:  column "amount" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:8: NOTICE:  column "ship_state" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:9: NOTICE:  column "ship_country" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:10: NOTICE:  column "status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:11: NOTICE:  column "tracking_number" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:12: NOTICE:  column "carrier" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:13: NOTICE:  column "created_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:14: NOTICE:  column "shipped_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:15: NOTICE:  column "delivered_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:16: NOTICE:  column "item_image_url" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:17: NOTICE:  column "stream_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:18: NOTICE:  column "description" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:19: NOTICE:  column "commission_rate" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:20: NOTICE:  column "condition" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:21: NOTICE:  column "order_group_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:22: NOTICE:  column "payment_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:23: NOTICE:  column "tracking_url" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:24: NOTICE:  column "paid_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:25: NOTICE:  column "seller_stripe_account_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:26: NOTICE:  column "commission_amount" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:27: NOTICE:  column "seller_payout_amount" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:28: NOTICE:  column "quantity" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:29: NOTICE:  column "payment_failure_count" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:30: NOTICE:  column "payment_failed_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:31: NOTICE:  column "payment_retry_deadline" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:32: NOTICE:  column "stripe_payment_intent_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:33: NOTICE:  column "stripe_charge_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:34: NOTICE:  column "refunded_amount" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:35: NOTICE:  column "refunded_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:36: NOTICE:  column "idempotency_key" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:37: NOTICE:  column "auction_number" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:38: NOTICE:  column "shipment_verified_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:39: NOTICE:  column "shipment_verification_code" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:40: NOTICE:  column "shipping_due_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:41: NOTICE:  column "is_late_shipment" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:42: NOTICE:  column "last_ship_reminder_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:43: NOTICE:  column "ship_reminder_count" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:44: NOTICE:  column "payout_held" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:45: NOTICE:  column "label_url" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:46: NOTICE:  column "is_giveaway" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:47: NOTICE:  column "prep_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:48: NOTICE:  column "packed_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:49: NOTICE:  column "ready_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:50: NOTICE:  column "dropoff_scanned_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:51: NOTICE:  column "shipping_amount" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:52: NOTICE:  column "fee_index" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:53: NOTICE:  column "fee_absorbed_by" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:54: NOTICE:  column "platform_fee_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:55: NOTICE:  column "processing_fee_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:56: NOTICE:  column "buyer_processing_fee_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:57: NOTICE:  column "seller_processing_fee_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:58: NOTICE:  column "fee_split_mode" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:59: NOTICE:  column "tax_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:60: NOTICE:  column "taxable_subtotal_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:61: NOTICE:  column "tax_rate_bps" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:62: NOTICE:  column "tax_jurisdiction" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:63: NOTICE:  column "tax_provider" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:64: NOTICE:  column "tax_country" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:65: NOTICE:  column "tax_state" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:66: NOTICE:  column "final_charged_total_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:67: NOTICE:  column "refunded_tax_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:68: NOTICE:  column "tax_reconciliation_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:69: NOTICE:  column "tax_reconciliation_details" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:70: NOTICE:  column "order_number" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:71: NOTICE:  column "label_cost_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:72: NOTICE:  column "shipping_margin_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:73: NOTICE:  column "shipping_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:74: NOTICE:  column "label_purchased_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:75: NOTICE:  column "first_scan_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:76: NOTICE:  column "payout_eligible_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:77: NOTICE:  column "lost_marked_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:78: NOTICE:  column "payout_paid_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:79: NOTICE:  column "payout_paid_amount_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:80: NOTICE:  column "insurance_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:81: NOTICE:  column "insurance_provider" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:82: NOTICE:  column "insurance_coverage_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:83: NOTICE:  column "insurance_fee_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:84: NOTICE:  column "insurance_paid_by" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:85: NOTICE:  column "insurance_purchased_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:86: NOTICE:  column "insurance_provider_ref" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:87: NOTICE:  column "insurance_added_post_purchase" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:88: NOTICE:  column "carrier_delivered_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:89: NOTICE:  column "payout_hold_reason" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:90: NOTICE:  column "label_transaction_id" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:91: NOTICE:  column "label_refund_status" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:92: NOTICE:  column "label_refund_requested_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:93: NOTICE:  column "parcel_weight_oz" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:94: NOTICE:  column "parcel_dims" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:95: NOTICE:  column "signature_required" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:96: NOTICE:  column "signature_waived" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:97: NOTICE:  column "shipment_insured_cents" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:98: NOTICE:  column "ship_address_validated_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:99: NOTICE:  column "delivery_choice" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:100: NOTICE:  column "envelope_mailed_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:101: NOTICE:  column "buyer_received_at" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:102: NOTICE:  column "shipping_settings_snapshot" of relation "orders" already exists, skipping
+psql:/tmp/tmp.25o08QtJa9/order-postage-privacy/harness-columns.sql:103: NOTICE:  column "auction_round" of relation "orders" already exists, skipping
  t 
 ---
  
@@ -123,29 +225,93 @@
  
 (1 row)
 
-PASS  1  BEFORE: buyer reads the label cost of their own order -> 512
-PASS  2  BEFORE: buyer reads the shipping margin of their own order -> 288
-PASS  3  buyer reads the label cost of their own order -> ERROR: permission denied for table orders
-PASS  4  buyer reads the shipping margin of their own order -> ERROR: permission denied for table orders
-PASS  5  buyer filters their orders by label cost -> ERROR: permission denied for table orders
-PASS  6  buyer sorts their orders by shipping margin -> ERROR: permission denied for table orders
-PASS  7  buyer sums label costs -> ERROR: permission denied for table orders
-PASS  8  buyer asks an update to hand back the label cost -> ERROR: permission denied for table orders
-PASS  9  buyer reads the whole order as one record -> ERROR: permission denied for table orders
-PASS 10  buyer reaches the label cost through a nested read from another table -> ERROR: permission denied for table orders
-PASS 11  seller reads the label cost of their own sale -> ERROR: permission denied for table orders
-PASS 12  seller reads the shipping margin of their own sale -> ERROR: permission denied for table orders
-PASS 13  unrelated member reads label costs -> ERROR: permission denied for table orders
-PASS 14  administrator browser reads the label cost straight from orders (staff figures come from the server) -> ERROR: permission denied for table orders
-PASS 15  signed-out visitor sees no order at all -> 0
-PASS 16  signed-out visitor gets no label cost -> 0
-PASS 17  buyer still reads what they paid for shipping -> 8.00
-PASS 18  buyer still reads every column the screens list, on all 14 orders -> 14
-PASS 19  seller still reads every column the screens list, on all 13 sales -> 13
-PASS 20  unrelated member still sees no orders -> 0
-PASS 21  buyer still updates their own order (row rules and triggers intact) -> 1
-PASS 22  server still reads label cost and margin (accounting, reconciliation) -> 1024/576
-PASS 23  the stored figures were not changed -> 512/288
-PASS 24  the row rules on orders are the same seven -> 7
-PASS 25  AFTER UNDO: buyer reads the label cost again, as before -> 512
-ALL 25 CHECKS PASSED
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+ t 
+---
+ 
+(1 row)
+
+PASS  1  rehearsed copy is identical to the live step: public.order_address_lock_apply()
+PASS  2  rehearsed copy is identical to the live step: public.order_address_lock_release()
+PASS  3  BEFORE: buyer reads the label cost of their own order -> 512
+PASS  4  BEFORE: buyer reads the shipping margin of their own order -> 288
+PASS  5  buyer reads the label cost of their own order -> ERROR: permission denied for table orders
+PASS  6  buyer reads the shipping margin of their own order -> ERROR: permission denied for table orders
+PASS  7  buyer filters their orders by label cost -> ERROR: permission denied for table orders
+PASS  8  buyer sorts their orders by shipping margin -> ERROR: permission denied for table orders
+PASS  9  buyer sums label costs -> ERROR: permission denied for table orders
+PASS 10  buyer asks an update to hand back the label cost -> ERROR: permission denied for table orders
+PASS 11  buyer reads the whole order as one record -> ERROR: permission denied for table orders
+PASS 12  buyer reaches the label cost through a nested read from another table -> ERROR: permission denied for table orders
+PASS 13  seller reads the label cost of their own sale -> ERROR: permission denied for table orders
+PASS 14  seller reads the shipping margin of their own sale -> ERROR: permission denied for table orders
+PASS 15  unrelated member reads label costs -> ERROR: permission denied for table orders
+PASS 16  administrator browser reads the label cost straight from orders (staff figures come from the server) -> ERROR: permission denied for table orders
+PASS 17  signed-out visitor sees no order at all -> 0
+PASS 18  signed-out visitor gets no label cost -> 0
+PASS 19  buyer still reads what they paid for shipping -> 8.00
+PASS 20  buyer still reads every column the screens list, on all 14 orders -> 14
+PASS 21  seller still reads every column the screens list, on all 13 sales -> 13
+PASS 22  unrelated member still sees no orders -> 0
+PASS 23  buyer still updates their own order (row rules and triggers intact) -> 1
+PASS 24  server still reads label cost and margin (accounting, reconciliation) -> 1024/576
+PASS 25  the stored figures were not changed -> 512/288
+PASS 26  the row rules on orders are the same seven -> 7
+PASS 27  SWITCH OFF: buyer still cannot read the label cost -> ERROR: permission denied for table orders
+PASS 28  SWITCH OFF: seller still cannot read the shipping margin -> ERROR: permission denied for table orders
+PASS 29  SWITCH OFF: the address is readable straight from orders again, which is what off means -> 3 Test Street
+PASS 30  SWITCH OFF: the switch reports off -> false
+PASS 31  SWITCH ON: buyer still cannot read the label cost -> ERROR: permission denied for table orders
+PASS 32  SWITCH ON: seller still cannot read the shipping margin -> ERROR: permission denied for table orders
+PASS 33  SWITCH ON: the address is closed again -> ERROR: permission denied for table orders
+PASS 34  SWITCH ON: buyer reads every column the screens list, on all 14 orders -> 14
+PASS 35  SWITCH ON: the switch reports on -> true
+PASS 36  a signed-in member cannot run the switch -> ERROR: permission denied for function order_address_lock_release
+PASS 37  the undo restores the live step: public.order_address_lock_apply()
+PASS 38  the undo restores the live step: public.order_address_lock_release()
+PASS 39  AFTER UNDO: buyer reads the label cost again, as before -> 512
+ALL 39 CHECKS PASSED

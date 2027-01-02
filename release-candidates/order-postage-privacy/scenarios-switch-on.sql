@@ -1,0 +1,7 @@
+-- Address protection switched back ON by the Owner.
+SELECT public.t('SWITCH ON: buyer still cannot read the label cost', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT label_cost_cents::text FROM public.orders WHERE id='00000000-0000-0000-0000-000000000103'$q$, 'ERROR: permission denied%');
+SELECT public.t('SWITCH ON: seller still cannot read the shipping margin', 'authenticated', '00000000-0000-0000-0000-000000000005', $q$SELECT shipping_margin_cents::text FROM public.orders WHERE id='00000000-0000-0000-0000-000000000103'$q$, 'ERROR: permission denied%');
+SELECT public.t('SWITCH ON: the address is closed again', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT ship_address FROM public.orders WHERE id='00000000-0000-0000-0000-000000000103'$q$, 'ERROR: permission denied%');
+SELECT public.t('SWITCH ON: buyer reads every column the screens list, on all 14 orders', 'authenticated', '00000000-0000-0000-0000-000000000006', 'SELECT count(*)::text FROM (SELECT ' || public.t_app_cols() || ' FROM public.orders) q', '14');
+SELECT public.t('SWITCH ON: the switch reports on', 'service_role', NULL, $q$SELECT public.order_address_lock_state()::text$q$, 'true');
+SELECT public.t('a signed-in member cannot run the switch', 'authenticated', '00000000-0000-0000-0000-000000000006', $q$SELECT public.order_address_lock_release()::text$q$, 'ERROR: permission denied%');

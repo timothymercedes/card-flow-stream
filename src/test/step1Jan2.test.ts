@@ -15,11 +15,19 @@ describe("1. label cost and shipping margin are not member figures", () => {
     expect(ORDER_SERVER_ONLY_FIELDS).toEqual(expect.arrayContaining(["label_cost_cents", "shipping_margin_cents"]));
     for (const keep of ["shipping_amount", "tax_cents", "final_charged_total_cents", "refunded_amount", "tracking_number", "carrier"]) expect(cols).toContain(keep);
   });
-  it("the prepared database change closes exactly those two columns to members and its undo reopens exactly them", () => {
-    const sql = (f: string) => readFileSync(`release-candidates/order-postage-privacy/${f}`, "utf8").split("\n").filter((l) => !l.startsWith("--") && l.trim()).join(" ");
-    expect(sql("schema.sql")).toBe("REVOKE SELECT (label_cost_cents, shipping_margin_cents) ON public.orders FROM authenticated;");
-    expect(sql("rollback.sql")).toBe("GRANT SELECT (label_cost_cents, shipping_margin_cents) ON public.orders TO authenticated;");
-    expect(readFileSync("release-candidates/order-postage-privacy/rehearsal-output.txt", "utf8")).toContain("ALL 25 CHECKS PASSED");
+  it("the prepared database change closes those two columns, keeps them closed through the Owner's address switch, and its undo restores today's steps", () => {
+    const read = (f: string) => readFileSync(`release-candidates/order-postage-privacy/${f}`, "utf8");
+    const schema = read("schema.sql");
+    expect(schema).toContain("REVOKE SELECT (label_cost_cents, shipping_margin_cents) ON public.orders FROM authenticated;");
+    // Switching the protection on grants exactly the columns member screens list: one missing refuses whole order reads.
+    const granted = /order_address_lock_apply[\s\S]*?GRANT SELECT \(([^)]*)\) ON public\.orders TO authenticated/.exec(schema)?.[1]?.split(",").map((c) => c.trim()).sort();
+    expect(granted).toEqual(ORDER_MEMBER_COLUMNS.split(",").sort());
+    expect(/order_address_lock_release[\s\S]*NOT IN \('label_cost_cents', 'shipping_margin_cents'\)/.test(schema)).toBe(true);
+    expect(schema).not.toMatch(/GRANT SELECT ON public\.orders TO authenticated/);
+    expect(read("rollback.sql")).toContain("GRANT SELECT (label_cost_cents, shipping_margin_cents) ON public.orders TO authenticated;");
+    const out = read("rehearsal-output.txt");
+    expect(out).toMatch(/ALL \d+ CHECKS PASSED/);
+    expect(out).not.toContain("FAIL ");
   });
 });
 

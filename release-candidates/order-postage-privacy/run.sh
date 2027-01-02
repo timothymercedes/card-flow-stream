@@ -22,12 +22,22 @@ for pass in 1 2; do
 done
 $P -f snapshot-orders-rules.sql; $P -f harness-post.sql; $P -f seed.sql
 # The permissions as they are on the app today: address columns already closed to members, everything else listed per column.
-$P -f apply-1-address-function.sql; $P -f apply-2-column-lock.sql
+$P -f apply-1-address-function.sql
+$P -f "$SRC/harness-columns.sql"; $P -f "$SRC/live-functions.sql"
+$P -c "select public.order_address_lock_apply()" >/dev/null   # the live switch step sets today's permissions
 $P -f "$SRC/seed-values.sql"
+hash() { $P -At -c "select md5(pg_get_functiondef('$1'::regprocedure))"; }
+livecheck() { while IFS='=' read -r sig h; do case "$sig" in \#*|"") continue;; esac
+  $P -c "INSERT INTO public.t_results(name, ok) VALUES ('$1: ${sig}', '$(hash "$sig")' = '${h}')"; done < "$SRC/live-hashes.txt"; }
+livecheck "rehearsed copy is identical to the live step"
 $M -f "$SRC/scenarios-before.sql"
 $P --single-transaction -f "$SRC/schema.sql"; $P --single-transaction -f "$SRC/schema.sql"   # twice: repeat-safe
 $M -f "$SRC/scenarios-after.sql"
+# The Owner's switch, both ways and back: the two columns must stay closed whatever its position.
+$P -c "select public.order_address_lock_release()" >/dev/null; $M -f "$SRC/scenarios-switch-off.sql"
+$P -c "select public.order_address_lock_apply()" >/dev/null;   $M -f "$SRC/scenarios-switch-on.sql"
 $P -f "$SRC/rollback.sql"
+livecheck "the undo restores the live step"
 $M -f "$SRC/scenarios-rollback.sql"
 $P -At -c "select case when ok then 'PASS ' else 'FAIL ' end || lpad(n::text,2) || '  ' || name from public.t_results order by n"
 $P -At -c "select case when count(*) filter (where not ok) = 0 then 'ALL ' || count(*) || ' CHECKS PASSED' else count(*) filter (where not ok) || ' OF ' || count(*) || ' CHECKS FAILED' end from public.t_results"

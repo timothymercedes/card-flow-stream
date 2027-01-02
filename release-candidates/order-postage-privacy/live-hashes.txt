@@ -1,0 +1,3 @@
+# md5(pg_get_functiondef(...)) read from the live database, Jan 2 2027
+public.order_address_lock_apply()=1c001bd98e8f44222c983528e3e99636
+public.order_address_lock_release()=9446ff0896b26b62b387a8e1a35d6542
