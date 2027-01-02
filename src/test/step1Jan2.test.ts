@@ -2,7 +2,7 @@
 // carrier (chosen or named by the number, never guessed), and the shipping steps tick only on their own record.
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { ORDER_MEMBER_COLUMNS, ORDER_SERVER_ONLY_FIELDS } from "@/lib/orderAddresses";
+import { ORDER_BUYER_COLUMNS, ORDER_MEMBER_COLUMNS, ORDER_SELLER_PRIVATE_FIELDS, ORDER_SERVER_ONLY_FIELDS } from "@/lib/orderAddresses";
 import { CARRIER_NEEDED_MESSAGE, resolveManualCarrier, validatedCarrierFromTracking } from "@/lib/carrierTracking";
 import { registerSellerOrderTracking } from "@/lib/orderTracking.server";
 import { OWN_LABEL_NOTE, OWN_LABEL_SHIPPED_NOTE, deliveryAddressLocked, hasPurchasedLabel, hasShippingLabel, sellerShippingStages } from "@/lib/shippingStages";
@@ -120,5 +120,34 @@ describe("4. buyer order list on a phone", () => {
   });
   it("keeps the policy notice, under the list on a phone", () => {
     expect(src.match(/<FinalSaleNotice variant="compact" context="receipt" \/>/g)?.length).toBe(2);
+  });
+});
+
+describe("buyer order reads never list the seller's or the company's figures", () => {
+  const buyer = ORDER_BUYER_COLUMNS.split(",");
+  it("leaves out every seller-private field and keeps the buyer's own totals and tracking", () => {
+    for (const f of ORDER_SELLER_PRIVATE_FIELDS) expect(buyer, f).not.toContain(f);
+    for (const f of ["amount", "shipping_amount", "tax_cents", "refunded_amount", "final_charged_total_cents", "tracking_number", "tracking_url", "carrier", "payment_status"]) expect(buyer, f).toContain(f);
+    expect(buyer.length).toBe(ORDER_MEMBER_COLUMNS.split(",").length - ORDER_SELLER_PRIVATE_FIELDS.length);
+  });
+  it("the buyer order list and the cart use the buyer list only", () => {
+    for (const file of ["src/routes/orders.tsx", "src/routes/cart.tsx"]) {
+      const src = readFileSync(file, "utf8");
+      expect(src, file).toContain("ORDER_BUYER_COLUMNS");
+      expect(src, file).not.toContain("ORDER_MEMBER_COLUMNS");
+      for (const f of ORDER_SELLER_PRIVATE_FIELDS) expect(src, `${file}: ${f}`).not.toMatch(new RegExp(`\\b${f}\\b`));
+    }
+  });
+  it("the prepared closing stage names exactly these fields and grants exactly the buyer list", () => {
+    const sql = readFileSync("release-candidates/order-postage-privacy/stage2c-close-seller-figures.sql", "utf8");
+    const revoked = /REVOKE SELECT \(([^)]+)\) ON public\.orders FROM authenticated/.exec(sql)?.[1]?.split(", ").sort();
+    expect(revoked).toEqual([...ORDER_SELLER_PRIVATE_FIELDS].sort());
+    const granted = /GRANT SELECT \(([^)]+)\) ON public\.orders TO authenticated/.exec(sql)?.[1]?.split(", ").sort();
+    expect(granted).toEqual([...buyer].sort());
+    const fn = readFileSync("release-candidates/order-postage-privacy/stage2a-seller-figures-function.sql", "utf8");
+    for (const f of ORDER_SELLER_PRIVATE_FIELDS) expect(fn, f).toContain(`'${f}', o.${f}`);
+    expect(fn).toContain("o.seller_id = auth.uid()");
+    expect(fn).not.toContain("buyer_id");
+    expect(fn).toContain("FROM PUBLIC, anon");
   });
 });

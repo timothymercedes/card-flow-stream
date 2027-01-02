@@ -36,6 +36,22 @@ export const ORDER_MEMBER_COLUMNS: string = [
   "ship_address_validated_at, delivery_choice, envelope_mailed_at, buyer_received_at, shipping_settings_snapshot, auction_round, vault_offer_id",
 ].join(", ").replace(/\s+/g, "");
 
+/**
+ * Order figures that belong to the seller and the company, never to the buyer: commission, the seller's payout and
+ * its holds, the seller's share of card processing, the seller's payout account, the label file and its purchase
+ * reference, and the seller's saved shipping settings. Buyer screens must not list them (ORDER_BUYER_COLUMNS).
+ * Stage 2 of release-candidates/order-postage-privacy closes them in the database as well.
+ */
+export const ORDER_SELLER_PRIVATE_FIELDS = [
+  "commission_rate", "commission_amount", "seller_payout_amount", "seller_processing_fee_cents", "fee_absorbed_by",
+  "seller_stripe_account_id", "payout_held", "payout_hold_reason", "payout_eligible_at", "payout_paid_at", "payout_paid_amount_cents",
+  "label_url", "label_transaction_id", "label_refund_status", "label_refund_requested_at", "shipping_settings_snapshot",
+] as const;
+
+/** Every orders column a buyer screen may select: the member list without the seller's and the company's figures. */
+export const ORDER_BUYER_COLUMNS: string = ORDER_MEMBER_COLUMNS.split(",")
+  .filter((c) => !(ORDER_SELLER_PRIVATE_FIELDS as readonly string[]).includes(c)).join(",");
+
 type OrderState = { status?: string | null; payment_status?: string | null };
 
 const SELLER_OPEN_PAYMENT_STATES = new Set(["paid", "partial_refund", "disputed", "chargeback", "chargeback_lost"]);

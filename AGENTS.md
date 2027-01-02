@@ -54,7 +54,8 @@
 - Legal dispute-appeal disclosures reuse LegalAppealPolicy; handbook generation stays in scripts/handbook outside app imports so document work cannot alter dispute or payment enforcement.
 - Beta-gate staff exemption is decided only by /api/public/beta-status (betaStaffAccess.server.ts) from the verified bearer token, user_roles and active suspensions, answering yes/no; browser role claims must never open the gate.
 - Sale shows on OBS/outside encoders need the seller's acknowledgment (obsEvidenceNotice.ts) before start, activation or an auction, because the show page cannot capture evidence there; Flex is exempt.
-- Live-auction candidates: roll Guard V2 back only with live_stream_guard_v2_rollback_0069b_safe.sql (schema-aware), and order camera-security 0069B before Guard V2; the older rollback names a column 0069B removes.
-- Live-auction settlement candidates apply in order Guard V2, fixes v1, v1.1, v1.2 and roll back in reverse; the close guard applies to every caller including the service credential, so server code must settle a held round before pausing or ending a show.
 - Scheduled /api/public/hooks endpoints authenticate through requireCronSecret (managed Bearer incl. previous secret, or legacy x-cron-secret; constant-time, fail-closed) before any work; src/test/cronEndpointsAuth.test.ts must list every endpoint that uses it.
 - Messaging/CI/listings: src/lib/AGENTS.md
+- Live-auction candidate ordering and rollback rules: release-candidates/AGENTS.md.
+- PERMANENT (Owner, Jan 2027), every task: follow docs/development/engineering-standards.md in full: data-layer security with field allowlists, shared root cause across roles, evidence-only money/status, isolated signed-in checks, approval only for financial/policy/production-data changes.
+- Buyer reads select ORDER_BUYER_COLUMNS: column permissions cannot tell buyer from seller.

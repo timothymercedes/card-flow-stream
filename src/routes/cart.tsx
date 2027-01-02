@@ -9,7 +9,7 @@ import { ShoppingBag as HeroIcon } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { ORDER_MEMBER_COLUMNS } from "@/lib/orderAddresses";
+import { ORDER_BUYER_COLUMNS } from "@/lib/orderAddresses";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
 import { ShoppingBag, CreditCard, Package, X, MapPin, AlertTriangle } from "lucide-react";
@@ -104,7 +104,7 @@ function Cart() {
       setSoldIds(next);
     }
     const { data, error } = await supabase.from("orders")
-      .select(ORDER_MEMBER_COLUMNS as "*")
+      .select(ORDER_BUYER_COLUMNS as "*")
       .eq("buyer_id", user.id)
       .eq("payment_status", "awaiting_payment")
       .order("created_at", { ascending: false });

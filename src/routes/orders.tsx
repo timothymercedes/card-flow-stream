@@ -13,7 +13,7 @@ import { notifyActivityFn } from "@/lib/activityNotify.functions";
 import { useRef, useEffect, useState } from "react";
 import { recallPage, rememberPage } from "@/lib/pageMemory";
 import { supabase } from "@/integrations/supabase/client";
-import { ORDER_MEMBER_COLUMNS, attachOrderAddresses } from "@/lib/orderAddresses";
+import { ORDER_BUYER_COLUMNS, attachOrderAddresses } from "@/lib/orderAddresses";
 import { deliveryAddressLocked } from "@/lib/shippingStages";
 import { useAuth } from "@/hooks/useAuth";
 import { AppShell } from "@/components/AppShell";
@@ -159,7 +159,7 @@ function Orders() {
 
   async function load() {
     if (!user) return;
-    const { data: orderRows, error: ordersError } = await readManagementRows((from,to) => supabase.from("orders").select(ORDER_MEMBER_COLUMNS as "*", { count: "exact" }).eq("buyer_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to));
+    const { data: orderRows, error: ordersError } = await readManagementRows((from,to) => supabase.from("orders").select(ORDER_BUYER_COLUMNS as "*", { count: "exact" }).eq("buyer_id", user.id).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from,to));
     // Keep what is on screen (and what was remembered) when the read fails; unread orders must not look like no orders.
     if (ordersError) { console.error("orders could not be loaded", ordersError); setOrdersFailed(true); return; }
     setOrdersFailed(false);

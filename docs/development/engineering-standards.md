@@ -1,0 +1,14 @@
+# Permanent platform-wide engineering rules (Owner directive, Jan 2027)
+
+Saved verbatim from the Owner's project knowledge on Jan 2 2027. These apply to every task; they add to, and never
+replace, the other project rules.
+
+- Secure by default: server/database/API authorization, least privilege and explicit field allowlists, not merely hidden UI. Buyers see their own charges, refunds, delivery and authorized contact info; not seller net payout/commission, private label cost/margin, label assets, or company-only accounts. Sellers see their own permitted economics/fulfillment info; authorized finance/security staff see only what their roles require; bank destinations masked. Protect address, identity, fraud and staff data across direct queries, exports, nested relations, alternate routes, switches and realtime. Never weaken RLS or self-dealing safeguards.
+- On finding a defect, inspect the shared root cause and analogous paths across divisions/roles, not just the reported screen. Fix related confirmed safe defects in scope, test negative/edge cases; never change approved pricing, activation, entitlement or financial policy silently.
+- One authoritative ledger; separate buyer funds, seller earnings, company commission, shipping, processing, tax, reserves, refunds and disputes. No inferred/phantom income, duplicate charges or payouts; reconcile exact recorded values. Never move real money for testing. Show accurate eligibility, holds and actionable failures.
+- Orders and shipping: each status requires its own durable evidence; no fake scans, labels, delivery or completion. Keep counts/filters consistent. Attention only genuine buyer/seller requests or missed shipping deadlines, not routine orders. Ordinary authorized operations should not need Owner intervention.
+- Usability: responsive accessible desktop/mobile, 44px controls, safe areas, meaningful errors, no dead/duplicate actions. Personally verify representative signed-in workflows and roles in isolated data, mock providers, test boundaries, full regression as appropriate. No fake production records/notices. Never merge sealed testing drafts, including test-only withdrawal rules. Publish only authorized main fixes, compare exact production commit and distinguish live verification from tests. Do not mark untested work complete.
+
+## How this is applied (Owner directive, Jan 2 2027)
+- Approval is asked only for genuine financial, policy or production-data changes; ordinary authorized safe code repairs proceed without a new approval, and independent work continues while a decision is pending.
+- A privacy fix names every related field and every way of reaching it (direct query, projection, export, nested read, live update, switch) before it is called complete; see release-candidates/order-postage-privacy/DESIGN-related-fields.md for the pattern.
